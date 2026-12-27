@@ -14,7 +14,8 @@ import {lin,mixc,clamp,sstep,canvas,tex,rngf,merge,paint,xf,clear,softMap} from 
 import {SOIL,dirtMaps,floorMaterial} from "./r3d-track.js";
 import {floorBake} from "./r3d-floor.js";
 import {crowdState,crowdRows,seatCards,SEATS} from "./r3d-crowd.js";
-import {boardsTex,ribbonTex,suitesTex,drawBoard,glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
+import {boardsTex,boardsTall,ribbonTex,suitesTex,suiteTex,glowBake,drawBoard,glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
+import {WALL} from "./r3d-stadium-bake.js";   /* package 11: the baked wall, suites and lamp sprites */
 import {culture} from "./r3d-culture.js";   /* number 29: what makes a real stadium itself */
 import {exitPlan,cutMouth,tunnelParts,darkMesh,MOUTH} from "./r3d-exitgate.js";   /* number 13: the tunnel the riders leave by */
 import {kindOf,windowOf} from "./r3d-stadium-kinds.js";   /* which building it is: its roof, its shape, its tiers, its seats (the stadiums' kinds) */
@@ -68,17 +69,21 @@ function loft(M,LV,segs,pr,sub,fn){
    twinkle. Tone mapping and the colour space are the frame's own (so the glow looks the same drawn directly or through a post chain). */
 export function glowSprites(sheet,list,U){
   const geo=new THREE.PlaneGeometry(1,1), n=list.length, kind=new Float32Array(n), amp=new Float32Array(n), ph=new Float32Array(n);
-  const mat=new THREE.ShaderMaterial({uniforms:{map:{value:sheet},uTime:U.uTime,uHdr:{value:1}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,
+  const mat=new THREE.ShaderMaterial({uniforms:{map:{value:sheet},uTime:U.uTime,uHdr:{value:1},uTiles:{value:(sheet.userData&&sheet.userData.tiles)||2}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,
     vertexShader:`attribute float aKind; attribute float aAmp; attribute float aPh; varying vec2 vUv; varying vec3 vCol; varying float vK; varying float vI; uniform float uTime;
 void main(){ vUv=uv; vK=aKind; vCol=instanceColor; vI=aAmp*(0.86+0.14*sin(uTime*(3.0+aPh*5.0)+aPh*40.0));
-  vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); float s=length(instanceMatrix[0].xyz); c.xy+=position.xy*s; c.z+=min(s*0.35,2.0); gl_Position=projectionMatrix*c; }`,
-    fragmentShader:`uniform sampler2D map; uniform float uHdr; varying vec2 vUv; varying vec3 vCol; varying float vK; varying float vI;
-void main(){ vec2 uv=vec2(vUv.x*0.5+0.5*vK,vUv.y); vec4 t=texture2D(map,uv); gl_FragColor=vec4(vCol*t.rgb*t.a*vI*1.5*uHdr,t.a);   /* uHdr: 1 = the plain frame, 2.5 = the HDR chain is on (r3d-look.js sets it): the glows rise above the bloom threshold */
+  float s=length(instanceMatrix[0].xyz);
+  if(aKind>1.5){   /* a beam of haze: fixed along its axis (column 1 = from the lamp bank to its far end), turned round the axis to face the eye; wider and fainter toward the far end */
+    vec4 b=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.0), t=modelViewMatrix*vec4(instanceMatrix[3].xyz+instanceMatrix[1].xyz,1.0), c=mix(b,t,uv.y);
+    vec3 sd=normalize(cross(t.xyz-b.xyz,c.xyz)); c.xyz+=sd*position.x*s*(0.30+0.70*uv.y); vI*=smoothstep(8.0,34.0,-c.z); gl_Position=projectionMatrix*c; }
+  else { vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); c.xy+=position.xy*s; c.z+=min(s*0.35,2.0)+min(s*0.12,9.0)*step(12.0,s);   /* (a big glow is pulled toward the eye so that the roof girders beside the lamp do not cut it) */ vI*=mix(1.0,smoothstep(6.0,34.0,-c.z),step(6.0,s)); gl_Position=projectionMatrix*c; } }`,
+    fragmentShader:`uniform sampler2D map; uniform float uHdr; uniform float uTiles; varying vec2 vUv; varying vec3 vCol; varying float vK; varying float vI;
+void main(){ vec2 uv=vec2((vUv.x+vK)/uTiles,vUv.y); vec4 t=texture2D(map,uv); gl_FragColor=vec4(vCol*t.rgb*t.a*vI*1.5*uHdr,t.a);   /* uHdr: 1 = the plain frame, 2.5 = the HDR chain is on (r3d-look.js sets it): the glows rise above the bloom threshold */
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`});
   const m=new THREE.InstancedMesh(geo,mat,n), M=new THREE.Matrix4(), c=new THREE.Color();
-  list.forEach((g,i)=>{ M.makeScale(g.s,g.s,g.s); M.setPosition(g.x,g.y,g.z); m.setMatrixAt(i,M); c.setRGB(g.r,g.g,g.b); m.setColorAt(i,c); kind[i]=g.k||0; amp[i]=g.a==null?1:g.a; ph[i]=g.p==null?(i*0.6180339)%1:g.p; });
+  list.forEach((g,i)=>{ if(g.k===2){ M.set(g.s,g.ax,0,g.x, 0,g.ay,0,g.y, 0,g.az,g.s,g.z, 0,0,0,1); } else { M.makeScale(g.s,g.s,g.s); M.setPosition(g.x,g.y,g.z); } m.setMatrixAt(i,M); c.setRGB(g.r,g.g,g.b); m.setColorAt(i,c); kind[i]=g.k||0; amp[i]=g.a==null?1:g.a; ph[i]=g.p==null?(i*0.6180339)%1:g.p; });
   geo.setAttribute("aKind",new THREE.InstancedBufferAttribute(kind,1)); geo.setAttribute("aAmp",new THREE.InstancedBufferAttribute(amp,1)); geo.setAttribute("aPh",new THREE.InstancedBufferAttribute(ph,1));
   mat.userData.hdr=true; m.instanceMatrix.needsUpdate=true; if(m.instanceColor) m.instanceColor.needsUpdate=true; m.frustumCulled=false; m.renderOrder=5; return m;   /* userData.hdr: already written for the HDR chain (the lead's L.apply leaves it alone) */
 }
@@ -139,14 +144,14 @@ export function stadium(C,look,q,root,ctx){
   if(nCards>0){ const sc=seatCards({year:look.year,ring:ring,LV:LV,segs:segs,bands:bands.slice(0,Math.min(3,nCards)).map((b,k)=>({pr:b.pr,band:k})),light:lightAt,U:CR,hi:q.rank>=2,skip:(EX||skipCut)?(x,z)=>(EX&&atMouth(x,z,4.7,3.05))||(skipCut&&skipCut(x,z)):null}); root.add(sc); crowdObjs.push(sc); }
   /* ---- the structure: dark concrete, rails, the concourse, the cantilever, the roof edge, the back, the wall's padded cap (vertex colours, unlit, fogged): one mesh ---- */
   const MS=Mesher(), flat=(rgb)=>(t,r,Uu,o)=>{ o.r=rgb[0]; o.g=rgb[1]; o.b=rgb[2]; };
-  const conc=lin("#1d1c24"), concL=lin("#34333c"), dark=lin("#0b0b11"), navy=lin("#141b38"), steel=lin("#2a2c36");
+  const conc=lin("#1a1b21"), concL=lin("#22242a"), dark=lin("#0b0b11"), navy=lin("#141b38"), steel=lin("#2a2c36");
   /* the structure near the floor takes the warm spill of the banks too (milestone 2: the bowl was unlit by its own lights): brighter and warmer under a bank */
   const lit=(rgb,d)=>{ const Ld=LV(d).len; return (t,r,Uu,o)=>{ const p=poolAt(r,Ld), k=0.8+0.45*p; o.r=rgb[0]*k*(1+0.14*p); o.g=rgb[1]*k; o.b=rgb[2]*k*(1-0.14*p); }; };
-  loft(MS,LV,segs,PR.apron,1,lit(lin("#16151c"),0)); loft(MS,LV,segs,[0.92,2.4,0.92,3.2],1,lit(lin("#1b2136"),1)); loft(MS,LV,segs,[0.92,3.2,0.92,3.27],1,lit(lin("#8d909c"),1));   /* (the front of the stands: a padded wall with a steel rail: the first row's knees are behind it) */
+  loft(MS,LV,segs,PR.apron,1,lit(lin("#16151c"),0)); loft(MS,LV,segs,[0.92,2.4,0.92,3.27],1,lit(lin("#14151a"),1));   /* (the front of the stands: a padded wall with a steel rail: the first row's knees are behind it) */
   if(CROSS){ loft(MS,LV,segs,PR.aisle,1,lit(concL,PR.aisle[0])); loft(MS,LV,segs,PR.rail,1,lit(conc,PR.rail[0])); }
   if(MID){ loft(MS,LV,segs,PR.conc,1,flat(concL)); loft(MS,LV,segs,PR.trim,1,flat(conc)); loft(MS,LV,segs,PR.under,1,flat(dark)); }
   loft(MS,LV,segs,PR.roof,1,flat(dark)); loft(MS,LV,segs,PR.back,1,flat(dark)); loft(MS,LV,segs,PR.cap,1,flat(steel));
-  loft(MS,LV,segs,[-0.55,1.1,-0.55,1.16],1,lit(lin("#f0f1f3"),-0.55)); loft(MS,LV,segs,[-0.55,1.16,-0.55,1.4],1,lit(navy,-0.55)); loft(MS,LV,segs,[-0.55,1.4,-0.05,1.4],1,lit(lin("#202a52"),-0.3));   /* the wall's cap */
+  loft(MS,LV,segs,[-0.55,WALL.top,-0.05,WALL.top],1,lit(lin("#17181d"),-0.3));   /* the wall's cap (the wall itself is the baked strip of r3d-stadium-bake.js: boards, cloths, concrete with its railing) */
   /* tall banners hanging from the roof edge, facing the floor (the props texture; the plain structure samples its white corner) */
   for(let k=0;k<nBan;k++){ const p=ring.pts[Math.floor((k+0.5)/nBan*segs)%segs], dd=PR.roof[2], qx=p.x+p.nx*dd, qz=p.z+p.nz*dd, tx=-p.nz, tz=p.nx, hw=1.6, y1=PR.cap[3]+1.1, y0=y1-6, r=propsUV(PROPS.ban[k%4]), rb=((k+0.5)/nBan)%1;
     const v0=MS.vert(qx-tx*hw,y0,qz-tz*hw,r[0],r[1],1,1,1,rb), v1=MS.vert(qx+tx*hw,y0,qz+tz*hw,r[2],r[1],1,1,1,rb), v2=MS.vert(qx-tx*hw,y1,qz-tz*hw,r[0],r[3],1,1,1,rb), v3=MS.vert(qx+tx*hw,y1,qz+tz*hw,r[2],r[3],1,1,1,rb); MS.quad(v0,v1,v2,v3); }
@@ -157,12 +162,12 @@ export function stadium(C,look,q,root,ctx){
   const OLDY=!place(look.year).wall, RK=OLDY?0.30:1.5;   /* (the old seasons: no LED ribbons, a dim fascia; few lit suites) */
   (MID?[PR.rib1,PR.rim]:[PR.rim]).forEach(pr=>{ const rep16=(pr[3]-pr[1])*16, nr=Math.max(1,Math.round(LV(pr[0]).len/rep16)); loft(MR,LV,segs,pr,1,(t,r,Uu,o)=>{ o.u=Uu/(LV(pr[0]).len/nr); o.v=t; o.r=RK; o.g=RK; o.b=RK; }); });
   { const rg=MR.geo(); if(gone) cutGeo(rg,gone,cutY); root.add(new THREE.Mesh(rg,softMap(new THREE.MeshBasicMaterial({map:rt,vertexColors:true,side:THREE.DoubleSide})))); }
-  const st=suitesTex(lo), MW=Mesher(), sk=[]; { const Rs=rngf(77); let k=0.6; for(let i=0;i<=segs;i++){ if(Rs()<0.45) k=0.18+Rs()*Rs()*0.95; sk.push(k); } }   /* (number 30 C: some boxes are full of light, many are dim: they were one row of piano keys) */ st.wrapS=THREE.RepeatWrapping; st.wrapT=THREE.ClampToEdgeWrapping;
-  if(MID){ loft(MW,LV,segs,PR.suite,1,(t,r,Uu,o)=>{ o.u=Uu/16; o.v=t; { const k=sk[Math.round(r*segs)%segs]; const kk=OLDY?0.35*k:k; o.r=0.95*kk; o.g=0.90*kk; o.b=0.80*kk; } });
+  const st=suiteTex(lo), MW=Mesher(), sk=[]; { const Rs=rngf(77); let k=0.6; for(let i=0;i<=segs;i++){ if(Rs()<0.45) k=0.18+Rs()*Rs()*0.95; sk.push(k); } }   /* (number 30 C: some boxes are full of light, many are dim: they were one row of piano keys) */ st.wrapS=THREE.RepeatWrapping; st.wrapT=THREE.ClampToEdgeWrapping;
+  if(MID){ loft(MW,LV,segs,PR.suite,1,(t,r,Uu,o)=>{ o.u=Uu/48; o.v=t; { const k=0.8+0.2*sk[Math.round(r*segs)%segs]/1.13; const kk=OLDY?0.5*k:k; o.r=kk; o.g=kk; o.b=kk; } });
     const wg=MW.geo(); if(gone) cutGeo(wg,gone,cutY); root.add(new THREE.Mesh(wg,softMap(new THREE.MeshBasicMaterial({map:st,vertexColors:true,side:THREE.DoubleSide})))); }
   /* the ad boards round the floor: warm light under every bank (milestone 2: the wall was one flat level) */
-  const bt=boardsTex(lo,look.year), MB=Mesher(), wallL=LV(-0.55).len;
-  loft(MB,LV,segs,[-0.55,0.0,-0.55,1.1],1,(t,r,Uu,o)=>{ const p=poolAt(r,wallL), k=1.3*(0.78+0.1*t); o.u=Uu/23.5; o.v=t; o.r=k*(0.86+0.5*p); o.g=k*(0.88+0.4*p); o.b=k*(0.95+0.26*p); });
+  const bt=boardsTall(lo,look.year), MB=Mesher(), wallL=LV(-0.55).len, VB=WALL.m[0]/WALL.top;   /* (VB: the boards are the bottom third of the strip) */
+  loft(MB,LV,segs,[-0.55,0.0,-0.55,WALL.top],1,(t,r,Uu,o)=>{ const p=poolAt(r,wallL), k=1.3*(0.78+0.1*Math.min(1,t/VB))*(1+0.75*sstepJ(VB-0.02,VB+0.02,t)); o.u=Uu/WALL.rep; o.v=t; o.r=k*(0.86+0.5*p); o.g=k*(0.88+0.4*p); o.b=k*(0.95+0.26*p); });
   /* hero signs (milestone 2): big upright panels of the boards' art (6 x 2.25 m on two legs) on the floor's edge wherever the track leaves room, lit like the wall */
   let netOn=false; const heroLegs=[], signs=[], heroN=lo?0:(q.heroSigns!=null?q.heroSigns:22);
   for(let k=0;k<heroN;k++){ const f=(k+0.5)/heroN, p=ring.pts[Math.floor(f*segs)%segs], dd=-2.4, qx=p.x+p.nx*dd, qz=p.z+p.nz*dd, tx=-p.nz, tz=p.nx, hw=3.0;
@@ -170,28 +175,32 @@ export function stadium(C,look,q,root,ctx){
     if(!clear(C,qx,qz,3.4)||!clear(C,qx-tx*hw,qz-tz*hw,2.6)||!clear(C,qx+tx*hw,qz+tz*hw,2.6)) continue;
     signs.push({x:qx,z:qz,hw:hw,tx:tx,tz:tz,h:2.7});   /* (published as world.ctx.signs: a camera spot must not stand right behind one) */
     const pk=(k*3)%8, u0=pk/8, u1=(pk+1)/8, y0=0.45, y1=2.7, pl=poolAt(f,wallL), kr=1.25*(0.86+0.5*pl), kg=1.25*(0.88+0.4*pl), kb=1.25*(0.95+0.26*pl);
-    const v0=MB.vert(qx-tx*hw,y0,qz-tz*hw,u0,0,kr,kg,kb), v1=MB.vert(qx+tx*hw,y0,qz+tz*hw,u1,0,kr,kg,kb), v2=MB.vert(qx-tx*hw,y1,qz-tz*hw,u0,1,kr,kg,kb), v3=MB.vert(qx+tx*hw,y1,qz+tz*hw,u1,1,kr,kg,kb); MB.quad(v0,v1,v2,v3);
+    const v0=MB.vert(qx-tx*hw,y0,qz-tz*hw,u0,0,kr,kg,kb), v1=MB.vert(qx+tx*hw,y0,qz+tz*hw,u1,0,kr,kg,kb), v2=MB.vert(qx-tx*hw,y1,qz-tz*hw,u0,VB,kr,kg,kb), v3=MB.vert(qx+tx*hw,y1,qz+tz*hw,u1,VB,kr,kg,kb); MB.quad(v0,v1,v2,v3);
     for(const sd of [-0.8,0.8]) heroLegs.push(xf(paint(new THREE.BoxGeometry(0.12,y0+0.05,0.12),lin("#14151b")),qx+tx*hw*sd+p.nx*0.08,(y0+0.05)/2,qz+tz*hw*sd+p.nz*0.08));
     heroLegs.push(xf(paint(new THREE.BoxGeometry(0.1,y1-y0+0.1,0.1),lin("#14151b")),qx+tx*hw+p.nx*0.06,(y0+y1)/2,qz+tz*hw+p.nz*0.06), xf(paint(new THREE.BoxGeometry(0.1,y1-y0+0.1,0.1),lin("#14151b")),qx-tx*hw+p.nx*0.06,(y0+y1)/2,qz-tz*hw+p.nz*0.06));
     { const bg=lin("#686a74"), bk=paint(new THREE.PlaneGeometry(hw*2+0.08,y1-y0+0.08),[bg[0]*kr,bg[1]*kg,bg[2]*kb]);   /* a grey back lit like the wall (a near-black back read as a black slab from the stands) */ bk.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(tx,0,tz),new THREE.Vector3(0,1,0),new THREE.Vector3(p.nx,0,p.nz)).setPosition(qx+p.nx*0.035,(y0+y1)/2,qz+p.nz*0.035)); heroLegs.push(bk); } }   /* a plain dark back: seen from the stands the art read mirrored (the first try) */
   root.add(new THREE.Mesh(open(MB.geo()),softMap(new THREE.MeshBasicMaterial({map:bt,vertexColors:true,side:THREE.DoubleSide}))));
   /* the catch net over the wall (milestone 2): posts every 2.6 m, a top cable and a fine dark net (alpha-tested: it fades away with distance instead of shimmering) */
   if(!lo){ const nc=canvas(64,64), nx2=nc.getContext("2d"); nx2.clearRect(0,0,64,64); nx2.strokeStyle="rgba(70,72,80,1)"; nx2.lineWidth=1.6; nx2.beginPath(); for(let i=-64;i<=64;i+=16){ nx2.moveTo(i,0); nx2.lineTo(i+64,64); nx2.moveTo(i+64,0); nx2.lineTo(i,64); } nx2.stroke();
-    const nt=tex(nc,true), MN=Mesher(), netL=LV(-0.45).len; loft(MN,LV,segs,[-0.45,1.4,-0.45,3.3],1,(t,r,Uu,o)=>{ o.u=Uu/1.6; o.v=t*1.2; o.r=o.g=o.b=1; });
+    const nt=tex(nc,true), MN=Mesher(), netL=LV(-0.45).len; loft(MN,LV,segs,[-0.5,3.2,-0.5,4.3],1,(t,r,Uu,o)=>{ o.u=Uu/1.6; o.v=t*0.75; o.r=o.g=o.b=1; });
     const nm=new THREE.MeshBasicMaterial({map:nt,vertexColors:true,side:THREE.DoubleSide,alphaTest:0.5,transparent:false}); root.add(new THREE.Mesh(open(MN.geo()),nm));
-    const npost=Math.round(netL/2.6); for(let k=0;k<npost;k++){ const p=ring.pts[Math.floor(k/npost*segs)%segs]; if(atMouth(p.x,p.z,3,2.8)) continue; heroLegs.push(xf(paint(new THREE.CylinderGeometry(0.035,0.04,2.0,5),lin("#202128")),p.x-p.nx*0.47,2.35,p.z-p.nz*0.47)); }
+    const npost=Math.round(netL/2.6); for(let k=0;k<npost;k++){ const p=ring.pts[Math.floor(k/npost*segs)%segs]; if(atMouth(p.x,p.z,3,2.8)) continue; heroLegs.push(xf(paint(new THREE.CylinderGeometry(0.035,0.04,1.5,5),lin("#202128")),p.x-p.nx*0.52,3.95,p.z-p.nz*0.52)); }
     netOn=true; }
   /* ---- the lights: LED strips, light towers on the rim (a mast, a bank of floodlights facing the floor, a catwalk), the bulbs as emissive discs (brighter than white), a ring of
      floodlight banks under the roof lip: ONE mesh, never fogged. Every bulb has a glow, every bank a halo (the glow sprites below). Milestone 2: the strips are at least
      0.25-0.5 m tall (they were 12-17 cm: a sub-pixel thread that broke into dashes far away) and dimmer per area; the rim's string of 64 tiny bulbs (a sparkling dashed line)
      became a ring of real floodlight banks under the roof lip, visible from the high cameras. ---- */
-  const MA=Mesher(), gs=lo?0.38:1, glowStrip=(pr,rgb)=>loft(MA,LV,segs,pr,1,flat([rgb[0]*gs,rgb[1]*gs,rgb[2]*gs]));   /* (number 30 C: on the Fire TV's tier the rails' lights are lamps far away, not white lines drawn with a ruler) */
-  if(netOn) loft(MA,LV,segs,[-0.47,3.28,-0.47,3.36],1,flat(lin("#30323a")));   /* the net's top cable */
-  glowStrip([0.25,1.62,0.5,1.95],[1.1,0.17,0.12]); if(CROSS) glowStrip([PR.rail[0]-0.05,PR.rail[1]+0.45,PR.rail[0]-0.05,PR.rail[3]],[0.8,0.64,0.42]); if(MID) glowStrip([PR.conc[0],PR.conc[1],PR.conc[0],PR.conc[1]+0.6],[0.85,0.66,0.37]); glowStrip([PR.roof[2],PR.roof[1]+0.45,PR.roof[2],PR.roof[3]],[0.9,0.83,0.66]); glowStrip([PR.cap[0]+0.05,PR.cap[1],PR.cap[0]+0.05,PR.cap[3]],[1.2,0.2,0.14]);
+  const EDGE=lin("#2a2c33"), MA=Mesher(), gs=lo?0.38:1, glowStrip=(pr,rgb)=>loft(MA,LV,segs,pr,1,flat([rgb[0]*gs,rgb[1]*gs,rgb[2]*gs]));   /* (number 30 C: on the Fire TV's tier the rails' lights are lamps far away, not white lines drawn with a ruler) */
+  if(netOn) loft(MA,LV,segs,[-0.52,4.25,-0.52,4.33],1,flat(lin("#30323a")));   /* the net's top cable */
+  glowStrip([0.25,1.62,0.5,1.95],[0.30,0.045,0.035]); if(CROSS) glowStrip([PR.rail[0]-0.05,PR.rail[1]+0.45,PR.rail[0]-0.05,PR.rail[3]],EDGE); if(MID) glowStrip([PR.conc[0],PR.conc[1],PR.conc[0],PR.conc[1]+0.6],EDGE); glowStrip([PR.roof[2],PR.roof[1]+0.45,PR.roof[2],PR.roof[3]],[0.34,0.36,0.44]);   /* (the edges of the tiers: dark steel, no longer beige) */ glowStrip([PR.cap[0]+0.05,PR.cap[1],PR.cap[0]+0.05,PR.cap[3]],[1.2,0.2,0.14]);
   const parts=[], bulbs=[], glows=[], banks=[], dummy=new THREE.Object3D(), tgt=new THREE.Vector3(cx,2,cz), bcols=lo?4:6, brows=lo?3:4, sp=lo?2.6:2.2;
   const steelC=lin("#1a1c24"), plate=lin("#0c0d12");
   parts.push.apply(parts,heroLegs);   /* the hero signs' legs and frames, the net's posts */
   const addBulb=(M,s,rim,a)=>{ const p=new THREE.Vector3().setFromMatrixPosition(M); bulbs.push({M:M.clone(),rim:!!rim}); glows.push({x:p.x,y:p.y,z:p.z,s:s*0.56,r:1.0,g:0.93,b:0.78,k:0,a:a!=null?a:(rim?0.5:0.8)}); };   /* (polish: each bulb a distinct small disc, as the cover's light banks: the bank's halo and the bloom do the glow) */
+  /* package 11: the light of a bank. A glow 11 times as wide as the bank (35 % in the middle, fading to 0, #dfe9ff), a six-pointed star 5 times as wide (25 %), a beam of haze 30 m long under it (the same draw call: the sprite sheet has a beam tile) */
+  const LC=lin("#dfe9ff"), bankLight=(c0,bw)=>{ const dx=cx-c0.x, dy=-c0.y, dz=cz-c0.z, dl=Math.hypot(dx,dy,dz)||1, bl=30/dl;
+    glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*11,r:LC[0],g:LC[1],b:LC[2],k:0,a:0.35}); glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*5,r:LC[0],g:LC[1],b:LC[2],k:1,a:0.25});
+    glows.push({x:c0.x,y:c0.y,z:c0.z,s:Math.max(5,bw*0.9),ax:dx*bl,ay:dy*bl,az:dz*bl,r:LC[0],g:LC[1],b:LC[2],k:2,a:3.2}); };
   const towers=kind.lamps==="ring"&&dome?0:nTow;   /* (under a closed roof the lamps hang from the roof: r3d-stadium-roof.js says where) */
   for(let k=0;k<towers;k++){
     const idx=Math.floor(((k+0.5)/nTow+0.037)*segs)%segs, p=ring.pts[idx], baseD=PR.rim[0]+1.8, hM=dome?3+(k%3)*1.2:13+(k%3)*2.5; if(gone&&gone(idx/segs)) continue;
@@ -204,7 +213,7 @@ export function stadium(C,look,q,root,ctx){
     const cat=xf(paint(new THREE.BoxGeometry(bw+1.5,0.35,2.2),steelC),0,-bh/2-0.6,-0.9); cat.applyMatrix4(Mb); parts.push(cat);
     for(let j=0;j<brows;j++) for(let i=0;i<bcols;i++){ const lm=new THREE.Matrix4().makeTranslation((i-(bcols-1)/2)*sp,(j-(brows-1)/2)*sp,0.37); addBulb(Mb.clone().multiply(lm),lo?3.4:2.9,false); }
     const c0=new THREE.Vector3(0,0,1.0).applyMatrix4(Mb);
-    glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*2.4,r:1.0,g:0.85,b:0.6,k:0,a:0.30}); glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*2.5,r:1.0,g:0.9,b:0.7,k:1,a:0.34});   /* (polish: a soft halo and a small flare, no longer a 29 m four-point star) */
+    bankLight(c0,bw);   /* (package 11: a glow 11 times the bank, a six-pointed star 5 times, a beam of haze under it) */
     banks.push({c:c0.clone(),w:bw});
   }
   /* the roof ring: banks of 4 x 2 floodlights (3 x 2 on FIRE TV) hung under the roof lip between the towers, aimed at the floor */
@@ -219,7 +228,7 @@ export function stadium(C,look,q,root,ctx){
     const frm=xf(paint(new THREE.BoxGeometry(bw+0.3,0.25,1.2),steelC),0,bh/2+0.1,-0.3); frm.applyMatrix4(Mb); parts.push(frm);
     for(let j=0;j<rrows;j++) for(let i=0;i<rcols;i++){ const lm=new THREE.Matrix4().makeTranslation((i-(rcols-1)/2)*rsp,(j-(rrows-1)/2)*rsp,0.27); addBulb(Mb.clone().multiply(lm),lo?2.8:2.3,true,lo?0.85:0.72); }
     const c0=new THREE.Vector3(0,0,0.8).applyMatrix4(Mb);
-    glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*2.3,r:1.0,g:0.86,b:0.62,k:0,a:0.24}); roofC.push([c0.x,c0.y,c0.z]);
+    bankLight(c0,bw); roofC.push([c0.x,c0.y,c0.z]);
   }
   /* ---- the roof of a closed building (r3d-stadium-roof.js) and the floodlight banks that hang from it ---- */
   let roofInfo=null;
@@ -231,12 +240,13 @@ export function stadium(C,look,q,root,ctx){
         const box=xf(paint(new THREE.BoxGeometry(bw,bh,0.5),plate),0,0,0); box.applyMatrix4(Mb); parts.push(box);
         const frm=xf(paint(new THREE.BoxGeometry(bw+0.3,0.25,1.2),steelC),0,bh/2+0.1,-0.3); frm.applyMatrix4(Mb); parts.push(frm);
         for(let j=0;j<rrows;j++) for(let i=0;i<rcols;i++){ const lm=new THREE.Matrix4().makeTranslation((i-(rcols-1)/2)*rsp,(j-(rrows-1)/2)*rsp,0.27); addBulb(Mb.clone().multiply(lm),lo?2.8:2.3,true,lo?0.85:0.72); }
-        const c0=new THREE.Vector3(0,0,0.8).applyMatrix4(Mb); glows.push({x:c0.x,y:c0.y,z:c0.z,s:bw*2.6,r:1.0,g:0.86,b:0.62,k:0,a:0.30}); roofC.push([c0.x,c0.y,c0.z]); banks.push({c:c0.clone(),w:bw}); } }
+        const c0=new THREE.Vector3(0,0,0.8).applyMatrix4(Mb); bankLight(c0,bw); roofC.push([c0.x,c0.y,c0.z]); banks.push({c:c0.clone(),w:bw}); } }
   }
   ctx.lightBanks=banks.map(b=>[b.c.x,b.c.y,b.c.z]).concat(roofC);   /* (milestone 2 polish, director note N6: where the light banks are, for the broadcast camera's establishing frame) */
   const discs=bulbs.map(b=>{ const g=new THREE.CircleGeometry(b.rim?0.52:0.8,lo?6:12); g.applyMatrix4(b.M); return paint(g,[4.2,4.0,3.5]); });
   const lamps=merge([(gone?cutGeo(open(MA.geo()),gone,cutY):open(MA.geo()))].concat(parts,discs));   /* (number 30 C: drawn with the video boards below: one draw call for both; the boards' texture has a white strip for whatever is plain) */
-  const sheet=glowSheet(), gm=glowSprites(sheet,glows,U); root.add(gm); ctx.glowMesh=gm;
+  { const AIR=lin("#2a3240"); for(let k=0,na=lo?2:4;k<na;k++){ const an=(k+0.5)*Math.PI*2/na+0.4; glows.push({x:cx+Math.cos(an)*W*0.28,y:36,z:cz+Math.sin(an)*D*0.28,s:Math.max(W,D)*1.5,r:AIR[0],g:AIR[1],b:AIR[2],k:0,a:0.16,p:0.5}); } }   /* the air under the roof: the upper half of the bowl a little lighter */
+  const sheet=glowBake(), gm=glowSprites(sheet,glows,U); root.add(gm); ctx.glowMesh=gm;
   /* ---- the roof of a dome ---- */
   /* (the old black dome is gone: every closed building has its own roof above) */
   /* ---- LIGHT SHAFTS (milestone 2; the tiers with q.post.shafts, and only while the ladder keeps q.live.post.shafts): a beam of light through the haze from every tower
@@ -245,7 +255,7 @@ export function stadium(C,look,q,root,ctx){
      well above the floor (no hard line where a cone would cut the dirt). Additive, no depth write, never fogged, ONE draw call. (The colour is NOT premultiplied:
      three.js' additive blending multiplies by the alpha itself, src * a + dst; the old cones wrote col * a and so added col * a * a, about 0.5% of white: invisible.) ---- */
   let shafts=null;
-  if(hazeOn&&!dome&&banks.length){
+  if(q.oldShafts&&hazeOn&&!dome&&banks.length){
     const g=new THREE.CylinderGeometry(0.42,1,1,16,1,true); g.translate(0,-0.5,0);   /* (the first try: 4 m at the bank, 26 m wide at the end: the cones overlapped into flat wedges of light over the stands) */
     const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,fog:false,uniforms:{col:{value:new THREE.Vector3(1.0,0.92,0.78)},uTime:U.uTime,uI:{value:q.shaftI!=null?q.shaftI:0.065}},
       vertexShader:"attribute float aPh; varying float vU; varying float vE; varying float vPh; varying float vD; void main(){ vU=-position.y; vPh=aPh; vec4 mv=modelViewMatrix*instanceMatrix*vec4(position,1.0); vec3 n=normalize(mat3(modelViewMatrix*instanceMatrix)*normal); vE=abs(dot(n,normalize(-mv.xyz))); vD=-mv.z; gl_Position=projectionMatrix*mv; }",

@@ -1927,12 +1927,12 @@ function create0(host,hooks){
     const show2=[], camP=cam.position, th=Math.tan(cam.fov*PI/360)*2, px=tv()?clamp(Math.round((GL.innerHeight||1080)/36),15,30):24;   /* TV tags scale with the screen like its text */
     const rpl=CAMS.replaying()||FLY.on;   /* (nor in the flight before the race) brief 72: no number tags in a replay (they would sit over the live riders, not the replayed ones) */
     rs.forEach((r,i)=>{ if(rpl||(r.gone&&!r.crash)||!r.pos){ tagAt(R,i,null,0); return; } show2.push([camP.distanceTo(r.pos),i]); });
-    const max=LO?5:7, mine=new Set(meSeats.concat(redSeat>=0?[redSeat]:[]));
+    const max=3, mine=new Set(meSeats.concat(redSeat>=0?[redSeat]:[]));
     show2.sort((a,b)=>(mine.has(b[1])-mine.has(a[1]))||a[0]-b[0]);   /* the person's and the red plate first, then the nearest */
     let k=0; const placed=[], pw=px*1.6*0.9, ph=px*1.05;   /* tags never touch (no stacks of plates over a pack) */
     show2.forEach(([d,i])=>{
       const r=rs[i], view=d*th, riderPx=2.0/view*H, small=riderPx<95;
-      const vis=(k<max||mine.has(i))&&small&&d>6&&!(mode==="gate"&&!mine.has(i));
+      const vis=k<max&&small&&d>6&&!(mode==="gate"&&!mine.has(i));
       if(vis){ const size=view*(px*(mine.has(i)?1.12:1))/H; tagV.copy(r.pos); tagV.y+=0.9+size*0.55;
         /* never a pile of tags: one that would overlap a tag already shown is left out */
         tagP.copy(tagV).project(cam); const sx=(tagP.x*0.5+0.5)*W, sy=(0.5-tagP.y*0.5)*H;
@@ -1941,6 +1941,7 @@ function create0(host,hooks){
     });
     R.M.tag.instanceMatrix.needsUpdate=true;
   }
+  V.screenPts=function(){ const o=[]; if(!R||!cam) return o; cam.updateMatrixWorld(); rs.forEach(r=>{ if(r.gone||!r.pos) return; tagP.copy(r.pos); tagP.y+=0.8; tagP.project(cam); if(tagP.z<1) o.push([r.seat,tagP.x*0.5+0.5,0.5-tagP.y*0.5]); }); return o; };   /* package 14: where the riders are on the screen (0..1), for the boxes that must not cover them */
 
   /* ---------------- tests and tools ---------------- */
   V.state=function(){ const shot=CAMS.shot, shotLog=CAMS.shotLog; return {mode:mode,lap:lapNo,len:lenLaps,T:+T.toFixed(2),lapT:C?+(T-lapStartT(lapNo)).toFixed(1):0,finished:finished,shot:shot?{type:shot.type,t:+shot.t.toFixed(2),subj:shot.subj,why:shot.why||""}:null,shots:shotLog.slice(),

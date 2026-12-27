@@ -1243,6 +1243,39 @@
   html[data-tv] body.mx-3d.mx-std .mx-tw.is-two{grid-template-rows:repeat(var(--tw-rows,10),var(--tw-row))}
   html[data-tv] body.mx-3d.mx-std .mx-tw li{grid-template-columns:1.8rem auto minmax(0,1fr) 5rem; line-height:1.4}
   html[data-tv] body.mx-3d.mx-std .mx-tw .mx-tw__l, html[data-tv] body.mx-3d.mx-std .mx-tw .mx-tw__c{display:none}
+  /* ===== package 14: the boxes on the screen of the 3D race on a TV. The board is 190 x 165 px of the 960 x 540 page (leader, the two in front of you, you, the one behind; the whole list on the Standings button),
+     the clock and the laps stand in its head, your card is 190 x 40, one message at a time, no letter under 15 px ===== */
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tower{grid-template-columns:15.8rem minmax(0,1fr) 15.8rem; column-gap:.5rem; padding-left:1.25rem; padding-right:1.25rem; padding-top:calc(.6rem + var(--hudtop,0rem)); padding-bottom:calc(var(--cap-h,0px) + .6rem)}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tower__h{display:flex; justify-content:center; align-items:center; min-height:1.9rem; padding:.1rem .5rem; border-radius:.5rem .5rem 0 0; background:rgba(13,17,27,.88)}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tower__h #towerHead, html[data-tv] body.mx-3d:not(.mx-std) .mx-tower__h .mx-cutrule{display:none}
+  html[data-tv] body.mx-3d:not(.mx-std) #towerSub{font:700 1.3rem/1.2 var(--mx-cond); letter-spacing:.04em; color:#f6e9cf; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tower__h.is-yel{background:rgba(58,46,4,.94); box-shadow:inset 0 0 0 1.5px #ffd21f}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tower__h.is-yel #towerSub{color:#ffe58a}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tower__h.is-yel #towerSub::before{content:""; display:inline-block; width:1.1rem; height:.75rem; margin-right:.45rem; background:#ffd21f}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud{padding:0 .3rem .25rem; border-radius:0 0 .5rem .5rem; background:rgba(13,17,27,.88)}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud li, html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud li:nth-child(-n+8){display:none}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud li.is-sh, html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud li.is-me.is-sh:nth-child(n){display:grid; grid-template-columns:1.5rem auto minmax(0,1fr) auto; column-gap:.3rem; align-items:center; min-height:1.8rem; margin:0; padding:0 .2rem; font:700 1.3rem/1.2 var(--mx-cond)}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud .mx-tw__p, html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud .mx-tw__g{font:700 1.3rem/1.2 var(--mx-cond); letter-spacing:.01em}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud .mx-tw__s{font:700 1.3rem/1.2 var(--mx-cond); letter-spacing:.01em}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tw.is-hud .mx-pl{font:800 1.25rem/1.15 var(--mx-cond); min-width:2rem; padding:.05rem .2rem .05rem .5em}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-tower .mx-yc{display:block; padding:.08rem .6rem .1rem; line-height:1.1; border-radius:.5rem; min-height:0}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-yc .mx-yc__top{display:flex; flex-wrap:nowrap; align-items:center; justify-content:space-between; gap:.4rem}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__tag{padding:0; background:none; font:800 1.25rem/1.1 var(--mx-cond); letter-spacing:.04em; white-space:nowrap}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__pos{font:800 1.3rem/1.1 var(--mx-cond); white-space:nowrap}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__gap{flex:1 1 100%; order:5; display:block; font:600 1.3rem/1.1 var(--mx-cond); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-yc .mx-yc__top{flex-wrap:wrap}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__laps, html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__line, html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__why, html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__red{display:none}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-rhead{display:none}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-capband{left:1.25rem; width:min(36rem,56%)}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-capband .bgv-cap__text{font-family:var(--mx-cond); font-weight:600; font-size:1.3rem; letter-spacing:.01em; line-height:1.15}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-capband .bgv-cap{max-width:100%; padding-block:.15rem}
+  html[data-tv] body.mx-3d .mx-banner:not(.is-flag), html[data-tv] body.mx-3d .mx-banner.is-yellow:not(.is-flag){top:calc(.6rem + var(--hudtop,0rem)); bottom:auto; left:50%; right:auto; width:max-content; max-width:calc(100% - 34rem); display:flex; align-items:baseline; justify-content:center; flex-wrap:wrap; gap:0 .5rem; padding:.2rem .8rem .25rem; border-radius:.4rem; text-wrap:balance}
+  html[data-tv] body.mx-3d .mx-banner.is-bot:not(.is-flag){top:auto; left:auto; right:1.25rem; bottom:calc(.6rem + var(--tvbar,0rem)); transform:none; max-width:min(30rem,52%)}
+  html[data-tv] body.mx-3d .mx-banner:not(.is-flag) b, html[data-tv] body.mx-3d .mx-banner.is-yellow:not(.is-flag) b{font:800 1.3rem/1.2 var(--mx-cond); letter-spacing:.03em; text-transform:none}
+  html[data-tv] body.mx-3d .mx-banner:not(.is-flag) b br{display:none}
+  html[data-tv] body.mx-3d .mx-banner:not(.is-flag) span{font:600 1.3rem/1.2 var(--mx-cond); letter-spacing:.01em}
+  html[data-tv] body.mx-3d .mx-banner:not(.is-flag) span:not(:empty)::before{content:"\00b7"; margin-right:.5rem; opacity:.7}
+  html[data-tv] body.mx-3d .mx-banner:not(.is-flag) .mx-flag{width:1.3rem; height:.9rem}
 </style>
 <script src="../sound.js"></script>
 <script src="../skins.js"></script>
