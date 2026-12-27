@@ -235,6 +235,21 @@
   .bs-tag{position:absolute; z-index:5; pointer-events:none; left:calc(var(--cs) * var(--tx)); top:calc(var(--cs) * var(--ty)); transform:translate(-50%,-50%); padding:1px .5rem; border-radius:999px; background:rgba(4,23,16,.92); box-shadow:0 0 0 2px #ffd06a;
     font:700 max(var(--fs-micro),calc(var(--cs) * .36))/1.25 var(--font-ui); color:#ffe9a8; white-space:nowrap; max-width:calc(var(--cs) * var(--n))}
 
+  /* Dec 2026: the coordinates, the ship names and the marks, readable from the sofa (26 px or more in the TV picture) and on a phone (16 px or more) */
+  .bs-lab{font:800 max(17px,calc(var(--cs) * .45))/1 var(--font-ui); text-shadow:0 0 .08em #000,0 0 .08em #000,0 .05em .1em #000}
+  html[data-tv] .bs-lab{font-size:max(1.6rem,calc(var(--cs) * .45))}
+  .bs-tag{padding:.06em .24em; font:800 max(17px,calc(var(--cs) * .44))/1.15 var(--font-ui); letter-spacing:-.01em; max-width:none}
+  html[data-tv] .bs-tag{font-size:max(1.6rem,calc(var(--cs) * .44))}
+  .bs-tag.is-v{transform:translate(-50%,-50%) rotate(-90deg)}
+  .bs-cap{font-size:max(16.5px,var(--fs-sm))}
+  .bs-cap small{font-size:max(16px,var(--fs-xs))}
+  .bs-own .bs-cap small{display:block; margin-left:0}
+  html[data-tv] .bs-cap{font-size:1.6rem}
+  html[data-tv] .bs-cap small{font-size:1.5rem}
+  .bs-len{gap:3px}
+  .bs-len i{width:.75rem; height:.75rem}
+  .bs-len i.is-hit, .bs-fg li.is-sunk .bs-len i{background:var(--bs-hit) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2.6 2.6 7.4 7.4M7.4 2.6 2.6 7.4' stroke='%23fff' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+
   /* ---------- Victory ---------- */
   .bs-final{display:grid; gap:.3rem; margin:.25rem auto .9rem; padding:0; list-style:none; width:min(100%,26rem); text-align:left}
   .bs-final li{display:grid; grid-template-columns:1.3rem 1.6rem minmax(0,1fr) auto; grid-template-areas:"k tk n t" ". h h h"; align-items:center; column-gap:.5rem; row-gap:.1rem; padding:.35rem .6rem; border-radius:var(--r-md);
