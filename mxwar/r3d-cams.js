@@ -991,6 +991,7 @@ export function createCams(VIEW){
   const FG={ex:0,ey:0,ez:0,k:1,ph:-1,ok:false,tx:0,ty:0,tz:0,fv:20,A:{x:0,y:0,z:0},B:{x:0,y:0,z:0},kind:0,n:-1,ux:1,uz:0}, FGK=[{d:4.0,f:31,ty:1.0},{d:4.1,f:31,ty:1.0},{d:3.9,f:31,ty:1.0},{d:3.8,f:28,ty:1.15},{d:6.0,f:33,ty:1.0}], FGM=[1,1.12,0.92,1.28];   /* (the art director, 2026-12-27: 4 m away, 1.4 m high, the two men fill 80% of the picture's height; the lens of a shot never changes) */
   function fgShot(F,t){ const P=F.plan(), c=P.cuts, last=P.tSep+0.8; let n=0; for(let i=0;i<c.length;i++) if(t>=c[i]) n=i; if(t>=last) n=c.length; return n; }
   function rigFight(dt,snap,E,T,RG,sh){ const F=VIEW.fight, m=F&&F.mid(); if(!m) return; const P=F.plan(); if(!P) return; const M=F.men(), t=F.T, n=fgShot(F,t), A=FG.A, B=FG.B;
+    if(n===0&&t>=P.ta-0.2&&FG.rep!==P.seed){ FG.rep=P.seed; FG.ok=false; }   /* (the art director 5b: the first lens is planted when the two have walked up to each other, not while they still walk: they were a third of the picture) */
     const mx=(M[0].x+M[1].x)/2, mz=(M[0].z+M[1].z)/2, y0=floorFine(mx,mz)-0.35*Math.max(M[0].dn||0,M[1].dn||0), last=n>=P.cuts.length, kind=n===0?0:last?4:1+((Math.floor((P.seed||0)*997)+n)%3), K=FGK[kind];
     if(snap||!FG.ok){ FG.tx=mx; FG.ty=y0+K.ty; FG.tz=mz; } else if(dt>0){ FG.tx=xf(FG.tx,mx,0.35,dt); FG.ty=xf(FG.ty,y0+K.ty,0.35,dt); FG.tz=xf(FG.tz,mz,0.35,dt); }
     B.x=FG.tx; B.y=y0+K.ty; B.z=FG.tz;
