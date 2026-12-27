@@ -18,7 +18,8 @@ function css() {
     H + ".cd-hopw::before{content:'';position:absolute;z-index:1;inset:-24% -17% -10%;background:url(" + u("man-shine") + ") center/100% 100%,url(" + u("man-shade") + ") center/100% 100%,var(--seat);background-blend-mode:screen,multiply;-webkit-mask:url(" + u("man-shade") + ") center/100% 100% no-repeat;mask:url(" + u("man-shade") + ") center/100% 100% no-repeat}",
     H + ".cd-hopw::after{content:'';position:absolute;z-index:2;inset:-24% -17% -10%;background:" + ice + " center/100% 100% no-repeat}",
     H + ".cd-hopw::before," + H + ".cd-hopw::after{pointer-events:none}" + H + ".cd-gb{inset:-24% -17% -10%;width:134%;height:134%;background:url(" + u("man-rim") + ") center/100% 100% no-repeat}",   /* a cream icing edge and his shadow */
-    H + ".cd-tok .cd-ini{z-index:3;top:45%;text-shadow:0 0 .12em rgba(255,255,255,.5)}",
+    H + ".cd-toks .cd-tok .cd-gb," + H + ".cd-toks .cd-tok.is-turn .cd-gb{z-index:0}" + H + ".cd-tok.is-turn .cd-hopw::before{z-index:3}" + H + ".cd-tok.is-turn .cd-hopw::after{z-index:4}",   /* the rim under the bodies (z 1, the turn's z 3), every letter z 6 (index.html) */
+    H + ".cd-tok .cd-ini{transform:translateY(-11%)}",   /* the photographed man's chest is higher */
     ".cd-cardsvg.is-photo{border-radius:8%/6%;box-shadow:0 0 0 .5px rgba(60,40,12,.5),0 1px 2px rgba(0,0,0,.5),0 .25rem .6rem rgba(0,0,0,.45)}"
   ].join("\n"); d.head.appendChild(s);
 }
