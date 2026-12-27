@@ -17,7 +17,7 @@ const MARK=0.25;
 export const HELM_MARK=MARK;
 
 /* ---- the shell, in the shell's own frame (x forward, y up, z right, metres from HC) ---- */
-const RIM=(a)=>{ const t1=sstp(2.5,1.7,a), t2=sstp(1.5,0.9,a); return mix(mix(-0.116,-0.100,t1),-0.078,t2); };   /* the lower edge: low at the neck, sloping up to the cheek */
+const RIM=(a)=>{ const t1=sstp(2.5,1.7,a), t2=sstp(1.5,0.9,a); return mix(mix(-0.116,-0.100,t1),-0.078,t2)+0.020*sstp(2.75,3.14,a); };   /* the lower edge: low at the neck, sloping up to the cheek */
 function shellBase(th,ph){
   const c=Math.cos(th), s=Math.sin(th), cp=Math.cos(ph), sp=Math.sin(ph);
   let rf=Math.pow(Math.max(c,0),0.85); if(th<0) rf+=(1-rf)*0.30*sstp(0,-0.9,th);   /* a boxy section and a wide lower rim */
@@ -63,7 +63,7 @@ function visorPoint(u,v,top){
   const lift=0.014*(1-a*a)*(1-a*a);
   let x=mix(r[0],t[0],u), y=mix(r[1]+lift,t[1],u), z=mix(r[2],t[2],u);
   y+=0.012*Math.sin(Math.PI*Math.min(1,u*1.0))*(1-0.55*a*a);                  /* the arch */
-  const rib=(0.0050*gau(a,0.30,0.050)+0.0042*gau(a,0.62,0.045)+0.0070*(1-sstp(0.20,0.34,a)))*sstp(0.12,0.45,u);   /* the raised middle and two ribs */
+  const rib=(0.0075*gau(a,0.30,0.040)+0.0060*gau(a,0.62,0.040)+0.0090*(1-sstp(0.20,0.34,a)))*sstp(0.10,0.40,u);   /* the raised middle and two ribs */
   y+=top?rib:0;
   y-=(top?0:0.0075);
   return [x,y,z];
@@ -93,6 +93,7 @@ export function addModernHelmet(g,T,K){
     g.part=part;
     for(let j=0;j<=nv;j++) for(let i=0;i<=nu;i++){ const k=j*(nu+1)+i, p=P[k], u=i/nu, v=j/nv;
       let q=Nn[k], sk=s; let l=Math.hypot(q[0],q[1],q[2]); if(l<1e-12){ const h=typeof hint==="function"?hint(p):hint; q=h; l=Math.hypot(h[0],h[1],h[2])||1; sk=1; }   /* (a degenerate corner, the crown's pole: the hint points outward) */
+      if(o.pole&&v>0.84){ const h=typeof hint==="function"?hint(p):hint, hl=Math.hypot(h[0],h[1],h[2])||1, k=sstp(0.84,1,v), qq=[sk*q[0]/l*(1-k)+h[0]/hl*k,sk*q[1]/l*(1-k)+h[1]/hl*k,sk*q[2]/l*(1-k)+h[2]/hl*k]; q=qq; l=Math.hypot(q[0],q[1],q[2])||1; sk=1; }   /* (the crown's pole: the normals turn to the hint's, no pinch) */
       const col=typeof o.col==="function"?o.col(u,v,p):(o.col||K1), mud=typeof o.mud==="function"?o.mud(u,v,p):(o.mud||0), slot=typeof o.slot==="function"?o.slot(u,v,p):(o.slot||0);
       const id=g.vert([HC[0]+p[0],HC[1]+p[1],HC[2]+p[2]],col,SK,[slot,0,mud]); g.NO.push([id,sk*q[0]/l,sk*q[1]/l,sk*q[2]/l]); }
     for(let j=0;j<nv;j++) for(let i=0;i<nu;i++){ const a=base+j*(nu+1)+i, b=a+1, c=a+nu+1, d=c+1;
@@ -107,7 +108,7 @@ export function addModernHelmet(g,T,K){
     const fn=(u,v)=>{ const ph=(u-0.5)*Math.PI*2, a=Math.abs(ph), thm=Math.asin(RIM(a)/0.145), th=mix(thm,Math.PI/2,v); return shellPoint(th,ph); };
     const col=(u,v)=>{ const ph=(u-0.5)*Math.PI*2, a=Math.abs(ph), thm=Math.asin(RIM(a)/0.145), th=mix(thm,Math.PI/2,v), m=shellMods(shellBase(th,ph));
       const d=m.dark; return [mix(1,DK[0],d),mix(1,DK[1],d),mix(1,DK[2],d)]; };
-    patch(nlon,nlat,fn,{part:PART.SHELL,per:true,col:col,hint:p=>[p[0],p[1]+0.005,p[2]],mud:(u,v,p)=>0.38*sstp(0.25*0.15,0.9*0.15,p[0])*(p[1]<0.05?1:0.35)});
+    patch(nlon,nlat,fn,{part:PART.SHELL,per:true,pole:true,col:col,hint:p=>[p[0],p[1]+0.005,p[2]],mud:(u,v,p)=>0.38*sstp(0.25*0.15,0.9*0.15,p[0])*(p[1]<0.05?1:0.35)});
     /* the dark rim closing the shell over the neck */
     if(full){ const nl=gridN(36,24,14); patch(nl,2,(u,v)=>{ const ph=(u-0.5)*Math.PI*2, a=Math.abs(ph), thm=Math.asin(RIM(a)/0.145), p=shellPoint(thm,ph); return [mix(p[0],-0.012,v),mix(p[1],-0.120,v),mix(p[2],0,v)]; },{part:PART.SHELL,per:true,col:DK,slot:2,hint:[0,-1,0]}); } }
 
@@ -159,4 +160,8 @@ export function addModernHelmet(g,T,K){
       if(hi){ const p=shellPoint(0.06,Math.PI*0.995); blob([p[0]-0.003,p[1]+0.0,p[2]],[0.008,0.017,0.020],6,3,{part:PART.GEAR,col:[0.58,0.59,0.61],slot:2}); } }
   }
   /* the rear slots, the crown's vents and the tail's lip are painted (r3d-rider-apparel.js), a small spoiler lip at the back keeps the tail's edge */
+  /* the kicked-up tail (spoiler) at the back: a thin plate leaving the shell above the two slots, its edge lifted */
+  { const lipTop=(u,v)=>{ const z=(2*u-1)*(0.060-0.014*v), x=-0.150-0.052*v+0.010*(1-Math.abs(2*u-1)*Math.abs(2*u-1))*v, y=-0.034+0.024*v*v+0.004*v-0.004*(2*u-1)*(2*u-1)*v; return [x,y,z]; };
+    patch(hi?10:6,hi?2:1,lipTop,{part:PART.SHELL,hint:[0,1,-0.2],mud:0.1});
+    if(full) patch(hi?10:6,1,(u,v)=>{ const q=lipTop(u,v); return [q[0],q[1]-0.0045,q[2]]; },{part:PART.SHELL,hint:[0,-1,0.2],col:[0.03,0.03,0.035]}); }
 }
