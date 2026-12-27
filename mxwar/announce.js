@@ -1755,7 +1755,7 @@ function create(o){
     var K=lead.lastK|0, quick=null;
     if(K>=2) rows.forEach(function(x){ if(!onTrack(x)||lapsBy(x.s,cl)<K||R.tm.r[x.s].hold[K]||R.tm.yz[K]) return; var lt=(crossT(x.s,K)-crossT(x.s,K-1))/1000; if(!quick||lt<quick.t) quick={s:x.s,t:lt,k:K}; });
     if(quick&&quick.s!==lead.s&&factFresh("L|quick|"+quick.k,600000)&&factFresh("L|lap|"+quick.s+"@"+quick.k,600000)) vs.push({v:"quick",w:1});
-    var pk=pickVar("laps",vs); if(!pk) return null;
+    var pk=vs.filter(function(x){ return x.v==="bestNew"; })[0]||pickVar("laps",vs); if(!pk) return null;   /* (a new fastest lap is the lap times' news: not left to chance) */
     return {k:"laps",ev:"talk_laps",sc:pk.v==="bestNew"?3.2:1,now:pk.v==="bestNew",fp:0.25,   /* a new fastest lap of the race is news: told while it is new (it was heard for 3 of 32) */ctx:lapsTalkCtx(pk.v,best,quick,hs[0]),mark:function(){ useVar("laps",pk.v); if(pk.v==="bestNew"||pk.v==="best"||pk.v==="bestYou") A.tk.bestSaid=bestKey; }};
   }
   function lapsTalkCtx(v,best,quick,hseat){
@@ -2827,8 +2827,8 @@ function create(o){
        phrases not heard in the last 5 races (booth-memory.js), and only then takes the best line heard lately: a topic that is said out (the top-five read
        has a dozen lines the recording can say, and was read ten times a race) gives way to the topics with fresh words */
     var fresh1=false, stale=[];
-    function staleLine(cd,pre){ var bm=BMM(); if(!bm||!pre.out||!EV[cd.ev]) return false; var tx=tplText(pre.out.tpl), rn=A.usedRn[pre.out.tpl]; return !!tx&&(bm.tierOf(cd.ev,pre.role,tx)>=3||(rn!=null&&bm.races()-rn<=2)); }   /* (or the very template in the last 2 races: a read of places only, "{p4} in fourth, {p5} in fifth", has no phrase the memory ages) */
-    function staleOK(){ return t-lastEnd()>=(TR&&TR.closing()?1500:3500); }   /* a line heard lately waits 3.5 s for news first (1.5 s on the last two laps) */
+    function staleLine(cd,pre){ var bm=BMM(); if(!bm||!pre.out||!EV[cd.ev]) return false; var tx=tplText(pre.out.tpl), rn=A.usedRn[pre.out.tpl], tr=tx?bm.tierOf(cd.ev,pre.role,tx):0; if(tr<3&&rn!=null&&bm.races()-rn<=2) tr=3; cd.stT=tr; return tr>=3; }   /* (or the very template in the last 2 races: a read of places only, "{p4} in fourth, {p5} in fifth", has no phrase the memory ages) */
+    function staleOK(cd){ return t-lastEnd()>=(TR&&TR.closing()?(cd.stT>=4?3000:1500):(cd.stT>=4?7000:4500)); }   /* a line heard in the last races waits 4.5 s for news, one heard in this race 7 s (the last two laps: 1.5 s and 3 s) */
     var held=null;   /* mxann4: the talk lines that would refer to a person talked about in the last PN_REST: tried after the other RACE topics, before the
                         context (the race keeps its share of the talk) */
     function restHeld(pre){ return ((pre&&pre.out&&pre.out.refs)||[]).some(function(x){ var R=rider(x.id); return !!(R&&R.kind==="human"&&pnRest(x.id)); }); }
@@ -2840,7 +2840,7 @@ function create(o){
         it.talk=cd.k;
         var pre=inRace(it,function(){ return prepare(it); });
         if(!pre){ drop(it); continue; }
-        if(fresh1&&staleLine(cd,pre)){ stale.push(cd); drop(it); continue; }   /* (2026-12-27) its line was heard in the last 5 races: another topic's fresh line first */
+        if(fresh1&&!cd.now&&staleLine(cd,pre)){ stale.push(cd); drop(it); continue; }   /* (news of this second is said in any words) */   /* (2026-12-27) its line was heard in the last 5 races: another topic's fresh line first */
         if(pre.est>fit){ if(!short||pre.est<short.pre.est) short={cd:cd,pre:pre,ev:cd.ev}; drop(it); continue; }
         if(held&&!cd.held&&restHeld(pre)){ cd.held=true; held.push(cd); drop(it); continue; }   /* mxann4: he was just talked about: the race around him first */
         it.pre=pre;
@@ -2892,7 +2892,7 @@ function create(o){
       var cands=talkCands(rows,cl); if(REC&&recStart()){ cands=cands.filter(function(x){ return x.k==="open"; }); if(!cands.length) return false; }   /* number 28: between the drop and turn one only the start is called (no "Roczen has won here before" over it) */
       else if(REC&&recBusy()) cands=cands.filter(function(x){ return !RECIDLE[x.k]; });
       var main=cands.filter(function(x){ return !x.fb; }), fbk=cands.filter(function(x){ return x.fb; });
-      held=[]; stale=[]; fresh1=!!BMM(); var ok1=tryList(main); fresh1=false; var st1=stale; stale=[]; ok1=ok1||(staleOK()&&tryList(st1))||shorter(main); var hl=held; held=null;
+      held=[]; stale=[]; fresh1=!!BMM(); var ok1=tryList(main); fresh1=false; var st1=stale; stale=[]; ok1=ok1||tryList(st1.filter(staleOK).sort(function(x,y){ return x.stT-y.stT; }))||shorter(main); var hl=held; held=null;
       if(ok1||tryList(hl)||tryList(fbk)||shorter(fbk)) return true;
       /* the leader is a moment from the line (the next lap's cards) and nothing else fits before it: a few words on him there */
       if(lapEnd!=null&&lapEnd-t<5000&&room>=1100&&t-(tk.at.line||-1e9)>(tk.relax?8000:20000)){
