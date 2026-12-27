@@ -189,8 +189,8 @@ function start(kind,G,api,segs,resolve){
     if(api.end) try{ api.end(why,kind); }catch(e){}
     resolve(why);
   }
-  function onKey(e){ if(over) return; if(/^(Shift|Control|Alt|Meta|Tab)$/.test(e.key)) return; e.preventDefault(); e.stopPropagation(); if(e.repeat) return; if(Date.now()-born<350) return; end("skip"); }
-  function onTap(e){ e.preventDefault(); e.stopPropagation(); if(Date.now()-born<350) return; end("skip"); }
+  function onKey(e){ if(over) return; if(/^(Shift|Control|Alt|Meta|Tab)$/.test(e.key)) return; e.preventDefault(); e.stopPropagation(); if(e.repeat) return; if(Date.now()-born<280) return; end("skip"); }
+  function onTap(e){ e.preventDefault(); e.stopPropagation(); if(Date.now()-born<280) return; end("skip"); }
   g.addEventListener("keydown",onKey,true); el.addEventListener("click",onTap,true);
   el.addEventListener("touchend",function(e){ e.preventDefault(); onTap(e); },{passive:false});
 
@@ -235,7 +235,7 @@ function start(kind,G,api,segs,resolve){
       var fallback=function(){ if(settled||over||segs[i]!==seg) return; settled=true; if(!seg.lt){ T=setTimeout(next,hold); return; } el.classList.add("is-still"); $("mxsStill").innerHTML=stillHTML(G,seg); if(seg.lt) showLower(seg); T=setTimeout(next,hold); };
       if(V&&V.clip){
         var p=null; try{ p=V.clip(specOf(seg)); }catch(e){ p=null; }
-        if(p&&p.then&&kind==="post"&&!seg.back&&MX.Photos&&V.photo&&V.clipInfo){ var shot=false, iv=setInterval(function(){ if(over||settled||shot||i<0||segs[i]!==seg){ clearInterval(iv); return; } var ci=null; try{ ci=V.clipInfo(); }catch(e){} if(ci&&ci.phase==="play"&&ci.vis&&ci.ct>=seg.m.tm-80&&ci.ct<=seg.m.tm+1500){ shot=true; clearInterval(iv); MX.Photos.grab(V,{who:seg.lt&&seg.lt.name,k:seg.m.k,cap:seg.lt&&seg.lt.l2}); } },100); }   /* (number 14-pre: a still of the clip at its best moment) */
+        if(p&&p.then&&kind==="post"&&!seg.back&&MX.Photos&&V.photo&&V.clipInfo){ var shot=false, iv=setInterval(function(){ if(over||settled||shot||i<0||segs[i]!==seg){ clearInterval(iv); return; } var ci=null; try{ ci=V.clipInfo(); }catch(e){} if(ci&&ci.phase==="play"&&ci.vis&&ci.ct>=seg.m.tm-80&&ci.ct<=seg.m.tm+2600){ shot=true; clearInterval(iv); MX.Photos.grab(V,{who:seg.lt&&seg.lt.name,k:seg.m.k,cap:seg.lt&&seg.lt.l2}); } },100); }   /* (number 14-pre: a still of the clip at its best moment) */
         if(p&&p.then){ T=setTimeout(function(){ if(settled||over) return; settled=true; try{ V.clipStop&&V.clipStop(); }catch(x){} next(); },hold+2500);   /* (a clip that never ends) */
           p.then(function(ok){ if(settled||over||segs[i]!==seg) return; if(ok){ settled=true; clearTimeout(T); next(); } else fallback(); },function(){ fallback(); });
           if(seg.lt) setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },450);          return; }
@@ -246,7 +246,7 @@ function start(kind,G,api,segs,resolve){
   }
   /* the first segment: a beat after the overlay is on */
   var s0=null; for(var q0=0;q0<segs.length;q0++){ if(segs[q0].k==="clip"&&segs[q0].m){ s0=segs[q0]; break; } if(segs[q0].k!=="title") break; }
-  if(s0&&V&&V.clipPrep&&V.clipReady&&segs[0]===s0){ var w0=Date.now(); try{ V.clipPrep(specOf(s0)); }catch(e){} (function wt(){ if(over) return; var ok=true; try{ ok=V.clipReady(specOf(s0)); }catch(e){} if(ok||Date.now()-w0>900) next(); else T=setTimeout(wt,40); })(); }
+  if(s0&&V&&V.clipPrep&&V.clipReady&&segs[0]===s0){ el.classList.add("is-clip"); var w0=Date.now();   /* (the picture of the finish stays on the screen while the first clip's lens is searched: never an empty dark card) */ try{ V.clipPrep(specOf(s0)); }catch(e){} (function wt(){ if(over) return; var ok=true; try{ ok=V.clipReady(specOf(s0)); }catch(e){} if(ok||Date.now()-w0>900) next(); else T=setTimeout(wt,40); })(); }
   else T=setTimeout(next,30);
 }
 
