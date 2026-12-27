@@ -13,6 +13,7 @@ const THREE=THREE_NS;
 import {setAniso} from "./r3d-util.js";
 import {createBench} from "./r3d-perf-bench.js";
 import {createWarm} from "./r3d-perf-warm.js";
+import {createUpscaler} from "./r3d-upscale.js";   /* N3: the sharp upscale of a picture that is smaller than the screen (the Fire TV) */
 const GL=typeof window!=="undefined"?window:globalThis;
 /* the REAL clock: the capture harness replaces performance.now with a virtual one, and a GPU probe or a GPU sample must be timed with the wall clock */
 const nowMs=(GL.Performance&&GL.Performance.prototype&&GL.Performance.prototype.now&&GL.performance)?()=>GL.Performance.prototype.now.call(GL.performance):()=>Date.now();
@@ -384,8 +385,8 @@ export function createQuality(env){
   const dev={mobile:/Android|iPhone|iPad|iPod|Mobile/i.test(ua),dpr:GL.devicePixelRatio||1,cores:(GL.navigator&&navigator.hardwareConcurrency)||0,mem:(GL.navigator&&navigator.deviceMemory)||0};
   Object.defineProperty(dev,"tv",{get:isTV,enumerable:true});   /* live: the app may set data-tv after the view is made */
   /* 1. what GPU: a throwaway context, so the renderer can be made with the right attributes (MSAA cannot be changed later) */
-  let gpu0={cls:1,family:"unknown",string:"",software:false}, hdrOK=true;
-  try{ const c=document.createElement("canvas"), g=c.getContext("webgl2")||c.getContext("webgl"); if(g){ gpu0=classifyGpu(gpuString(g)); hdrOK=!!(GL.WebGL2RenderingContext&&g instanceof GL.WebGL2RenderingContext&&(g.getExtension("EXT_color_buffer_float")||g.getExtension("EXT_color_buffer_half_float"))); const lc=g.getExtension("WEBGL_lose_context"); if(lc) lc.loseContext(); } }catch(e){}
+  let gpu0={cls:1,family:"unknown",string:"",software:false}, hdrOK=true, gl2ok=false;
+  try{ const c=document.createElement("canvas"), g=c.getContext("webgl2")||c.getContext("webgl"); if(g){ gl2ok=!!(GL.WebGL2RenderingContext&&g instanceof GL.WebGL2RenderingContext); gpu0=classifyGpu(gpuString(g)); hdrOK=!!(GL.WebGL2RenderingContext&&g instanceof GL.WebGL2RenderingContext&&(g.getExtension("EXT_color_buffer_float")||g.getExtension("EXT_color_buffer_half_float"))); const lc=g.getExtension("WEBGL_lose_context"); if(lc) lc.loseContext(); } }catch(e){}
   /* 2. which tier: an explicit request > a stored choice for this GPU > the GPU class (then the probe) */
   let source="gpu", want=null;
   const req=urlParam("quality")||urlParam("tier")||(GL.DEMO?urlParam("q"):null)||document.documentElement.getAttribute("data-quality");
@@ -405,11 +406,14 @@ export function createQuality(env){
   /* MSAA (fixed when the renderer is made): only where the frame is drawn straight to the screen. Under the post chain (BALANCED and up) the chain's own FXAA does the edges and a multisampled
      canvas would only add a 4x buffer and a resolve to a full-screen pass (milestone 2, measured in BG_audit/sprint/mxvis2/perf/). A GPU without half-float targets runs no chain: MSAA then. */
   const msaaQ=urlParam("msaa");
-  const msaaWanted=msaaQ==="0"?false:msaaQ==="1"?true:(!LO0&&(TIERS[tierId].msaa||!hdrOK));
+  const upQ=urlParam("up"), upWanted=gl2ok&&upQ!=="0"&&(upQ==="1"||!TIERS[tierId].post.on||tierId==="firetv"||tierId==="lite");   /* (N3: a tier without the post chain draws into a target of the ladder's size and the sharp pass puts it on the full-size canvas: its anti-aliasing is the target's own 4x multisampling, the canvas needs none) */
+  const msaaWanted=upWanted?false:msaaQ==="0"?false:msaaQ==="1"?true:(!LO0&&(TIERS[tierId].msaa||!hdrOK));
   const renderer=new THREE.WebGLRenderer({antialias:msaaWanted,powerPreference:"high-performance",alpha:false,stencil:false,preserveDrawingBuffer:false});
   const maxAniso=renderer.capabilities.getMaxAnisotropy()||1;
   const Q={renderer:renderer,dev:dev,gpu:gpu0,fixed:false,stats:{prDrops:0,prRaises:0,shadowDrop:false,sheds:0,upMoves:0,reverts:0,probeMs:0},events:[]};
   Q.weakGPU=gpu0.cls<=0;
+  const UP=upWanted?createUpscaler(renderer,{samples:(msaaQ==="0"||LO0)?0:4}):null; Q.up=UP; renderer.__mxUp=UP;
+  if(UP){ const sq=parseFloat(urlParam("sharp")); if(sq>=0&&sq<=1) UP.sharp=sq; const mq=urlParam("upmode"); if(mq!=null&&mq!=="") UP.mode=+mq|0; }
   /* 3. the probe: only when nobody decided and the GPU is not known to be weak (the probe may move the prior one tier either way) */
   Q.probe=null;
   if(!want&&!tvStick&&gpu0.cls>=1&&env.probe!==false&&!gpu0.software){
@@ -440,7 +444,7 @@ export function createQuality(env){
   function setRung(){
     const e=eff(); RG=buildRungs(e,LOcur,phoneOn&&!LOcur?(phoneW>0?phoneW:-1):0,floorSi);
     ladder=createLadder({T:phoneOn&&phoneW>0?1000/(phoneFps||30):1000/targetFps(),rungs:RG.rungs,k0:RG.k0,cost:k=>rungCost(RG.rungs[k],e),upMargin:phoneOn&&(phoneW>0||e.pieces)?0.7:0,dwell:phoneOn&&(phoneW>0||e.pieces)?10:(isTV()&&e.res.floorW?4:0),banK:(!phoneOn&&isTV()&&e.res.floorW)?2:0});   /* (N3: a TV that stepped down climbs back sooner: a step is tried again after 4 s, not 7, and a rung that failed rests 2 dwells, not 3) */   /* (a phone that draws for the TV keeps 30 % of the frame free: it must not grow hot in 20 minutes) */
-    rung=RG.rungs[ladder.k]; recompute();
+    rung=RG.rungs[ladder.k]; recompute(); if(UP) UP.setOn(!e.post.on);
   }
   /* what the pieces are at a rung (live.pieces; the warm-up asks for every rung's too) */
   function piecesOf(r,e){ const P=e.pieces; return {soft:!!(r.soft&&P),casters:!!(r.casters&&P),crumbs:P?(r.crumbs||0):0,blades:P?Math.min(P.blades||0,r.crumbs||0):0,mb:!!(r.mb&&P),ao:!!(r.ao&&P),shafts:!!(r.shafts&&P),puddles:!!(P&&P.puddles&&r.crumbs>=0.5),shsize:r.shsize||e.shadow.size}; }
