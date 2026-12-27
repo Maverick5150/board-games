@@ -10,12 +10,12 @@ function stillWorld(){ try{ const d=document.documentElement, B=(typeof window!=
    art/sky-<kind>-lo.webp (1024x256, the TV) or -hi.webp (2048x512, a phone drawing for the TV). Columns = the turn from the sun (the middle is the sun), rows = (the elevation / 90 degrees)^0.6, the zenith on top;
    straight alpha. Until it has arrived (or if it never does) the sky keeps the procedural clouds below. One texture a kind, kept for every world. */
 const PANOS={};
-function panoTex(kind,hi,onLoad){
+export function panoTex(kind,hi,onLoad){
   const f="art/sky-"+kind+(hi?"-hi":"-lo")+".webp"; let t=PANOS[f];
   if(!t){ t=PANOS[f]=new THREE.Texture(); t.name=f; t.flipY=false; t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; t.premultiplyAlpha=false;   /* (no mipmaps: the picture is always enlarged on a screen, and the seam where the turn wraps would show a line) */
     const D=t.userData={cb:[],ok:false}, url=new URL("./"+f,import.meta.url).href; let n=0;
     const get=()=>{ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; D.ok=true; D.cb.splice(0).forEach(g=>{ try{ g(); }catch(e){} }); }; im.onerror=()=>{ if(n<3) setTimeout(get,[1500,5000,15000][n++]); }; im.src=url; }; get(); }
-  if(t.userData.ok) onLoad(); else t.userData.cb.push(onLoad);
+  if(t.userData.ok) Promise.resolve().then(()=>{ try{ onLoad(); }catch(e){} }); else t.userData.cb.push(onLoad);   /* (a picture that is already there answers a moment later: the caller has its texture in hand by then) */
   return t;
 }
 const NOISE=`float h2(vec2 p){ p=fract(p*vec2(0.1031,0.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
@@ -26,8 +26,8 @@ float fb4(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.0
 export function skyShade(sky,o){
   const m=sky.material, s=o.sun, l=Math.hypot(s[0],s[1],s[2])||1, c=o.cloud|0, hz=o.haze==null?0.4:o.haze, hor=o.hor||[0.7,0.78,0.85];
   const PA=o.pano||null, EMPTY=new THREE.DataTexture(new Uint8Array([0,0,0,0]),1,1); EMPTY.needsUpdate=true;
-  const U={uPano:{value:EMPTY},uPanoOn:{value:0},uPanoCov:{value:PA?PA.cov:1},uPanoTint:{value:new THREE.Vector3().fromArray(PA&&PA.tint||[1,1,1])},uPanoDet:{value:PA&&PA.kind==="grey"?0.12:0.32},uSun:{value:new THREE.Vector3(s[0]/l,s[1]/l,s[2]/l)},uT:{value:0},uCu:{value:[0.30,0.42,0.58,0.78][Math.max(0,Math.min(3,c))]},uCi:{value:0.62},uHz:{value:hz},uHor:{value:new THREE.Vector3(hor[0],hor[1],hor[2])},uSd:{value:(o.seed||1)*7.31%53.0}};
-  if(PA){ const T=panoTex(PA.kind,!!PA.hi,()=>{ U.uPano.value=T; U.uPanoOn.value=1; }); }
+  const U={uPano:{value:EMPTY},uPanoOn:{value:0},uPanoCov:{value:PA?PA.cov:1},uPanoTint:{value:new THREE.Vector3().fromArray(PA&&PA.tint||[1,1,1])},uPanoDet:{value:PA&&(PA.kind==="grey"||PA.kind==="storm")?0.12:0.32},uSun:{value:new THREE.Vector3(s[0]/l,s[1]/l,s[2]/l)},uT:{value:0},uCu:{value:[0.30,0.42,0.58,0.78][Math.max(0,Math.min(3,c))]},uCi:{value:0.62},uHz:{value:hz},uHor:{value:new THREE.Vector3(hor[0],hor[1],hor[2])},uSd:{value:(o.seed||1)*7.31%53.0}};
+  if(PA){ let T=null; const on=()=>{ if(T&&T.userData.ok){ U.uPano.value=T; U.uPanoOn.value=1; } }; T=panoTex(PA.kind,!!PA.hi,on); on(); }   /* (audit: a picture already loaded called back before T existed: "Cannot access T before initialization" threw the second race on the same sky into the flat view) */
   m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vSd;").replace("#include <begin_vertex>","#include <begin_vertex>\nvSd=position;");
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>",`#include <common>
@@ -68,10 +68,10 @@ ${NOISE}`).replace("#include <color_fragment>",`#include <color_fragment>
 /* THE SKY OVER A STADIUM OR A SPEEDWAY (light and air team): at dusk the sky above the stands still glows (deep blue overhead, an afterglow low in the west) and carries real clouds, lit from below; at night it stays
    the dark it was (a dome's roof is shut). The dome mesh the venue built is recoloured in place (its vertex colours) and given the same cloud shader. M = the round's mood (r3d-mood.js), hi = a phone's picture. */
 export function moodSky(ctx,M,hi){
-  const sky=ctx&&ctx.skyMesh; if(!sky||!M||!M.dusk) return;
-  const g=sky.geometry, P=g.attributes.position, C=g.attributes.color, top=new THREE.Color(M.top), hor=new THREE.Color(M.hor), mid=top.clone().lerp(hor,0.30), col=new THREE.Color(), R=2600;
-  for(let i=0;i<P.count;i++){ const y=P.getY(i)/R, t=y>0.25?Math.min(1,(y-0.25)/0.6):0; if(y>0.25) col.copy(mid).lerp(top,t); else col.copy(hor).lerp(mid,Math.min(1,Math.max(0,y/0.25+0.15))); C.setXYZ(i,col.r,col.g,col.b); }
-  C.needsUpdate=true;
+  const sky=ctx&&ctx.skyMesh, NT=!!(M&&M.name==="night"&&M.skyTop); if(!sky||!M||!(M.dusk||NT)) return;   /* (weather team: a night over an open stadium is deep blue-grey with a glow above the lamps, not black) */
+  const g=sky.geometry, P=g.attributes.position, C=g.attributes.color, top=new THREE.Color(NT?M.skyTop:M.top), hor=new THREE.Color(NT?M.skyHor:M.hor), mid=top.clone().lerp(hor,NT?0.42:0.30), col=new THREE.Color(), R=2600, Y1=NT?0.40:0.25;
+  for(let i=0;i<P.count;i++){ const y=P.getY(i)/R, t=y>Y1?Math.min(1,(y-Y1)/0.6):0; if(y>Y1) col.copy(mid).lerp(top,t); else col.copy(hor).lerp(mid,Math.min(1,Math.max(0,y/Y1+0.15))); C.setXYZ(i,col.r,col.g,col.b); }
+  C.needsUpdate=true; if(NT) return;
   const az=Math.atan2(36,-78)+(M.azDeg||0)*Math.PI/180, el=(M.elDeg||3)*Math.PI/180, hl=[hor.r,hor.g,hor.b];
   skyShade(sky,{sun:[Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)],cloud:0,haze:M.haze,hor:hl,seed:7,pano:{kind:M.pano,hi:!!hi,cov:M.cov,tint:M.tint}});
 }
