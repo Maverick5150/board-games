@@ -83,7 +83,8 @@ if(mxPud>0.01){
   float wF=0.05+0.95*pow(1.0-wc,3.0), wis=smoothstep(-0.05,0.45,mxPf);   /* (shallow at the edge: the mud shows through) */
   vec3 wsk=wxSky(wD,0.0)*uWxK.y*vec3(0.98,0.97,0.96), wmud=outgoingLight*0.30+vec3(0.034,0.0265,0.0195)*uWxK.y;   /* (looking down into it: the milky brown of stirred mud) */
   wsk+=uWxSc*uWxK.y*wGb*smoothstep(0.15,1.05,wr+(mxC.r-0.5)*1.6)*(0.55+0.9*(1.0-wc));
-  outgoingLight=mix(outgoingLight,mix(wmud,wsk,clamp(wF*(0.45+0.55*wis),0.0,0.92)),smoothstep(0.0,0.75,mxPud)*(0.45+0.55*uWxK.x)); }
+  outgoingLight=mix(outgoingLight,mix(wmud,wsk,clamp(wF*(0.45+0.55*wis),0.0,0.92)),smoothstep(0.0,0.75,mxPud)*(0.45+0.55*uWxK.x));
+  { float wLm=dot(outgoingLight,vec3(0.3,0.6,0.1)), wLs=dot(wsk,vec3(0.3,0.6,0.1))*0.9; if(wLm>wLs&&wLs>1e-4) outgoingLight*=mix(1.0,wLs/wLm,smoothstep(0.0,0.75,mxPud)); } }   /* (N7: water is never brighter than 0.9 of the sky it mirrors: pale puddles like spilled milk) */
 `;
 export function trackFs(f,look){
   if(!(look&&look.puddles>0)) return f;

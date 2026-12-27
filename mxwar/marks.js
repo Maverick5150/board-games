@@ -24,8 +24,7 @@ export const MARKS={
     {t:"tyres",from:1989,to:1995,n:6}],
   /* High Point: the name sign (the plywood letters, sure 2) at the start; from 2021 a big collage behind the gate (sure 2); the fans' green slopes are the ground itself */
   highpoint:[
-    {t:"sign",from:1977,at:"gate",d:-26,off:7,r:"hp",w:6.4,h:1.9},
-    {t:"collage",from:2021,at:"gate",d:-17}],
+    {t:"sign",from:1977,at:"gate",d:-26,off:7,r:"hp",w:6.4,h:1.9}],   /* (N7: the 2021 collage board behind the gate is out until it has a sharp picture: it was a blurred board of 19 x 5 m that filled a fifth of the first picture) */
   /* Southwick: the Legion post behind the track (sure 2): its flag pole and its sign at the biggest building */
   southwick:[
     {t:"pole",from:1976,at:"hall"},
