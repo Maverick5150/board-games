@@ -50,6 +50,7 @@ import {createFight,toWorld,findSpot} from "./r3d-fight.js";   /* number 11: two
 import {createCams} from "./r3d-cams.js";
 import {shapeCourse,straights,lapOne,flightOf} from "./r3d-jumps.js";   /* number 17: ramps, flights and straights that obey physics */
 import {airStep,airPre,HC,evenLanes,flyLine,latOn,flyHead} from "./r3d-air.js";   /* number 17: scrubs, whips, the body over a jump */
+import {fly as flyPath,on as flyOn} from "./r3d-flow.js";   /* the motion that is seen: the way through the air leaves the lip the way the bike goes */
 import {createLanes} from "./r3d-lanes.js";   /* N1: the lane a rider holds beside others */
 import {createSolid} from "./r3d-solid.js";   /* N1: two bikes never stand in the same place */
 import {createLines,seamS} from "./r3d-lines.js";   /* 2026-12-26: every rider his own line through every turn */
@@ -1089,7 +1090,7 @@ function create0(host,hooks){
       if(sl&&C.asis&&r.lapN<=1&&Math.abs(r.D-C.Ls)<24) r.fr.th=joinTh(r.D,r.fr.th);   /* (brief 91) */
       if(r.crash) continue;
       if(r.ex){ r.latP=r.lat; r.lat=r.latT=r.exL; r.vl=r.vlD=r.exVl; r.al=r.exAl; r.czone=0; continue; }
-      if(r.fl){ const l=r.air&&!r.onStart&&!r.rem?latOn(r,C,MX.Course,fr,r.s):null; if(l==null) r.fl=null; else { r.latP=r.lat; r.vlD=dtM>0?clamp((l-r.lat)/dtM,-6,6):0; r.vl=clamp(r.vlD,-1.5,1.5); r.al=0; r.lat=r.latT=l; r.czone=0; continue; } }   /* (number 17, r3d-air.js: in the air he flies straight on, whatever the lane does) */
+      if(r.fl){ const l=r.air&&!r.onStart&&!r.rem?flyOn(r,C,MX.Course,fr,r.s):null; if(l==null) r.fl=null; else { r.latP=r.lat; r.vlD=dtM>0?clamp((l-r.lat)/dtM,-6,6):0; r.vl=r.vlD; r.al=0; r.lat=r.latT=l; r.czone=0; continue; } }   /* (number 17, r3d-air.js: in the air he flies straight on, whatever the lane does) */
       let ia=-hw+0.55, ib=hw-0.55, iaS, ibS;
       if(!r.onStart){ /* the inside of a tight turn is not a line: nobody rides a radius under 4 m (a hairpin is ridden on its berm, two or three wide, not on its apex) */
         const k1=fr.k, k2=MX.Course.frame(C,r.s+6,tmpO).k, kk=Math.abs(k2)>Math.abs(k1)?k2:k1, RT=(r.lp?r.lp.rt:4)-1.7*(r.czone||0)*(r.lp&&r.lp.rt<4?0.5:1);   /* (number 8: when a man and his bike lie in the turn, its tight inside is a way round them) */
@@ -1351,7 +1352,7 @@ function create0(host,hooks){
        turn it makes (the lateral acceleration, low-passed 0.15 s) */
     { const vf=Math.max(r.pm?0.8:2,(r.v||0)*(1-fr.k*lat)), psiT=isGate?0:Math.atan2(r.vlD!=null?r.vlD:(r.vl||0),vf)*sstep(r.pm?0.1:0.3,r.pm?0.8:2.0,r.v||0);   /* (brief 74: r.vlD, the sideways speed as drawn, limits and all) */
       if(dt>0){ r.psi+=(psiT-r.psi)*Math.min(1,dt/(r.psiHold>0?0.35:0.12)); if(r.psiHold>0) r.psiHold-=dt; r.alF+=((r.air?0:(r.al||0))-r.alF)*Math.min(1,dt/0.15); }
-      else if(!isFinite(r.psi)) r.psi=0; if(r.fl&&r.air&&dt>0) r.psi=flyHead(r,th,dt); }   /* (number 17: and points along that line) */
+      else if(!isFinite(r.psi)) r.psi=0; }   /* (number 17: and points along that line: in the air too, the way he goes, r3d-flow.js) */
     /* brief 115 THE BACK END STEPS OUT AND IS CAUGHT: with the power on in a leaned bike the rear tyre drifts to the outside (up to 8 degrees, more on sand, a little on the brakes at the way in), a quick damped spring, and THE BARS (st.steer below)
        turn against it. The bars lead the bend: at walking and turning speed they turn in 0.2 s before the lean comes; at speed a lean is begun by a short push the other way, and a leaned bike needs less of them */
     { const on=!onStart&&!r.air&&!isGate, sg=(r.lean||0)<0?-1:1, la=Math.abs(r.lean||0), v1=r.v||0;
@@ -1628,7 +1629,7 @@ function create0(host,hooks){
     /* (number 17) his flight: along the ramp, at the speed he came with (a little of it is the bike's pop off the lip), down where gravity takes him */
     { const H=(r.jN&&r.jN.A===A&&r.jN.lap===r.lapN?r.jN:null)||(mode==="race"&&r.mst!=="fin"&&!r.rem?jumpHow(r,A,v,d/v):{A:A,k:"good",sd:1,e:0,h:0,y:0,pop:0,q:0.5,sev:0,mv:0,hit:0,T1:null,u:0.45,g:0}), vn=clamp(v,0.55*A.vx*rt,1.2*A.vx*rt), p=jumpPlan(r,A,H,vn,0.99,1.01); r.jN=null;   /* (17b: the speed he HAS, not the one the jump was built for: he was shot forward at the lip (40 to 59 km/h in a tenth of a second on lap 1) and braked in the air) */
       J=r.jF={A:A,a:A.a,d:p.d,ya:p.ya,tan:p.tan,v:p.v,H:H}; r.jDone=A; H.hit=Math.max(0,p.v*((gAt(p.d+0.4)-gAt(p.d-0.4))/0.8-(p.tan-G*p.d/(p.v*p.v)))); H.d=p.d; H.dd=d; if(mode==="race"&&r.mst!=="fin") r.jH=H;
-      if(!r.onStart&&!r.rem&&r.fr){ const sl=MX.Course.wrap(C,A.a+p.d), hw1=MX.Course.frame(C,sl,tmpO).hw-0.7, l0=r.lat||0; flyLine(r,C,MX.Course,r.s,l0,sl,PIL.land(sl,LN.land(C,sl,p.d,r,clamp(l0+clamp((r.vl||0)*p.d/p.v*0.5,-0.8,0.8),-hw1,hw1)),hw1),r.th); } }   /* (hit: how fast the wheels meet the dirt, across it, m/s) */
+      if(!r.onStart&&!r.rem&&r.fr){ const sl=MX.Course.wrap(C,A.a+p.d), hw1=MX.Course.frame(C,sl,tmpO).hw-0.7, l0=r.lat||0; flyPath(r,C,MX.Course,r.s,l0,sl,PIL.land(sl,LN.land(C,sl,p.d,r,clamp(l0+clamp((r.vl||0)*p.d/p.v*0.5,-0.8,0.8),-hw1,hw1)),hw1)); } }   /* (hit: how fast the wheels meet the dirt, across it, m/s) */
     const x=MX.Course.wrap(C,s-J.a); return x<=J.d?arcY(J,x):null;
   }
   // [/hook:motion]
