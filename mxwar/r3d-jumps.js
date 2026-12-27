@@ -11,6 +11,7 @@
    shapeCourse(C, p) -> C: p = the race's own lap time (s): the picture runs C.Tlap / p times as fast as the course was laid out for, so that is the speed the flights are made for. flightOf(C, A, lat, v, target, pop): one flight. */
 import {clamp,sstep} from "./r3d-util.js";
 import {leaps,clearWay,calm,soakOf} from "./r3d-settle.js";   /* point J: no mound without a reason */
+import {evenSeam,evenOut} from "./r3d-even.js";   /* N1: a speed plan a bike can ride */
 const G=9.81, GL=typeof window!=="undefined"?window:globalThis, Co=()=>GL.MXWar.Course;
 
 /* ---------------- one flight: from the lip of A to the landing `target` metres on, at about v m/s (as drawn), `pop` = a little steeper (+) or flatter (-) than the ramp gives. The rider picks the speed the jump asks for (within 10 %) and works the
@@ -59,7 +60,7 @@ export function shapeCourse(c,p){
         const ht=Math.max(0.45,Math.min(Math.max(q[1].h,d>16.5?hl:0),hl+0.15)); if(q[1]!==q[0]&&Math.abs(ht-q[1].h)>0.02){ size(q[1].f,q[1].g,ht/q[1].h); q[1].h=ht; } foot=q[1].g*ds; }      return fl.map(q=>{ const qa=q[0].l*ds, qb=land(q[1]), i2=Math.round(qb/ds); for(let k=q[0].l;k<=i2;k++) c.fix[k]=V; const d=qb-qa; return {a:qa,b:qb,kind:q[2]===1?"table":d>=19?"triple":"double",vx:V,tan:0.4,two:q[2],lane:1}; }); };
     { const used=new Set(), rolls=(a,b)=>(c.feats||[]).some(f=>(f.k==="rollers"||f.k==="step")&&f.from<b&&f.to>a); for(let i=0;i<M.length;){ let j=i; for(;;){ const e=j; while(j+1<M.length&&(M[j+1].l-M[j].g)*ds<6.5&&turn(M[j].l*ds,M[j+1].l*ds)<0.3&&!rolls(M[j].f*ds,M[j+1].g*ds)) j++; for(const q of A) if(q.a>M[i].f*ds&&q.a<M[j].g*ds) while(j+1<M.length&&q.b>M[j].g*ds+0.6&&M[j+1].f*ds<q.b+1) j++; if(j===e) break; }
         const own=A.filter(q=>q.a>M[i].f*ds-0.1&&q.a<M[j].g*ds+0.1); let r=null; if(own.length&&own.every(q=>q.b<L-1&&q.b<M[j].g*ds+3)) try{ r=lane(M.slice(i,j+1),own); }catch(e){ r=null; } if(r){ own.forEach(q=>used.add(q)); out.push(...r); } i=j+1; }
-      for(const q of A) if(!used.has(q)) out.push(q); A=leaps(c,out.sort((x,y)=>x.a-y.a),{at:at,put:put,rate:rate,turn:turn,hop:hop,stop:stop}); for(const q of A) if(q.seam) for(const k of [30,45,60,22,14]){ const V=seamPace(q,k); if(V>0){ q.vx=V; break; } }
+      for(const q of A) if(!used.has(q)) out.push(q); A=leaps(c,out.sort((x,y)=>x.a-y.a),{at:at,put:put,rate:rate,turn:turn,hop:hop,stop:stop}); for(const q of A) if(q.seam){ const W=evenSeam(c,q,rate,A); if(W>0) q.vx=W; else for(const k of [30,45,60,22,14]){ const V=seamPace(q,k); if(V>0){ q.vx=V; break; } } }
       /* (a jump that stands alone: no hard braking right down to its lip and no kick after it: one speed with an even run-in and run-out) */
       for(let i=0;i<A.length;i++){ const q=A[i]; if(q.lane||q.kind==="stepup"||q.kind==="drop"||q.a<4||q.b>L-4) continue; const a=Math.round(q.a/ds), b=Math.round(q.b/ds), keep=[]; for(let k=a;k<=b;k++){ keep.push(c.fix[k]); c.fix[k]=0; } const p0=A[i-1], n0=A[i+1], V=pace(a,b,16,p0?Math.round((p0.b+q.a)/2/ds):null,n0?Math.round((q.b+n0.a)/2/ds):null); if(V>0) q.vx=V;
         /* (a gap too wide for the speed the road leaves him there would have to be flown like a rocket, 36 degrees up and two seconds long: the landing is pushed nearer) */
@@ -91,12 +92,13 @@ export function shapeCourse(c,p){
       for(const e of cd){ const fl=flightOf(c,{a:e.a,b:e.b,tan:e.tn,edge:0},0,v,e.b-e.a,0), off=Math.abs(fl.d-(e.b-e.a)); if(off>1.2){ const dn=fl.tan-G*fl.d/(fl.v*fl.v), h=Math.atan((g(e.a+fl.d+0.7)-g(e.a+fl.d-0.5))/1.2)-Math.atan(dn); e.c+=0.15+Math.max(0,h-e.h)*3.2+Math.max(0,Math.abs(e.a+fl.d-b0)-Math.abs(e.b-b0))*0.045; e.b=e.a+fl.d; } if(!bst||e.c<bst.c) bst=e; }
       return bst; };
     for(const q of A) if(!sm(q)) for(let k=Math.round(q.a/ds);k<=Math.round(q.b/ds);k++) c.fix[k]=0;
-    for(let i=0;i<A.length;i++){ const q=A[i], seam=sm(q), a0=q.a, NX=j=>A[j]?A[j].a:A[0].a+L; let b0=q.b, nx=NX(i+1), e=null; if(seam&&q.b<L+60) for(const k of [30,45,60,22]){ const V=seamPace(q,k); if(V>0){ q.vx=V; q.sp=1; break; } }
+    for(let i=0;i<A.length;i++){ const q=A[i], seam=sm(q), a0=q.a, NX=j=>A[j]?A[j].a:A[0].a+L; let b0=q.b, nx=NX(i+1), e=null; if(seam&&q.b<L+60){ const W=evenSeam(c,q,rate,A); if(W>0){ q.vx=W; q.sp=1; } else for(const k of [30,45,60,22]){ const V=seamPace(q,k); if(V>0){ q.vx=V; q.sp=1; break; } } }
       e=solve(q,a0,b0,nx,seam,spd(q,b0)); const o=A[i+1]; if(e&&o&&!seam&&!sm(o)&&o.a-q.b<9&&o.b-q.a<44){ const e2=solve(q,a0,o.b,NX(i+2),false,spd(q,o.b)); const e4=e2&&e2.c<e.c+1.4?solve(o,o.a,o.b,NX(i+2),false,spd(o,o.b)):null; if(e2&&e2.c<e.c+0.1+(e4?e4.c:0.6)+(o.a-e.b<5?0.2:0)){ e=e2; b0=o.b; q.two=2; q.b=b0; A.splice(i+1,1); nx=NX(i+1); q.kind=b0-a0>=22?"triple":q.kind; } }   /* (two small ones close together: taken in one flight where the ground allows it, as LaRocco's Leap) */
       if(!seam) for(let it=0;it<2;it++){ if(e&&e.b<L-3){ q.a=Math.round(e.a/ds)*ds; q.b=Math.round(e.b/ds)*ds; } else if(e) break; const V=pace(Math.round(q.a/ds),Math.round(q.b/ds),14,Math.round((last+(q.a-last)*0.3)/ds),Math.round((q.b+Math.max(1,(nx-q.b)*0.6))/ds),Math.max(14,b0-q.b+12)); if(!(V>0)) break; q.vx=V; if(!e||it) break; const e3=solve(q,a0,b0,nx,false,V*rate); if(!e3||Math.abs(e3.b-e.b)+Math.abs(e3.a-e.a)<0.6) break; e=e3; }
       else if(e){ q.a=e.a; q.b=e.b; }
       if(Math.abs(q.b-b0)>1.5) q.b0=b0; if(e){ q.lift=1; q.tn=e.tn; } if(!seam) for(let k=Math.round(q.a/ds);k<=Math.round(q.b/ds);k++) c.fix[k]=q.vx; last=q.b; }
-  }  /* the flights as they are now: one speed from the lip to the touch, in the time the race gives them */
+  }  evenOut(c,A,rate);   /* (N1) */
+  /* the flights as they are now: one speed from the lip to the touch, in the time the race gives them */
   for(const q of A){ const d=q.b-q.a, T=tt(q.b)-tt(q.a), v=d/T, i0=Math.round(q.a/ds), i1=Math.round(q.b/ds); q.vx=v; q.ya=g(q.a); q.yb=g(K.wrap(c,q.b)); const w=need(q.a,q.b); q.need=w.t; if(!real) q.tan=clamp(w.t,0.10,0.82); else q.tan=q.tn!=null?clamp(q.tn,w.t-0.10,w.t+0.10):clamp((g(q.a+0.05)-g(q.a-0.55))/0.6,w.t-0.16,w.t+0.10); q.land=w.t-G*d/(w.v*w.v); q.peak=q.ya+w.v*w.v*q.tan*Math.abs(q.tan)/(2*G); q.jl=null;
     if((q.two||q.lift)&&!q.lane&&!q.sp&&(q.a<3||q.b>L-3)){ const t0=c.t[Math.min(N,i0)], t1=i1<=N?c.t[i1]:null; for(let i=i0;i<=i1;i++){ c.fix[i%N]=v; c.v[i%N]=v; if(t1!=null&&i>i0&&i<i1) c.t[i]=t0+(t1-t0)*(i-i0)/(i1-i0); } } }
   A.forEach((q,i)=>{ const p=A[(i+A.length-1)%A.length]; q.run=A.length>1?K.wrap(c,q.a-K.wrap(c,p.b)):c.L; });   /* (point J: how much ground he has before this lip: r3d-air.js airPre) */
@@ -118,7 +120,7 @@ export function lapOne(c){
    there 40 m out of the corner and then sat at it, for 100 m and more. Every such straight is ridden again: he keeps pulling all the way down it, gently at first and to a higher top speed, and brakes later, IN THE SAME TIME: the corner before, the
    corner after, the jumps, the whoops, the finish line and the start's joint keep their moment and their speed ---------------- */
 export function straights(c){
-  const K=Co(), N=c.N, ds=c.ds, v=c.v, vm=c.vmax, fx=c.fix, t=c.t; if(!v||!vm||!fx||!t) return; let top=0; for(let i=0;i<N;i++) if(!fx[i]&&v[i]>top) top=v[i]; const cap=top*0.985, hard=c.kind==="stadium"?25:32, an=new Uint8Array(N+1); an[0]=an[N]=1;
+  const K=Co(), N=c.N, ds=c.ds, v=c.v, vm=c.vmax, fx=c.fix, t=c.t; if(!v||!vm||!fx||!t) return; let top=0; for(let i=0;i<N;i++) if(!fx[i]&&v[i]>top) top=v[i]; const cap=top*0.985, hard=c.kind==="stadium"?25:Math.max(28.5/(c.rate||1),top+0.5), an=new Uint8Array(N+1); an[0]=an[N]=1;
   const mark=x=>{ an[Math.round(K.wrap(c,x)/ds)%N]=1; }; if(c.join!=null) mark(c.join); (c.feats||[]).forEach(f=>{ if(f.k==="whoops"){ mark(f.from); mark(f.to); } }); let done=0;
   for(let a=0;a<N;a++){ if(fx[a]||v[a]<cap) continue; let b=a; while(b+1<N&&!fx[b+1]&&v[b+1]>=cap&&!an[b+1]) b++;
     if((b-a)*ds>=7){ let i0=a, i1=b; while(i0>0&&!an[i0]&&!fx[i0-1]&&v[i0-1]<=v[i0]+1e-6) i0--; while(i1<N&&!an[i1]&&!fx[(i1+1)%N]&&v[(i1+1)%N]<=v[i1%N]+1e-6) i1++;

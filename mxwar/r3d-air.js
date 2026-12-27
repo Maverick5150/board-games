@@ -50,7 +50,23 @@ function fair(X,W,a){ const n=X.length, E=Math.min(n-1,120), M=n+2*E, f=()=>new 
   for(let i=0;i<M;i++){ let d=b0[i], l1=b1[i], l2=b2[i]; if(i>0){ const e=b0[i-1]; d-=b1[i-1]*b1[i-1]*e; l1-=b1[i-1]*b2[i-1]*e; l2-=b1[i-1]*b3[i-1]*e; y[i]-=b1[i-1]*y[i-1]; } if(i>1){ const e=b0[i-2]; d-=b2[i-2]*b2[i-2]*e; l1-=b2[i-2]*b3[i-2]*e; y[i]-=b2[i-2]*y[i-2]; } if(i>2){ d-=b3[i-3]*b3[i-3]*b0[i-3]; y[i]-=b3[i-3]*y[i-3]; }
     b0[i]=d; b1[i]=l1/d; b2[i]=l2/d; b3[i]/=d; }
   for(let i=M-1;i>=0;i--){ let v=y[i]/b0[i]; if(i+1<M) v-=b1[i]*y[i+1]; if(i+2<M) v-=b2[i]*y[i+2]; if(i+3<M) v-=b3[i]*y[i+3]; y[i]=v; } for(let i=0;i<n;i++) X[i]=y[i+E]; }
+/* THE MEASURED ROADS OUTDOORS (N1, 2026-12-27). Traced from above, point by point, a road's middle wavers by 5 to 20 cm every 8 to 15 m: too little to see in the dirt, but every rider keeps his distance from it, and at 20 m/s his bike pointed 2 to 4 degrees left and
+   right and rocked twice a second on every straight. One fair line through the same points: a wave shorter than about 30 m goes on the straights, shorter than 11 m in the turns, whose place and radius stay; nothing moves more than 40 cm. The road, its jumps, the
+   ruts and the riders all lie on that line */
+function evenRoad(c){ const N=c.N, ds=c.ds, q=i=>((i%N)+N)%N, M=x=>Math.max(1,Math.round(x/ds)); c.even=0; if(N<200) return 0;
+  const W=new Float64Array(N).fill(1), hold=(i,w)=>{ const j=q(i); if(W[j]<w) W[j]=w; };
+  let i0=0; while(i0<N&&Math.abs(c.k[i0])>1/30) i0++; if(i0>=N) return 0;
+  for(let a=0;a<N;a++){ const k0=c.k[q(i0+a)]; if(Math.abs(k0)<=1/30) continue; const sg=k0>0?1:-1; let e=a, gap=0, turn=0; for(let b=a;b<a+N;b++){ const k=c.k[q(i0+b)]*sg; if(k>1/30){ e=b; gap=0; } else if(k<-1/30||(gap+=ds)>3) break; turn+=Math.max(0,k)*ds; }
+    if(turn>0.35){ for(let b=a-M(2);b<=e+M(2);b++) hold(i0+b,400); for(let b=1;b<=M(8);b++){ const w=Math.pow(400,1-b/(M(8)+1)); hold(i0+a-M(2)-b,w); hold(i0+e+M(2)+b,w); } } a=Math.max(a,e); }   /* (the turns, soft at both ends) */
+  if(c.join!=null){ const j=Math.round(c.join/ds), w=M(6); for(let k=-w;k<=w;k++) hold(j+k,1+400*(1-Math.abs(k)/(w+1))); }   /* (where the start road runs in) */
+  const X=Float64Array.from(c.x), Z=Float64Array.from(c.z), a=Math.pow(30/(2*Math.PI)/ds,6); fair(X,W,a); fair(Z,W,a); let most=0;
+  for(let i=0;i<N;i++){ let dx=X[i]-c.x[i], dz=Z[i]-c.z[i]; const d=Math.hypot(dx,dz); if(!(d<3)) return 0; if(d>most) most=d; }
+  for(let i=0;i<N;i++){ c.x[i]=X[i]; c.z[i]=Z[i]; } bends(c,X,Z,q,M(2),M(3)); return c.even=most; }
+/* the headings and the bend of a line that moved */
+function bends(c,X,Z,q,w2,w3){ const N=c.N, ds=c.ds, K=new Float64Array(N); for(let i=0;i<N;i++) c.th[i]=Math.atan2(Z[q(i+1)]-Z[q(i-1)],X[q(i+1)]-X[q(i-1)]);
+  for(let i=0;i<N;i++) K[i]=norm(c.th[q(i+w2)]-c.th[q(i-w2)])/(2*w2*ds); for(let i=0;i<N;i++){ let s=0, n=0; for(let k=-w3;k<=w3;k++){ const g=1-Math.abs(k)/(w3+1); s+=K[q(i+k)]*g; n+=g; } c.k[i]=s/n; } }
 export function evenLanes(c){
+  if(c&&c.kind==="outdoor"&&c.even==null&&c.x&&c.th&&c.k&&c.asis) return evenRoad(c);
   if(!c||c.kind==="outdoor"||c.even!=null||!c.x||!c.th||!c.k) return 0; const N=c.N, ds=c.ds, q=i=>((i%N)+N)%N, free=new Float64Array(N).fill(1), M=x=>Math.max(1,Math.round(x/ds)); c.even=0;
   /* the corners: a run of one-way curvature (tighter than 45 m, small gaps allowed) that turns more than 34 degrees */
   let i0=0; while(i0<N&&Math.abs(c.k[i0])>1/45) i0++; for(let a=0;a<N;a++){ const i=q(i0+a), sg=c.k[i]>0?1:-1; if(Math.abs(c.k[i])<=1/45) continue; let b=a, gap=0, e=a; while(b+1<N+1){ const kk=c.k[q(i0+b+1)]*sg; if(kk>1/45){ gap=0; e=b+1; } else if(++gap>M(2)) break; b++; } let turn=0; for(let k=a;k<e;k++) turn+=norm(c.th[q(i0+k+1)]-c.th[q(i0+k)]); if(Math.abs(turn)>0.6) for(let k=a-M(1);k<=e+M(1);k++) free[q(i0+k)]=0; a=Math.max(a,e); }

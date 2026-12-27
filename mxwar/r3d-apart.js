@@ -17,7 +17,7 @@ export function apartPrepare(rs,T,dt){
         const cj=Math.cos(hh[j]), sj=Math.sin(hh[j]), f1=dx*ci+dz*si, f2=dx*cj+dz*sj, af=Math.min(f1<0?-f1:f1,f2<0?-f2:f2); if(af>=LEN+0.5) continue;
         const l1=-dx*si+dz*ci, l2=-dx*sj+dz*cj, al=Math.min(l1<0?-l1:l1,l2<0?-l2:l2), need=WID+GAP-al; if(need<=0) continue; const dl=dx*nx[i]+dz*nz[i];
         want+=(dl>0.02?1:dl<-0.02?-1:i>j?1:-1)*need*0.5*(1-ss(LEN+0.15,LEN+0.5,af)); }
-      let v=tg[i]+want; nt[i]=v>MAXO?MAXO:v<-MAXO?-MAXO:v; }
+      let v=tg[i]+want; v=v>MAXO?MAXO:v<-MAXO?-MAXO:v; { const r=rs[i]; if(r.pm&&r.l0!=null){ const a=Math.min(0,r.l0-r.lat), b=Math.max(0,r.l1-r.lat); v=v<a?a:v>b?b:v; } } nt[i]=v; }   /* (r.pm: past a fall never onto a man or a bike on the ground: the free dirt beside him, r3d-pile.js) */
     for(let i=0;i<n;i++) tg[i]=nt[i]; }
   for(let i=0;i<n;i++){ const r=rs[i], a=r.ao||0; if(!(dt>0)) continue; const t=act[i]?tg[i]:0, v=a+(t-a)*Math.min(1,dt*(t!==0?24:7)); r.ao=(v<0.004&&v>-0.004)?0:v; r.apx=px[i]+nx[i]*r.ao; r.apz=pz[i]+nz[i]*r.ao; }
 }
