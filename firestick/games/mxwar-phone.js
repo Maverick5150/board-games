@@ -316,7 +316,7 @@
         if (R.hs) html += '<p class="mxph-last">Holeshot: ' + esc(R.hs) + "</p>";
         if (st.cam && st.cam.on && st.cam.modes && st.cam.modes.length) html += camHTML(st.cam, esc);   /* fix46b: the TV camera (phones do not run 3D: this asks the TV) */
       } else if (se) {
-        if (!se.one) html += '<div class="mxph-stats"><div class="mxph-stat"><b>' + (se.place ? ord(se.place) : "-") + "</b><span>season</span></div><div class=\"mxph-stat\"><b>" + se.pts + "</b><span>points</span></div><div class=\"mxph-stat\"><b>" + se.ri + "</b><span>round of " + se.nr + "</span></div></div>";
+        if (!se.one) html += '<div class="mxph-stats"><div class="mxph-stat"><b>' + (se.place && (se.pts > 0 || se.ri > 1) ? ord(se.place) : "-") + "</b><span>season</span></div><div class=\"mxph-stat\"><b>" + se.pts + "</b><span>points</span></div><div class=\"mxph-stat\"><b>" + se.ri + "</b><span>round of " + se.nr + "</span></div></div>";
         if (st.rvR) html += '<p class="mxph-last"><b>You and your rival:</b> ' + esc(st.rvR) + "</p>";
         html += rivHTML(st, api);   /* brief 95 B: this rider's rivals */
         if (se.leader && !se.one) html += '<p class="mxph-last">Red plate (the points leader): ' + esc(se.leader) + "</p>";
@@ -329,7 +329,8 @@
       if (st.carry && (st.carry.plate || st.carry.me)) html += '<p class="mxph-last">' + esc([st.carry.me, st.carry.plate].filter(Boolean).join(" ")) + "</p>";   /* the first round of a season handed on: this rider\'s career and the number 1 plate */
       if (R && (st.ph === "race" || st.ph === "gate") && st.lines) html += st.lines.length ? '<ul class="mxph-log" aria-label="What happened">' + st.lines.slice().reverse().map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "";
       else if (st.line && st.ph !== "signup" && !pn) html += '<p class="mxph-last">' + esc(st.line) + "</p>";
-      if (se) html += '<p class="mxph-foot">' + esc(se.year + " " + se.name + (se.one ? (se.over ? " · one race" : " · one race · " + se.city) : " · round " + se.ri + " of " + se.nr + " · " + se.city)) + "</p>";
+      var tiled = !(st.ph === "signup" && st.su) && !(R && (st.ph === "race" || st.ph === "gate"));   /* (the audit: the tiles above already say the round of 17) */
+      if (se) html += '<p class="mxph-foot">' + esc(se.year + " " + se.name + (se.one ? (se.over ? " · one race" : " · one race · " + se.city) : (tiled ? "" : " · round " + se.ri + " of " + se.nr) + " · " + se.city)) + "</p>";
       html += "</div>";
       var act = document.activeElement, numFocus = act && act.id === "mxNum";
       api.put(html);
