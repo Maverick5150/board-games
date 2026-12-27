@@ -3250,6 +3250,8 @@ function playUno(){
    "#unTable{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:48vh;padding:4vh 2vw;color:var(--text-1);font-family:var(--font-ui)}"+
    "#unTable table{color:var(--text-1)}#unTable td{padding:.5vh 1.2vw}#unTable button{margin-top:1.5vh}"+
    "#unPl .bg-players{padding:.9rem 0 .3rem}"+
+   /* the cards in each hand: a big lime figure over the word, never a dark digit on a small gold disc (the CEO, 2026-12-27: "It's impossible to see the black numbers") */
+   "#unPl .unp-n{flex:none;display:flex;align-items:baseline;gap:.35rem;margin-left:auto;padding:0 .25rem 0 .75rem;line-height:1}#unPl .unp-n b{font:400 2.75rem/1 var(--font-display);font-variant-numeric:lining-nums tabular-nums;color:#d6ff3c;text-shadow:0 0 .3em rgba(214,255,60,.38),0 1px 1px rgba(0,0,0,.9)}#unPl .unp-n i{font:var(--fw-ui-strong) var(--fs-micro)/1.1 var(--font-ui);font-style:normal;color:var(--text-1)}#unPl .is-two .unp-n i{display:none}#unPl .bg-player__meta{color:var(--text-1)}"+
    "#unLog{font:var(--fw-body) var(--fs-md)/1.4 var(--font-ui);color:var(--text-2);min-height:12vh}"+
    "#unBanner{position:fixed;left:50%;top:10%;transform:translateX(-50%);font:400 8vh/1.1 var(--font-display);letter-spacing:.04em;color:var(--gold-100);text-shadow:0 0 .12em rgba(4,5,12,.95),0 .06em .3em rgba(4,5,12,.9);opacity:0;pointer-events:none;transition:opacity .25s;z-index:80}#unBanner.show{opacity:1}"+
    "#unNext{width:100%;margin-top:1.2vh;padding:.9vh 2vw;box-sizing:border-box;font:var(--fw-ui-strong) clamp(20px,3.2vh,40px)/1.25 var(--font-ui);color:var(--text-1);text-align:center;min-height:1.3em}#unNext .unn-dir svg{width:1.6em;height:1.6em}"+
@@ -3264,7 +3266,7 @@ function playUno(){
   function drawTv(){
     var V=UE.snapshot(G,-1);
     if($("unCtl")) ctl.update(V);   // the Luxe table: the draw pile as a stack, the discard pile with the last cards fanned, the direction and the colour in play
-    $("unPl").innerHTML='<ul class="bg-players'+(V.players.length>5?' is-two':'')+'">'+V.players.map(function(p,i){ var cur=!V.over&&!V.roundOver&&i===V.actor; return chipHTML({color:cols[i],name:p.name,meta:(p.team>=0?"Team "+(p.team+1):"")+(p.team>=0&&V.o.target?" · ":"")+(V.o.target?p.score+" pts":"")||(p.cards===1?"1 card":p.cards+" cards"),cpu:!p.human,out:!p.alive,turn:cur,cls:"unp"+(cur?" cur":"")+(p.alive?"":" out"),badge:p.cards}); }).join("")+'</ul>'; markTurn($("unPl"),"t"+V.actor);
+    $("unPl").innerHTML='<ul class="bg-players'+(V.players.length>5?' is-two':'')+'">'+V.players.map(function(p,i){ var cur=!V.over&&!V.roundOver&&i===V.actor; return chipHTML({color:cols[i],name:p.name,meta:(p.team>=0?"Team "+(p.team+1):"")+(p.team>=0&&V.o.target?" · ":"")+(V.o.target?p.score+" pts":"")||(p.cards===1?"1 card":p.cards+" cards"),cpu:!p.human,out:!p.alive,turn:cur,cls:"unp"+(cur?" cur":"")+(p.alive?"":" out"),extra:'<span class="unp-n"><b>'+p.cards+'</b><i>'+(p.cards===1?"card":"cards")+'</i></span>'}); }).join("")+'</ul>'; markTurn($("unPl"),"t"+V.actor);
     $("unLog").innerHTML=G.log.slice(-6).map(function(e){ return e.text; }).filter(Boolean).slice(-5).map(esc).join("<br>");
     var tn=G.players[G.turn].name, act=UE.actor(G);
     if($("unNext")) $("unNext").innerHTML=UC.nextHTML(V,cols);   // direction + "Next up" + the order after, straight from the engine's live turn order

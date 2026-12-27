@@ -78,18 +78,19 @@ function sym(v,dark){
   }
   return "";
 }
-/* the corner index: the value (or a small symbol) on a plate, centred at 15.5,21 */
+/* the corner index: the value (or a small symbol) on a plate, centred at 18.5,25. Big (the CEO, 2026-12-27: "the numbered tokens should be
+   clearly visible. They should be bigger"): the figure is .28 of the card's width (it was .20); the plate still clears the medallion */
 function indexMark(f,dark){
   var v=f.v;
-  if(f.c!=="W"&&v.length===1) return '<text class="ix" x="16" y="28" text-anchor="middle" style="font-size:20px">'+v+'</text>'+((v==="6"||v==="9")?'<rect class="ink" x="12" y="30.2" width="8" height="1.7" rx=".8"/>':"");
+  if(f.c!=="W"&&v.length===1) return '<text class="ix" x="18.5" y="35" text-anchor="middle" style="font-size:28px">'+v+'</text>'+((v==="6"||v==="9")?'<rect class="ink" x="13" y="37" width="11" height="2.2" rx="1.1"/>':"");
   var t={d1:"+1",d2:"+2",d4:"+4",d5:"+5",wd4:"+4",wd2:"+2",wtd2:"+2",wd6:"+6",wd10:"10",wdc:"+C",wild:"W"}[v];
-  if(t) return '<text class="ix" x="16" y="27.5" text-anchor="middle" style="font-size:'+(t==="W"?15:t==="+C"?13:t==="10"?14:15)+'px">'+t+'</text>';
-  return MINI[v]?'<g class="ink-s mini" transform="translate(16 21.5) scale('+(MS[v]||.27)+') translate(-50 -75)">'+MINI[v]+'</g>':"";
+  if(t) return '<text class="ix" x="18.5" y="32.5" text-anchor="middle" style="font-size:'+(t==="W"?20:t==="+C"?17:t==="10"?19:20)+'px">'+t+'</text>';
+  return MINI[v]?'<g class="ink-s mini" transform="translate(18.5 25) scale('+((MS[v]||.27)*1.36).toFixed(3)+') translate(-50 -75)">'+MINI[v]+'</g>':"";
 }
 /* one card face as HTML. card={id,f:[..]}; side 0/1 */
 function cardHTML(card,side,o){
   o=o||{}; var f=card.f[side||0], dark=!!side, wild=f.c==="W", c=f.c, nm=faceName(f);
-  var plate='<rect class="pl" x="6.5" y="8" width="19" height="27" rx="4.5"/>'+indexMark(f,dark);
+  var plate='<rect class="pl" x="5.5" y="7" width="26" height="36" rx="5.5"/>'+indexMark(f,dark);
   var big=(!wild&&f.v.length===1)?num(f.v,68,98)+((f.v==="6"||f.v==="9")?'<rect class="ink" x="38" y="104.5" width="24" height="4" rx="2"/>':""):'<g class="ink-s">'+sym(f.v,dark)+'</g>';
   var cls="uc c"+c+(dark?" dk":"")+(wild?" wl":"")+(o.cls?" "+o.cls:"")+(o.dim?" dim":"")+(o.glow?" glow":"");
   var at=o.attrs||"";
@@ -201,7 +202,7 @@ var LCSS=[
 ".un-lux .un-cbtn{gap:.5rem}",
 ".un-lux .un-sw,.un-sheet .un-sw{--c:#888;--hi:#ccc;flex:none;width:1.5rem;height:1.5rem;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--hi),var(--c) 62%);box-shadow:0 0 0 .125rem var(--ink-1),0 0 0 .1875rem rgba(255,255,255,.28)}",
 ".un-sheet .un-sw{width:1.75rem;height:1.75rem}",
-".un-lux .uhand{--cw:64px;display:flex;flex-wrap:wrap;gap:.5rem 0;justify-content:center;padding:.875rem 1.25rem .375rem .25rem;min-height:110px}.un-lux .uhand .uc{margin-right:-.28em}",
+".un-lux .uhand{--cw:64px;display:flex;flex-wrap:wrap;gap:.5rem 0;justify-content:center;padding:.875rem 1.25rem .375rem .25rem;min-height:110px}.un-lux .uhand .uc{margin-right:var(--uov,-.28em)}",
 ".un-lux .utbl .pile .uc.back{margin-bottom:calc(.4rem + .14em);box-shadow:.025em .03em 0 #e8e0cc,.05em .06em 0 #232850,.075em .09em 0 #e8e0cc,.1em .12em 0 #232850,0 .2em .34em rgba(0,0,0,.6)}",
 ".un-lux .dstack{position:relative;width:1em;height:1.5em;margin:0 auto calc(.4rem + .12em);font-size:var(--cw)}.un-lux .dstack .uc{position:absolute;left:0;top:0;margin:0;transform:rotate(var(--rot,0deg))}",
 ".un-lux .dstack .uc.h1{transform:translate(.04em,.012em) rotate(9deg)}.un-lux .dstack .uc.h2{transform:translate(-.05em,.02em) rotate(-11deg)}",
@@ -219,6 +220,22 @@ var LCSS=[
 "html[data-tv] .un-lux .udir{width:3rem;height:3rem}html[data-tv] .un-lux .ucol{width:3.25rem;height:3.25rem}"
 ].join("\n");
 function injectLuxCss(){ if(typeof document==="undefined"||document.getElementById("unoLuxCss")) return; var s=document.createElement("style"); s.id="unoLuxCss"; s.textContent=LCSS; document.head.appendChild(s); }
+/* the hand as big as its row allows (the CEO, 2026-12-27: "They should be bigger"): the cards grow (to 88 px on a phone, 7.5rem on the TV)
+   and overlap a little more, so each keeps its corner and most of its big figure; a hand that would need smaller cards than before keeps
+   the old size and takes a second row, and a phone on its side keeps its one-line hand. Run after every redraw of the hand */
+function fitHand(el){
+  if(!el||!el.isConnected) return;
+  el.style.removeProperty("--cw"); el.style.removeProperty("--uov");
+  var cards=[].filter.call(el.children,function(c){ return c.classList.contains("uc"); }), n=cards.length; if(!n) return;
+  var tv=document.documentElement.hasAttribute("data-tv");
+  if(!tv&&g.matchMedia&&g.matchMedia("(orientation: landscape) and (max-height: 31.25em)").matches) return;
+  var cs=getComputedStyle(el), W=el.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight), base=cards[0].offsetWidth, rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||16;
+  if(!(W>0)||!base) return;
+  var cw=Math.floor(Math.min(Math.max(base,tv?7.5*rem:88),W/(1+(n-1)*.6))); if(cw<=base) return;
+  var k=n>1?Math.min(.72,(W/cw-1)/(n-1)):.72;
+  el.style.setProperty("--cw",cw+"px"); el.style.setProperty("--uov",(k-1).toFixed(3)+"em");
+  if(cards[n-1].offsetTop!==cards[0].offsetTop){ el.style.removeProperty("--cw"); el.style.removeProperty("--uov"); }   // never a second row at the bigger size
+}
 var DIR_CW='<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M38 24a14 14 0 1 1-4.1-9.9"/><path d="M36 6v9.5h-9.5"/></svg>';
 var DIR_CCW='<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" style="transform:scaleX(-1)"><path d="M38 24a14 14 0 1 1-4.1-9.9"/><path d="M36 6v9.5h-9.5"/></svg>';
 function initialsOf(name){ var m=/^(You|Player|CPU)\s*(\d*)$/.exec(String(name)); return m?(m[1]==="You"?"Y":m[1].charAt(0)+m[2]):String(name).charAt(0); }
@@ -235,6 +252,7 @@ function create(cfg){
   else { modal.className="umodal"; modal.innerHTML='<div class="sh" id="ush"></div>'; }
   document.body.appendChild(modal);
   var $=function(id){ return root.querySelector("#"+id); };
+  if(L&&g.MutationObserver){ var hEl=$("uhand"), fit=function(){ fitHand(hEl); }; new MutationObserver(fit).observe(hEl,{childList:true}); g.addEventListener("resize",fit); }   // big hand cards (fitHand)
   /* smoothness (step 10): the Luxe table redraw rewrites only the parts whose markup changed. Every update used to re-parse the
      table, the status, the actions, the whole hand and the log, lay them all out again and hand the D-pad focus to a new node (on a
      Fire TV class CPU a card took up to 0.2 s to answer). An element is rewritten when its markup differs from what put() last
