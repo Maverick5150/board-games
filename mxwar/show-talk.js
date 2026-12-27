@@ -7,9 +7,11 @@
 "use strict";
 var MX=g.MXWar=g.MXWar||{};
 if(MX.ShowTalk) return;
-function showOrd(s){ var m=/(\d+)(?:st|nd|rd|th)/.exec(String(s||"")); return m?+m[1]:0; }
+function showOrd(s){ if(/fastest in qualifying/.test(String(s||""))) return 1; var m=/(\d+)(?:st|nd|rd|th)/.exec(String(s||"")); return m?+m[1]:0; }
 function showNext(txt){ txt=String(txt||""); if(/last chance|lcq/i.test(txt)) return "lcq"; if(/semi/i.test(txt)) return "semi"; if(/heat/i.test(txt)) return "heat"; if(/moto/i.test(txt)) return "moto"; if(/main/i.test(txt)) return "main"; return "none"; }
 function last(){ try{ return MX.Show&&MX.Show.last?MX.Show.last():null; }catch(e){ return null; } }
+/* N5: "the finish was tight" is said only when the WINNER'S margin was under a second (a near-clip 4th place does not make the finish tight) */
+function winTight(K){ try{ var w=K&&K.rows; return !!(w&&w.length>1&&w[0].laps===w[1].laps&&(w[1].t-w[0].t)<1000); }catch(e){ return false; } }
 
 /* the announcer's spec of one segment: {ph, k, ms, now, ...facts}; null = nothing is said over it */
 function spec(seg,n,kind,tNow){
@@ -34,14 +36,16 @@ function spec(seg,n,kind,tNow){
     } else if(seg.talk){ sp.k="talk"; } else return null;
     return sp;
   }
-  if(seg.k==="title"){ sp.k="open"; sp.unseen=Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&!x.seen; }); sp.close=Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&x.gap!=null&&x.gap<0.5; }); return sp; }
+  if(seg.k==="title"){ sp.k="open"; sp.unseen=Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&!x.seen; }); sp.close=winTight(K); return sp; }
   if(seg.k==="clip"&&m){
     var mk=m.k==="near"?"finish":(m.k==="form"||m.k==="battle"||m.k==="lastlap")?"pass":m.k, plain=mk=="pass"&&m.k!=="pass"; sp.k=mk; sp.a=m.a; sp.d=m.k==="form"?-1:m.d;   /* (E2: the winner's form, a battle and the start of the last lap are told with the pass's plain lines only: no place, no "moves up") */ if(seg.lt){ if(seg.lt.id) sp.aId=seg.lt.id; if(seg.lt.id2) sp.dId=seg.lt.id2; }   /* (the names said are the names on the lower third: the ids of the shown record, never the announcer's own seat map) */ sp.place=plain?0:m.place; sp.gap=m.gap; sp.seen=!!m.seen; sp.m={};
     if(mk==="fall"){ sp.why=m.cause; sp.out=!!m.out; sp.up=!m.out; }
     if(mk==="lead"||mk==="pass"){ sp.ll=!!m.late; sp.sector=m.sector; }
     if(mk==="lead"){ var lastLead=null; for(var i=0;i<Mx.length;i++) if(Mx[i].k==="lead") lastLead=Mx[i]; sp.win=!!(lastLead===m&&K&&K.rows&&K.rows[0]&&K.rows[0].s===m.a); }
     if(mk==="finish"&&m.k==="near"&&m.cut) sp.spot=true;
-    if(m.t0!=null&&m.tm!=null) sp.orig={ t0:m.t0, t1:m.t1, tm:m.tm };   /* N5: the original live call of this moment is said again over the clip (announce.js replayCalls) */
+    sp.clip=1; sp.mk=m.k; var Rr=K&&K.R; if(sp.aId==null&&Rr&&m.a>=0&&Rr.r[m.a]) sp.aId=Rr.r[m.a].id; if(sp.dId==null&&Rr&&m.d>=0&&Rr.r[m.d]) sp.dId=Rr.r[m.d].id;
+    if(m.k==="lastlap"){ sp.ldId=Rr&&m.ld>=0&&Rr.r[m.ld]?Rr.r[m.ld].id:null; sp.sdId=Rr&&m.sd>=0&&Rr.r[m.sd]?Rr.r[m.sd].id:null; sp.lgap=m.lgap; }
+    if(m.t0!=null&&m.tm!=null) sp.orig={ t0:m.t0, t1:m.t1, tm:m.tm, aId:sp.aId, dId:sp.dId, k:m.k };   /* N5: the original live call of this moment is said again over the clip (announce.js replayCalls) */
     if(seg.title) sp.first={ ph:"post", k:"open", unseen:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&!x.seen; }), close:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&x.gap!=null&&x.gap<0.5; }), ms:seg.ms, now:tNow };
     return sp;
   }
@@ -63,19 +67,20 @@ function plan(kind,G,segs,info){
   if(kind==="pre"){
     if(info.first){
       /* THE PRE-GAME SHOW (4:30 to 5:30 when the bank has the words): the place, the season, the day's qualifying, the picks, the rivalries, the gate. Every turn is a recorded line the season's own facts allow; a turn with nothing true to say is dropped. */
-      var a1=act("THE PLACE",info.venue||where||"The track",where,"venue",scene(seed+"|1"),["series_nth","venue_countHere","venue_lastHere","place","venue_mostHere","place2","venue_firstHere","place3","place4","place5"],"game");
-      var a2=act("THE SEASON","The story so far","What the season has been","crowd",scene(seed+"|2"),["story_lead","story_second","career","story_second#2","series_defending","story_second#3","series_defendingIn","series_mostTitles","series_firstChamp","story_second#4"],"game");
+      var a1=act("THE PLACE",info.venue||where||"The track",where,"venue",scene(seed+"|1"),["venue_lastHere","venue_mostHere","venue_earlierHere","venue_newHere"],"game");   /* (N5: the filler about the series and its history is out: nothing in it was about this race) */
+      var a2=act("THE SEASON","The story so far","What the season has been","crowd",scene(seed+"|2"),["story_lead","story_second","series_defending","career","story_second#2","series_defendingIn","series_mostTitles","story_second#3","story_second#4"],"game");
+      var a7=act("THE MEN TO WATCH","Riders with a story","This season, this track","rider",scene(seed+"|7"),["place","place2","place3","place4","place5"],"game");
       var a3=act("THE QUALIFYING","Who was fast today","The sheet","gate",scene(seed+"|3"),["quali_open","quali_story","quali_story#2","quali_you","quali_story#3","quali_story#4","quali_you#2"],"game");
-      var a4=act("THE PICKS","The picks","Wes and Hutch","gate",scene(seed+"|4"),["wes_pick","analyst_pick","career#2","place#6"],"game");
-      var a5=act("THE RIVALS","Old scores","Who has a bill to settle","venue",scene(seed+"|5"),["rival_c","rival_a","rival_c#2","rival_a#2","rival_c#3","intro_c","intro_a","rival_a#3"],"game");
+      var a4=act("THE PICKS","The picks","Wes and Hutch","gate",scene(seed+"|4"),["wes_pick","analyst_pick","career#2"],"game");
+      var a5=act("THE RIVALS","Old scores","Who has a bill to settle","venue",scene(seed+"|5"),["rival_c","rival_a"],"game");
       var ip=find(segs,"THE PLACE"), ic=find(segs,"THE CROWD");
       if(ip>=0){ segs[ip].talk=a1.talk; segs[ip].min=2500; } if(ic>=0){ segs[ic].talk=a2.talk; segs[ic].min=2500; }
-      var ins=[]; if(ip<0) ins.push(a1); if(ic<0) ins.push(a2); ins.push(a3,a4,a5);
+      var ins=[]; if(ip<0) ins.push(a1); if(ic<0) ins.push(a2); ins.push(a7,a3,a4,a5);
       var ie=-1; for(i=0;i<segs.length;i++) if(segs[i].endGame) ie=i; if(ie<0) ie=segs.length-1;
       var pos=ie; if(ip<0&&ic<0&&segs.length&&segs[0].k==="title") { segs.splice(1,0,ins.shift()); pos++; if(ins.length&&ic<0){ segs.splice(2,0,ins.shift()); pos++; } }
       Array.prototype.splice.apply(segs,[pos,0].concat(ins));
     } else if(info.hasGate!==false){
-      var ig=find(segs,"AT THE GATE"); var a6=act("THE FIELD",info.label||"Next race",where,"venue",scene(seed+"|6"),["intro_c","intro_a","rival_c","rival_a","place","quali_story","venue_lastHere","rival_c#2","quali_you","series_nth","rival_a#2"]);
+      var ig=find(segs,"AT THE GATE"); var a6=act("THE FIELD",info.label||"Next race",where,"venue",scene(seed+"|6"),["intro_c","intro_a","place","rival_c","rival_a","quali_story","place2","quali_you","venue_lastHere"]);
       if(ig>=0) segs.splice(ig,0,a6);
     }
     return segs;

@@ -239,9 +239,11 @@ function start(kind,G,api,segs,resolve){
       var ok=false; if(api.slot){ try{ el.style.visibility="hidden"; slotOn=true; ok=!!api.slot(seg,fin); }catch(e){ ok=false; } }
       if(!ok){ slotOn=false; try{ el.style.visibility=""; }catch(e){} sd=true; next(); return; }
       T=setTimeout(fin,seg.max||240000); return; }
+    var said=true, saidDone=false;
+    if(seg.act&&seg.talk&&api.seg){ try{ said=api.seg(seg,i,segs.length); }catch(e){} saidDone=true; if(said===false){ mark(); T=setTimeout(next,0); return; } }   /* N5: a card of the conversation with nothing true to say is never shown (no dead card) */
     mark(); show(seg); prepFrom(seg.k==='clip'?i+1:i);
     if(!took&&seg.k==='clip'&&i>0&&segs[i-1].k!=='clip') wipe('is-go');
-    var said=true; if(api.seg) try{ said=api.seg(seg,i,segs.length); }catch(e){}
+    if(!saidDone&&api.seg) try{ said=api.seg(seg,i,segs.length); }catch(e){}
     var hold=seg.ms||4000;
     if(said===false&&hold>3000&&seg.k!=="photo"){ hold=3000; if(seg.k==="clip"){ var cut=setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) next(); },3000); } }   /* (nobody says a word over it: at most 3 s, never a silence longer) */
     if(seg.k==="photo"){ setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },350); T=setTimeout(next,hold); return; }

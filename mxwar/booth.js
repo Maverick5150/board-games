@@ -291,7 +291,8 @@ function create(o){
     try{ if(MX.ShowTalk) MX.ShowTalk.idle=B.showIdle; }catch(e){}
     try{ if(MX.Engine&&MX.Engine.showBed) MX.Engine.showBed(seg&&seg.k==="clip"?0.3:1); }catch(e){}
     sync(); if(!ann||!on()||held||quiet||!seg) return true;
-    var t=now(); try{ if(ann.showBegin(t,seg.ms)&&V) V.stop(); }catch(e){}
+    var t=now(); try{ if(i===0&&ann.showNew) ann.showNew(t); }catch(e){}   /* (N5: the first picture of a show: the shows' memory moves on one show) */
+    try{ if(ann.showBegin(t,seg.ms)&&V) V.stop(); }catch(e){}
     var sp=null; try{ sp=showSpec(seg,n,kind,t); }catch(e){ sp=null; }
     var q0=0; try{ q0=B.queue().length; }catch(e){}
     if(sp){ try{ if(sp.first) ann.show(sp.first); ann.show(sp); if(seg.endGame) ann.show({ ph:"pre", k:"game_close", ms:seg.ms, now:t }); }catch(e){} }

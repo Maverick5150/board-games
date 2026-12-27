@@ -173,7 +173,8 @@ function build(Kp,G,passes,endT){
     var dur=(q.t1-q.t0)/1000, top=q.pl<=1?90:q.pl<=3?56:q.pl<=6?30:14, lap=lapOf(R,q.a,mid);
     M.push({ k:"battle", t0:mid-3200, t1:mid+2600, tm:mid, a:q.a, d:q.d, place:q.pl, lap:lap, gap:null, dur:dur, why:"battle for "+ord(q.pl)+" for "+Math.round(dur)+" s", score:top+Math.min(18,(dur-8)*2.4)+(isH(q.a)||isH(q.d)?10:0) }); });
   if(fin.length&&fin[0].laps>=3){ var w0=fin[0], prF=T.progressAt(R,w0.s,w0.t), lo=0, hi=w0.t, kk; for(kk=0;kk<14;kk++){ var md=(lo+hi)/2; if(T.progressAt(R,w0.s,md)<prF-1) lo=md; else hi=md; }
-    var tl=Math.round(hi); if(w0.t-tl>12000){ var ol=orderAt(R,tl,{}), s2=ol[0]===w0.s?ol[1]:ol[0]; M.push({ k:"lastlap", t0:tl-2600, t1:tl+3600, tm:tl, a:w0.s, d:s2, place:1, lap:lapOf(R,w0.s,tl+500), gap:null, why:"starts the last lap", score:46 }); } }
+    var tl=Math.round(hi); if(w0.t-tl>12000){ var ol=orderAt(R,tl,{}), s2=ol[0]===w0.s?ol[1]:ol[0], lg=null; try{ var lpT=w0.t/prF; lg=Math.abs(T.progressAt(R,ol[0],tl)-T.progressAt(R,ol[1],tl))*lpT/1000; }catch(e){ lg=null; }   /* (N5: who really leads at the white flag, and by how many seconds: the lines of the clip say only that) */
+    M.push({ k:"lastlap", t0:tl-2600, t1:tl+3600, tm:tl, a:w0.s, d:s2, place:1, lap:lapOf(R,w0.s,tl+500), gap:null, ld:ol[0], sd:ol[1], lgap:lg, why:"starts the last lap", score:46 }); } }
   /* the winner's celebration */
   /* (no celebration clip after a close finish: the winner is in the finish clip and in the interviews) */
   M.sort(function(a,b){ return a.tm-b.tm; });
@@ -245,7 +246,7 @@ function lower(G,R,m,qual){
     case "fall": l2="Goes down"+(m.cause?" ("+reasonWords(m.cause,m.d,G,R)+")":"")+" · lap "+m.lap+", running "+ord(m.place);break;
     case "holeshot": l2="Takes the holeshot \u00b7 lap 1";break;
     case "battle": l2="Battle for "+ord(m.place)+" with "+nm(G,id2)+" \u00b7 lap "+m.lap;break;
-    case "lastlap": l2="Starts the last lap"+(id2?" \u00b7 "+nm(G,id2)+" behind":"");break;
+    case "lastlap": l2="Starts the last lap"+(id2?(m.ld!=null&&m.ld!==m.a?" \u00b7 "+nm(G,id2)+" leads":" \u00b7 "+nm(G,id2)+" behind"):"");break;
     case "form": l2="On his way to the win";break;
     case "win": l2=m.first?(m.d>=0&&m.gap!=null?"Wins by "+fmtGap(m.gap)+" over "+nm(G,id2):"Wins"):"The winner's celebration";break;
   }
@@ -310,7 +311,8 @@ function post(G,ms,o){
   if(lr&&lr.toMain&&lr.toMain.length&&(kind==="heat"||kind==="semi"||kind==="lcq")){ tail="Through to the Main"; names=lr.toMain.map(function(id){ var f=nm(G,id).split(" "); return f[f.length-1]; }); }
   if(!one&&G.results&&G.results.length&&long){
     var L=null; try{ L=SN().standings(G); }catch(e){ L=null; }
-    if(L&&L.length) segs.push({ k:"points", ms:long?5200:3000, tag:"STANDINGS", big:"Points after round "+(Kp.ri+1), rows:L.slice(0,5).map(function(r){ return { p:r.place, id:r.id, pts:r.pts, n:nm(G,r.id), plate:pl(G,r.id), d:r.place>1?L[0].pts-r.pts:0 }; }) });
+    var midR=!!(G.round&&!G.round.done&&Kp.ri>=0);   /* (N5: in the middle of a round the points are those of the rounds before it: the card says so, and the first round has none yet) */
+    if(L&&L.length&&!(midR&&Kp.ri<1)) segs.push({ k:"points", ms:long?5200:3000, tag:"STANDINGS", big:midR?"Points after round "+Kp.ri+"":"Points after round "+(Kp.ri+1), rows:L.slice(0,5).map(function(r){ return { p:r.place, id:r.id, pts:r.pts, n:nm(G,r.id), plate:pl(G,r.id), d:r.place>1?L[0].pts-r.pts:0 }; }) });
   }
   var nx=null; try{ nx=SN().next(G); }catch(e){ nx=null; }
   var nxt=tail||(nx&&nx.label?"Next: "+nextWords(G,nx,Kp):"");
@@ -371,7 +373,7 @@ function pre(G,ri,race,o){
   function spotQual(ms){ if(Q&&Q.best&&G.riders[Q.best]){ var qr=qualRow(G,ri,Q.best), F=QL(); segs.push({ k:"spot", ph:"game", ms:ms, tag:"FASTEST IN QUALIFYING", big:nm(G,Q.best), small:(qr&&qr.best&&F&&F.fmt?F.fmt(qr.best)+" \u00b7 ":"")+"fastest of "+(Q.n||ids.length)+" riders", ids:[Q.best], plate:pl(G,Q.best), cam:"rider" }); used[Q.best]=1; } }
   function spotRival(ms){ var Rv=RV(); if(Rv&&Rv.on&&Rv.on(G)&&ids.length){ try{ var tp=Rv.top(G,1,{ids:ids}); if(tp&&tp[0]){ var vw=Rv.view(G,tp[0],null,false); if(vw&&vw.why) segs.push({ k:"spot", ms:ms, tag:"RIVALS", big:vw.A+" and "+vw.B, small:vw.why, ids:[vw.a,vw.b], cam:"pair" }); } }catch(e){} } }
   function spotYou(ms){ if(race&&race.r&&G.humans&&G.humans.length){ var hs=-1; race.r.forEach(function(p,s){ if(hs<0&&p.human) hs=s; });
-    if(hs>=0){ var hid=race.r[hs].id, qh=qualRow(G,ri,hid); segs.push({ k:"spot", ms:ms, tag:"YOUR RIDER", big:nm(G,hid), small:"Gate "+(hs+1)+(qh&&qh.place?" \u00b7 "+ord(qh.place)+" in qualifying":""), ids:[hid], plate:pl(G,hid), cam:"rider" }); } } }
+    if(hs>=0){ var hid=race.r[hs].id, qh=qualRow(G,ri,hid); segs.push({ k:"spot", ms:ms, tag:"YOUR RIDER", big:nm(G,hid), small:"Gate "+(hs+1)+(qh&&qh.place&&qh.place!==hs+1?" (not the qualifying order)":"")+(qh&&qh.place?" \u00b7 "+(qh.place===1?"fastest":ord(qh.place))+" in qualifying":""), ids:[hid], plate:pl(G,hid), cam:"rider" }); } } }
   function spotPicks(ms){ try{ var Fa=MX.Fantasy||req("./fantasy.js"); if(Fa&&Fa.on&&Fa.on(G)) segs.push({ k:"spot", ph:"picks", ms:ms, tag:"THE PICKS", big:"The picks are in", small:"Top five and the bonus place", ids:[], cam:"gate" }); }catch(e){} }
   /* ROUND ONE of a season (the lead, 2026-12-26: "round one is too thin"): the place, last year's champion and the two behind him, each his own shot. EVERYTHING here is last year's, from the history book (data/history.js,
      seasons that were over before this round's date) or from the game's own carried-over season (G.carry): never a real result of the season being raced */

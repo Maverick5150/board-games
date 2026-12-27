@@ -364,7 +364,9 @@ function plan(G,o){
       pickScore.push({s:s,sc:sc}); }
     pickScore.sort(function(a,b){ return b.sc-a.sc; });
     if(pickScore.length&&pickScore[0].sc>=50) seats.push(pickScore[0].s);
+    var third=pickScore.length>1&&pickScore[1].sc>=40&&isBig()?pickScore[1].s:-1;   /* (N5: the third voice of a big night: the man who fell and got up, the man who lost it, the one who climbed; the person at home is always the first of them) */
     if(!o.two&&seats.length>1&&!(G.humans||[]).length&&(hashS((Kp.key||"")+"|two"+(S.n|0))&3)!==0) seats.pop();   /* the second interview is not every time: three races in four */
+    if(third>=0&&seats.length>1&&seats.indexOf(third)<0) seats.push(third);
     if(!isBig()){ var hs=humanSeat(G); seats=[hs>=0?hs:winner]; }   /* a heat or an early moto: only the person at home is asked (N5: the pools of words last a season only so) */
     var usedV={};
     seats.forEach(function(s,si){
