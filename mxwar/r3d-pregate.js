@@ -10,7 +10,9 @@ const PI=Math.PI, clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,k)=>a+(b-a)*k, ss=k=>k
    the flames fire beside the gate: r3d-pyro.js), 9 THE INTRODUCTION of rider number `which`: his face, his name and number in the corner). Five riders are introduced one after the other (four to six by the size of the field), each
    for 2.5 seconds; the rest is as it was. The first riders to be introduced and the side of the lens change from race to race (the field's size and the count of the gate). */
 /* number 14 (one programme before the race): no lot, no place, no walk (the pre-game show says the place); after the opening (flames) the riders are introduced (4 on the first race of the day, 2 on every other), then the row and the wheels, then the plain shot */
-function planOf(n,cnt,first){ const P=[[0,1.5,0],[1.5,6.1,8]]; let t=6.1; const m=first?(n>=9?4:3):2; for(let j=0;j<m;j++){ P.push([t,t+2.5,9,j]); t+=2.5; } P.push([t,t+3.4,4],[t+3.4,t+6.4,5],[t+6.4,1e9,0]); return P; }
+/* outdoors (out): no flames, no dark house; before the first race of the day the flight and the show have shown the place and the riders: only the row and the wheels; before the others two riders are introduced */
+function planOf(n,cnt,first,out){ if(out){ const O=[[0,1.5,0]]; let u=1.5; if(!first) for(let j=0;j<2;j++){ O.push([u,u+2.5,9,j]); u+=2.5; } O.push([u,u+3.4,4],[u+3.4,u+6.2,5],[u+6.2,1e9,0]); return O; }
+  const P=[[0,1.5,0],[1.5,6.1,8]]; let t=6.1; const m=first?(n>=9?4:3):2; for(let j=0;j<m;j++){ P.push([t,t+2.5,9,j]); t+=2.5; } P.push([t,t+3.4,4],[t+3.4,t+6.4,5],[t+6.4,1e9,0]); return P; }
 export function createPreGate(env){
   const V=env.view, E=env.E, T=env.T, RG=env.RG, ord=[], PX=[], PZ=[];
   let bsh=null, base=0, sawShow=false, kind=-1, key=null, lastOn=false, back=false, fc=0, dirn=1, side=1, PLAN=planOf(20,0), cnt=0, pyroOn=false, introIdx=-1, lotOn=false; const PY=env.pyro||null, LOT=env.lot||null;
@@ -37,7 +39,7 @@ export function createPreGate(env){
     rig(dt){
       const sh=env.shot(); if(bsh!==sh){ bsh=sh; base=0; sawShow=false; }
       const MXW=(typeof window!=="undefined"&&window.MXWar)||null, SU=MXW&&MXW.ShowUI, SW=MXW&&MXW.Show;
-      if(SU&&SU.active&&SU.active()){ sawShow=true; if(lastOn){ lastOn=false; back=true; } show(0,0,0,null); lotShow(false); return false; }   /* (the pre-race show is on: its own pictures; the gate's opening waits for its end) */
+      if(V.flying||SU&&SU.active&&SU.active()){ sawShow=true; if(lastOn){ lastOn=false; back=true; } show(0,0,0,null); lotShow(false); return false; }   /* (the pre-race show is on: its own pictures; the gate's opening waits for its end) */
       if(SW&&SW.skipGate){ show(0,0,0,null); lotShow(false); return false; }   /* (a press of Skip went straight to the drop: no opening, no introductions) */
       if(sawShow){ sawShow=false; base=(sh.t||0)-1.5; }
       const t=(sh.t||0)-base;
@@ -45,7 +47,7 @@ export function createPreGate(env){
       let k=0; for(let i=0;i<PLAN.length;i++) if(t>=PLAN[i][0]&&t<PLAN[i][1]){ k=i; break; }
       const pl=PLAN[k], kd=pl[2], u=clamp((t-pl[0])/(pl[1]-pl[0]),0,1);
       if(kd===0){ if(lastOn){ lastOn=false; back=true; } kind=0; show(0,0,0,null); lotShow(false); if(LOT&&t>0.5&&t<3) LOT.prepare(); return false; }
-      if(key!==sh||k!==fc){ if(key!==sh){ key=sh; cnt++; sortRow(); PLAN=planOf(ord.length,cnt,!!(SW&&SW.progFirst)); } fc=k; kind=kd; sortRow(); const n=ord.length; dirn=(n*7+k)%2?1:-1; side=n%2?1:-1; env.cut(); }
+      if(key!==sh||k!==fc){ if(key!==sh){ key=sh; cnt++; sortRow(); PLAN=planOf(ord.length,cnt,!!(SW&&SW.progFirst),!!(V.C&&V.C.kind!=="stadium")); } fc=k; kind=kd; sortRow(); const n=ord.length; dirn=(n*7+k)%2?1:-1; side=n%2?1:-1; env.cut(); }
       lastOn=true;
       const g=V.gate, th=g.th, fx=Math.cos(th), fz=Math.sin(th), rx=-fz, rz=fx, n=ord.length, rs=V.rs, aspP=V.W/Math.max(1,V.H)<1;
       if(kd===2||kd===6){   /* the slow walk: a man with a camera on his shoulder, a few metres in front of the row, about a metre a second */

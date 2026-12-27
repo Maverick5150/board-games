@@ -48,9 +48,9 @@ export function createFlight(o){
     /* the place on the track from which the people can be seen over the dirt: near them, the lens a little up, nothing of the ground standing in the line */
     const seen=(x,z)=>{ const y0=W.hf(x,z)+1.9, y1=W.hf(T.cx,T.cz)+1.5, n=18; for(let k=1;k<n;k++){ const q=k/n, px=x+(T.cx-x)*q, pz=z+(T.cz-z)*q; if(y0+(y1-y0)*q<W.hf(px,pz)+0.25) return false; } return true; };
     const cand=[]; for(let s=0;s<W.Lm;s+=6){ const f=F0(s,tmp), d=Math.hypot(f.x-T.cx,f.z-T.cz); if(d>8&&d<95) cand.push([d,s]); } cand.sort((p,q)=>p[0]-q[0]); let bs=-1; for(const q of cand){ const s0=q[1]; let ok=true; for(let k=-2;k<=2;k++){ const f=F0(s0+k*6,tmp); if(!seen(f.x,f.z)){ ok=false; break; } } if(ok){ bs=s0; break; } } if(bs<0) return null;
-    const dn=rnd()<0.5?1:-1, v=4.2, dur=3.6, sa=u=>bs+dn*(-v*dur/2+v*dur*u);
+    const dn=rnd()<0.5?1:-1, v=4.2, dur=3.6, sa=u=>bs+dn*(-v*dur/2+v*dur*u); let top=-1e9; for(let k=-2;k<=10;k++){ const s=sa(k/8), f=F0(s,tmp); top=Math.max(top,W.hf(f.x,f.z),W.dirt?W.dirt(s):-1e9); }   /* (the highest dirt under the lens' way: it stood inside a jump, a black picture) */
     return {k:"fans",dur,fov:34,wave:1,
-      eye(u,out){ const f=F0(sa(u),tmp); out.set(f.x,0,f.z); out.y=W.hf(f.x,f.z)+1.75; return out; },
+      eye(u,out){ const f=F0(sa(u),tmp); out.set(f.x,0,f.z); out.y=top+1.75; return out; },
       aim(u,out){ out.set(T.cx,0,T.cz); out.y=W.hf(T.cx,T.cz)+1.55; return out; }}; }
   /* a slow rise toward the feature the place is known for: its highest ground (a hill, a ridge, mountains), else its woods, else the middle of the track */
   function shotLand(c,rnd){ const W=c.W, SI=W.site0, view=(c.cul&&c.cul.view)||"farm", cx=W.cx, cz=W.cz; let fx=cx, fz=cz, hb=W.hf(cx,cz)+12, hm=W.hf(cx,cz);
