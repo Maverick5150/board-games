@@ -342,16 +342,28 @@
         x.style.cssText = "--r:" + a[0] + ";--c:" + a[1] + ";--len:" + sh.cells.length; el.appendChild(x);
       });
     }
-    // the names of ships the answers have named as sunk, on the chart they were sunk on
-    var ts = (sp.tags || []).map(function (x) { return x.ship + ":" + x.cells[0]; }).join(",");
-    if (el._ts !== ts) {
-      el._ts = ts; Array.prototype.forEach.call(el.querySelectorAll(".bs-tag"), function (x) { x.remove(); });
-      (sp.tags || []).forEach(function (sh) {
-        var a = sh.cells[0], b = sh.cells[sh.cells.length - 1], x = document.createElement("span"), o = el.classList.contains("bs-chart--mini") ? 0 : .7;
-        x.className = "bs-tag"; x.setAttribute("data-sunk", sh.ship); x.textContent = sh.name;
-        x.style.cssText = "--tx:" + (o + (a[1] + b[1] + 1) / 2) + ";--ty:" + (o + (a[0] + b[0] + 1) / 2); el.appendChild(x);
+    // the names of ships the answers have named as sunk, on the chart they were sunk on (Dec 2026: big enough to read, along the ship, turned for an upright one;
+    // a name longer than its ship leans toward the open water at one end; none on the small chart, where a name would cover half the sea: its fleet list names them)
+    var mini = el.classList.contains("bs-chart--mini"), ts = mini ? "" : (sp.tags || []).map(function (x) { return x.ship + ":" + x.cells[0] + ":" + tagEnds(x.cells, n, sp.grid); }).join(",");
+    if (el._ts !== ts || (ts && el._tcs !== (cells[0] && cells[0].offsetWidth))) {
+      el._ts = ts; el._tcs = cells[0] && cells[0].offsetWidth; Array.prototype.forEach.call(el.querySelectorAll(".bs-tag"), function (x) { x.remove(); });
+      if (!mini) (sp.tags || []).forEach(function (sh) {
+        var e = tagEnds(sh.cells, n, sp.grid), x = document.createElement("span"), o = .7, len = sh.cells.length, cx = o + (e.c0 + e.c1 + 1) / 2, cy = o + (e.r0 + e.r1 + 1) / 2;
+        x.className = "bs-tag" + (e.v ? " is-v" : ""); x.setAttribute("data-sunk", sh.ship); x.textContent = sh.name;
+        x.style.cssText = "--tx:" + cx + ";--ty:" + cy; el.appendChild(x);
+        var cs = cells[0] ? cells[0].offsetWidth : 0, w = cs ? x.offsetWidth / cs : 0, over = (w - len) / 2; if (!w || over <= .05) return;
+        var mv = e.free === 2 ? over : e.free === 1 ? -over : 0, lo = o + w / 2, hi = o + n - w / 2;
+        if (e.v) cy = Math.max(lo, Math.min(hi, cy + mv)); else cx = Math.max(lo, Math.min(hi, cx + mv));
+        x.style.cssText = "--tx:" + cx + ";--ty:" + cy;
       });
     }
+  }
+  /* a sunk ship's ends: its first and last row and column, upright or not, and which end has open water past it (0 both or neither, 1 before, 2 after) */
+  function tagEnds(cells, n, grid) {
+    var r0 = n, r1 = -1, c0 = n, c1 = -1; cells.forEach(function (q) { r0 = Math.min(r0, q[0]); r1 = Math.max(r1, q[0]); c0 = Math.min(c0, q[1]); c1 = Math.max(c1, q[1]); });
+    var v = r1 > r0, open = function (r, c) { return r >= 0 && c >= 0 && r < n && c < n && !(grid && grid[r * n + c]); };
+    var f1 = v ? open(r0 - 1, c0) : open(r0, c0 - 1), f2 = v ? open(r1 + 1, c0) : open(r0, c1 + 1);
+    return { r0: r0, r1: r1, c0: c0, c1: c1, v: v, free: f1 === f2 ? 0 : f2 ? 2 : 1, toString: function () { return this.free + (v ? "v" : "h"); } };
   }
   function cellSize(W, H, n, lo, hi) { var k = Math.floor(Math.min(W, H) / (n + .7)); return Math.max(lo || 16, Math.min(hi || 120, k)); }
 
