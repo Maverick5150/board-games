@@ -143,13 +143,14 @@ export function stadium(C,look,q,root,ctx){
     const sm=new THREE.MeshBasicMaterial({map:propsTex(),vertexColors:true,side:THREE.DoubleSide}); sm.userData.keepMaps=true; root.add(new THREE.Mesh(open(MS.geo(),nT),sm)); }
   /* ---- the LED ribbons (the lower on the concourse, the upper on the rim), the suites' windows, the ad boards round the floor (1.1 m, 0.55 m inside the footprint) ---- */
   const rt=ribbonTex(lo), MR=Mesher();
-  [PR.rib1,PR.rim].forEach(pr=>{ const rep16=(pr[3]-pr[1])*16, nr=Math.max(1,Math.round(LV(pr[0]).len/rep16)); loft(MR,LV,segs,pr,1,(t,r,Uu,o)=>{ o.u=Uu/(LV(pr[0]).len/nr); o.v=t; o.r=1.5; o.g=1.5; o.b=1.5; }); });
+  const OLDY=!place(look.year).wall, RK=OLDY?0.30:1.5;   /* (the old seasons: no LED ribbons, a dim fascia; few lit suites) */
+  [PR.rib1,PR.rim].forEach(pr=>{ const rep16=(pr[3]-pr[1])*16, nr=Math.max(1,Math.round(LV(pr[0]).len/rep16)); loft(MR,LV,segs,pr,1,(t,r,Uu,o)=>{ o.u=Uu/(LV(pr[0]).len/nr); o.v=t; o.r=RK; o.g=RK; o.b=RK; }); });
   root.add(new THREE.Mesh(MR.geo(),softMap(new THREE.MeshBasicMaterial({map:rt,vertexColors:true,side:THREE.DoubleSide}))));
   const st=suitesTex(lo), MW=Mesher(), sk=[]; { const Rs=rngf(77); let k=0.6; for(let i=0;i<=segs;i++){ if(Rs()<0.45) k=0.18+Rs()*Rs()*0.95; sk.push(k); } }   /* (number 30 C: some boxes are full of light, many are dim: they were one row of piano keys) */ st.wrapS=THREE.RepeatWrapping; st.wrapT=THREE.ClampToEdgeWrapping;
-  loft(MW,LV,segs,PR.suite,1,(t,r,Uu,o)=>{ o.u=Uu/16; o.v=t; { const k=sk[Math.round(r*segs)%segs]; o.r=0.95*k; o.g=0.90*k; o.b=0.80*k; } });
+  loft(MW,LV,segs,PR.suite,1,(t,r,Uu,o)=>{ o.u=Uu/16; o.v=t; { const k=sk[Math.round(r*segs)%segs]; const kk=OLDY?0.35*k:k; o.r=0.95*kk; o.g=0.90*kk; o.b=0.80*kk; } });
   root.add(new THREE.Mesh(MW.geo(),softMap(new THREE.MeshBasicMaterial({map:st,vertexColors:true,side:THREE.DoubleSide}))));
   /* the ad boards round the floor: warm light under every bank (milestone 2: the wall was one flat level) */
-  const bt=boardsTex(lo), MB=Mesher(), wallL=LV(-0.55).len;
+  const bt=boardsTex(lo,look.year), MB=Mesher(), wallL=LV(-0.55).len;
   loft(MB,LV,segs,[-0.55,0.0,-0.55,1.1],1,(t,r,Uu,o)=>{ const p=poolAt(r,wallL), k=1.3*(0.78+0.1*t); o.u=Uu/23.5; o.v=t; o.r=k*(0.86+0.5*p); o.g=k*(0.88+0.4*p); o.b=k*(0.95+0.26*p); });
   /* hero signs (milestone 2): big upright panels of the boards' art (6 x 2.25 m on two legs) on the floor's edge wherever the track leaves room, lit like the wall */
   let netOn=false; const heroLegs=[], signs=[], heroN=lo?0:(q.heroSigns!=null?q.heroSigns:22);
