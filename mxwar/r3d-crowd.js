@@ -168,7 +168,7 @@ export function seatCards(o){
       const top=pickW(PAL2.top,R,E), bot=pickW(PAL2.bot,R), sk=pickW(PAL2.skin,R), hr=pickW(PAL2.hair,R), cp=pickW(PAL2.cap,R), a1=(R()*8)|0, a2=(R()*8)|0, mf=R()<0.5?4:0;
       P.push(A[0],ya,A[1],fq+R()*0.999); C.push(top+32*bot+512*sk+4096*hr,id+64*cp+1024*a1+8192*a2+65536*mf,lt[0]*gk,lt[1]*gk);
       X.push(A[0]); Z.push(A[1]); TH.push(-1); DL.push(0); SD.push(1); FL.push(0); W.push(B[0]-A[0],yb-ya,B[1]-A[1],(down?1:-1)*(0.05+0.9*R())); } }
-  /* the crowd's package: a vendor in every sixth aisle that has no walker, in a bright shirt and a pale cap, works his way up and down two rows at a time, turned half to the rows
+  /* the crowd's package: a vendor in every fourth aisle that has no walker, in a bright shirt and a pale cap, works his way up and down two rows at a time, turned half to the rows
      (the walkers' way: aW one row's step, the flag 16 in the shader; his own seed, the seated people and the walkers stay as they were) */
   const RW=rngf(8822), vTop=PAL2.top.reduce((b,c,k)=>c[0]+c[1]-2*c[2]>PAL2.top[b][0]+PAL2.top[b][1]-2*PAL2.top[b][2]?k:b,0);
   for(const bd of BL){ const pr=bd.pr, slen=Math.hypot(pr[2]-pr[0],pr[3]-pr[1]), rows=Math.max(1,Math.round(slen/SEATS.row)), nr=Math.min(rows,NEAR); if(nr<7) continue;
@@ -176,7 +176,7 @@ export function seatCards(o){
     const on=(L,fr)=>{ const q0=fr*segs, j=Math.min(segs-1,Math.floor(q0)), q=L.U[j]+(L.U[j+1]-L.U[j])*(q0-j)+SEATS.aisle*0.5; let i=j; while(i<segs-1&&L.U[i+1]<q) i++; const f=(q-L.U[i])/((L.U[i+1]-L.U[i])||1), p0=ring.pts[i%segs], p1=ring.pts[(i+1)%segs];
       return [L.X[i]+(L.X[i+1]-L.X[i])*f, L.Z[i]+(L.Z[i+1]-L.Z[i])*f, p0.nx+(p1.nx-p0.nx)*f, p0.nz+(p1.nz-p0.nz)*f, (i+f)/segs]; };
     const gk=LK*gradK(tierFrac(B0,Math.max(0,B0.indexOf(bd)),tm,upO));
-    for(let a=3;a<nA;a+=6){ if(used[a]) continue; const A=on(La,a/nA), B=on(Lb,a/nA), Mm=on(Lm,a/nA); if(o.skip&&(o.skip(A[0],A[1])||o.skip(Mm[0],Mm[1]))) continue;
+    for(let a=2;a<nA;a+=4){ if(used[a]) continue; const A=on(La,a/nA), B=on(Lb,a/nA), Mm=on(Lm,a/nA); if(o.skip&&(o.skip(A[0],A[1])||o.skip(Mm[0],Mm[1]))) continue;
       let id=0; for(let k=0;k<10;k++){ id=(RW()*64)|0; if(!kid[id]) break; }
       const fq=Math.round((Math.atan2(-Mm[3],-Mm[2])+(RW()<0.5?1:-1)*0.9+Math.PI*3)%(Math.PI*2)/(Math.PI*2)*1023), lt=o.light(bd.band|0,tm,Mm[4],Lm.len);
       const bot=pickW(PAL2.bot,RW), sk=pickW(PAL2.skin,RW), hr=pickW(PAL2.hair,RW), mf=RW()<0.5?4:0;
