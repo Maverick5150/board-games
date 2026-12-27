@@ -42,10 +42,12 @@ export function createFlight(o){
   function shotKids(c,rnd){ const M=c.W.life; if(!M||!M.list.some(m=>m.sp>0&&m.k<2)) return null; const W=c.W; let mi=-1, side=rnd()<0.5?1:-1;
     return {k:"kids",dur:3.4,fov:46,wave:0,
       init(){ let best=-1, bi=-1, T=W.uT.value; M.list.forEach((m,i)=>{ if(!m.sp||m.k>1) return; const q=m.ph+T*m.sp/(2*m.len), f=q-Math.floor(q), rem=((f<0.5?0.5:1)-f)*2*m.len/m.sp-(m.k===0?0:1.5); if(rem>best){ best=rem; bi=i; } }); mi=bi; },
-      eye(u,out){ M.at(mi,W.uT.value,o5); const hx=o5[2], hz=o5[3]; out.set(o5[0]-hx*(M.list[mi].k===0?5.4:4.0)-hz*side*1.8,0,o5[1]-hz*(M.list[mi].k===0?5.4:4.0)+hx*side*1.8); out.y=W.hf(out.x,out.z)+lerp(1.25,1.6,u); return out; },
+      eye(u,out){ M.at(mi,W.uT.value,o5); const hx=o5[2], hz=o5[3]; const bk=M.list[mi].k===0?2.6:2.0, lt=M.list[mi].k===0?4.4:3.6; out.set(o5[0]-hx*bk-hz*side*lt,0,o5[1]-hz*bk+hx*side*lt);   /* (from the side, a little behind: the card is seen side-on) */ out.y=W.hf(out.x,out.z)+lerp(1.25,1.6,u); return out; },
       aim(u,out){ M.at(mi,W.uT.value,o5); out.set(o5[0]+o5[2]*1.5,0,o5[1]+o5[3]*1.5); out.y=W.hf(out.x,out.z)+0.65; return out; }}; }
   function shotFans(c,rnd){ const W=c.W, SI=W.site0, cr=SI&&SI.crowd||[]; if(!cr.length||!W.frame||!W.Lm) return null; const g=c.g; let list=cr.map(q=>{ const P=q.p, cx=P.reduce((s,t)=>s+t[0],0)/P.length, cz=P.reduce((s,t)=>s+t[1],0)/P.length; return {cx,cz,d:Math.hypot(cx-g.x,cz-g.z)}; }).sort((p,q)=>p.d-q.d); list=list.slice(0,Math.min(3,list.length)); const T=list[(rnd()*list.length)|0], F0=W.frame, tmp={};
-    let bs=0, bd=1e9; for(let s=0;s<W.Lm;s+=8){ const f=F0(s,tmp), d=Math.hypot(f.x-T.cx,f.z-T.cz); if(d<bd){ bd=d; bs=s; } }
+    /* the place on the track from which the people can be seen over the dirt: near them, the lens a little up, nothing of the ground standing in the line */
+    const seen=(x,z)=>{ const y0=W.hf(x,z)+1.9, y1=W.hf(T.cx,T.cz)+1.5, n=18; for(let k=1;k<n;k++){ const q=k/n, px=x+(T.cx-x)*q, pz=z+(T.cz-z)*q; if(y0+(y1-y0)*q<W.hf(px,pz)+0.25) return false; } return true; };
+    const cand=[]; for(let s=0;s<W.Lm;s+=6){ const f=F0(s,tmp), d=Math.hypot(f.x-T.cx,f.z-T.cz); if(d>8&&d<95) cand.push([d,s]); } cand.sort((p,q)=>p[0]-q[0]); let bs=-1; for(const q of cand){ const s0=q[1]; let ok=true; for(let k=-2;k<=2;k++){ const f=F0(s0+k*6,tmp); if(!seen(f.x,f.z)){ ok=false; break; } } if(ok){ bs=s0; break; } } if(bs<0) return null;
     const dn=rnd()<0.5?1:-1, v=4.2, dur=3.6, sa=u=>bs+dn*(-v*dur/2+v*dur*u);
     return {k:"fans",dur,fov:34,wave:1,
       eye(u,out){ const f=F0(sa(u),tmp); out.set(f.x,0,f.z); out.y=W.hf(f.x,f.z)+1.75; return out; },
