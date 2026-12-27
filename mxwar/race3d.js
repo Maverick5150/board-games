@@ -1348,7 +1348,7 @@ function create0(host,hooks){
     /* the men in the line (r3d-lineup.js): his foot on the ground, the bike leaned onto it, his own place, look and hands; after the drop the foot is dragged and what stood aslant runs out */
     const lu=!LU?null:isGate?LU.gate(i,dt,rv,lat):onStart&&mode==="race"&&!r.crash?LU.away(i,T,r.D+gridBack(i)):null;
     if(isGate){ roll=0; pz+=Math.sin(tw*31+i)*0.0015+rv*0.005*Math.sin(tw*47+i*2.1); }
-    if(lu){ r.dab=lu.dab; roll+=lu.ln; yaw+=lu.yw; x+=cth*lu.dx; z+=sth*lu.dx; }
+    if(lu){ r.dab=lu.dab; roll+=lu.ln; yaw+=lu.yw; x+=cth*lu.dx; z+=sth*lu.dx; if(lu.wl>0&&!isGate&&!r.air){ pz+=lu.wl; oy+=BIKE.WB/2*Math.sin(lu.wl); } }
     /* brief 76 (defect 9): THE LANDING. The axles fly the arc with the suspension hung out, then the front lands first and compresses while the rear still flies: the bike touched down
        nose-down 7-14 deg against its landing (lab p50 10 deg). In the last 0.2 s of a flight (past 35% of it) the bike's pitch is brought to the landing's own slope (the dirt under both
        wheels at his touch point, read once per flight), held while the rear comes down, and handed back to the axles over about 0.1 s after the touch. Draw only (the replay ring records

@@ -4,13 +4,13 @@
      stage 0, the wait: he looks down the straight, at the man beside him, at his front wheel; settles his goggles, shakes an arm out, rests a hand on his thigh, pushes the forks down, rolls the bike to and fro in its place, sits up;
      stage 1, the 30-second board is up: the heads turn to it one after the other (0.15 to 0.9 s), a third of them press the goggles on a last time, the fooling about stops;
      stage 2, the board sideways, or the revs: everybody slides up to the tank, the chest over the bars, the elbows up, the eyes on the gate; on the revs the clutch bites and the front end is held down on the brake;
-     after the drop: the foot is dragged behind, off the ground and back on its peg, each man in his own moment, and what the bike stood aslant runs out within half a second.
+     after the drop: he goes in his own hundredth, drags the foot behind him and lifts it back on its peg, stays over the bars, and his front wheel gets light; what the bike stood aslant runs out within half a second.
    Everything is seeded by the race and his place (the same race waits the same way), nothing is allocated while it runs.
      const LU = createLineup(n);  LU.reset(seed, year (null: as before), boardLat)   boardLat: how far to the right the 30-second board stands (m)
      LU.stage(name)               "board", "side", anything else: the wait
      m = LU.gate(i, dt, rv, lat)  a picture at the gate (rv: his revs 0..1, lat: his place across it, + = right); m = LU.away(i, T, D): T seconds after the drop, D metres on; null when he is done with it
    m: w (how much of all this counts 0..1), dab (the foot: - left, + right), ln (the bike's lean, rad), dx (m forward), yw (rad), fk (the push on the forks, m/s2 of braking), hy / hp (where he looks: + left / + down, rad), ty (the
-   shoulders' turn), up / low (sat up / over the bars, 0..1), fd / fx / fh / toe (the boot: out from the bike, forward, over the ground, toes down), cl (the clutch in), g (r3d-rider-pose.js gesture). ES module. */
+   shoulders' turn), up / low (sat up / over the bars, 0..1), fd / fx / fh / toe (the boot: out from the bike, forward, over the ground, toes down), cl (the clutch in), wl (the front wheel lifted, rad), g (r3d-rider-pose.js gesture). ES module. */
 const PI=Math.PI, clamp=(v,a,b)=>v<a?a:v>b?b:v, sst=(a,b,x)=>{ const u=clamp((x-a)/(b-a),0,1); return u*u*(3-2*u); }, bell=(u,a,p,b)=>u<=a||u>=b?0:u<p?sst(a,p,u):1-sst(p,b,u);
 /* what a man may do: 0 ahead, 1 toward the first turn, 2 the man beside him, 3 down at his wheel, 4 the goggles, 5 an arm shaken out, 6 a hand on the thigh, 7 the forks, 8 to and fro, 9 sits up and breathes, 10 over his shoulder, 11 a tap for the
    man on his left, 12 the board */
@@ -18,7 +18,7 @@ const W0=[24,10,14,12,7,6,10,7,9,5,4,1.5,0], W1=[40,8,5,22,4,0,0,9,6,0,0,0,10], 
 export function createLineup(n){
   const M=[]; let st=0, boardAt=0, sit=0;
   for(let i=0;i<n;i++) M.push({s:1,w:1,sd:-1,dab:-1,ln:0,dx:0,yw:0,fk:0,hy:0,hp:0,ty:0,up:0,low:0,fd:0.34,fx:0.05,fh:0,toe:0.2,cl:1,g:{k:0,e:0,t:0,s:1,rx:0,hon:0},
-    /* his own: */ ln0:0.06,gap:0,yw0:0,fx0:0.05,toe0:0.2,wt:new Float64Array(NA),hold:0.4,lag:0.4,dev:0,
+    /* his own: */ ln0:0.06,gap:0,yw0:0,fx0:0.05,toe0:0.2,wt:new Float64Array(NA),hold:0.4,lag:0.4,dev:0,rt:0,wl:0,wA:0,wT:0,wD:0,gT:0,gA:0,wb:0,
     /* now: */ a:0,t:0,d:1,p:0,q:0,sg:1,st:0,wait:0,nxt:-1,hyT:0,hpT:0,tyT:0,upT:0,lowT:0,go:0});
   const R=m=>{ m.s=(Math.imul(m.s,1664525)+1013904223)|0; return ((m.s>>>8)&0xffff)/65536; };   /* (his own dice) */
   function begin(m,i,a){ m.a=a; m.t=0; m.p=R(m); m.q=R(m); m.sg=R(m)<0.5?-1:1; m.g.k=0; m.g.e=0; m.g.t=0; m.d=1.2+2.2*m.p;
@@ -31,7 +31,7 @@ export function createLineup(n){
       st=0; boardAt=bl||0; if(year!==null){ const y=year|0; sit=y===0||y>=2004?1:0; }   /* (the device that holds the forks down at the start: from about 2004) */
       for(let i=0;i<n;i++){ const m=M[i]; m.s=(h^Math.imul(i+1,2654435761))|0; R(m); R(m); m.w=1; m.sd=R(m)<0.76?-1:1; m.dab=m.sd; m.ln0=0.050+0.030*R(m); m.gap=-0.10*R(m); m.yw0=(R(m)-0.5)*0.05; m.fd=0.31+0.06*R(m); m.fx0=-0.07+0.20*R(m); m.toe0=0.12+0.24*R(m);
         m.dev=sit&&R(m)<0.92?4.6+1.4*R(m):0; m.hold=0.10+0.75*R(m)*R(m); for(let a=0;a<NA;a++) m.wt[a]=0.35+1.3*R(m); m.go=0; m.st=0; m.wait=0; m.nxt=-1; m.up=m.upT=0.2*R(m); m.low=m.lowT=0; m.hy=m.hp=m.ty=m.hyT=m.hpT=m.tyT=0; m.dx=m.gap; m.fk=m.dev; m.ln=m.sd*m.ln0; m.yw=m.yw0; m.fx=m.fx0; m.fh=0; m.toe=m.toe0; m.cl=0;
-        begin(m,i,pick(m,i)); m.t=m.d*R(m)*0.8; } },   /* (everybody in the middle of something) */
+        m.wl=0; begin(m,i,pick(m,i)); m.t=m.d*R(m)*0.8; } },   /* (everybody in the middle of something) */
     stage(name){ const s=name==="board"?1:name==="side"?2:name?0:st===2?2:0; if(s===st) return; st=s; for(let i=0;i<n;i++){ const m=M[i]; m.wait=s===1?0.15+0.75*R(m):0.10+0.55*R(m); } },
     get now(){ return st; },
     /* the push on his forks: his own at the gate; the start device holds them down until he brakes for the first turn */
@@ -64,10 +64,14 @@ export function createLineup(n){
       const k=Math.min(1,dt*3.2), kq=Math.min(1,dt*9); m.up+=(up-m.up)*k; m.low+=(low-m.low)*k; m.hy=hy; m.hp=hp; m.ty+=(ty-m.ty)*Math.min(1,dt*5); m.dx+=(m.gap+dx-m.dx)*kq; m.fk=fk+m.dev; m.cl+=((m.st===2?1:0)-m.cl)*Math.min(1,dt*6);
       m.ln=m.sd*(m.ln0+0.008*Math.sin(t*0.9+i)*(1-m.low)); m.yw=m.yw0*(1-0.5*m.low); m.dab=m.sd; m.fx=m.fx0-(m.dx-m.gap); m.fh=0; m.toe=m.toe0; if(!g.k||m.a===10) e=0; g.e=e; g.t=t; g.s=m.sg; g.rx=0;
       return m; },
-    /* the drop: what was aslant at the gate runs out; the foot is dragged, lifted, and goes back to its peg */
-    away(i,T,D){ const m=M[i]; if(!m||m.go>1||T>2.4||T<0) return null; if(!m.go){ m.go=1; m.g.e=0; m.g.k=0; m.l1=m.ln; m.x1=m.dx; m.y1=m.yw; m.f1=m.fx; }
-      const u=Math.max(0,D), f=1-sst(0,0.55,T); m.w=1-sst(0.15,1.5,T); m.ln=m.l1*(1-sst(0.05,0.60,T)); m.dx=m.x1*(1-sst(0,1.6,u)); m.yw=m.y1*f; m.fk=m.dev; m.hy=0; m.hp=0.10*f; m.ty=0; m.up=0; m.low=1; m.cl=0;
-      const drag=Math.min(u,0.62), up=sst(m.hold*0.55,m.hold+0.12,T); m.fx=m.f1-drag; m.fh=0.12*sst(0.15,0.70,u); m.dab=m.sd*(1-up); m.toe=m.toe0+0.35*sst(0.1,0.6,u); if(T>1.7) m.go=2;
+    /* THE DROP. Everybody goes within a tenth of a second, nobody in the same hundredth (m.rt: how much later than the clock he lets the clutch go, drawn as metres behind his place, made good again in the next seconds); the foot is dragged,
+       lifted and goes back to its peg; the chest stays over the bars and the elbows up until the first turn comes near (it was a row of men on kitchen chairs); the front wheel is light: a hand's width at most of them, one in four has it up
+       to the knee for a moment and shuts the gas, and once more when second gear bites */
+    away(i,T,D){ const m=M[i]; if(!m||m.go>1||T>5.2||T<0) return null; if(!m.go){ m.go=1; m.g.e=0; m.g.k=0; m.l1=m.ln; m.x1=m.dx; m.y1=m.yw; m.f1=m.fx; const q=R(m), w=R(m); m.rt=0.10*Math.pow(R(m),1.3); m.wA=q<0.25?0.115+0.10*w:0.012+0.045*w; m.wT=0.42+0.30*R(m); m.wD=0.40+0.35*R(m); m.gT=1.55+0.75*R(m); m.gA=R(m)<0.4?0.03+0.05*R(m):0.012; m.wb=R(m)*6.3; }
+      const u=Math.max(0,D), f=1-sst(0,0.55,T), hold=1-sst(2.6,5.0,T), t=T-m.rt; m.w=hold; m.ln=m.l1*(1-sst(0.05,0.60,T))+0.022*Math.sin(T*7.3+m.wb)*sst(0.2,0.6,T)*(1-sst(1.2,2.6,T)); m.yw=m.y1*f+0.020*Math.sin(T*8.9+m.wb*1.7)*sst(0.25,0.7,T)*(1-sst(1.1,2.3,T)); m.fk=m.dev; m.hy=0; m.hp=0.10*f; m.ty=0; m.up=0; m.low=1; m.cl=0;
+      m.dx=m.x1*(1-sst(0,1.6,u))-(t<=0?u:Math.min(0.55,u*(1-(1-m.rt/T)*(1-m.rt/T))))*(1-sst(0.9,2.9,T));
+      m.wl=m.wA*bell(t,m.wT,m.wT+m.wD*0.45,m.wT+m.wD*1.35)+m.gA*bell(t,m.gT,m.gT+0.16,m.gT+0.50);
+      const drag=Math.min(u,0.62), up=sst(m.hold*0.55,m.hold+0.12,T); m.fx=m.f1-drag; m.fh=0.12*sst(0.15,0.70,u); m.dab=up<1?m.sd*(1-up):0; m.toe=m.toe0+0.35*sst(0.1,0.6,u); if(T>5) m.go=2;
       return m; }
   };
   return API; }

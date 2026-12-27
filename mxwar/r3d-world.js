@@ -109,7 +109,8 @@ const thin=(w,h,d)=>LOQ?new THREE.PlaneGeometry(d,h).rotateY(Math.PI/2):new THRE
 function trussParts(len,y,x,steel,lamp,nLamps){ const P=[], cs=0.5, st=1.2;
   P.push(xf(steelPart(new THREE.BoxGeometry(0.16,0.16,len),steel),x,y+cs/2,0), xf(steelPart(new THREE.BoxGeometry(0.16,0.16,len),steel),x,y-cs/2,0));
   const nn=Math.max(2,Math.round(len/st)); for(let i=0;i<=nn;i++){ const z=-len/2+len*i/nn; P.push(xf(steelPart(thin(0.08,cs,0.08),steel),x,y,z)); if(i<nn){ const zc=z+len/nn/2, L=Math.hypot(cs,len/nn), a=Math.atan2(len/nn,cs); P.push(xf(steelPart(thin(0.06,L,0.06),steel,0.9),x,y,zc,a*(i%2?1:-1)+0,0,0)); } }
-  for(let i=0;i<nLamps;i++){ const z=-len/2+len*(i+0.5)/nLamps; P.push(xf(lampPart(thin(0.28,0.2,0.28),lamp),x+0.12,y-cs/2-0.18,z)); }
+  for(let i=0;i<nLamps;i++){ const z=-len/2+len*(i+0.5)/nLamps, sd=i%2?1:-1;   /* (the audit of the start: a lamp is a dark can hung under the truss, its glass turned down and a little to one side, a white sheet of paper by day and by night before) */
+    P.push(xf(steelPart(new THREE.CylinderGeometry(0.09,0.15,0.26,6,1,true),steel,0.8),x+0.02*sd,y-cs/2-0.22,z,0,0,0.5*sd), xf(lampPart(new THREE.CircleGeometry(0.135,6).rotateX(Math.PI/2),lamp),x+0.082*sd,y-cs/2-0.33,z,0,0,0.5*sd)); }
   return P; }
 
 /* ---------------- the starting gate: a long beam, one pad per rider slot, the concrete pad behind it ---------------- */
@@ -132,7 +133,7 @@ function gateBuild(C,look,n,year){
   conc.rotation.x=-Math.PI/2; conc.position.set(-0.1-pad0/2,0.025,0); conc.receiveShadow=true; grp.add(conc); }
   if(GS.plates) grp.add(GS.plates); if(GS.board) grp.add(GS.board);
   /* the gate's steel: two end posts, a truss over the whole gate with a MOTOCROSS WAR START banner hung under it (both faces), lamps along it; one draw call */
-  { const steel=lin("#2c2f3a"), lamp=[4.2,3.9,3.3], span=gw+2.2, parts=[];
+  { const steel=lin("#2c2f3a"), lamp=C.kind==="stadium"&&look.night!==false?[4.2,3.9,3.3]:[0.42,0.44,0.46], span=gw+2.2, parts=[];
     for(const sd of [-1,1]) parts.push(xf(steelPart(new THREE.BoxGeometry(0.34,7.2,0.34),steel),-0.35,3.6,sd*(span/2)), xf(steelPart(new THREE.BoxGeometry(0.9,0.12,0.9),steel,0.8),-0.35,0.06,sd*(span/2)));
     parts.push.apply(parts,trussParts(span,6.9,-0.35,steel,lamp,Math.max(6,Math.round(span/1.6))));
     /* (the audit: the banner was 19 m x 1.8 m, a pixelated red wall that hung into every picture from behind; it is now the width of the art's own proportion, about a third of the gate, and hangs close under the truss) */
