@@ -591,7 +591,7 @@
     Q + ".mxp-cap .bgv-cap__text," + Q + ".mxp.is-annshow > .mxp-cap .bgv-cap__text{font-size:1.25rem;line-height:1.25;-webkit-line-clamp:2}",
     Q + ".mxp-cap .bgv-cap__who{font-size:1.25rem}",
     Q + ".mxp-capidle{display:none}",
-    Q + ".mxp.is-full .mxp-banner{bottom:4.6rem},
+    Q + ".mxp.is-full .mxp-banner{bottom:4.6rem}",
     Q + ".mxp-res li{line-height:1.2;font-size:var(--fs-micro)}"
   ].join("\n");
   (function addAuditCSS() { if (document.getElementById("mxp-audit-css")) return; var st = document.createElement("style"); st.id = "mxp-audit-css"; st.textContent = ACSS; document.head.appendChild(st); })();
