@@ -384,7 +384,7 @@
     }
     function layout() {
       var t = $("wptTable"); if (!t) return false; var Wd = t.clientWidth, Ht = t.clientHeight; if (!Wd || !Ht) return false;
-      var rem = remPx(), pad = rem * .7, gap = rem * .6, band = rem * 4.2, ip = rem * .45, ig = rem * .5, lh = rem * 1.75, cap = rem * 7.2, best = null, Cc, R;
+      var rem = remPx(), pad = rem * .7, gap = rem * .6, band = rem * 4.2, ip = rem * .45, ig = rem * .5, lh = rem * 1.75, cap = rem * 9, best = null, Cc, R;   // cap: the battle cards as big as the tiles allow (the CEO, 2026-12-27: "They should be bigger")
       for (Cc = 1; Cc <= n; Cc++) {
         R = Math.ceil(n / Cc); if (Cc > 1 && Math.ceil(n / (Cc - 1)) === R) continue;
         if (R < 2 && n > 1) continue;
@@ -415,7 +415,7 @@
       });
       $("wptCards").style.setProperty("--cw", cw2 + "px");
       var bd = $("wptBand"); bd.style.top = Math.round(bandY - band / 2 + gap / 2) + "px"; bd.style.height = Math.round(band - gap) + "px";
-      GEO = { W: Wd, H: Ht, cw: cw2, ch: ch, pw: pw, seats: seats, mid: { x: Wd / 2, y: bandY }, stack: { x: pad + cw2 * .2, y: bandY - ch / 2 } };
+      GEO = { W: Wd, H: Ht, cw: cw2, ch: ch, pw: pw, seats: seats, mid: { x: Wd / 2, y: bandY }, stack: { x: pad + cw2 * .2, y: bandY - ch / 2 }, kS: Math.min(.62, (band - gap) / ch) };   // kS: the left-over stack stays inside the band (it covered the names)
       sizeRail();
       return true;
     }
@@ -436,7 +436,7 @@
     var NOPOSE = { x: 0, y: 0, k: 1 };   // a table with no size yet (a WebView still laying out): the cards wait at the corner, nothing throws
     function pkPose(s) { return GEO ? GEO.seats[s].pk : NOPOSE; }
     function midPose(i) { return GEO ? { x: GEO.mid.x - GEO.cw / 2 + (i || 0) * 1.5, y: GEO.mid.y - GEO.ch / 2 - (i || 0) * 1.5, k: .8 } : NOPOSE; }
-    function sidePose(j) { return GEO ? { x: GEO.stack.x + j * GEO.cw * .12, y: GEO.stack.y, k: .62, r: j % 2 ? 4 : -4 } : NOPOSE; }
+    function sidePose(j) { return GEO ? { x: GEO.stack.x + j * GEO.cw * .12, y: GEO.stack.y, k: GEO.kS, r: j % 2 ? 4 : -4 } : NOPOSE; }
     function layoutSeat(s, ms) { var a = tab[s] || [], ps = fanPoses(s); return Promise.all(a.map(function (el, i) { el.style.zIndex = 20 + i; return ms ? move(el, ps[i], ms) : (place(el, ps[i]), null); })); }
     function addToSeat(s, el) { (tab[s] = tab[s] || []).push(el); }
     function pendingOf(s) { var a = tab[s] || []; for (var i = a.length - 1; i >= 0; i--) if (a[i]._pend) { a[i]._pend = false; return a[i]; } return null; }
