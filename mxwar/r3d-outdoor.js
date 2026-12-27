@@ -153,7 +153,7 @@ const VS_TREE=`uniform float uT; uniform vec2 uSd; varying float vL; attribute v
 #include <common>
 #include <fog_pars_vertex>
 void main(){ vec2 n=cameraPosition.xz-aP.xz; float d=max(length(n),0.01); n/=d; float el=clamp((cameraPosition.y-aP.y-aP.w*0.5)/d,0.0,1.4); float w=abs(aU.z-aU.x)*aT.z;
-  vec3 up=normalize(vec3(-n.x*0.62*el,1.0,-n.y*0.62*el)), p=vec3(aP.xyz)+(vec3(n.y,0.0,-n.x)*(position.x*w+position.y*position.y*aP.w*(0.010*sin(uT*0.9+aP.x*0.31+aP.z*0.17)+0.005*sin(uT*2.3+aP.x*1.7)))+up*(position.y*aP.w))*aV;   /* (brief 93: the tops sway a little, each in its own time) */
+  vec3 up=normalize(vec3(-n.x*0.62*el,1.0,-n.y*0.62*el)), p=vec3(aP.xyz)+(vec3(n.y,0.0,-n.x)*(position.x*w+position.y*aP.w*0.07*sin(aP.x*12.9898+aP.z*78.233)+position.y*position.y*aP.w*(0.010*sin(uT*0.9+aP.x*0.31+aP.z*0.17)+0.005*sin(uT*2.3+aP.x*1.7)))+up*(position.y*aP.w))*aV;   /* (brief 93: the tops sway a little, each in its own time) */
   vL=0.42+0.24*dot(n,uSd)+dot(vec2(n.y,-n.x),uSd)*position.x*1.05+(position.y-0.50)*0.52;
   vec4 mvPosition=viewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*mvPosition;
   vUv=vec2(mix(aU.x,aU.z,position.x+0.5),mix(aU.w,aU.y,position.y)); vT=vec3(aT.x*1.04,aT.x,aT.x*0.94)*vec3(1.0+aT.y,1.0,1.0-aT.y); vCut=mix(0.46,0.2,smoothstep(30.0,220.0,d));
