@@ -71,7 +71,7 @@ export function warmBike(lo){ tex(!!lo); }
    takes, three quarters of its height; the small name and the border are gone, two bytes a pixel instead of four: half as fine again for the same memory). The shader projects the cell onto both side panels (mirrored on the left so it reads the right way), paints the class colours (PLATE_CLASS: 450 = white
    with black numerals; the points leader's red plate with white numerals from the rider's st.red, no redraw), and the mud and the clear coat go over it like the rest of the plastic. */
 const DEC={x0:-0.545,w:0.240,y0:0.819,h:0.120,k:0.20};   /* the side-panel number: on the wedge, its foot rising toward the tail with the seat (k; y0 = at the back end) */
-export const PLATE_CLASS={"450":{bg:"#dcd8ce",fg:"#121216"},"250":{bg:"#121216",fg:"#ece9e0"},red:{bg:"#c8101c",fg:"#f4f2ee"}};   /* (package 3: "the white plates glow": an off-white plastic, #f4f1e8 before) */
+export const PLATE_CLASS={"450":{bg:"#d0ccc2",fg:"#121216"},"250":{bg:"#121216",fg:"#ece9e0"},red:{bg:"#c8101c",fg:"#f4f2ee"}};   /* (package 3: "the white plates glow": an off-white plastic, #f4f1e8 before; on the TV the front plate was still the brightest thing on the bike) */
 /* package 3: THE FRAME'S COLOUR by the make (the team colour is the make's own, art.js MK): 0 satin aluminium (Honda, Yamaha, Kawasaki, Suzuki, every other make and every bike before 2000), 1 KTM's orange, 2 GasGas red,
    3 Husqvarna blue (painted chromoly, from 2014): the frame's spars, head tube and cradle are tint 3 (r3d-bike-model.js MAT.frame) */
 const FRAME_COL=["#8a8e94","#e0621c","#a3121e","#22408a"], FRAME_MK={"#ff7a1a":1,"#a8101c":2,"#f2f4f8":3};
@@ -207,7 +207,7 @@ function bikeMaterial(lo,D,U,year){
       /* rubber that has touched the dirt: the knobs' tops and the crown are brown from the first metre on (number 30) */
       "float mudK=0.0, bkWet=0.5;",
       "if(vMud.x>0.002){ float mud=vMud.x; float low=1.0-smoothstep(0.28,0.86,vLoc.y), rear=smoothstep(0.15,-0.95,vLoc.x)*0.35, under=smoothstep(0.15,-0.7,bkN.y)*0.55;",
-      "  float w=mix(clamp(low*0.85+rear+under,0.0,1.4),0.80,bkW); if(bkK>3.5&&bkK<4.5) w=max(w,1.15); float bkTy=step(1.5,bkK)*(1.0-step(2.5,bkK)), bkSw=bkTy*(1.0-smoothstep(0.300,0.322,bkRt)), bkKt=bkTy*smoothstep(0.327,0.335,bkRt); if(bkTy>0.5) w=mix(mix(0.95,0.20,bkSw),0.34,bkKt);",
+      "  float w=mix(clamp(low*0.85+rear+under,0.0,1.4),0.80,bkW); if(bkK>3.5&&bkK<4.5) w=max(w,1.15); float bkTy=step(1.5,bkK)*(1.0-step(2.5,bkK)), bkSw=bkTy*(1.0-smoothstep(0.300,0.322,bkRt)), bkKt=bkTy*smoothstep(0.327,0.335,bkRt); if(bkTy>0.5) w=mix(mix(0.95,0.20,bkSw),0.16,bkKt);",
       "  float bkSc=mix(2.5,6.5,bkPl); if(bkPl>0.5&&bkK>2.5&&bkK<3.5&&vLoc.x<-0.42) w=0.12+0.85*smoothstep(-1.02,-0.52,vLoc.x)+under;",
       "  vec2 sp=bkPP*vec2(mix(bkAN.y>0.8?1.0:0.55,0.24,bkPl),1.0); float d1=clamp(mud*(0.28+1.25*w),0.0,0.94), d2=clamp(mud*(0.36+1.4*w),0.0,0.97);",
       "  vec4 bkM1=texture2D(uMudT,sp*bkSc); float nz=bkM1.g;",   /* a 0.40 m tile: the big splats, the coat's noise */
@@ -216,7 +216,7 @@ function bikeMaterial(lo,D,U,year){
       "  float c1=mix(smoothstep(0.965-d1,1.035-d1,bkM1.r),d1*0.30,smoothstep(1.0,3.0,bkFW*bkSc*"+(lo?"256.0":"512.0")+"));",
       std?"  float c2=mix(smoothstep(0.965-d2,1.035-d2,bkM2.r),d2*0.30,smoothstep(1.0,3.0,bkFW*7.7*512.0));\n  mudK=max(coat,max(c1,c2*0.9)); bkWet=bkM1.b;"
          :"  mudK=max(coat,c1);",
-      "  mudK*=mix(1.0,0.45,bkSw); mudK=min(mudK,bkTy>0.5?mix(mix(1.0,0.25,bkSw),0.42,bkKt):0.60);   /* (the sidewall: a quarter dirty at most; package 3: the knobs' tops wear dark rubber, the mud packs between them; the other parts keep their own colour under the mud: 60 % cover at most) */",
+      "  mudK*=mix(1.0,0.45,bkSw); mudK=min(mudK,bkTy>0.5?mix(mix(1.0,0.25,bkSw),0.20,bkKt):0.60);   /* (the sidewall: a quarter dirty at most; package 3: the knobs' tops wear dark rubber, the mud packs between them; the other parts keep their own colour under the mud: 60 % cover at most) */",
       "  diffuseColor.rgb=mix(diffuseColor.rgb,uMudCol*(0.58+0.85*nz)*mix(1.25,0.75,bkWet),mudK); }",
       ""].join("\n"));
     /* number 30f: EDGES THAT CATCH THE LIGHT: where the surface turns sharply (a plastic's rolled edge, a bolt, a fork cap) the normal changes fast from pixel to pixel: a thin bright line on the plastics, worn bare metal on the metal; no extra pass */
