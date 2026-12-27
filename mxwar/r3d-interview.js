@@ -70,7 +70,7 @@ export function createInterview(env){
   /* ---------------- start / stop ---------------- */
   I.start=function(sp){ I.stop(); spec=sp; I.i=sp.i; t=0; I.level=0; I.talk=0; I.ask=0; gesture=null; gT=0; gNext=3.2; tone=0; key=""; drink=0; lastLevel=0; kick=0; nodT=-9; looks=0; tLook=0; shW=0;
     setup=((sp.setup|0)%SETUPS.length+SETUPS.length)%SETUPS.length; I.kind=SETUPS[setup]; const h0=hash(sp.id+"|"+sp.seed); camSide=(sp.side!=null?sp.side:((h0&1)?1:-1));
-    E1=[sp.cx,sp.cz]; RR=[sp.cz,-sp.cx]; anchor={x:sp.x,z:sp.z}; CR=createIvCrew(!!env.lo,24); scene.add(CR.mesh); LKS=[]; FANS=[]; RP=null; curShot="close";
+    E1=[sp.cx,sp.cz]; RR=[sp.cz,-sp.cx]; anchor={x:sp.x,z:sp.z}; CR=createIvCrew(!!env.lo,26); scene.add(CR.mesh); LKS=[]; FANS=[]; RP=null; curShot="close";
     { const mm=new THREE.MeshLambertMaterial({color:0x0c0c0e}), g=new THREE.Group(), h=new THREE.Mesh(new THREE.BoxGeometry(0.026,0.026,0.13),mm), c=new THREE.Mesh(new THREE.BoxGeometry(0.064,0.064,0.064),mm); h.position.z=0.065; c.position.z=0.155; g.add(h); g.add(c); g.visible=false; scene.add(g); mic=g; own.push(h.geometry,c.geometry,mm); }
     const rnd=build(sp);
     /* the rider: standing, facing the reporter who stands a step towards the lens and to the screen's left (b < 0 with camSide) */
@@ -134,7 +134,7 @@ export function createInterview(env){
   I.pose=function(){};
   /* the whole step: his body, the reporter, the others, the shadows */
   I.step=function(dt,T,level,talking,toneIn,ask,keyIn){ if(!I.on||!M) return; dt=Math.min(Math.max(dt,0),0.1); t+=dt;
-    const lv=clamp(level||0,0,1); kick=Math.max(0,kick-dt*5); if(lv-lastLevel>0.28&&talking) kick=1; lastLevel=lv;
+    const l0=clamp(level||0,0,1), lv=talking?l0:0; I.askLv=(I.askLv||0)+((ask&&!talking?l0:0)-(I.askLv||0))*Math.min(1,dt*18);   /* (his voice moves him, hers moves her) */ kick=Math.max(0,kick-dt*5); if(lv-lastLevel>0.28&&talking) kick=1; lastLevel=lv;
     I.level+=(lv-I.level)*Math.min(1,dt*18); I.talk+=((talking?1:0)-I.talk)*Math.min(1,dt*6); I.ask+=((ask?1:0)-I.ask)*Math.min(1,dt*(ask?3.2:2.6)); if(toneIn!=null) tone=toneIn|0; if(keyIn!=null&&keyIn!==key){ key=keyIn; }
     /* the gesture: a new one on a pause or an accent while he speaks, none while he listens */
     if(I.ask>0.3&&gesture){ gesture=null; gNext=t+1.0; }
@@ -154,7 +154,7 @@ export function createInterview(env){
         m.goal(1,lerp(0.26,hx,go),lerp(0.02,hz,go),lerp(-0.12,hy-SHY,go)+0.006*Math.sin(t*1.7)); m.goal(0,0.05,-0.30,-0.45); m.step(dt,t); RP.J=m.J; }
       /* HER: a figure loaded from a file by the lead (I.reporterObj = {root, update(dt,t,st)?, hand?}); root faces +x; she stands at repS, turned to him */
       const LD=I.reporterObj; if(LD&&LD.root){ if(!LD.root.parent) scene.add(LD.root); LD.root.position.set(repS.x,ry,repS.z); LD.root.rotation.y=-hd; LD.root.visible=true;
-        if(LD.update) try{ LD.update(dt,t,{ask:I.ask,talk:I.talk,go:I.lastGo,mouth:[mxw,myw,mzw],nod:0.5+0.5*Math.sin(t*0.9)}); }catch(e){} }
+        if(LD.update) try{ LD.update(dt,t,{ask:I.ask,level:I.askLv,talk:I.talk,go:I.lastGo,mouth:[mxw,myw,mzw],nod:0.5+0.5*Math.sin(t*0.9)}); }catch(e){} }
       /* the microphone: on the hand of the forearm that is drawn */
       if(mic){ let hxw=0, hyw=0, hzw=0, dX=0, dY=0, dZ=0, on=true;
         if(rc){ RP.m.handAt(1,_h); hxw=_h[0]; hyw=_h[1]; hzw=_h[2]; dX=mxw-hxw; dY=myw-hyw; dZ=mzw-hzw; const dl=Math.hypot(dX,dY,dZ)||1; dX/=dl; dY/=dl; dZ/=dl; }

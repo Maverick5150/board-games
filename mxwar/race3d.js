@@ -143,6 +143,7 @@ function create0(host,hooks){
      V.camNext() -> the next mode, V.camReplay() -> true when a replay started (a slow-motion replay of the last few seconds, drawn from recorded frames: render time only), V.camState() -> {mode, shot, replay, replays, rec, recMB} (the HUD shows a REPLAY badge while replay is true) */
   /* the announcers' hook (booth.js onStory -> the page -> here): what the line being spoken is about {kind, riders|seats, at, until}; the director shows it (r3d-cams.js focus). Never throws. */
   V.focus=function(st){ try{ return CAMS.focus(st); }catch(e){ return false; } };
+  V.tearLog=function(){ return CAMS.tearLog(); }; V.tearInfo=function(){ return CAMS.tearInfo(); }; V.tearGo=function(i){ return CAMS.tearGo(i); };   /* (E5: the tear-offs in the picture, for the tests and the shows) */
   V.camLog=function(){ return CAMS.dirLog.slice(); }; V.camLogClear=function(){ CAMS.clearLog(); }; V.camStory=function(){ return CAMS.story(); };
   V.camModes=function(){ return CAMS.modes(); }; V.camMode=function(m){ return CAMS.mode(m); }; V.camNext=function(){ return CAMS.nextMode(); }; V.camReplay=function(){ return CAMS.replayNow(); }; V.camState=function(){ return CAMS.state(); };
   /* brief 72 (instant replays): V.replaySet("off" | "some" | "often") -> the setting, V.replayGate(fn) (the page: false while an input is asked or a sheet covers the race),
@@ -1410,14 +1411,18 @@ function create0(host,hooks){
     /* brief 82 THE TEAR-OFF'S GATES (view only: this reads the model's road and the drawn state and writes two flags for r3d-rider-pose.js; nothing flows back). st.toHold: this very moment is calm (a plain straight, on the
        ground, not just landed, not in the start, not in a remount's first 2.2 s, not in a hard turn, riding at pace). st.toOK: a tear-off may START: calm for 0.7 s, the dirt on the lens is worth it (checked only when it is over
        0.55), the road is plain for the next 30 m (the track's tag, its bend, and the model's own speed: a braking zone is a drop of 8% in the next 30 m), nobody within 5 m in front in his lane. */
+    /* E5 (2026-12-27, the CEO: "I still haven't seen a rider rip their tear strip off"): a tear-off is view only, so it may wait for the lens and the lens for it. st.toSee: his helmet is in the live picture, ahead of the lens and at least a twelfth of its
+       height (0 when not: the number is the helmet's share of the height); st.toCmd: the director's tear shot (r3d-cams.js) asks him to do it now. A man who is seen (or asked) tears at a lens of 0.28 after 0.35 s of calm instead of at his own 0.60-0.85 after 0.7 s;
+       the road, the braking zone, the traffic ahead are checked as ever (st.toGo = every safety check, without the dirt). Nothing flows back into the model. */
     { const tg2=fr.tag||"", calm=!r.air&&!landed&&!onStart&&!isGate&&!r.rem&&!r.boot&&tg2===""&&Math.abs(fr.k)<1/40&&!r.dOn&&(r.v||0)>7&&r.D>40;
-      r.toQ=calm?(r.toQ||0)+dt:0; st.toHold=calm; st.toOK=false;
-      if(isGate) st.lens=0;
+      r.toQ=calm?(r.toQ||0)+dt:0; st.toHold=calm; st.toHoldL=!r.air&&!landed&&!onStart&&!isGate&&!r.rem&&!r.boot&&tg2===""&&Math.abs(fr.k)<1/20&&!r.dOn&&(r.v||0)>5;   /* (E5 round 2: a tear-off that is under way and was asked for or seen goes on through a gentle bend) */ st.toOK=false; st.toGo=false; st.toSee=0;
+      if(isGate){ st.lens=0; st.toCmd=false; }
+      if(calm&&!isGate&&r.pos&&!CAMS.replaying()){ const hx=r.pos.x-cam.position.x, hy=r.pos.y-cam.position.y, hz=r.pos.z-cam.position.z, dd=Math.sqrt(hx*hx+hy*hy+hz*hz); if(dd>0.8&&dd<9){ const tn=Math.tan(cam.fov*Math.PI/360), sz=0.30/(2*dd*tn); if(sz>=1/12){ tagP.set(r.pos.x,(r.gy!=null?r.gy:r.pos.y-1)+1.5,r.pos.z).project(cam); if(tagP.z<1&&Math.abs(tagP.x)<0.9&&Math.abs(tagP.y)<0.88) st.toSee=sz; } } }
       st.toWhy=calm?5:6;
-      if(calm&&r.toQ>0.7&&(st.lens||0)>0.55){ let ok=true; const v0=r.v||0; st.toWhy=0;
-        for(let d=6;d<=30&&ok;d+=6){ const f2=MX.Course.frame(C,r.s+d,tmpO); if(f2.tag!=="") { ok=false; st.toWhy=1; } else if(Math.abs(f2.k)>1/50){ ok=false; st.toWhy=2; } else if(MX.Course.vOfD(C,r.D+d)<v0*0.92){ ok=false; st.toWhy=3; } }
+      if(calm&&r.toQ>0.35&&((st.lens||0)>(st.toSee>0||st.toCmd?0.26:0.40)||VIEW.tearWant===true)){ let ok=true; const v0=r.v||0; st.toWhy=0;
+        const dMax=st.toCmd?12:st.toSee>0&&VIEW.tearWant!==true?24:30; for(let d=6;d<=dMax&&ok;d+=6){ const f2=MX.Course.frame(C,r.s+d,tmpO);   /* (E5: the whole tear-off is 1.1 s: 24 m at 22 m/s) */ if(f2.tag!=="") { ok=false; st.toWhy=1; } else if(Math.abs(f2.k)>(st.toCmd?1/25:1/50)){ ok=false; st.toWhy=2; } else if(!st.toCmd&&MX.Course.vOfD(C,r.D+d)<v0*0.92){ ok=false; st.toWhy=3; }   /* (a tear-off the picture asked for: a gentle bend or a small lift is no reason to refuse) */ }
         for(let q=0;q<rs.length&&ok;q++){ const o2=rs[q]; if(o2===r||o2.gone||o2.crash) continue; const dd=apart(o2.D-r.D); if(dd>-1&&dd<5&&Math.abs((o2.lat||0)-r.lat)<1.1){ ok=false; st.toWhy=4; } }
-        st.toOK=ok; } }
+        st.toGo=ok; st.toOK=ok&&((r.toQ>0.7&&(st.lens||0)>0.55)||((st.toSee>0||st.toCmd)&&(st.lens||0)>0.26)); } }
     /* number 10 (rough.js, view only): a rider who was wronged shows it: the model says who and when (tm.ro.g: [t ms, seat, gesture, toward seat]); the left hand comes off the bar only on a calm stretch (the tear-off's rule: st.toHold), about 1.1 s, and a stretch
        that stops being calm ends it. The picture only: nothing flows back into the model. */
     { const gl=LIVE&&LIVE.G&&LIVE.G.tm&&LIVE.G.tm.ro&&LIVE.G.tm.ro.g; let Y=st.rg;
@@ -1888,7 +1893,7 @@ function create0(host,hooks){
   let AFT=null; import("./r3d-after.js").then(m=>{ AFT=m; },()=>{}); V.story=k=>{ const r=rs.find(q=>q.seat===k), S=r&&r.crash&&r.crash.St; return S?{kind:S.kind,tA:S.tA,seg:S.seg.map(q=>+q.t0.toFixed(1)),push:S.push?[S.push.t0,S.push.t1]:null}:null; };   /* (V.story: tests) */
 
   /* ---------------- number 15: the rider interview (r3d-interview.js): one man, helmet off, in front of the race's wall; the other riders are not drawn ---------------- */
-  let reporterObj=null, INTV=null, intLevel=0, intTalk=false, intTone=0, intAsk=0, intKey="", intShot="close", intU=0, intT0=0, intLen=20, intMod=null;
+  let reporterObj=null, INTV=null, intLevel=0, intTalk=false, intTone=0, intAsk=0, intKey="", intShot="close", intU=0, intT0=0, intLen=20, intMod=null, ivTok=0;
   const ivOn=()=>!!(INTV&&INTV.on&&!(SHOW&&SHOW.on));   /* (E3: while a clip of the race plays under his words the stage steps aside: the riders are the race's again) */
   function ivRider(k,J,bm,bx,bz,bh,hx,hy,hz){ const st=RST[k], be=BM.elements; for(let j=0;j<16;j++) be[j]=bm[j]; st.visible=true;
     poseRider(R,k,BM,{J:J,mud:st.mud,spinF:0,spinR:0});
@@ -1916,8 +1921,8 @@ function create0(host,hooks){
       const su=((sp.setup|0)%m.SETUP_NAMES.length+m.SETUP_NAMES.length)%m.SETUP_NAMES.length, h0=(sp.seed|0)>>>0, pk=stagePick(m.WHERE_OF(su),h0), ext=[]; const ord=[]; for(let i=0;i<N;i++) if(i!==k) ord.push(i); ord.sort((a,b)=>((h0*2654435761+a*40503)>>>0)%9973-((h0*2654435761+b*40503)>>>0)%9973); for(let q=0;q<Math.min(2,ord.length);q++) ext.push({i:ord[q]}); const repI=ord.length>2?ord[2]:-1;
       const spec=Object.assign({i:k,x:pk.x,z:pk.z,y:pk.y,cx:pk.cx,cz:pk.cz,skin:0,seed:1,id:"x",voice:0,setup:su,ext:ext,rep:repI>=0?{i:repI}:null},sp);
       intShot=sp.shot||"close"; intT0=T; intLen=sp.len||20; intLevel=0; intTalk=false; intTone=0; intAsk=0; intKey=""; INTV.start(spec); INTV.camera(intShot,0); return true; };
-    if(intMod) return go(intMod); import("./r3d-interview.js").then(m=>{ intMod=m; go(m); },()=>{}); return null; };
-  V.interviewStop=function(){ if(INTV&&INTV.on){ try{ if(SHOW&&SHOW.on) SHOW.stop("stop"); }catch(e){} INTV.stop(); R.force=-1; } };
+    if(intMod) return go(intMod); const my=++ivTok; import("./r3d-interview.js").then(m=>{ intMod=m; if(my===ivTok) go(m); },()=>{}); return null; };   /* (skipped before the file was there: the stage is not put up afterwards) */
+  V.interviewStop=function(){ ivTok++; if(INTV&&INTV.on){ try{ if(SHOW&&SHOW.on) SHOW.stop("stop"); }catch(e){} INTV.stop(); R.force=-1; } };
   V.interviewSay=function(level,talking,tone,ask,key){ intLevel=level||0; intTalk=!!talking; if(tone!=null) intTone=tone|0; intAsk=ask?1:0; if(key!=null) intKey=String(key); };   /* the booth: 0..1 how loud his voice is, whether he is speaking, how he feels (0 plain 1 glad 2 down 3 telling a move 4 shrug), whether the reporter is asking, the key of what he tells (what his hands do) */
   V.interviewShot=function(n){ intShot=n==="wide"||n==="set"?"wide":n==="react"?"react":n==="two"?"two":n==="lady"?"lady":"close"; };
   /* the woman reporter (from a file, set by the lead): V.interviewReporter(obj) with obj={root,update?,hand?}; V.interviewLady() says whether she stands there (the two-shot and her close shot exist only then) */
