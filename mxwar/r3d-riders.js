@@ -57,7 +57,7 @@ function atlas(riders,scale,wear){
   /* E5 (the CEO, 2026-12-27: "I still haven't seen a rider rip their tear strip off"): THE TEAR-OFF FILM'S OWN CELL: a clear sheet (the middle is a hole in the cut-out) with a thick bright edge, a tab at one corner and the dirt of the lens in brown flecks and a smear, so that it reads in the air against the dirt and the sky */
   const filmC=k++; { const fx=(filmC%cols)*cell, fy=Math.floor(filmC/cols)*cell, cw=cell-8, ch=cell*0.42, cx0=fx+4, cy0=fy+cell*0.29; x.save(); x.beginPath(); x.rect(fx,fy,cell,cell); x.clip(); x.clearRect(fx,fy,cell,cell);
     /* E5 round 2: a strip, 24 x 10 cm (the plane is scaled 0.30 x 0.24 m: this strip is 0.92 x 0.42 of it), clear, a bright rim, a tab, a few brown flecks and one strong glint across it */
-    rr(cx0,cy0,cw,ch,ch*0.22); x.fillStyle="rgba(235,245,255,0.16)"; x.fill(); x.lineWidth=Math.max(6,cell*0.075); x.strokeStyle="#f6fbff"; x.stroke();
+    rr(cx0,cy0,cw,ch,ch*0.22); x.fillStyle="rgba(235,245,255,0.16)"; x.fill(); x.lineWidth=Math.max(5,cell*0.052); x.strokeStyle="#f6fbff"; x.stroke();
     x.fillStyle="#f6fbff"; x.fillRect(cx0,cy0-cell*0.05,cell*0.16,cell*0.12);
     x.fillStyle="#3b2a19"; for(let q=0;q<14;q++){ const sx=cx0+cw*(0.2+((q*53)%71)/100), sy=cy0+ch*(0.2+((q*37)%60)/100), sr=cell*(0.012+((q*11)%9)*0.004); x.beginPath(); x.arc(sx,sy,sr,0,6.2832); x.fill(); }
     x.save(); x.beginPath(); x.rect(cx0,cy0,cw,ch); x.clip(); x.fillStyle="rgba(255,255,255,0.95)"; x.beginPath(); x.moveTo(cx0+cw*0.50,cy0); x.lineTo(cx0+cw*0.64,cy0); x.lineTo(cx0+cw*0.50,cy0+ch); x.lineTo(cx0+cw*0.36,cy0+ch); x.closePath(); x.fill(); x.restore(); x.restore(); }   /* (number 8: one plain white cell: the film off the goggles and a broken fender take their colour from their slot) */
@@ -213,14 +213,14 @@ export function createRiders(list,opts){
   /* number 8: THE LOOSE THINGS, one mesh for all that is not on a bike any more (it took the place of the film's own mesh and of the old plates' that was never drawn: no draw call more than before, and none at all while nothing is loose). Slot i: what flies off rider i now: the film he tears off his
      goggles (brief 82), his number plate or the end of his rear fender (the replays record this slot); slot n + i: his number plate lying on the dirt; slot 2 n + i: his fender's end lying there. The colour of a slot is its instance colour, its face an atlas cell */
   const pgA=plateGeo(), cellA=new Float32Array(n*3*2);
-  { const put=(s,c)=>{ cellA[s*2]=c%A.cols; cellA[s*2+1]=Math.floor(c/A.cols); }; list.forEach((R,i)=>{ put(i,A.blank); put(n+i,A.cells[R.s].plate); put(2*n+i,A.blank); }); }
+  { const put=(s,c)=>{ cellA[s*2]=c%A.cols; cellA[s*2+1]=Math.floor(c/A.cols); }; list.forEach((R,i)=>{ put(i,A.film);   /* (the lead: the slot starts as the film; it started as the plain white cell and the first film of every rider was a sheet of paper) */ put(n+i,A.cells[R.s].plate); put(2*n+i,A.blank); }); }
   pgA.setAttribute("aCell",new THREE.InstancedBufferAttribute(cellA,2)); pgA.attributes.aCell.setUsage(THREE.DynamicDrawUsage);
   M.plate=mk(pgA,n*3,atlasMat(A.tex,A.cols,A.rows,{side:THREE.DoubleSide,alphaTest:0.5})); M.plate.instanceMatrix.array.fill(0);
   /* team colours: the bike's plastics and trim (r3d-bike.js), the riders' tints (linear rgb) */
   const col=new THREE.Color(), team=new Float32Array(n*3), acc=new Float32Array(n*3), cell=new Float32Array(n*2), style=new Uint16Array(n), third=new Float32Array(n);
   list.forEach((R,i)=>{
     colorBike(M,i,R);
-    M.plate.setColorAt(i,col.set(FILM_COL)); M.plate.setColorAt(n+i,col.set("#ffffff")); M.plate.setColorAt(2*n+i,col.set(R.color||"#888"));
+    M.plate.setColorAt(i,col.set("#ffffff")); M.plate.setColorAt(n+i,col.set("#ffffff")); M.plate.setColorAt(2*n+i,col.set(R.color||"#888"));
     const w=wear[i]; for(let k=0;k<3;k++){ team[i*3+k]=w.c[0][k]; acc[i*3+k]=w.c[1][k]; } third[i]=packRGB(w.c[2]);   /* (number 30: the gear's three colours; the bike keeps its make's) */
     const c=A.cells[R.s]; cell[i*2]=c.decal%A.cols; cell[i*2+1]=Math.floor(c.decal/A.cols); style[i]=w.sty;   /* which layout, helmet, boots (r3d-gear.js gearSet) */
   });
@@ -336,7 +336,7 @@ function filmStep(R,i,dt){
     if(t>=1.5){ filmKill(R,i); return; }
   }
   const ca=Math.cos(rx), sa=Math.sin(rx), cb=Math.cos(ry), sb=Math.sin(ry), cc=Math.cos(rz), sc2=Math.sin(rz);   /* Ry * Rx * Rz */
-  const sx=0.30*sc, sy=0.24*sc;   /* (E5 round 2: a 24 x 10 cm strip in a 0.30 x 0.24 plane) */
+  const sx=0.25*sc, sy=0.20*sc;   /* (E5 round 2: a 24 x 10 cm strip in a 0.30 x 0.24 plane) */
   a[o]=(cb*cc+sb*sa*sc2)*sx; a[o+1]=ca*sc2*sx; a[o+2]=(-sb*cc+cb*sa*sc2)*sx; a[o+3]=0;
   a[o+4]=(-cb*sc2+sb*sa*cc)*sy; a[o+5]=ca*cc*sy; a[o+6]=(sb*sc2+cb*sa*cc)*sy; a[o+7]=0;
   a[o+8]=sb*ca*sc; a[o+9]=-sa*sc; a[o+10]=cb*ca*sc; a[o+11]=0;

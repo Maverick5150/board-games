@@ -2040,7 +2040,7 @@ export function createCams(VIEW){
       if(!r||!st||!to||r.crash||r.gone){ if(st) st.toCmd=false; TEARX.last=T0-40; pickShot(true); return true; }
       if(!shot.cmdT&&!to.on&&to.cnt===shot.c0){ if(!st.toHold&&t<1.0){ TEARX.last=T0-40; TEARX.h.abortHold=(TEARX.h.abortHold|0)+1; pickShot(true); return true; } if(t>=0.45){ st.toCmd=true; shot.cmdT=t; } }
       else if(shot.cmdT&&!to.on&&to.cnt===shot.c0&&t>shot.cmdT+2.6){ st.toCmd=false; TEARX.why="no go"; TEARX.last=T0-40; TEARX.h.noGo=(TEARX.h.noGo|0)+1; pickShot(true); return true; }
-      if(to.on&&!shot.ext){ shot.ext=1; shot.min=Math.max(shot.min,t+3.1); shot.max=Math.max(shot.max,t+3.5); }   /* (a tear-off that starts late (the road was not plain) takes the shot's time with it: the film still has its 1.8 s) */
+      if(to.on&&!shot.ext){ shot.ext=1; shot.min=Math.max(shot.min,t+2.3); shot.max=Math.max(shot.max,t+2.6); }   /* (a tear-off that starts late (the road was not plain) takes the shot's time with it: the film still has its 1.8 s) */
       if(t>=shot.max){ pickShot(true); return true; }
       return true; }   /* (the director's own leaving rules (a line that is ending, a man who is a little small) do not cut the tear-off shot short: it plays its 3 s) */
     VIEW.tearWant=false;
@@ -2059,11 +2059,9 @@ export function createCams(VIEW){
     const u=sstep(0,1.3,t), d=3.6-0.7*u+0.25*sstep(1.5,2.6,t), s=1.3-0.2*u;
     tearEye(r,yaw,d,s,E); const g=(r.gy!=null?r.gy:r.pos.y-1);
     T.set(r.pos.x+Math.cos(yaw)*0.05,g+1.46+0.02*Math.sin(t*2),r.pos.z+Math.sin(yaw)*0.05);
-    /* E5 round 2: once the film has left the hand the lens goes with it: the eye slides to a point 1.4 m ahead of the film and 0.8 m to its side, the aim goes from his head to the film, so that the strip turns over close to the lens, large, for its whole flight */
-    { const R=VIEW.R, fl=R&&R.fl, o=sh.subj*16, live=fl&&fl[o]===1;
-      if(live&&K.fT===undefined) K.fT=t; const w=live?sstep(0,1,(t-K.fT-0.3)/0.45):(K.fW||0)*Math.exp(-6*dt); K.fW=w;
-      if(w>0.001&&fl&&fl[o]!==0){ const c=Math.cos(yaw), sn=Math.sin(yaw), fx=fl[o+2], fy=fl[o+3], fz=fl[o+4];
-        E.x+=(fx+c*1.4+sn*0.8-E.x)*w; E.y+=(fy+0.1-E.y)*w; E.z+=(fz+sn*1.4-c*0.8-E.z)*w; T.x+=(fx-T.x)*w; T.y+=(fy-T.y)*w; T.z+=(fz-T.z)*w; } }
+    /* the lead (2026-12-27): THE LENS STAYS WITH THE MAN. (It went with the film: two seconds of a strip over empty dirt and no rider.) The film whips back past his shoulder by itself; the aim leans a quarter of the way toward it for half a second, then his clean goggles have the picture */
+    { const R=VIEW.R, fl=R&&R.fl, o=sh.subj*16, live=fl&&fl[o]===1; if(live&&K.fT===undefined) K.fT=t; const a=K.fT===undefined?9:t-K.fT, w0=live&&a<1.0?0.26*sstep(0,0.18,a)*(1-sstep(0.45,1.0,a)):0; K.fW=(K.fW||0)+(w0-(K.fW||0))*Math.min(1,dt*9);
+      if(K.fW>0.002&&live){ const fx=fl[o+2]-T.x, fy=fl[o+3]-T.y, fz=fl[o+4]-T.z, d2=Math.hypot(fx,fy,fz)||1, q=Math.min(1,1.6/d2)*K.fW; T.x+=fx*q; T.y+=fy*q; T.z+=fz*q; } }
     RG.fov=(asp<1?1.45:1)*(25+7*sstep(1.1,1.9,t)); RG.roll=0; RG.near=0.25; RG.clr=0.45; RG.follow=false; }
   /* the count: every tear-off in the live picture, from the first lift of the hand to the hand back on the bar */
   const tearHead=new THREE.Vector3();
