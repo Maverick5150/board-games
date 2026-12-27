@@ -264,7 +264,7 @@ function addHelmet(g,hi){
     for(let side=0;side<2;side++){ const off=side?0.0072:-0.0072;
       for(let i=0;i<=nu;i++){ const u=i/nu; for(let j=0;j<=nv;j++){ const v=-1+2*j/nv, ph=v*1.10, th=0.40, dx=Math.cos(th)*Math.cos(ph), dy=Math.sin(th), dz=Math.cos(th)*Math.sin(ph);
         shellPt(dx,dy,dz,SP); const ax=SP[0]+0.004*dx, ay=SP[1]+0.004*dy, az=SP[2]+0.004*dz;
-        const tx=0.318-0.190*v*v, ty=0.826-0.016*v*v, tz=v*0.124;   /* (number 30f: a deeper peak) */
+        const tx=0.282-0.150*v*v, ty=0.822-0.020*v*v, tz=v*0.114;   /* (close-up round: a real peak sticks out about 12 cm, not 16) */   /* (number 30f: a deeper peak) */
         const x=ax+(tx-ax)*u, y=ay+(ty-ay)*u+0.011*Math.sin(Math.PI*u)*(1-0.6*v*v)+0.005*(1-Math.abs(v))*(1-Math.abs(v))*u, z=az+(tz-az)*u;
         g.vert([x,y+off,z],side?K1:COL.dark,sk,[side?0:2,0,0]); } } }
     const idx=(s2,i,j)=>p0+s2*(nu+1)*W+i*W+j;
