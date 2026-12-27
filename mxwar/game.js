@@ -3143,7 +3143,8 @@ function openWin(){
   var wsn=onTV()?lastNames(L):null;
   $("winList").innerHTML=L.map(function(r){ var Rr=G.riders[r.id]; return '<li class="'+(me.indexOf(r.id)>=0?"is-me":"")+'"><span class="mx-res__p">'+r.place+"</span>"+plateHTML(Rr)+'<span class="mx-res__n">'+(wsn?esc(wsn[r.id]):nameHTML(Rr))+'</span><span class="mx-res__x">'+r.pts+"</span></li>"; }).join("");
   var my=me.length?L.filter(function(x){ return x.id===me[0]; })[0]:null, st=my?G.st[my.id]||{}:{};
-  $("winStats").innerHTML='<li class="bg-stat"><b>'+G.cal.length+'</b><span>rounds</span></li>'+(my?'<li class="bg-stat"><b>'+ord(my.place)+'</b><span>'+(single?"your place":esc(my.name))+'</span></li><li class="bg-stat"><b>'+(my.wins||0)+'</b><span>wins</span></li><li class="bg-stat"><b>'+(st.hsAll||0)+"</b><span>holeshots</span></li>":
+  var nR=G.one?1:G.cal.length, one1=function(n,w){ return n===1?w:w+"s"; };   /* (the tester: one race said "11 rounds" and "1 holeshots"; as on the Party TV) */
+  $("winStats").innerHTML='<li class="bg-stat"><b>'+nR+'</b><span>'+one1(nR,"round")+'</span></li>'+(my?'<li class="bg-stat"><b>'+ord(my.place)+'</b><span>'+(single?"your place":esc(my.name))+'</span></li><li class="bg-stat"><b>'+(my.wins||0)+'</b><span>'+one1(my.wins||0,"win")+'</span></li><li class="bg-stat"><b>'+(st.hsAll||0)+"</b><span>"+one1(st.hsAll||0,"holeshot")+"</span></li>":
     '<li class="bg-stat"><b>'+ch.wins+'</b><span>champion\'s wins</span></li>');
   var ch=S.nextChoices(G,IDX), NW=S.nextWords(ch), bN=$("winNext"), bO=$("winOther");   /* brief 107: Next season is the main button (same series, the next year that has data), then the same year's other series */
   bN.hidden=!ch.next; if(ch.next) setBtn(bN,NW.main,"play"); bO.hidden=!ch.other; if(ch.other) bO.textContent=NW.other;
