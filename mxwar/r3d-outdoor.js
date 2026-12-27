@@ -26,7 +26,7 @@ import {skyShade,sunRays} from "./r3d-sky.js";   /* number 30 E: the day sky (cl
 import {setFor,refine,peopleMesh} from "./r3d-people.js";   /* the people: ninety of them, four moments, four sides (r3d-people.js) */
 import {place as placeMarks,paint as paintMarks,trackTone} from "./r3d-marks.js";   /* number 29: what stands at a real place */
 import {pitches,campSteps,campers} from "./r3d-camp.js";
-import {panoMesh,patch as landPatch,relief as landRelief} from "./r3d-land.js";   /* the far country as one painted ring, the soft patchwork of the fields (r3d-land.js) */   /* brief 118: the campground the lens flies over before the race */
+import {panoMesh,patch as landPatch,relief as landRelief,groves as landGroves,things as landThings} from "./r3d-land.js";   /* the far country as one painted ring, the soft patchwork of the fields (r3d-land.js) */   /* brief 118: the campground the lens flies over before the race */
 const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 const lum=c=>c[0]*0.3+c[1]*0.59+c[2]*0.11, sat=(c,k)=>{ const l=lum(c); return [l+(c[0]-l)*k,l+(c[1]-l)*k,l+(c[2]-l)*k]; }, mul=(c,k)=>[c[0]*k,c[1]*k,c[2]*k], v3of=c=>new THREE.Vector3(c[0],c[1],c[2]);
 const hashS=s=>{ let h=2166136261>>>0; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h>>>0; };
@@ -173,7 +173,7 @@ function* plant(C,G,L,V,q,A,mask,res,SI,wet,rnd,lane){
       const inn=L.inn(px,pz); let p=w<0.15?w*(d0>40?0.5:0.34)*(vnoise(px/60+3,pz/60)>0.45?1.6:0.3):mask(px,pz)*(w>0.6?0.96:0.85); if(inn) p*=w>0.6?0.42:0.3; if(r1>=p) continue;
       let u=r2*tot, s=sp[0]; for(const t of sp){ if(u<t[1]){ s=t; break; } u-=t[1]; }
       const h=s[3]*(0.7+0.5*r3)*(d<18&&w>0.6?0.9:1), cr=h*0.21; if(d<Math.max(s[2]*(w>0.6?1:0.9),cr+1.6)||!free(px,pz)) continue; add(s[0],px,pz,h,d0>90); } } };
-  yield* pass(3,46,6.1*k0); yield* pass(46,118,10*k0); if(REAL) yield* pass(118,500,22*k0); else yield* pass(118,w>0.6?300:360,18.5*k0); yield "trees:bushes";
+  yield* pass(3,46,6.1*k0); yield* pass(46,118,10*k0); if(REAL) yield* pass(118,500,22*k0); else yield* pass(118,w>0.6?300:360,18.5*k0); yield* landGroves({add,free,G,L,V,wet,rnd,key:L.key,lo}); yield "trees:bushes";   /* (r3d-land.js: trees stand together) */
   /* the bushes: along the edges of the clearing and all over a dry hillside */
   for(const u of V.u||[]){ const K=KIND[u[0]]; if(!K||u[0]==="dry-grass") continue; const hc=A[K.v[0]][5]*(BUSH[u[0]]||1), hillside=V.f==="mount"||V.f==="slope"||V.f==="basin", grass=u[0]==="dry-grass";
     const run=(d0,d1,step,k)=>{ for(let z=G.z0-d1;z<G.z1+d1;z+=step) for(let x=G.x0-d1;x<G.x1+d1;x+=step){ const px=x+rnd()*step, pz=z+rnd()*step, r1=rnd(), r2=rnd(); let d=L.df(px,pz); if(d<d0-14||d>=d1) continue; if(d<26) d=G.d(px,pz,30); if(d<d0||wet(px,pz)>0.2) continue; if(r1>u[1]*k*(REAL&&mask(px,pz)<0.2?0.35:1)*(0.25+1.5*vnoise(px/23+9,pz/23))||!free(px,pz)) continue; add(u[0],px,pz,hc*(0.6+0.8*r2*r2+0.2*r2),false); } };
@@ -337,12 +337,15 @@ function landMesh(L,V,look,gm,mask,q,SI){
 varying vec2 vGx; uniform sampler2D uGm; uniform sampler2D uGf; uniform vec4 uGr; uniform vec4 uFr; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3; uniform vec3 uBare; uniform vec3 uSoil; uniform vec3 uLit; uniform vec3 uShd; uniform vec3 uMow; uniform vec3 uCs; varying vec3 vSl; uniform vec4 uScr; uniform vec3 uScrC; uniform vec2 uSun2;
 vec4 mxh4(vec2 p){ vec4 q=fract(vec4(p.xyxy)*vec4(0.1031,0.1030,0.0973,0.1099)); q+=dot(q,q.wzxy+33.33); return fract((q.xxyz+q.yzzw)*q.zywx); }
 float mxvn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(mxh4(i).x,mxh4(i+vec2(1.0,0.0)).x,f.x),mix(mxh4(i+vec2(0.0,1.0)).x,mxh4(i+vec2(1.0,1.0)).x,f.x),f.y); }`)
-      .replace("#include <map_fragment>",`{ vec2 fu=(vGx-uFr.xy)*uFr.zw, fe=min(fu,1.0-fu); vec4 gm=texture2D(uGm,(vGx-uGr.xy)*uGr.zw), d1=texture2D(map,vGx*0.4166667,-0.35), d2=texture2D(map,vec2(0.82*vGx.x-0.57*vGx.y,0.57*vGx.x+0.82*vGx.y)*0.0613+vec2(0.31,0.17),-0.9); vec2 fn=texture2D(uGf,fu).rg;
+      .replace("#include <map_fragment>",`{ vec2 fu=(vGx-uFr.xy)*uFr.zw, fe=min(fu,1.0-fu); vec4 gm=texture2D(uGm,(vGx-uGr.xy)*uGr.zw), d1=texture2D(map,vGx*0.4166667,-0.35), d2=texture2D(map,vec2(0.82*vGx.x-0.57*vGx.y,0.57*vGx.x+0.82*vGx.y)*0.0613+vec2(0.31,0.17),-0.9); vec2 fn=texture2D(uGf,fu).rg; vec4 d3=texture2D(map,vGx*1.9+vec2(0.37,0.71),-0.2); float nk=1.0-smoothstep(22.0,95.0,length(vViewPosition));   /* (the blades: the same picture at half a metre a tile, near the lens only) */
   float ins=smoothstep(0.004,0.03,min(fe.x,fe.y)), fr=smoothstep(60.0,260.0,length(vViewPosition)), li=mix(gm.b,fn.r,ins), wr=mix(gm.r,fn.g,ins), n2=d2.g-0.5, n1=d1.g-0.5;
   li*=1.0-uCs.z*smoothstep(0.42,0.82,texture2D(map,vGx*0.00033+uCs.xy).g+n1*0.08);   /* (slow cloud shadows over the hills) */
-  float dry=smoothstep(0.10,1.05,gm.g+n2*0.60+n1*0.45+(d1.r-0.5)*0.35), br=smoothstep(0.42-0.12*fr,0.60+0.12*fr,wr+n2*0.62+n1*0.62-(d1.r-0.5)*0.36);
+  float dry=smoothstep(0.10,1.05,gm.g+n2*0.60+n1*0.45+(d1.r-0.5)*0.35), br=smoothstep(0.42-0.12*fr,0.60+0.12*fr,wr+n2*0.62+n1*0.62-(d1.r-0.5)*0.36+(d3.g-0.5)*0.85*nk);   /* (+ a ragged edge where the grass meets the dirt) */
   float bl=d1.r*2.0, lm=mix(1.0,bl,0.62-0.22*dry)*(1.0+(d2.r-0.5)*1.15)*(1.0+n2*0.30);
   vec3 gr=mix(mix(uC1,uC2,clamp(0.5+n2*1.5+n1*0.4,0.0,1.0)),uC3,dry)*lm*(1.0+uMow.z*clamp(sin(dot(vGx,uMow.xy))*6.0,-1.0,1.0)*(1.0-dry)*(1.0-fr));
+  gr*=1.0+(d3.r-0.5)*2.4*nk;   /* (blades: light stalks, dark gaps) */
+  gr=mix(gr,uC2*vec3(0.70,1.0,0.66)*0.78,smoothstep(0.80,0.93,d3.g)*nk*(1.0-dry*0.6)*0.8);   /* (weeds: dark green tufts in the straw) */
+  gr=mix(gr,uC3*1.28,smoothstep(0.66,0.92,d3.r+n2*0.2)*nk*dry*0.55);   /* (pale dry stalks) */
   gr=mix(gr,uBare*lm*0.80,0.62*smoothstep(0.08,0.50,wr));   /* (what is left standing where people walk is flat, dusty and brown) */
   float cl=mix(1.0,d1.b*2.0,0.92); float ds=smoothstep(0.30,0.62,gm.r+n2*0.5+n1*0.45);
   vec3 so=mix(uBare*(0.90+0.5*n2),uSoil,ds*ins)*cl*1.10*mix(1.0,d1.a,0.8);
@@ -543,6 +546,7 @@ function props(S,C,G,L,V,E,look,q,res,SI,mask,wet,sites,rnd,lane){ const yr=look
   let nb=0; const want=(lo?26:46)*(0.6+0.5*V.p)*(SI&&SI.park.length?0.6:1)-(C.exit?9:0);   /* (nine fewer: the lane out and its trucks are paid for) */ for(let t=0;t<900&&nb<want;t++){ const i=(rnd()*E.n)|0, sd=rnd()<0.5?0:1, a=E.side[sd][i], sg=sd?1:-1, d=a.e+13+rnd()*24, lat=sg*(a.hw+d), x=a.x-Math.sin(a.th)*sg*(d-a.e), z=a.z+Math.cos(a.th)*sg*(d-a.e); if(L.inn(x,z)||G.d(x,z,14)<11||lane&&lane.near(x,z)<57||C.exit&&(C.exit.near(x,z)<8||C.exit.yard(x,z))) continue; if(SI&&(SI.camp.some(w2=>inPoly(w2,x,z))||mask(x,z)>0.25||wet(x,z)>0.1||SI.build.some(b=>Math.hypot(b[0]-x,b[1]-z)<Math.max(b[2],b[3])*0.7+4))) continue; const sl=Math.hypot(L.hf(x+4,z)-L.hf(x-4,z),L.hf(x,z+4)-L.hf(x,z-4))/8; if(sl>0.17||S.sp&&S.sp.some(p=>Math.hypot(p[0]-x,p[1]-z)<9)) continue; (S.sp=S.sp||[]).push([x,z]); nb++;
     const k=rnd(), th=a.th+(rnd()-0.5)*0.3; if(k<0.42) tent(S,x,y(x,z),z,th,3.1,3.2,lin(tc[(rnd()*tc.length)|0])); else car(S,x,y(x,z),z,th,k<0.62?(era?"home":"van"):k<0.78?"van":"pickup",rnd,yr); }
   life(S,C,G,L,V,E,q,rnd,mask,wet,SI,lane,era);
+  if(look.vl) landThings({S,G,L,V,wet,mask,lane,C,rnd:rngf(hashS(look.vl.key+"|things")),key:look.vl.key,yr,lo,car,house,dome});   /* (r3d-land.js: barns, parked rows on the hill, stone heaps, bales) */
   /* the line: the scoring tower across from the flagger, flags; the big flag where the venue is known for it */
   { const f=Co.frame(C,-9,o), sg=-(C.finSide||-1), lat=sg*(f.hw+12), x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat; if(G.d(x,z,14)>4) tower(S,x,y(x,z),z,f.th,era===0?3.6:5.2); }
   const nf=V.m==="flags"?(lo?16:28):6; for(let i=0;i<nf;i++){ const k=((i*0.618+0.07)%1*E.n)|0, sd=i%2, a=E.side[sd][k], sg=sd?1:-1, x=a.x-Math.sin(a.th)*sg*3.4, z=a.z+Math.cos(a.th)*sg*3.4; if(!a.ok||G.d(x,z,8)<3.6||C.exit&&C.exit.near(x,z)<4.5) continue; flag(S,x,y(x,z),z,4.6,1.7,false,V.m==="flags"&&i%3===0?null:lin(tc[1+(i%5)]),2.1); }
