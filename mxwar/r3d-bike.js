@@ -71,7 +71,7 @@ export function warmBike(lo){ tex(!!lo); }
    takes, three quarters of its height; the small name and the border are gone, two bytes a pixel instead of four: half as fine again for the same memory). The shader projects the cell onto both side panels (mirrored on the left so it reads the right way), paints the class colours (PLATE_CLASS: 450 = white
    with black numerals; the points leader's red plate with white numerals from the rider's st.red, no redraw), and the mud and the clear coat go over it like the rest of the plastic. */
 const DEC={x0:-0.545,w:0.240,y0:0.819,h:0.120,k:0.20};   /* the side-panel number: on the wedge, its foot rising toward the tail with the seat (k; y0 = at the back end) */
-export const PLATE_CLASS={"450":{bg:"#d0ccc2",fg:"#121216"},"250":{bg:"#121216",fg:"#ece9e0"},red:{bg:"#c8101c",fg:"#f4f2ee"}};   /* (package 3: "the white plates glow": an off-white plastic, #f4f1e8 before; on the TV the front plate was still the brightest thing on the bike) */
+export const PLATE_CLASS={"450":{bg:"#c8c4ba",fg:"#121216"},"250":{bg:"#121216",fg:"#ece9e0"},red:{bg:"#c8101c",fg:"#f4f2ee"}};   /* (package 3: "the white plates glow": an off-white plastic, #f4f1e8 before; on the TV the front plate was still the brightest thing on the bike) */
 /* package 3: THE FRAME'S COLOUR by the make (the team colour is the make's own, art.js MK): 0 satin aluminium (Honda, Yamaha, Kawasaki, Suzuki, every other make and every bike before 2000), 1 KTM's orange, 2 GasGas red,
    3 Husqvarna blue (painted chromoly, from 2014): the frame's spars, head tube and cradle are tint 3 (r3d-bike-model.js MAT.frame) */
 const FRAME_COL=["#8a8e94","#e0621c","#a3121e","#22408a"], FRAME_MK={"#ff7a1a":1,"#a8101c":2,"#f2f4f8":3};
@@ -220,7 +220,8 @@ function bikeMaterial(lo,D,U,year){
       "  diffuseColor.rgb=mix(diffuseColor.rgb,uMudCol*(0.58+0.85*nz)*mix(1.25,0.75,bkWet),mudK); }",
       ""].join("\n"));
     /* number 30f: EDGES THAT CATCH THE LIGHT: where the surface turns sharply (a plastic's rolled edge, a bolt, a fork cap) the normal changes fast from pixel to pixel: a thin bright line on the plastics, worn bare metal on the metal; no extra pass */
-    fs=fs.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n{ float bkEd=smoothstep(0.20,0.65,length(fwidth(normal))*2.2)*(1.0-mudK); totalEmissiveRadiance+=(diffuseColor.rgb*0.42+vec3(0.030,0.032,0.036))*bkEd*bkPl*0.5+vec3(0.055,0.055,0.058)*bkEd*step(0.5,vMat.x); }   /* (bare metal: a thin line of light on a true edge, no glow on every round tube) */");
+    fs=fs.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n{ float bkEd=smoothstep(0.20,0.65,length(fwidth(normal))*2.2)*(1.0-mudK), bkNr=1.0-smoothstep(7.0,14.0,length(vViewPosition)), bkUe=clamp(dot(normal,(viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz)*0.5+0.6,0.0,1.0);"+
+      " totalEmissiveRadiance+=(diffuseColor.rgb*0.42+vec3(0.030,0.032,0.036))*bkEd*bkPl*0.5*(1.0-bkNr)+(diffuseColor.rgb*0.12+vec3(0.200,0.200,0.210))*bkEd*bkPl*bkNr*bkUe+vec3(0.055,0.055,0.058)*bkEd*step(0.5,vMat.x); }   /* (bare metal: a thin line of light on a true edge, no glow on every round tube; package 3: on the near bikes the plastic's clear coat draws ONE sharp white line along each rolled edge and crease, brightest where the edge faces the lights above) */");
     if(std){
       fs=fs.replace("#include <roughnessmap_fragment>","float roughnessFactor=mix(mix(mix(mix(vMat.y,"+(phys?"0.42":"0.30")+",bkPl),0.62,bkMk*0.5),0.55,bkRib*0.6),mix(0.96,0.50,bkWet),mudK);")
            .replace("#include <metalnessmap_fragment>","float metalnessFactor=vMat.x*(1.0-mudK);");
