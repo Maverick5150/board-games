@@ -14,7 +14,7 @@ const PANOS={};
 const LINEAR={torn:[0.60,15.0,0.68,0.60],heap:[0.34,16.0,1.0,0]};   /* ([fine detail, its scale, the bellies' light (review 3: "the belly only light grey": the shade of a bank 0.45 to 0.55), high wisps above the banks (review 3: "a plain gradient above")]) */
 /* (sky team, review 3: "the golden evening has no gold away from the sun": a low sun lights the faces of the clouds opposite it, warm, their shade goes blue-grey, and the sky there is a clear
    blue-grey down to the horizon: the amber belongs to the sun's side. Per picture: [horizon away from the sun (linear), its share, the clouds' lit tint r, g, b, its share]) */
-const ANTI={eve:[0.30,0.38,0.56,0.70,1.32,1.06,0.82,0.75]};
+const ANTI={eve:[0.30,0.38,0.56,0.70,1.32,1.06,0.82,0.75],dusk:[0.20,0.24,0.46,0.75,0.95,0.92,1.06,0.70]};   /* (dusk over a stadium: away from the sun the low sky turns deep blue and the clouds blue-grey; the afterglow stays on the sun side) */
 export function panoTex(kind,hi,onLoad){
   const f="art/sky-"+kind+(hi?"-hi":"-lo")+".webp"; let t=PANOS[f];
   if(!t){ t=PANOS[f]=new THREE.Texture(); t.name=f; t.flipY=false; t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; t.premultiplyAlpha=false;   /* (no mipmaps: the picture is always enlarged on a screen, and the seam where the turn wraps would show a line) */
@@ -83,9 +83,14 @@ ${NOISE}`).replace("#include <color_fragment>",`#include <color_fragment>
 export function moodSky(ctx,M,hi){
   const sky=ctx&&ctx.skyMesh, NT=!!(M&&M.name==="night"&&M.skyTop); if(!sky||!M||!(M.dusk||NT)) return;   /* (weather team: a night over an open stadium is deep blue-grey with a glow above the lamps, not black) */
   const g=sky.geometry, P=g.attributes.position, C=g.attributes.color, top=new THREE.Color(NT?M.skyTop:M.top), hor=new THREE.Color(NT?M.skyHor:M.hor), mid=top.clone().lerp(hor,NT?0.42:0.30), col=new THREE.Color(), R=2600, Y1=NT?0.40:0.25;
-  for(let i=0;i<P.count;i++){ const y=P.getY(i)/R, t=y>Y1?Math.min(1,(y-Y1)/0.6):0; if(y>Y1) col.copy(mid).lerp(top,t); else col.copy(hor).lerp(mid,Math.min(1,Math.max(0,y/Y1+0.15))); C.setXYZ(i,col.r,col.g,col.b); }
+  const az=Math.atan2(36,-78)+(M.azDeg||0)*Math.PI/180, el=(M.elDeg||3)*Math.PI/180, hl=[hor.r,hor.g,hor.b], sx=Math.cos(az), sz=Math.sin(az);
+  /* (sky team, review 3: at dusk the afterglow stands on the sun's side only; round the rest of the bowl the sky is deep blue to the rim, a little violet low down, instead of mauve all round) */
+  const horB=new THREE.Color(0x2a3260), midB=top.clone().lerp(horB,0.30), cB=new THREE.Color();
+  for(let i=0;i<P.count;i++){ const y=P.getY(i)/R, t=y>Y1?Math.min(1,(y-Y1)/0.6):0; if(y>Y1) col.copy(mid).lerp(top,t); else col.copy(hor).lerp(mid,Math.min(1,Math.max(0,y/Y1+0.15)));
+    if(!NT){ const hx=P.getX(i), hz=P.getZ(i), hn=Math.hypot(hx,hz)||1, mu=(hx*sx+hz*sz)/hn, w=Math.min(1,Math.max(0,(0.35-mu)/1.15)), ws=w*w*(3-2*w);
+      if(y>Y1) cB.copy(midB).lerp(top,t); else cB.copy(horB).lerp(midB,Math.min(1,Math.max(0,y/Y1+0.15))); col.lerp(cB,0.85*ws); }
+    C.setXYZ(i,col.r,col.g,col.b); }
   C.needsUpdate=true; if(NT) return;
-  const az=Math.atan2(36,-78)+(M.azDeg||0)*Math.PI/180, el=(M.elDeg||3)*Math.PI/180, hl=[hor.r,hor.g,hor.b];
   skyShade(sky,{sun:[Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)],cloud:0,haze:M.haze,hor:hl,seed:7,pano:{kind:M.pano,hi:!!hi,cov:M.cov,tint:M.tint}});
 }
 
