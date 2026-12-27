@@ -23,7 +23,7 @@ function dist(m){ return m>=1000?(m/1000).toFixed(2).replace(/0$/,"")+" km":m+" 
 function info(sid,i){
   var S=IDX&&IDX.s&&IDX.s[sid]; if(!S||S.p[i]==null) return null;
   var id=IDX.ids[S.p[i]], real=id.slice(0,2)!=="k-", kd=real?"":id.replace(/-(old|mid|modern)$/,""), c=real?IDX.c[id]:null, lap=mmss(S.t[i]), f=[];
-  if(real&&c){ f.push(["Length",dist(c.L)]); if(lap) f.push(["Lap",lap]); f.push(c.f?["Best known",c.f]:["Place",CK[c.k]||"Track"]); }
+  if(real&&c){ f.push(["Length",dist(c.L)]); if(lap) f.push(["Lap",lap]); f.push(c.f?["Key section",c.f]:["Place",CK[c.k]||"Track"]); }
   else { if(lap) f.push(["Lap",lap]); f.push(["Place",KIND[kd]||"Track"]); }
   var pic=(!real&&/^k-stadium-dome-(old|mid)$/.test(id))?id.replace("dome","open"):id; if(pic!==id) kd=pic.replace(/-(old|mid|modern)$/,"");   /* (a domed stadium of the early days has no photograph of its own: the open stadium of that era is shown) */
   return {id:id,real:real,kind:real&&c?CK[c.k]:KIND[kd],src:DIR+pic+".webp",small:DIR+pic+"-s.webp",facts:f,
@@ -125,6 +125,11 @@ function open(o){
 }
 function dayOf(s){ var m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(s||"")); return m?MON[+m[2]-1]+" "+(+m[3])+", "+m[1]:String(s||""); }
 /* the race chooser: every round of the season, one after the other */
+/* the season screen's picture of the next round: fills <img> el (small = the phone's little one). Quietly does nothing if the art is not there. */
+function fill(el,sid,i,small,len){
+  if(!el) return; el.hidden=true;
+  ready().then(function(){ var S=IDX&&IDX.s&&IDX.s[sid]; if(!S||(len&&S.p.length!==len)) return; var r=info(sid,i); if(!r) return; el.onload=function(){ el.hidden=false; }; el.onerror=function(){ el.hidden=true; }; el.alt=""; el.src=small?r.small:r.src; });
+}
 function rounds(o){
   var D=o.D, O=MX.OneRace; if(!D||!D.rounds||!O) return Promise.resolve(false);
   return ready().then(function(ix){
@@ -133,17 +138,20 @@ function rounds(o){
       return {id:String(r.n),title:w.name,sub:w.sub,mark:String(r.n),pic:function(){ var q=info(sid,i); return q?q:{src:"",facts:[],cap:""}; }}; });
     open({items:items,start:start,eyebrow:o.eyebrow||(D.year+" \u00b7 Choose the race"),pickLabel:o.pickLabel||"Race here",onPick:o.onPick,onClose:o.onClose,refocus:o.refocus}); return true; });
 }
-/* the year chooser: the opening round's picture, the year's best riders */
+/* the year chooser: the year's own real course (the opening round's, or the first round of that year whose course is traced: the CEO, 2026-12-27: "all the other older years show the same picture"), the year's best riders */
+function ownRound(sid){ var S=IDX&&IDX.s&&IDX.s[sid], i; if(!S) return -1; for(i=0;i<S.p.length;i++) if(S.p[i]!=null&&IDX.ids[S.p[i]].slice(0,2)!=="k-") return i; return -1; }
+/* "sx-2023-r02-san-diego" -> "San Diego"; an outdoor course has its name in the index */
+function placeOf(id){ var c=IDX&&IDX.c&&IDX.c[id]; if(c&&c.n&&/^real-/.test(id)) return c.n; return String(id).replace(/^[a-z]+-\d{4}-r\d+-/,"").replace(/([a-z])(\d)$/,"$1-$2").split("-").map(function(w){ return w==="st"?"St.":w==="stlouis"?"St. Louis":w==="sandiego"?"San Diego":w.charAt(0).toUpperCase()+w.slice(1); }).join(" "); }
 function years(o){
   var L=o.list||[]; if(!L.length) return Promise.resolve(false);
   return ready().then(function(ix){
     if(!ix||!ix.y) return false; var start=0;
     var items=L.map(function(s,i){ if(s.id===o.chosen) start=i; var X=ix.y[s.id]||{t:[],o:""}, y=ix.s[s.id];
       return {id:s.id,title:String(s.year),sub:(o.long?o.long[s.series]+" \u00b7 ":"")+s.cls+" \u00b7 "+s.rounds+(s.rounds===1?" round":" rounds"),mark:String(s.year).slice(2),
-        pic:function(){ var q=y?info(s.id,0):null; if(!q) return {src:"",facts:[],cap:"",rd:X.t}; var f=[["Opens at",X.o||"\u2014"],["Rounds",String(s.rounds)],["Champion",s.champion||"\u2014"]];
-          return {src:q.src,small:q.small,facts:f,rd:X.t,cap:q.real?"The opening round's course, photographed from the air in the game.":"The opening round's place, in the game's own layout."}; }}; });
+        pic:function(){ var k=y?ownRound(s.id):-1, q=y?info(s.id,k<0?0:k):null; if(!q) return {src:"",facts:[],cap:"",rd:X.t}; var f=[["Opens at",X.o||"\u2014"],["Rounds",String(s.rounds)],["Champion",s.champion||"\u2014"]];
+          return {src:q.src,small:q.small,facts:f,rd:X.t,cap:!q.real?"No map of this year's tracks yet: a "+String(q.kind||"track").toLowerCase()+" of that time, in the game.":/^real-/.test(q.id)?"The real "+placeOf(q.id)+" track, photographed from the air in the game.":k===0?"The real "+(X.o||"opening")+" track of "+s.year+", photographed from the air in the game.":"The real "+placeOf(q.id)+" track of "+s.year+" (round "+(k+1)+"), photographed from the air in the game."}; }}; });
     open({items:items,start:start,eyebrow:o.eyebrow||"Choose the year",pickLabel:o.pickLabel||"Race this season",onPick:o.onPick,onClose:o.onClose,refocus:o.refocus}); return true; });
 }
-MX.TrackPick={ready:ready,info:info,rounds:rounds,years:years,close:function(){ if(OPEN) OPEN.close(true); },isOpen:function(){ return !!OPEN; },dir:DIR};
+MX.TrackPick={fill:fill,ready:ready,info:info,rounds:rounds,years:years,close:function(){ if(OPEN) OPEN.close(true); },isOpen:function(){ return !!OPEN; },dir:DIR};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.TrackPick;
 })(typeof window!=="undefined"?window:globalThis);

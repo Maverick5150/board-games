@@ -38,7 +38,26 @@ function paintRoof(kind,util,lo){
   else {   /* hole / canopy: the underside of a steel roof, girders and plates, a bright strip of lamps along its edge */
     fill("#1a1c24"); const n=lo?12:18; for(let i=0;i<=n;i++){ line(i*W/n,0,i*W/n,H,"#07080b",4); line(i*W/n+2,0,i*W/n+2,H,"#4a4e5c",1,0.5); } for(let j=0;j<=6;j++) line(0,j*H/6,W,j*H/6,"#07080b",3);
     for(let i=0;i<300;i++){ x.fillStyle="rgba("+(R()<0.5?"0,0,0":"120,124,134")+","+(0.04+R()*0.08)+")"; x.fillRect(R()*W,R()*H,6+R()*30,2+R()*10); } }
+  hangers(x,W,H,R,kind==="slide"||kind==="glass",kind,lo);
   const t=util.tex(c,true); return t;
+}
+/* package 11: what hangs under a real roof, so that no panel is the same as its neighbour: plates of other tones, the catwalk round the line of the lamps (16 % in: the banks hang from it) and one
+   across the middle, cable runs and ducts, the clusters of loudspeakers round the middle, a few small work lights. planar: the picture is laid flat over the floor (u, v = the footprint);
+   else u runs round the bowl and v from the rim (0) to the middle (1). */
+function hangers(x,W,H,R,planar,kind,lo){
+  const L=(x0,y0,x1,y1,col,w)=>{ x.strokeStyle=col; x.lineWidth=w; x.beginPath(); x.moveTo(x0,y0); x.lineTo(x1,y1); x.stroke(); };
+  const rr=(m,rad,col,w)=>{ const x0=W*m, y0=H*m, x1=W*(1-m), y1=H*(1-m), r=Math.min(rad,(x1-x0)/2,(y1-y0)/2); x.strokeStyle=col; x.lineWidth=w; x.beginPath(); x.moveTo(x0+r,y0); x.arcTo(x1,y0,x1,y1,r); x.arcTo(x1,y1,x0,y1,r); x.arcTo(x0,y1,x0,y0,r); x.arcTo(x0,y0,x1,y0,r); x.closePath(); x.stroke(); };
+  const fab=kind==="air"||kind==="cable", dk=fab?"rgba(40,42,50,0.6)":"rgba(6,7,10,0.85)", hi="rgba(150,156,172,0.22)";   /* (review 2: grainy and blotchy at first: everything quieter) */
+  /* plates and patches of other tones (not on a fabric) */
+  if(!fab){ const n=lo?24:48; for(let k=0;k<n;k++){ x.fillStyle="rgba(0,0,0,"+(0.04+R()*0.07).toFixed(3)+")"; x.fillRect(R()*W,R()*H,W*(0.04+R()*0.08),H*(0.03+R()*0.06)); } }
+  if(planar){ rr(0.08,W*0.2,dk,Math.max(2,W*0.012)); rr(0.08+W*0.007/W,W*0.2,hi,1); rr(0.27,W*0.12,dk,Math.max(2,W*0.009));
+    L(W*0.08,H*0.5,W*0.92,H*0.5,"rgba(6,7,10,0.5)",Math.max(2,W*0.008)); }   /* (the catwalk across the middle stays dark: with a lit edge it was a seam down the roof) */
+  else { for(const v of [0.16,0.45]){ L(0,H*v,W,H*v,dk,Math.max(2,H*0.014)); L(0,H*v-H*0.008,W,H*v-H*0.008,hi,1); } }
+  /* cable runs and ducts */
+  for(let k=0;k<(lo?3:5);k++){ const y0=H*(0.15+0.7*R()), y1=y0+H*(R()-0.5)*0.3; L(0,y0,W,y1,dk,Math.max(1.5,W*0.005)); L(0,y0-1.5,W,y1-1.5,"rgba(120,128,145,0.16)",1); }
+  /* the loudspeaker clusters: dark boxes with a faint edge, round the middle */
+  for(let k=0;k<6;k++){ const an=k*Math.PI/3+0.3; let px, py; if(planar){ px=W*(0.5+0.17*Math.cos(an)); py=H*(0.5+0.17*Math.sin(an)); } else { px=W*(k+0.3)/6; py=H*0.7; }
+    const bw=W*(planar?0.024:0.016), bh=H*(planar?0.018:0.024); x.fillStyle="#040507"; x.fillRect(px-bw/2,py-bh/2,bw,bh); x.strokeStyle="rgba(140,146,160,0.2)"; x.lineWidth=1; x.strokeRect(px-bw/2,py-bh/2,bw,bh); }
 }
 export function buildRoof(THREE,kind,E){
   const roof=kind.roof; if(roof==="open") return null;
@@ -58,7 +77,7 @@ export function buildRoof(THREE,kind,E){
       if(planar) UV.push((x-xmin)/(xmax-xmin),(z-zmin)/(zmax-zmin)); else UV.push(rf*(roof==="petal"?1:roof==="air"?3:roof==="cable"?1:1)*(roof==="rib"?1:1),s);
       /* lit from below: warm where a floodlight bank hangs, dim between; the middle of a dome glows (the lamps' light comes back off the fabric), the rim is dark */
       const p=E.pool?E.pool(rf,L.U[segs]*k):0.5, gl=roof==="air"||roof==="cable"?1.0:roof==="truss"?0.8:0.62;
-      const lvl=(0.40+0.9*gl*(0.40+0.8*Math.min(1,p)))*(0.50+0.50*Math.sin(Math.PI*Math.min(1,s*0.85+0.12))), kk=roof==="rib"?1.0:1.0;
+      const lvl=(0.40+0.9*gl*(0.40+0.8*Math.min(1,p)))*(0.50+0.50*Math.sin(Math.PI*Math.min(1,s*0.85+0.12)))+0.5*Math.exp(-Math.pow((s-(hole||canopy?0.80:0.16))/0.11,2))*(0.4+0.6*Math.min(1,p)), kk=roof==="air"||roof==="cable"?0.13:0.44;   /* (package 11: a fabric dome as the Metrodome stays paler than steel, but it was 0.34 of white over the whole top of the picture) */   /* (package 11: the roof was 0.10-0.13 of white in the game's pictures, a broadcast's is 0.03-0.08: dark steel; a fabric dome stays the palest) */
       C.push(base[0]*lvl*kk*1.06,base[1]*lvl*kk,base[2]*lvl*kk*0.94); } }
   for(let r=0;r<rows;r++) for(let i=0;i<segs;i++){ const a=r*(segs+1)+i, b=a+1, c=a+segs+1, d=c+1; I.push(a,c,b,b,c,d); }
   /* the lip of a hole: a thin dark band hanging at the inner edge, the edge a ring of lights */
@@ -70,8 +89,8 @@ export function buildRoof(THREE,kind,E){
   if(!planar&&NU>1) map.repeat.set(NU,1);
   const mat=new THREE.MeshBasicMaterial({map:map,vertexColors:true,side:THREE.DoubleSide,fog:false}); mat.userData.keepMaps=true;
   const mesh=new THREE.Mesh(g,mat); mesh.name="mx-roof"; mesh.frustumCulled=false; mesh.renderOrder=0;
-  /* where the floodlight banks hang: a ring under the roof */
-  const n=E.nLamps||(lo?10:16), lamps=[], sL=hole||canopy?0.80:0.52, kL=1-sL*(1-kin), yL=rimY+(hole||canopy?rh*0.55:rh)*prof(sL)-(canopy?3*sL:0)-1.8;
+  /* where the floodlight banks hang: a ring under the roof (package 11: near the rim, 16 % of the way in, where the game's cameras see them over the far stands: at half way in no camera ever had one in the picture) */
+  const n=E.nLamps||(lo?10:16), lamps=[], sL=hole||canopy?0.80:0.16, kL=1-sL*(1-kin), yL=rimY+(hole||canopy?rh*0.55:rh)*prof(sL)-(canopy?3*sL:0)-1.8;
   for(let q=0;q<n;q++){ const rf=(q+0.25)/n, f=rf*segs, j=Math.floor(f)%segs, t=f-Math.floor(f), xr=L.X[j]+(L.X[j+1]-L.X[j])*t, zr=L.Z[j]+(L.Z[j+1]-L.Z[j])*t; lamps.push({x:cx+(xr-cx)*kL,y:yL,z:cz+(zr-cz)*kL,rf:rf}); }
   return {mesh:mesh,lamps:lamps,apex:apex,tris:I.length/3};
 }

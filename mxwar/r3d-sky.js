@@ -10,6 +10,8 @@ function stillWorld(){ try{ const d=document.documentElement, B=(typeof window!=
    art/sky-<kind>-lo.webp (1024x256, the TV) or -hi.webp (2048x512, a phone drawing for the TV). Columns = the turn from the sun (the middle is the sun), rows = (the elevation / 90 degrees)^0.6, the zenith on top;
    straight alpha. Until it has arrived (or if it never does) the sky keeps the procedural clouds below. One texture a kind, kept for every world. */
 const PANOS={};
+/* the pictures made by the sky team's ray march (alpha = the cloud's own opacity): [how much screen-scale detail tears their edges] */
+const LINEAR={bank:[0.36,15.0],heap:[0.34,16.0]};
 export function panoTex(kind,hi,onLoad){
   const f="art/sky-"+kind+(hi?"-hi":"-lo")+".webp"; let t=PANOS[f];
   if(!t){ t=PANOS[f]=new THREE.Texture(); t.name=f; t.flipY=false; t.colorSpace=THREE.SRGBColorSpace; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; t.premultiplyAlpha=false;   /* (no mipmaps: the picture is always enlarged on a screen, and the seam where the turn wraps would show a line) */
@@ -26,12 +28,13 @@ float fb4(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.0
 export function skyShade(sky,o){
   const m=sky.material, s=o.sun, l=Math.hypot(s[0],s[1],s[2])||1, c=o.cloud|0, hz=o.haze==null?0.4:o.haze, hor=o.hor||[0.7,0.78,0.85];
   const PA=o.pano||null, EMPTY=new THREE.DataTexture(new Uint8Array([0,0,0,0]),1,1); EMPTY.needsUpdate=true;
-  const U={uPano:{value:EMPTY},uPanoOn:{value:0},uPanoCov:{value:PA?PA.cov:1},uPanoTint:{value:new THREE.Vector3().fromArray(PA&&PA.tint||[1,1,1])},uPanoDet:{value:PA&&(PA.kind==="grey"||PA.kind==="storm")?0.12:0.32},uSun:{value:new THREE.Vector3(s[0]/l,s[1]/l,s[2]/l)},uT:{value:0},uCu:{value:[0.30,0.42,0.58,0.78][Math.max(0,Math.min(3,c))]},uCi:{value:0.62},uHz:{value:hz},uHor:{value:new THREE.Vector3(hor[0],hor[1],hor[2])},uSd:{value:(o.seed||1)*7.31%53.0}};
+  const LIN=PA&&LINEAR[PA.kind];   /* (sky team: a picture whose alpha is already the cloud's real opacity, made by a ray march: no hard edge laid on it) */
+  const U={uPano:{value:EMPTY},uPanoOn:{value:0},uPanoCov:{value:PA?PA.cov:1},uPanoTint:{value:new THREE.Vector3().fromArray(PA&&PA.tint||[1,1,1])},uPanoDet:{value:PA&&(PA.kind==="grey"||PA.kind==="storm")?0.12:LIN?LIN[0]:0.32},uPanoLin:{value:LIN?1:0},uPanoQ:{value:LIN&&LIN[1]||9.0},uK:{value:1},uSun:{value:new THREE.Vector3(s[0]/l,s[1]/l,s[2]/l)},uT:{value:0},uCu:{value:[0.30,0.42,0.58,0.78][Math.max(0,Math.min(3,c))]},uCi:{value:0.62},uHz:{value:hz},uHor:{value:new THREE.Vector3(hor[0],hor[1],hor[2])},uSd:{value:(o.seed||1)*7.31%53.0}};
   if(PA){ let T=null; const on=()=>{ if(T&&T.userData.ok){ U.uPano.value=T; U.uPanoOn.value=1; } }; T=panoTex(PA.kind,!!PA.hi,on); on(); }   /* (audit: a picture already loaded called back before T existed: "Cannot access T before initialization" threw the second race on the same sky into the flat view) */
   m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vSd;").replace("#include <begin_vertex>","#include <begin_vertex>\nvSd=position;");
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>",`#include <common>
-varying vec3 vSd; uniform vec3 uSun; uniform float uT; uniform float uCu; uniform float uCi; uniform float uHz; uniform vec3 uHor; uniform float uSd; uniform sampler2D uPano; uniform float uPanoOn; uniform float uPanoCov; uniform vec3 uPanoTint; uniform float uPanoDet;
+varying vec3 vSd; uniform vec3 uSun; uniform float uT; uniform float uCu; uniform float uCi; uniform float uHz; uniform vec3 uHor; uniform float uSd; uniform sampler2D uPano; uniform float uPanoOn; uniform float uPanoCov; uniform vec3 uPanoTint; uniform float uPanoDet; uniform float uPanoLin; uniform float uPanoQ; uniform float uK;
 ${NOISE}`).replace("#include <color_fragment>",`#include <color_fragment>
 { vec3 d=normalize(vSd); float el=max(d.y,0.0), sd=max(dot(d,uSun),0.0);
   vec3 base=diffuseColor.rgb;
@@ -54,14 +57,15 @@ ${NOISE}`).replace("#include <color_fragment>",`#include <color_fragment>
     float u=fract((atan(d.x,d.z)-atan(uSun.x,uSun.z))*0.15915494+0.5), v=pow(min(el*0.63661977,1.0),0.6);
     vec4 pc=texture2D(uPano,vec2(u,1.0-v));
     /* the picture is soft: a seven times enlargement gets its torn edges and its crumbs from a fast noise at the screen's own scale */
-    vec2 q=d.xz/(el+0.12)*9.0+uSd; float nz=fb4(q), nz2=vn(q*3.1+4.0);
-    float a=smoothstep(0.16+0.34*(1.0-uPanoCov),0.74+0.2*(1.0-uPanoCov),pc.a+(nz-0.5)*0.34*uPanoDet/0.32*(1.0-abs(2.0*pc.a-1.0)));
-    vec3 cc=pc.rgb*uPanoTint*(1.0+uPanoDet*(nz2-0.5)*0.8)*(1.0+uPanoDet*0.5*(smoothstep(0.1,0.6,nz)-0.5));
+    vec2 q=d.xz/(el+0.12)*uPanoQ+uSd; float nz=fb4(q), nz2=vn(q*3.1+4.0);
+    float ae=pc.a+(nz-0.5)*0.34*uPanoDet/0.32*(1.0-abs(2.0*pc.a-1.0));
+    float a=mix(smoothstep(0.16+0.34*(1.0-uPanoCov),0.74+0.2*(1.0-uPanoCov),ae),smoothstep(0.0,1.0,clamp(ae*1.06-0.02,0.0,1.0))*uPanoCov,uPanoLin);
+    float dk=uPanoDet*(1.0-0.65*uPanoLin); vec3 cc=pc.rgb*uPanoTint*(1.0+dk*(nz2-0.5)*0.8)*(1.0+dk*0.5*(smoothstep(0.1,0.6,nz)-0.5));
     cc=mix(cc,uHor*1.05,clamp(foot*0.85,0.0,0.9));
     base=mix(base,cc,a*(1.0-0.55*clamp(foot,0.0,1.0)*0.0)); }
-  diffuseColor.rgb=base; }`);
+  diffuseColor.rgb=base*uK; }`);
   };
-  m.customProgramCacheKey=()=>"mx-sky30e"+(PA?"p":""); m.needsUpdate=true;
+  m.customProgramCacheKey=()=>"mx-sky30e"+(PA?"p":"")+"l"; m.needsUpdate=true; m.userData.skyU=U;   /* (uK: r3d-look.js keeps the sky as bright on a tier with a stronger exposure as on the TV's) */
   if(!(o.still!=null?o.still:stillWorld())){ let t0=-1; sky.onBeforeRender=()=>{ const t=performance.now()*0.001; if(t0<0) t0=t; U.uT.value=(t-t0)%3000; }; }
 }
 
@@ -80,20 +84,28 @@ export function moodSky(ctx,M,hi){
    (gold, after the rain), long soft shafts that fan out round it and breathe slowly: the light through the clouds. M.rays 0..1 is how strong. No new mesh, no new draw call. */
 export function sunRays(ctx,M){
   const sm=ctx&&ctx.sunMesh; if(!sm||!M) return;
-  const U={uC:{value:new THREE.Color(0xfff3d0)},uRay:{value:M.rays||0},uT:{value:0},uSd:{value:(M.azDeg||0)*0.1+3.0}};
+  /* (sky team: the disc stands where the dome's own sun is, seen from the lens: it was fixed 2300 m from the middle of the place and showed a second, false sun beside the dome's when the lens was
+     far from the middle; and the clouds of the dome's picture cover it: behind a thick cloud no disc, only a little glow; at a thin edge it shines through) */
+  const su=ctx.skyMesh&&ctx.skyMesh.material&&ctx.skyMesh.material.userData.skyU;
+  const U={uC:{value:new THREE.Color(0xfff3d0)},uRay:{value:M.rays||0},uT:{value:0},uSd:{value:(M.azDeg||0)*0.1+3.0},
+    uPano:su?su.uPano:{value:null},uPanoOn:su?su.uPanoOn:{value:0},uPanoCov:su?su.uPanoCov:{value:1},uPanoLin:su?su.uPanoLin:{value:0},uSunD:su?su.uSun:{value:new THREE.Vector3(0,1,0)}};
   const m=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,
-    vertexShader:"varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
-    fragmentShader:`varying vec2 vUv; uniform vec3 uC; uniform float uRay; uniform float uT; uniform float uSd;
+    vertexShader:"varying vec2 vUv; varying vec3 vD; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); vD=w.xyz-cameraPosition; gl_Position=projectionMatrix*viewMatrix*w; }",
+    fragmentShader:`varying vec2 vUv; varying vec3 vD; uniform vec3 uC; uniform float uRay; uniform float uT; uniform float uSd; uniform sampler2D uPano; uniform float uPanoOn; uniform float uPanoCov; uniform float uPanoLin; uniform vec3 uSunD;
 ${NOISE}
 void main(){ vec2 p=vUv-0.5; float r=length(p)*2.0, a=atan(p.y,p.x);
   float disc=smoothstep(0.020,0.011,r)*2.2, cor=0.55*exp(-r*30.0)+0.16*exp(-r*7.0);
   float s=0.62*vn(vec2(a*6.0+uSd,uT*0.008))+0.38*vn(vec2(a*17.0+uSd*2.0,uT*0.011+5.0));
   float ray=uRay*pow(clamp(s*1.35-0.18,0.0,1.0),2.6)*exp(-r*2.9)*smoothstep(0.012,0.12,r)*0.75;
-  vec3 c=uC*(disc+cor+ray);
+  float see=1.0; if(uPanoOn>0.5){ vec3 d=normalize(vD); float el=max(d.y,0.0), u=fract((atan(d.x,d.z)-atan(uSunD.x,uSunD.z))*0.15915494+0.5), v=pow(min(el*0.63661977,1.0),0.6);
+    float ae=texture2D(uPano,vec2(u,1.0-v)).a; see=1.0-mix(smoothstep(0.16+0.34*(1.0-uPanoCov),0.74+0.2*(1.0-uPanoCov),ae),smoothstep(0.0,1.0,clamp(ae*1.06-0.02,0.0,1.0))*uPanoCov,uPanoLin); }
+  vec3 c=uC*(disc*see*see*see+cor*(0.22+0.78*see*see)+ray*(0.45+0.55*see));
   gl_FragColor=vec4(c,1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`});
-  sm.material=m; sm.scale.set(1800,1800,1);
-  if(!stillWorld()){ let t0=-1; sm.onBeforeRender=()=>{ const t=performance.now()*0.001; if(t0<0) t0=t; U.uT.value=(t-t0)%3000; }; }
+  sm.material=m; sm.scale.set(1800,1800,1); sm.frustumCulled=false;
+  const still=stillWorld(), D=new THREE.Vector3(); let t0=-1;
+  sm.onBeforeRender=(r,sc,cam)=>{ if(!still){ const t=performance.now()*0.001; if(t0<0) t0=t; U.uT.value=(t-t0)%3000; }
+    D.copy(U.uSunD.value).normalize(); sm.position.copy(cam.position).addScaledVector(D,2300); sm.lookAt(cam.position); sm.updateMatrixWorld(); };
 }
