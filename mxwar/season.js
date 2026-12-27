@@ -337,7 +337,7 @@ function startRace(G){
   var F1=FN(); if(RG.cur===0&&F1&&F1.on(G)) try{ F1.lock(G); }catch(x){}   /* fix49: the first gate of the round: the fantasy sheets are closed */
   var V1=RV(); if(V1&&V1.on(G)) try{ tin.rv=V1.seats(G,ent)||[]; }catch(x){ tin.rv=[]; }   /* brief 95 B: the rivals on this gate (beat.js fewRide) */
   if(MX.Craft) try{ tin.rc=MX.Craft.info(G,ent,list.map(function(e){ return e.rt; }),tin); }catch(x){}   /* number 39: every rider's head and his day (racecraft.js) */
-  var IJ2=IJ(); if(IJ2&&IJ2.on(G)&&tin.rc) try{ IJ2.rust(G,ent,tin.rc); }catch(x){}   /* number 9: the ones who are back from an injury are a little slow for three rounds */
+  var IJ2=IJ(); if(IJ2&&IJ2.on(G)){ tin.dmg=1; if(tin.rc) try{ IJ2.rust(G,ent,tin.rc); }catch(x){} }   /* number 9: the ones who are back from an injury are a little slow for three rounds */
   G.race=Race.newRace(o,list,Math.floor(rnd(G)*4294967296),tin);
   G.race.kind=r.kind; G.race.lapS=r.lap>0?r.lap:(RG.lapS||lapOf(G)); G.race.fl=r.fl>0?r.fl:0; G.rmap=ent.slice(); G.rkey=r.key;
   var cal=G.cal[G.ri], R=Round.realRace(cal,RG.F,r.kind,r.i);

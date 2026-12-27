@@ -17,7 +17,7 @@ var MX=g.MXWar=g.MXWar||{};
 if(MX.Injury) return;
 var K={
   /* the chance of each severity at hardness r: a + b * r^e (cumulative: hurt 2+, serious 3+, long 4) */
-  p1:[0.40,0.30,1], p2:[0.040,0.30,1.4], p3:[0.012,0.115,2.2], p4:[0.003,0.040,2.6],
+  p1:[0.40,0.30,1], p2:[0.12,0.35,1.4], p3:[0.06,0.30,1.8], p4:[0.018,0.10,2.2],
   why:{over:0.14,nose:0.11,crook:0.09,hot:0.08,short:0.05,swap:0.03,contact:0.04,whoops:0.0,rut:-0.03},
   rust:[1100,550,250], sore:[450],           /* the share of a lap (1/100000) he is slower: the rounds after he is back / the round after a sore one */
   miss:{c3:[1,1,2],c4:[2,3,3]},            /* rounds out, by class (picked by hash) */
@@ -68,13 +68,21 @@ function fallsOf(R){
 }
 
 /* after a race (season.js endRace): who was hurt and how. Returns the list put on G.last.inj; the book is G.inj. */
-function race(G,R,r){
-  if(!on(G)) return null;
-  var I=book(G), F=fallsOf(R), best={}, key=r&&r.key?hs(r.key):0, ri=G.ri|0, ser=G.series==="mx"?1:0, ids=[];
+/* every rider's worst fall of a race from the model's record, as best[id]={id,sev,r,out,why,o,u} (nothing is written: race() and peek() read the same draws) */
+function worst(G,R,keyStr){
+  var I=book(G), F=fallsOf(R), best={}, key=keyStr?hs(keyStr):0, ri=G.ri|0;
   F.forEach(function(f){
     var u=hu(I.sd,hs(f.id),ri*64+key%64,f.k+7), r0=hardness(R.tm,f.hold,f.out,f.why,hu(I.sd,hs(f.id),ri*64+key%64,f.k+3));
     var sev=severity(r0,u); if(sev<1) return;
     var b=best[f.id]; if(!b||sev>b.sev||(sev===b.sev&&r0>b.r)) best[f.id]={id:f.id,sev:sev,r:r0,out:f.out,why:f.why,o:f.o,u:u}; });
+  return best;
+}
+/* what the booth may know while the race is on: the same draws as race() (the race is decided from its start), only for riders who fall out; null when the rule is off */
+function peek(G,R,keyStr){ if(!on(G)||!R||!R.tm) return null; var b=worst(G,R,keyStr||G.rkey||""), o={}; Object.keys(b).forEach(function(id){ if(b[id].sev>=2) o[id]={sev:b[id].sev,out:!!b[id].out,why:b[id].why}; }); return o; }
+
+function race(G,R,r){
+  if(!on(G)) return null;
+  var I=book(G), best=worst(G,R,r&&r.key), ri=G.ri|0, ids=[];
   Object.keys(best).sort().forEach(function(id){ var b=best[id]; ids.push(id); });
   var list=[];
   ids.forEach(function(id){
@@ -100,6 +108,12 @@ function goneByName(G,name){ var I=G.inj; return !!(I&&I.ended&&I.ended[name]); 
 function gone(G,id){ var R=G.riders[id]; return !!(R&&on(G)&&(ended(G,id)||goneByName(G,R.name))); }
 /* the list of riders a round's gate may take: the missing ones and those who will not race again are left out */
 function keep(G,list){ if(!on(G)||!G.inj) return list; return list.filter(function(id){ return !absent(G,id,G.ri)&&!gone(G,id); }); }
+/* the round the sheets are about: the one to be raced next (G.ri while it is not finished, the one after it once it is) */
+function nextRi(G){ var ri=G.ri|0; return (G.results&&G.results.length>ri)?ri+1:ri; }
+/* the riders who are out for the next round, for the season sheet and the gate list: [{id, back}] with back = the number (1 to N) of the round he is due back at, 0 = not this season. Never the ones who will not race again. */
+function outList(G){ if(!on(G)||!G.inj) return []; var ri=nextRi(G), n=(G.cal&&G.cal.length)||0, out=[], id; for(id in G.inj.h){ var h=G.inj.h[id]; if(!h||h.end||!G.riders[id]||!absent(G,id,ri)) continue; var b=h.ri+h.miss+2; out.push({id:id,back:n&&b>n?0:b,sev:h.sev}); } out.sort(function(a,b){ return (b.sev-a.sev)||(a.id<b.id?-1:1); }); return out; }
+function outOf(G,id){ var L=outList(G), i; for(i=0;i<L.length;i++) if(L[i].id===id) return L[i]; return null; }
+function outText(o){ return o?(o.back?"out, back at round "+o.back:"out for the season"):""; }
 /* the dip of rider id in round ri (1/100000 of a lap, + = slower) */
 function dip(G,id,ri){ var I=G.inj, h=I&&I.h[id]; if(!h||!on(G)||!h.d||!h.d.length||h.end) return 0; if(ri==null) ri=G.ri; var k=ri-(h.ri+(h.miss>0&&!isHuman(G,id)?h.miss:0)+1); return k>=0&&k<h.d.length?h.d[k]:0; }
 /* season.js startRace: put the dips into the race's form of the day (tin.rc.day[i] = [share, state]) */
@@ -138,6 +152,6 @@ function news(G,nr){
   return out;
 }
 var HELP="Rarely, a rider who goes down hard is hurt: he misses a round or two, and is a little slow when he comes back. The game makes it up from the falls of its own races; it says nothing about the real riders.";
-MX.Injury={K:K,CLS:CLS,HELP:HELP,on:on,worstOn:worstOn,book:book,hardness:hardness,severity:severity,fallsOf:fallsOf,race:race,absent:absent,ended:ended,gone:gone,keep:keep,dip:dip,rust:rust,round:round,after:after,carry:carry,adopt:adopt,news:news,hu:hu,hs:hs};
+MX.Injury={K:K,CLS:CLS,HELP:HELP,on:on,worstOn:worstOn,book:book,hardness:hardness,severity:severity,fallsOf:fallsOf,race:race,peek:peek,outList:outList,outOf:outOf,outText:outText,nextRi:nextRi,absent:absent,ended:ended,gone:gone,keep:keep,dip:dip,rust:rust,round:round,after:after,carry:carry,adopt:adopt,news:news,hu:hu,hs:hs};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Injury;
 })(typeof window!=="undefined"?window:globalThis);

@@ -364,6 +364,8 @@
     '@font-face{font-family:"MXW Barlow Condensed";src:url("../mxwar/assets/fonts/barlowcondensed-600-latin.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}',
     '@font-face{font-family:"MXW Barlow Condensed";src:url("../mxwar/assets/fonts/barlowcondensed-700-latin.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}',
     Q + ".mxp-rn.is-cond{font-family:\"MXW Barlow Condensed\",\"Barlow Condensed\",\"Roboto Condensed\",\"sans-serif-condensed\",\"Arial Narrow\",\"Avenir Next Condensed\",\"Bahnschrift Condensed\",sans-serif;letter-spacing:.01em}",   /* mxfix1: fitPanel */
+    Q + ".mxp-out{flex:none;margin-left:.5rem;font-size:.7rem;opacity:.8;white-space:nowrap}",
+    Q + ".mxp-out2{font-size:.8rem;opacity:.85}",
     Q + ".mxp-rx{flex:none;color:var(--gold-100);font-variant-numeric:tabular-nums}",
     Q + ".mxp-tag{flex:none;padding:.12rem .45rem;border-radius:var(--r-pill);font:var(--fw-caps) var(--fs-micro)/1.1 var(--font-ui);letter-spacing:.03em;color:#14110a;background:#e7ca90}",
     Q + ".mxp-tag--next{background:#9fd3ff}",
@@ -2432,7 +2434,10 @@
         if (need.length) Promise.all(need.map(function (c) { return document.fonts.load(c); })).then(function () { if ($("mxpPBody") === body && body.isConnected) fitPanel(); }, function () {});
       } catch (e) {}
     }
-    function resLi(id, place, extra) { var R = G.riders[id], k = kOfId(id); return '<li class="' + (k >= 0 ? "is-me" : "") + '"' + (k >= 0 ? ' style="--seat:' + hex(k) + '"' : "") + '><span class="mxp-rp">' + place + "</span>" + plateHTML(R) + '<span class="mxp-rn">' + nameHTML(R) + "</span>" + (extra || "") + "</li>"; }
+    /* number 9: a rider who is out for the next round (season sheet, gate list) */
+    function outTagTV(id) { var I = MX.Injury, o = I && I.on(G) ? I.outOf(G, id) : null; return o ? '<span class="mxp-out">' + esc(I.outText(o)) + "</span>" : ""; }
+    function outLineTV() { var I = MX.Injury, L = I && I.on(G) ? I.outList(G) : []; if (!L.length) return ""; return '<p class="mxp-rvl mxp-out2">Out: ' + L.slice(0, 6).map(function (o) { return esc(G.riders[o.id].name) + " (" + (o.back ? "back at round " + o.back : "out for the season") + ")"; }).join(", ") + (L.length > 6 ? " and " + (L.length - 6) + " more" : "") + ".</p>"; }
+    function resLi(id, place, extra) { var R = G.riders[id], k = kOfId(id); return '<li class="' + (k >= 0 ? "is-me" : "") + '"' + (k >= 0 ? ' style="--seat:' + hex(k) + '"' : "") + '><span class="mxp-rp">' + place + "</span>" + plateHTML(R) + '<span class="mxp-rn">' + nameHTML(R) + "</span>" + (extra && extra.indexOf("mxp-rx") >= 0 ? outTagTV(id) : "") + (extra || "") + "</li>"; }
     /* a long list: the rows that fit, then the table's riders below them (their real place kept) */
     function capRows(ids, max) {
       if (ids.length <= max) return ids.map(function (id, i) { return { id: id, p: i + 1 }; });
@@ -2665,7 +2670,7 @@
       var title = heats.length > 1 ? "Tonight's heats" : heats.length ? "Tonight's " + heats[0].label : "The gate";
       var p = panel({ kind: "lineup", real: realOf(c, G.ri), eyebrow: "Round " + (G.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue), title: title,
         sub: esc((rv1 ? (heats.length > 1 ? "Balanced by team." : "In gate-pick order.") : qOn() && !F.direct ? (heats.length > 1 ? "Balanced by team: every team's riders are split as evenly as they can be over the heats, and the fastest in qualifying alternate between them." : "Every rider on the gate, in gate-pick order: the fastest in qualifying picks first.") : heats.length > 1 ? "Balanced by team: every team's riders split as evenly as they can be over the heats, the top seeds alternating as in qualifying." : "Every rider on the gate, in gate-pick order.") + (mineW.length ? " " + (mineW.length > 4 ? plural(mineW.length, "rider") + " from this table" : mineW.join(" · ")) + "." : "") + (rb ? " " + rb : "")),
-        sum: rv1, body: body, buttons: btns, countdown: 20000, info: { kind: "lineup", title: title, mine: mine, next: (c.city || c.venue) + " · " + nx.nx.label } });
+        sum: (rv1 || "") + outLineTV(), body: body, buttons: btns, countdown: 20000, info: { kind: "lineup", title: title, mine: mine, next: (c.city || c.venue) + " · " + nx.nx.label } });
       var res = await p; luCols = null; return res;
     }
 

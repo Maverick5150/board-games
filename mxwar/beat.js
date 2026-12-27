@@ -209,6 +209,7 @@ function init(G,info){
     r:G.r.map(function(p2,s){ return { x:[0], ik:[], T:[], f:0, n:0, q:handQ(G,s), h:p2.pk.length, fire:0, cr:0, held:0, hold:[], fin:null, dnf:null, pend:null, xs:0, t1:0, g:[] }; }) };
   if(fast){ G.tm.w1=START_MS; G.tm.lk=LOCK_MS; G.tm.p0=p0; G.tm.pace=pace; if(ser==="mx") G.tm.fq=1; }   /* (fq, brief 75: the race's own flag for the turn-1 funnel that ends at the rider's lap pace and the first window's spacing hold; a race saved before has none and rides as it did. Outdoor nationals only: the stadium's funnel steps were small (after / before turn 1 at most 1.26, smoothed by the view) and the curve there queued the back rows into the narrowing start lanes (the view's setbacks hit their limit, 46 jolts over 25 m/s^2 on the Anaheim start in the lab)) */
   if(fast&&paceOn(G)&&G.o.falls!=="old"){ fewInit(G,cls,ser,info.form); if(info.hz&&info.hz.length&&G.o.falls!=="plain"){ G.tm.hz=info.hz; if(info.wr) G.tm.wr=info.wr.slice(); if(ser==="mx") firstTurns(G); } }   /* (brief 98: the places of this round's course where a rider can go down, and how worn it is (the share of the round's program at this race's start and end); a race without them (saved before, no course scripts, tests "plain") falls as it did) */   /* (brief 110; info.form: fix49, the riders' form of the round by seat) */
+  if(G.tm.P.few&&info.dmg) G.tm.dmg=1;   /* (number 9: bike damage: a fall may break the bike, the hold is longer by what it costs, and the picture shows exactly that: a race made without it, or saved before, has no key and rides as it did) */
   if(G.tm.P.few&&info.rv) G.tm.rv=info.rv;   /* (brief 95 B: the rivals on this gate, [[seat, seat, heat 0..1] ...]; a race made without the rivalries, or saved before, has no key and rides as it did) */
   if(G.tm.P.few&&info.rc&&MX.Craft&&G.o.craft!=="off") MX.Craft.init(G,info.rc);   /* (number 39: racecraft and the form of the day, racecraft.js: tm.rc; a race made without it, or saved before, has no key and rides as it did) */
   if(fast&&G.o&&G.o.fg==="on"){ G.tm.fg=1; var lc=info.lc; if(lc&&lc.T>1000&&lc.q&&lc.q.length>4) G.tm.lc={ T:lc.T, q:lc.q.slice() }; else P.K1=FG_K1; }   /* (brief 91: THE GATE START, above; a race saved before has no tm.fg and rides as it did) */
@@ -587,7 +588,8 @@ function beat(G){
     if(c.kind==="remount"){ var wc=L0.tabs[c.tab]?L0.tabs[c.tab].wc:null, dv=c.pile?0:Math.max(0,Math.min(12,cval(G,wc)-cval(G,lastUp(L0,s)))); var H=P.C*p*sE*(P.CG0+P.CG1*dv/12);
       if(P.few){ H=holdFew(P,c.v!=null?c.v:0.9*hu(G.cs,b,s,308)); dv=Math.max(0,Math.min(12,Math.round(12*(H-P.FH[0])/(P.FH[3]-P.FH[0])))); }   /* (brief 110) */
       else if(P.hv) H=holdFast(G,P.C*p*sE,s,b,c,dv);
-      crash[s]={ kind:"remount", tc:tc, H:Math.round(H*1000), dv:dv }; if(c.pile) crash[s].pile=1; }
+      var dmg=0; if(tm.dmg&&P.few&&!c.pile){ var hh=Math.max(0,Math.min(1,(H-P.FH[0])/(P.FH[3]-P.FH[0]))), ud=hu(G.cs,b,s,311), vd=hu(G.cs,b,s,313), q0=0.10+0.55*hh+(c.why==="whoops"||c.why==="short"||c.why==="over"?0.08:0); if(ud<q0){ dmg=vd<0.28?1:vd<0.58?2:vd<0.74?3:vd<0.86?4:5; H+=([0,0,3.5,2,6,0][dmg])*(0.7+0.6*hh); } }   /* (number 9: 1 torn plastics, 2 bent bars (+3.5 s), 3 a broken lever (+2 s), 4 a flat (+6 s), 5 smoke: all in the hold) */
+      crash[s]={ kind:"remount", tc:tc, H:Math.round(H*1000), dv:dv }; if(dmg) crash[s].dm=dmg; if(c.pile) crash[s].pile=1; }
     else crash[s]={ kind:"out", tc:tc };
     if(c.pile&&c.why==="contact"&&!(c.o>=0)&&tm.start){ var so2=tm.start.ord, i2=so2.indexOf(s), bd2=1e9; so2.forEach(function(x,j){ if(x!==s&&crashed[x]&&crashed[x].pile){ var d2=Math.abs(j-i2)*2+(j>i2?1:0); if(d2<bd2){ bd2=d2; c.o=x; } } }); }   /* (the bunch of the first turn: the one next to him in the order into it) */
     if(c.why){ crash[s].why=c.why; crash[s].xf=c.xf; crash[s].o=c.o; }
@@ -747,7 +749,7 @@ function writeWindow(G,tm,s,pl,ev){
   R.x.push(pl.xEnd-xAbs(R,tm));
   /* brief 98: a fall with a reason keeps it: the hold [t0, t1, x, why, where the fall starts (units), the other rider's seat (contact) or -1]; a crash-out: dnf.cz = the same last three */
   var cw=pl.cr&&pl.cr.why?[pl.cr.why,pl.cr.xf!=null?Math.round(pl.cr.xf):-1,pl.cr.o!=null?pl.cr.o:-1]:null;
-  if(pl.cr&&pl.cr.kind==="remount"){ var xc=Math.round(planX(pl,pl.cr.tc)); pl.cr.x=xc; R.hold.push([pl.cr.tc,pl.cr.tc+pl.cr.H,xc].concat(cw||[])); R.cr++; if(tm.P.few){ R.fire=0; R.fb=tm.k+1; } else R.fire=Math.round(tm.P.FIREL*tm.p/(dOf(tm)/1000));
+  if(pl.cr&&pl.cr.kind==="remount"){ var xc=Math.round(planX(pl,pl.cr.tc)); pl.cr.x=xc; R.hold.push([pl.cr.tc,pl.cr.tc+pl.cr.H,xc].concat(cw||[]).concat(cw&&pl.cr.dm?[pl.cr.dm]:[])); R.cr++; if(tm.P.few){ R.fire=0; R.fb=tm.k+1; } else R.fire=Math.round(tm.P.FIREL*tm.p/(dOf(tm)/1000));
     var ce={ e:"crash", s:s, kind:"remount", t:pl.cr.tc, up:pl.cr.tc+pl.cr.H, at:r3(xc/U-Math.floor(xc/U)), lap:Math.floor(xc/U)+1, loss:r1(pl.cr.H/1000), dv:pl.cr.dv }; if(pl.cr.pile) ce.pile=1; if(cw){ ce.why=cw[0]; ce.o=cw[2]; } ev.push(ce); }
   if(pl.cr&&pl.cr.kind==="out"){ var xc2=pl.xEnd; pl.cr.x=xc2; R.dnf={ why:"crash", lap:Math.floor(xc2/U)+1, at:r3(xc2/U-Math.floor(xc2/U)), t:pl.cr.tc, x:xc2 }; if(cw) R.dnf.cz=cw; var co={ e:"crash", s:s, kind:"out", t:pl.cr.tc, at:R.dnf.at, lap:R.dnf.lap }; if(cw){ co.why=cw[0]; co.o=cw[2]; } ev.push(co); }
   var L0=Math.floor(pl.x0/U), L1=Math.floor(pl.xEnd/U);

@@ -1035,9 +1035,12 @@ function myId(){ return G&&G.humans.length?G.humans[0]:null; }
 function plateHTML(R){ var red=R.id===redId(), gen=R.plateGen&&R.kind!=="human"; /* review fix: a person's number is theirs (picked, or picked for them), never "assigned" */
   return '<span class="mx-pl'+(gen?" is-gen":"")+(red?" is-red":"")+'" style="'+A.mkStyle(R.bike)+'" title="'+(red?"Red plate: the points leader. ":"")+(gen?"Number assigned for the game (no source gives it)":"")+'">'+(R.plate!=null?R.plate:"-")+"</span>"; }
 function nameHTML(R){ return esc(R.name)+(R.kind==="privateer"?' <span class="mx-priv">(privateer)</span>':""); }
+/* number 9: a rider who is out for the next round (the season sheet and the gate list say so, and when he is due back) */
+function outTag(id){ var I=MX.Injury, o=I&&G&&I.on(G)?I.outOf(G,id):null; return o?'<span class="mx-out">'+esc(I.outText(o))+"</span>":""; }
+function outStrip(){ var I=MX.Injury, L=I&&G&&I.on(G)?I.outList(G):[]; if(!L.length) return ""; return '<p class="mx-inj mx-inj--out">Out: '+L.slice(0,6).map(function(o){ var R=G.riders[o.id]; return esc(R.name)+" ("+(o.back?"back at round "+o.back:"out for the season")+")"; }).join(", ")+(L.length>6?" and "+(L.length-6)+" more":"")+".</p>"; }
 function stRow(r,meIds,top){
   var R=rider(r.id), me=meIds.indexOf(r.id)>=0;
-  return '<li class="'+(me?"is-me":"")+'"'+rvAttr(r.id)+'><span class="mx-st__p">'+r.place+"</span>"+plateHTML(R)+'<span class="mx-st__n">'+nameHTML(R)+"</span>"+rvTag(r.id)+(me&&!(G.humans.length===1&&/^you$/i.test(R.name))?'<span class="mx-you">'+(G.humans.length>1?"P"+(R.seat+1):"You")+"</span>":"")+
+  return '<li class="'+(me?"is-me":"")+'"'+rvAttr(r.id)+'><span class="mx-st__p">'+r.place+"</span>"+plateHTML(R)+'<span class="mx-st__n">'+nameHTML(R)+"</span>"+rvTag(r.id)+outTag(r.id)+(me&&!(G.humans.length===1&&/^you$/i.test(R.name))?'<span class="mx-you">'+(G.humans.length>1?"P"+(R.seat+1):"You")+"</span>":"")+
     '<span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.place===1?(r.wins?plural(r.wins,"win"):"leader"):"-"+(top-r.pts))+"</span></li>";
 }
 function standRows(L,max){
@@ -3094,7 +3097,7 @@ function openLineup(go,label){
   $("lineSheet").innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">Round '+(G.ri+1)+" of "+G.cal.length+" · "+esc(c.city||c.venue)+'</span>'+
     '<h2 class="bg-sheet__title" id="lineTitle">'+(heats.length>1?"Tonight's heats":heats.length?"Tonight's "+esc(heats[0].label):"The gate")+" "+realTag(G.ri)+"</h2>"+
     '<p class="bg-sheet__sub">'+(rvt?(heats.length>1?"Balanced by team.":"In gate-pick order."):heats.length>1?"Balanced by team: every team's riders are split as evenly as they can be over the heats, and "+(qlNow()?"the fastest in qualifying alternate between them.":"the top seeds alternate between them as in qualifying."):"Every rider on the gate, in gate-pick order"+(qlNow()&&!F.direct?": the fastest in qualifying picks first.":"."))+(mine.length?" <b>"+esc(mine.join(" · "))+".</b>":"")+"</p></div>"+
-    rvs+
+    rvs+outStrip()+
     '<div class="mx-lu'+(cols.length>1?" is-multi":"")+'" style="--lu-cols:'+cols.length+'">'+html+"</div>"+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="lineGo" type="button" data-icon="play">'+esc(label)+'</button><button class="bg-btn bg-btn--ghost bg-btn--lg" id="lineSeason" type="button">Season</button></div>';
   var B=BG(); if(B&&B.icon) $("lineSheet").querySelectorAll("[data-icon]").forEach(function(el){ el.insertAdjacentHTML("afterbegin",B.icon(el.getAttribute("data-icon"))); });

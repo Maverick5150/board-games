@@ -1148,7 +1148,7 @@ function create(o){
          the last 10 minutes the others are tried before any words are said again */
       var e=era(), eraL=P2.filter(function(tp){ return tp.tags.some(function(t){ return eraOK(t,e)===true; }); }), plain=P2.filter(function(tp){ return eraL.indexOf(tp)<0; }), pref=P2;
       if(eraL.length&&plain.length) pref=chance(0.4)?eraL:plain;
-      if(SHOUTEV[ev]&&((REC&&role==="C"&&!ctx.follow&&RECCRY[ev])||shoutWanted(ev,ctx))){ var sl2=pref.filter(function(tp){ return tp.tags.indexOf("shout")>=0; }); if(sl2.length&&((REC&&/^(checkered|photo_finish|crash_remount|crash_out|crash_pile|multi_crash)$/.test(ev))||chance(0.85))) pref=sl2; }   /* (recorded mode: the winner is always shouted) brief 71: a major call: the lines written to be shouted first */
+      if(SHOUTEV[ev]&&!(A.race&&A.race.hush&&A.now<A.race.hush)&&((REC&&role==="C"&&!ctx.follow&&RECCRY[ev])||shoutWanted(ev,ctx))){ var sl2=pref.filter(function(tp){ return tp.tags.indexOf("shout")>=0; }); if(sl2.length&&((REC&&/^(checkered|photo_finish|crash_remount|crash_out|crash_pile|multi_crash)$/.test(ev))||chance(0.85))) pref=sl2; }   /* (recorded mode: the winner is always shouted) brief 71: a major call: the lines written to be shouted first */
       if(ctx.tags.you&&!pnHeld(ctx)){ var yl=pref.filter(function(tp){ return tp.tags.indexOf("you")>=0; }); if(yl.length&&chance(YOULOW[ev]?0.3:0.75)) pref=yl; }   /* mxann4: not when his name was just said */
       /* mxann4: the analyst answering the caller (the CEO, 2026-10-19 evening: "more natural"): a follow-up prefers the answers written for it (fol) */
       if(ctx.follow){ var fl=pref.filter(function(tp){ return tp.tags.indexOf("fol")>=0; }); if(fl.length&&fl.length<pref.length&&chance(0.6)) pref=fl; }
@@ -1187,6 +1187,7 @@ function create(o){
     var E=EV[ev]; if(!E) return null;
     if(A.G&&A.G.one&&/^(season_champion|championship_math|red_plate_change|points_update)$/.test(ev)) return null;   /* number 36: one race: no title, no points race */
     opt=opt||{};
+    if(A.race&&A.race.hush&&A.now<A.race.hush&&/^(crash_remount|crash_out|crash_pile|multi_crash)$/.test(ev)) return null;   /* number 9: nobody shouts about a fall while a man is hurt on the ground */
     var pri=opt.pri!=null?opt.pri:PRI[E.p];
     var it={id:++A.seq,ev:ev,role:opt.role||"any",pri:pri,rank:opt.rank!=null?opt.rank:(E.rank||50),due:opt.due!=null?opt.due:A.now,
       exp:(opt.due!=null?opt.due:A.now)+(opt.ttl!=null?opt.ttl:(E.ttl||8))*1000,ctx:opt.ctx,key:opt.key||null,after:opt.after||null,delay:opt.delay||0,
@@ -1725,7 +1726,7 @@ function create(o){
 
   /* ---- 6. crashes and what they cost: where he was when he went down, where he is now ---- */
   function topicCrash(rows,cl){
-    var r=A.race, R=A.R, T=TMm(), rl=!!A.tk.relax, log=(r.crashLog||[]).filter(function(x){ return x.at<=A.now-6000&&(x.calledLap!=null||A.now-x.at>15000)&&(x.n|0)<(REC&&(x.calledLap==null||x.kind==="out")?1:rl?3:2)&&A.now-(x.said||-1e9)>(rl?15000:25000)&&x.lap>=r.lap-6&&!(r.crashLog||[]).some(function(y){ return y.s===x.s&&y.lap>x.lap&&y.at<=A.now; }); });   /* a crash is told after its call (or once its call has gone by unsaid); a rider who went down again since: only his latest crash is the story */
+    var r=A.race, R=A.R, T=TMm(), rl=!!A.tk.relax, log=(r.crashLog||[]).filter(function(x){ return !(r.hurt&&r.hurt[x.s])&&x.at<=A.now-6000&&(x.calledLap!=null||A.now-x.at>15000)&&(x.n|0)<(REC&&(x.calledLap==null||x.kind==="out")?1:rl?3:2)&&A.now-(x.said||-1e9)>(rl?15000:25000)&&x.lap>=r.lap-6&&!(r.crashLog||[]).some(function(y){ return y.s===x.s&&y.lap>x.lap&&y.at<=A.now; }); });   /* a crash is told after its call (or once its call has gone by unsaid); a rider who went down again since: only his latest crash is the story */
     if(!log.length) return null;
     log.sort(function(a,b){ return (isHumanSeat(b.s)?1:0)-(isHumanSeat(a.s)?1:0)||a.from-b.from||b.lap-a.lap; });
     var x=log[0];
@@ -2972,6 +2973,15 @@ function create(o){
   /* ===== NUMBER 9: INJURIES (injury.js; the words are words-9.js: level, short, no detail, never about a real man: it is the game that makes them up). The opening of a round says who is out and who is back, once; a rider who will not race again
      (or has died: made-up riders only, and only when the very worst is on) takes the whole opening: nothing else is said after it. ===== */
   function injCtx(ev,id,you){ return function(){ if(!A.race) return null; var c=baseCtx(), sl=c.slots, t=c.tags, n=nameRec(id); if(!n) return null; delete sl.last; sl.last=n.last; if(you){ t.you=1; sl.you=n.full; c.human=true; } c.facts.ev=ev; c.facts.named=[id]; return c; }; }
+  /* what the booth may know of a fall while the race is on: the model decided it at the gate (injury.js peek: the same draws as the book). Serious or long falls of a rider who is OUT: the medical team is on the track and the riders are waved around (inj_stop); a long one is then taken to be looked at (inj_hosp, a lap or so later). One line per man, never two in a row; the booth does not shout about him, or about anything else for a while (r.hush), and the talk never goes back to his fall as a crash. */
+  function injPeek(){ var r=A.race; if(!r) return null; if(r.injPk===undefined){ var I=MX.Injury; try{ r.injPk=I&&A.G&&A.R&&A.G.rkey&&!A.G.one?I.peek(A.G,A.R,A.G.rkey):null; }catch(x){ r.injPk=null; } } return r.injPk; }
+  function injDown(s,cit,at){
+    var r=A.race, pk=injPeek(), id=pk?seatId(s):null, p=id?pk[id]:null; if(!p||!p.out||p.sev<3||!EV.inj_stop||!nameRec(id)) return;
+    r.hurt=r.hurt||{}; if(r.hurt[s]) return; r.hurt[s]=1; (A.injSaid=A.injSaid||{})[(A.G?A.G.ri:0)+":"+id]=1; r.hush=Math.max(r.hush||0,at+10000); if(cit) cit.followP=0;
+    var you=isHumanId(id);
+    q("inj_stop",{role:"C",due:at,after:cit?cit.id:null,delay:1100,ttl:9,pri:2,rank:30,key:"inj@"+s,ctx:injCtx("inj_stop",id,you),followP:you?0:0.3,story:"crash",subj:[s]});
+    if(p.sev>=4&&EV.inj_hosp) q("inj_hosp",{role:"C",due:at+20000,ttl:14,pri:2,rank:30,key:"inj2@"+s,ctx:injCtx("inj_hosp",id,you),followP:0,story:"crash",subj:[s]});
+  }
   function injOpen(chain,rc){
     var I=MX.Injury, Gs=A.G, nr=I&&Gs&&I.on(Gs)&&Gs.inj?Gs.inj.nr:null; if(!nr||nr.ri!==Gs.ri||!EV.inj_miss||rc.injSaid) return; rc.injSaid=1;
     function top(L){ return L.slice().sort(function(a,b){ return ((Gs.pts[b]|0)-(Gs.pts[a]|0))||(a<b?-1:1); })[0]; }
@@ -3184,6 +3194,7 @@ function create(o){
       if(cq.every(function(x){ return x.pile; })) cit=q("crash_pile",{role:"C",ctx:crashCtx(cq,sector,gain),due:at,ttl:7,followP:0.7,key:"crash@"+b,story:"crash",subj:cq.map(function(x){ return x.s; })});
       else if(cq.length>=2) cit=q("multi_crash",{role:"C",ctx:crashCtx(cq,sector,gain),due:at,ttl:7,followP:0.8,key:"crash@"+b,story:"crash",subj:cq.map(function(x){ return x.s; })});
       else cit=q(cq[0].kind==="out"?"crash_out":"crash_remount",{role:"C",ctx:crashCtx(cq,sector,gain),due:at,ttl:7,followP:cq[0].kind==="out"?0.85:0.7,key:"crash@"+b,story:"crash",subj:[cq[0].s]});
+      if(cq.length===1&&cq[0].kind==="out"&&!cq[0].pile) injDown(cq[0].s,cit,at);   /* number 9 */
       cq.forEach(function(x){ used[x.s]=1; var ent={s:x.s,lap:b,kind:x.kind,from:placeIn(prev,x.s)||placeIn(cur,x.s),at:at}; (r.crashLog=r.crashLog||[]).push(ent); if(cit) (cit.crashRefs=cit.crashRefs||[]).push(ent); });   /* talk: what each crash cost, told later (by the lap its call was heard on) */
     }
     /* the main story of the lap */
@@ -3805,6 +3816,8 @@ function create(o){
     if(finals.length>1){ ch("overall",{role:"C",ctx:overallCtx(cls,finals,res)}); chFan(); if(chance(0.5)) ch("overall",{role:"A",ctx:overallCtx(cls,finals,res),delay:600}); }
     if(finals.length>1){ ch("round_podium",{role:"C",ctx:podiumCtx(cls)}); if(chance(0.45)) ch("round_podium",{role:"A",ctx:podiumCtx(cls),delay:600}); }
     else { if(chance(0.5)) ch("round_podium",{role:"A",ctx:podiumCtx(cls),delay:600}); chFan(); }
+    /* number 9: what is known after the race: the one who was hurt worst in this round (not the one whose fall was told while it happened), told once and short */
+    (function(){ var I=MX.Injury, bk=I&&I.on(Gs)&&Gs.inj?Gs.inj.log:null; if(!bk||!EV.inj_after) return; var pick=null; bk.forEach(function(x){ if(x[0]!==e.ri||x[2]<2||x[5]||(A.injSaid&&A.injSaid[e.ri+":"+x[1]])||!nameRec(x[1])) return; if(!pick||x[2]>pick[2]||(x[2]===pick[2]&&x[1]<pick[1])) pick=x; }); if(!pick) return; var you=isHumanId(pick[1]); ch("inj_after",{role:"C",ctx:injCtx("inj_after",pick[1],you),delay:900,followP:you?0:0.4}); (A.injSaid=A.injSaid||{})[e.ri+":"+pick[1]]=1; })();
     var redA=redNow(), redB=rc?rc.redBefore:null;
     if(res&&res.title){
       var firstRed=A.sit.redHist.length===(Gs.results.length-1)&&A.sit.redHist.indexOf(redA)<0;

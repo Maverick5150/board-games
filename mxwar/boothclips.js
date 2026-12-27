@@ -52,13 +52,11 @@ var SCRIPT_BASE=scriptBase();
 function fetchOf(){ return D.opt.fetch||(g.fetch?g.fetch.bind(g):null); }
 /* the words that were recorded (announce-rec.js, MXWar.AnnounceRec: the lines as units, the names the recording has) come with the index: a page without the recording loads nothing more.
    Without them the recording is not there either (the commentator would speak lines nobody recorded) */
-/* words of the numbered jobs (words-9.js ...: events added to the recorded bank with MXWar.AnnounceRec.add / by themselves); a file that is missing is skipped */
-function wordsMore(){ var L=D.opt.words||["words-9.js"]; if(!doc||!doc.createElement) return Promise.resolve(true); return L.reduce(function(p,f){ return p.then(function(){ return new Promise(function(r2){ var t=doc.createElement("script"); t.async=true; t.src=SCRIPT_BASE+f; t.onload=t.onerror=function(){ r2(true); }; (doc.head||doc.documentElement).appendChild(t); }); }); },Promise.resolve(true)); }
 function loadBank(){
   if(MX.AnnounceRec||D.opt.noBank||!doc||!doc.createElement) return Promise.resolve(true);
   return new Promise(function(res,rej){
     var s=doc.createElement("script"); s.async=true; s.src=(D.opt.bank||SCRIPT_BASE+"announce-rec.js");
-    s.onload=function(){ if(MX.AnnounceRec) wordsMore().then(function(){ res(true); }); else rej(new Error("no bank")); }; s.onerror=function(){ rej(new Error("no bank")); };
+    s.onload=function(){ if(MX.AnnounceRec) res(true); else rej(new Error("no bank")); }; s.onerror=function(){ rej(new Error("no bank")); };
     (doc.head||doc.documentElement).appendChild(s);
   });
 }

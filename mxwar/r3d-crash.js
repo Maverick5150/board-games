@@ -174,10 +174,18 @@ function damageOf(P,D0){
   const thr=(k,e)=>{ const t0=Math.max(1/60,e+1/60), a=bikeTab(P.B,t0,new Float64Array(7)), b=bikeTab(P.B,t0-1/60,new Float64Array(7)), L=k?FDP:PLP, Q=k?FDQ:PLQ, pt=(q,o)=>{ const tx=2*(q[4]*L[2]-q[5]*L[1]), ty=2*(q[5]*L[0]-q[3]*L[2]), tz=2*(q[3]*L[1]-q[4]*L[0]); o[0]=q[0]+L[0]+q[6]*tx+q[4]*tz-q[5]*ty; o[1]=q[1]+L[1]+q[6]*ty+q[5]*tx-q[3]*tz; o[2]=q[2]+L[2]+q[6]*tz+q[3]*ty-q[4]*tx; return o; }, p=pt(a,[0,0,0]), p0=pt(b,[0,0,0]), c=0.62;
     const vx=clamp((p[0]-p0[0])*60*c,-3,8), vz=clamp((p[2]-p0[2])*60*c,-3,3)+(h(7+k)>0.5?1:-1)*(0.7+1.5*h(9+k)), vy=clamp((p[1]-p0[1])*60*0.3,-0.5,1.5)+2.0+1.7*h(11+k), x=Q[0], y=Q[1], z=Q[2], u=Q[3], q=[a[6]*x+a[3]*u+a[4]*z-a[5]*y,a[6]*y-a[3]*z+a[4]*u+a[5]*x,a[6]*z+a[3]*y-a[4]*x+a[5]*u,a[6]*u-a[3]*x-a[4]*y-a[5]*z]; p[1]=Math.max(p[1],P.dirt(p[0],p[2],_t9)+0.06);
     const B=simBit({p:p,v:[vx,vy,vz],w:[(h(13+k)-0.5)*22,(h(15+k)-0.5)*14,-(7+8*h(17+k))],q:q,dirt:P.dirt,r:k?0.045:0.035,face:k===1||h(19)<0.8}); bits.push({k:k,t0:t0,t1:t0+B.rest,B:B,done:false}); ev.push([t0,d=>d|(16<<k)]); ev.push([t0+B.rest,d=>d|(1024<<k)]); };
+  if(P.dmc>=0&&!out){   /* number 9: the model says what broke (beat.js dm: 0 whole, 1 plastics, 2 bars, 3 lever, 4 flat / wheel, 5 smoke): the picture shows that and nothing else, and the time it cost is in the hold */
+    ev.length=0; const k=P.dmc|0, tg=g?g.t:0.3;
+    if(k===1){ thr(0,tg); if(h(4)<0.7) thr(1,tg+0.12); }
+    else if(k===2){ const bb=clamp(4+Math.round(3*h(1)),4,7), sd=h(2)<0.5?1:0; ev.push([tg,d=>(d&~15)|bb|(sd?8:0)]); }
+    else if(k===3){ const sd=h(2)<0.5?1:0; ev.push([tg,d=>(d&~15)|2|(sd?8:0)]); ev.push([tg+0.02,d=>d|(h(3)<0.5?64:128)]); }
+    else if(k===4){ ev.push([tg,d=>d|(h(5)<0.5?256:512)]); }
+  } else {
   const pl=top(8,9), ba=top(16,16), ff=top(7,7), fw=top(17,21), rw=top(22,26), tail=top(6,6); let pe=null, pv=0; for(const [e,k] of [[pl,1.15],[ba,1.1],[ff,0.9],[fw,0.40],[g,0.42]]) if(e&&e.v*w*k>pv){ pv=e.v*w*k; pe=e; }
   const a=!(D&16)&&(out||pv>1.5+3.0*h(2)), b=!(D&32)&&(v(tail)>3.0+3.4*h(3)||(out&&P.sev>0.45)); if(a) thr(0,at(pe,late)); if(b&&(out||!a||h(4)<0.35)) thr(1,at(tail,late+0.2));
   if(!(D&768)){ if(v(fw)>5.2+5.5*h(5)||(out&&h(5)<0.8)) ev.push([at(fw,late),d=>d|256]); else if(v(rw)>3.8+4.0*h(6)) ev.push([at(rw,late),d=>d|512]); }
-  ev.sort((x,y)=>x[0]-y[0]); P.brk=ev.map(e=>[e[0],D=e[1](D)]); P.D0=D0|0; P.D1=D; P.bits=bits; P.smk=out?1:P.sev>0.5&&h(8)<0.15+0.5*P.sev?0.35+0.5*P.sev:0; const en=top(12,15); P.smkT=at(en,0.6); }
+  }
+  ev.sort((x,y)=>x[0]-y[0]); P.brk=ev.map(e=>[e[0],D=e[1](D)]); P.D0=D0|0; P.D1=D; P.bits=bits; P.smk=out?1:P.dmc>=0?(P.dmc===5?0.45+0.4*h(8):P.dmc===4?0.25:0):P.sev>0.5&&h(8)<0.15+0.5*P.sev?0.35+0.5*P.sev:0; const en=top(12,15); P.smkT=at(en,0.6); }
 /* what is broken at t */
 export function breakAt(P,t){ let D=P.D0; for(let i=0;i<P.brk.length&&P.brk[i][0]<=t;i++) D=P.brk[i][1]; return D; }
 /* a piece b of P.bits at t as a matrix in the world (column-major), its own size in it (a plate 22 x 26 cm, a fender's end 19 x 40 cm: r3d-riders.js looseAt) */
@@ -199,7 +207,7 @@ export function build(c){
   const rd=ck==="lowside"?-side:side;      /* the way the bike lies: a lowside bike drops on its inside, the rest on the side they slide to */
   const ts=SI.ts, slideEnd=SI.end, lat0=c.lat0||0, hw=c.hw||4, bl=c.kind==="out"?hw+1.5:hw-0.6, r=c.r||[0.5,0.5,0.5,0.5,0.5,0.5], w=0.8+0.4*sev;
   const latEnd=clamp(lat0+side*Math.min(SI.lm,0.9*ts),-bl,bl)-lat0;       /* the bike's lateral rest (the view clamps it to the dirt: a bike that will be ridden on stays on the track) */
-  const P={ck:ck,v0:v0,a:SI.a,lm:SI.lm,side:side,rd:rd,rdir:rdir,ts:ts,slideEnd:slideEnd,latEnd:latEnd,lat0:lat0,bl:bl,hw:hw,sev:sev,kc:kc,out:c.kind==="out",bk:c.bk||1,fxT:[1e9,1e9,1e9],gnd:c.gnd||FLAT,dirt:null,B:null,end:{roll:0,yaw:0},world:c.world||null,st0:c.st0||null,r:r,
+  const P={dmc:c.dmc!=null?c.dmc:-1,ck:ck,v0:v0,a:SI.a,lm:SI.lm,side:side,rd:rd,rdir:rdir,ts:ts,slideEnd:slideEnd,latEnd:latEnd,lat0:lat0,bl:bl,hw:hw,sev:sev,kc:kc,out:c.kind==="out",bk:c.bk||1,fxT:[1e9,1e9,1e9],gnd:c.gnd||FLAT,dirt:null,B:null,end:{roll:0,yaw:0},world:c.world||null,st0:c.st0||null,r:r,
     ready:false,rest:1e9,brk:[],bits:[],smk:0,smkT:0,rdd:0,rll:0,ex:0,ez:0,kh:c.kh==null?0.5:c.kh,Jr:null,S:null,wx:0,wz:0,wth:0};   /* (brief 100: he waits on the bike's LEFT, the side a rider mounts from, the kick lever is on the right; kh = a stable hash for how many kicks) */
   /* the bike: from how it is drawn now (its lean, pitch and heading) */
   P.dirt=dirtOf(P.gnd); { const F=BFALL[ck], q=new Float64Array(4), s0=P.st0, y0=s0?-s0.y:0, jt=k=>1+0.4*(r[k]-0.5), sc=0.85+0.3*sev; turnYZX(q,0,s0?s0.r:0,y0,s0?s0.p:0);
