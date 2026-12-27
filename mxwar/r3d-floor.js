@@ -102,7 +102,7 @@ export function* clodTileSteps(){
 /* The mip chain drawn here, not by the GPU (difference 1 c, the fourth way: a high-pass after the mip): each level is the box average of the one above, and then its LIGHT (R) is pushed
    away from level n + 2 (bilinear, four times coarser) by HPG[n]: where the chain has averaged the clods of 4 - 15 cm toward one tone, 6 - 20 m from the lens, their light and their gaps
    come back. Level 0 (the lens) is left as it is; slopes and crowns (gba) are the plain average. No sample and no pass more at run time: the same texture, the same memory. */
-const HPG=[0,0.7,1.6,2.0,1.8,1.2,0.6,0,0,0];
+const HPG=[0,1.1,2.4,2.8,2.4,1.5,0.7,0,0,0];   /* (a third more since the clods are smaller: a clod of 3 cm is gone by level 2) */
 function* clodMips(o,N){
   yield;
   const L=[{data:o,width:N,height:N}]; let w=N, src=o;
