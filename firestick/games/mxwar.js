@@ -584,6 +584,7 @@
      strip at the bottom of the screen now, over the picture, only while a line is on air (never a box that takes room). Text on the TV is never under 15 px. ---------- */
   var ACSS = [
     'html[data-pgame="mxwar"]{--fs-micro:1.25rem;--fs-xs:1.25rem;--fs-sm:1.25rem;--fs-md:1.3rem}',
+    "html[data-tv] .bg-topbar__title{max-width:38rem}",
     Q + ".mxp.has-cap{grid-template-rows:minmax(0,1fr)}",
     Q + ".mxp.has-cap > .mxp-side{grid-row:1}",
     Q + ".mxp.has-cap > .mxp-panel{bottom:0}",
@@ -593,14 +594,19 @@
     Q + ".mxp-cap .bgv-cap__who{font-size:1.25rem}",
     Q + ".mxp-capidle{display:none}",
     Q + ".mxp.is-full .mxp-banner{bottom:4.6rem}",
-    Q + '#mxpPanel[data-kind="results"] .mxp-ph{flex-wrap:nowrap;align-items:flex-end}',
-    Q + '#mxpPanel[data-kind="results"] .mxp-ph > div:first-child{flex:1 1 auto;min-width:0}',
-    Q + '#mxpPanel[data-kind="results"] .mxp-sum{flex:1 1 0;min-width:0;justify-content:flex-end}',
-    Q + '#mxpPanel[data-kind="results"] .mxp-ph > div:first-child{flex:0 1 auto}',
-    Q + '#mxpPanel[data-kind="results"] .mxp-ph .bg-eyebrow{white-space:nowrap}',
+    /* results: the head is a small grid (the eyebrow and the rivals, the title and the holeshot / fastest lap chips, then the line of who won): nothing wraps under or over another */
+    Q + '#mxpPanel[data-kind="results"] .mxp-ph{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:1rem;row-gap:.1rem;align-items:end}',
+    Q + '#mxpPanel[data-kind="results"] .mxp-ph > div:first-child{display:contents}',
+    Q + '#mxpPanel[data-kind="results"] .mxp-ph .bg-eyebrow{grid-area:1/1;white-space:nowrap}',
+    Q + '#mxpPanel[data-kind="results"] .mxp-ph h2{grid-area:2/1}',
+    Q + '#mxpPanel[data-kind="results"] .mxp-ph > div:first-child > p{grid-area:3/1/4/3;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    Q + '#mxpPanel[data-kind="results"] .mxp-ph .mxp-rvl{position:static !important;grid-area:1/2;margin:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-sm)}',
+    Q + '#mxpPanel[data-kind="results"] .mxp-sum{grid-area:2/2;justify-content:flex-end;flex-wrap:nowrap;min-width:0}',
+    Q + '#mxpPanel[data-kind="results"] .mxp-sum .mxp-chip{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:var(--fs-sm)}',
     Q + ".mxp-res{gap:.12rem 1.25rem}",
     Q + ".mxp-acts .bg-btn small{white-space:nowrap}",
     Q + "#relayhint{display:none}",
+    Q + "#startBtn:disabled .bg-btn__sub,html[data-pgame=\"mxwar\"] #startBtn[disabled] .bg-btn__sub{opacity:1;color:var(--text-2)}",
     Q + ".bg-motifs{display:none !important}",   /* the party hub draws dice, boxes and two overlapping playing cards behind the lobby: not in this game */
     "body.mx-capon .bg-hintbar{visibility:hidden}",
     Q + ".mxp-res li{line-height:1.2;font-size:var(--fs-micro)}"
@@ -762,7 +768,7 @@
     var el = pic.classList && pic.classList.contains("mx-pv") ? pic : pic.querySelector && pic.querySelector(".mx-pv"); if (!el || !o) return;
     el._fit = o;
     el.classList.toggle("is-narrow", o.width < 520);
-    el.style.setProperty("--pv-fs", Math.max(o.floor || 12, Math.min(o.width / 26, (o.floor || 12) * 1.1)).toFixed(1) + "px");
+    el.style.setProperty("--pv-fs", Math.max(15, Math.min(o.width / 26, 16.5)).toFixed(1) + "px");
     var box = el.querySelector(".mx-pv__cities");
     if (box) {   /* the cities that don't fit are counted, never squeezed under the floor */
       var chips = [].slice.call(box.querySelectorAll(".mx-pv__city")), more = box.querySelector(".mx-pv__more"), n = chips.length;
@@ -1484,6 +1490,8 @@
     /* the night's wear for the 3D race (race3d.js V.setRace night; the phone game's night3D, mxwar/game.js): this race's place in the round's program and every
        race's laps, from the round: the first heat on a groomed track, the ruts deeper race by race, the Main the deepest (the same numbers on the TV and the phones) */
     function night3D() { var RG = G && G.round; if (!RG || !RG.races || !RG.races.length) return null; var key = ui.rkey || G.rkey, k = -1; RG.races.forEach(function (r, i) { if (r.key === key) k = i; }); if (k < 0) k = Math.min(RG.cur || 0, RG.races.length - 1); return { k: k, lens: RG.races.map(function (r) { return r.len || 0; }) }; }
+    /* the audit: a one-race evening is not "Round 1 of 17" */
+    function roundOf(ri) { return G && G.one ? "One race" : "Round " + (ri + 1) + " of " + G.cal.length; }
     function cal() { return ui.rc && ui.cal ? ui.cal : G.cal[Math.min(G.ri, G.cal.length - 1)]; }
     function machine(k) { var c = SEATS[k].color; return !H.isHuman(c) || !!auto[c]; }
     /* fix19 (the CEO, 2026-12-22: "I don't want the cards shown"): no card word ever reaches the TV. noCards() drops the parts of a line that talk about cards, flips, wars or decks
@@ -1522,7 +1530,7 @@
       var id = G.humans[k], R = id ? G.riders[id] : null; if (!R) return st;
       st.me = { name: R.name, plate: R.plate, bike: R.bike, mk: A.mk(R.bike), red: R.id === redId(), hex: hex(k) };
       var L = S.standings(G), my = L.filter(function (r) { return r.id === id; })[0];
-      st.season = { year: G.year, name: SHORTS[G.series], ri: Math.min(G.ri + 1, G.cal.length), nr: G.cal.length, city: (cal().city || cal().venue), place: my ? my.place : 0, pts: my ? my.pts : 0, of: L.length, leader: L.length && L[0].pts > 0 ? L[0].name : "", over: G.over };
+      st.season = { year: G.year, name: SHORTS[G.series], ri: Math.min(G.ri + 1, G.cal.length), nr: G.cal.length, city: (cal().city || cal().venue), place: my ? my.place : 0, pts: my ? my.pts : 0, of: L.length, leader: L.length && L[0].pts > 0 ? L[0].name : "", over: G.over, one: G.one ? 1 : 0 };
       var rc = ui.rc;
       if (rc && (ui.ph === "race" || ui.ph === "gate")) {
         var s = sOfK(k), RS = RC.standings(rc), cnt = disp ? disp.cnt : rc.r.map(function (p) { return p.pk.length; }), mine = null, order = ui.order.length ? ui.order : RS.map(function (r) { return r.s; });
@@ -2455,7 +2463,7 @@
          the whole name in the title), as the phone game's fitCond does; one that still does not fit keeps its ellipsis */
       var kind = $("mxpPanel").getAttribute("data-kind");
       if (kind === "season" && body.querySelector(".mxp-rvs")) Array.prototype.forEach.call(body.querySelectorAll(".mxp-rn"), function (n) { n.classList.remove("is-cond"); if (n.scrollWidth > n.clientWidth + 0.5) n.classList.add("is-cond"); });   /* (brief 95 B: the calendar beside the rivalries: a long place takes the condensed face) */
-      if (kind === "results" || kind === "podium") Array.prototype.forEach.call(body.querySelectorAll(".mxp-rn"), function (n) {
+      if (kind === "results" || kind === "podium" || kind === "final" || kind === "standings" || kind === "fantasy") Array.prototype.forEach.call(body.querySelectorAll(".mxp-rn"), function (n) {
         var t = n.firstChild, cut = function () { return n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 0.5; };
         if (t && t.nodeType === 3 && n.hasAttribute("data-full")) { t.nodeValue = n.getAttribute("data-full"); n.removeAttribute("data-full"); n.removeAttribute("title"); }
         n.classList.remove("is-cond"); if (!cut()) return;
@@ -2464,7 +2472,7 @@
         if (ini !== full) { n.setAttribute("data-full", full); n.setAttribute("title", full.trim()); t.nodeValue = ini; }
       });
       /* review fix: measured again once the condensed face (mxwar/assets/fonts/) has loaded: a fallback face measured first can take an initial for nothing */
-      if ((kind === "results" || kind === "podium") && document.fonts && document.fonts.load) try {
+      if ((kind === "results" || kind === "podium" || kind === "final" || kind === "standings") && document.fonts && document.fonts.load) try {
         var need = ['600 1em "MXW Barlow Condensed"', '700 1em "MXW Barlow Condensed"'].filter(function (c) { return !document.fonts.check(c); });
         if (need.length) Promise.all(need.map(function (c) { return document.fonts.load(c); })).then(function () { if ($("mxpPBody") === body && body.isConnected) fitPanel(); }, function () {});
       } catch (e) {}
@@ -2540,7 +2548,7 @@
       var btns = ui.pendRound ? [{ id: "podium", label: "The podium", sub: (c.city || c.venue) + ": 1st, 2nd and 3rd" }] : nxt ? nxt.buttons : [];
       btns.push({ id: "stand", label: "Season standings" });
       for (;;) {
-        var ch = await panel({ kind: "results", sim: simmed, eyebrow: "Round " + (e.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue) + (simmed ? " · simmed" : ""), title: e.label + " results",
+        var ch = await panel({ kind: "results", sim: simmed, eyebrow: roundOf(e.ri) + " · " + (c.city || c.venue) + (simmed ? " · simmed" : ""), title: e.label + " results",
           sub: resultLine(e),
           sum: (rvT ? '<p class="mxp-rvl"><b>Rivals:</b> ' + esc(rvT) + "</p>" : "") + '<div class="mxp-sum"><span class="mxp-chip is-hot">Holeshot: ' + esc(e.hs != null ? G.riders[e.hs].name : "none") + '</span>' + (TX && topT ? "" : '<span class="mxp-chip">' + plural(last.battles || 0, "lap") + "</span>") + "" + (fastTxt ? '<span class="mxp-chip">' + esc(fastTxt) + "</span>" : "") + "</div>",
           body: '<ol class="mxp-res" aria-label="Results">' + rowsX + "</ol>", buttons: btns, countdown: 20000,
@@ -2562,7 +2570,7 @@
       /* [bcast] the podium's music (Megasong's finish) plays instead of the old fanfare when the package is on */ if (!(BCM && BCM.plays())) H.sfx("win"); /* [/bcast] */
       var B = BG(); if (B && B.celebrate && !reduced()) try { B.celebrate(); } catch (e) { }
       var tops = '<ol class="mxp-res" data-cols="1" aria-label="Season standings">' + L.slice(0, 5).map(function (r) { return resLi(r.id, r.place, '<span class="mxp-rx">' + r.pts + (r.place > 1 && top > r.pts ? " · -" + (top - r.pts) : " pts") + "</span>"); }).join("") + "</ol>";
-      await panel({ kind: "podium", eyebrow: "Round " + (res.ri + 1) + " of " + G.cal.length + " · " + (c.venue || c.city), title: (c.city || c.venue) + " podium",
+      await panel({ kind: "podium", eyebrow: roundOf(res.ri) + " · " + (c.venue || c.city), title: (c.city || c.venue) + " podium",
         sub: esc(G.riders[res.cls[0]].name + " wins the night" + (c.title ? "" : " (no points: an exhibition)")),
         body: '<div class="mxp-podwrap"><div class="mxp-pod">' + podiumHTML(res.cls, function (id) { return res.pts[id] ? "+" + res.pts[id] + " pts" : (c.title ? "" : "exhibition"); }) + "</div>" + tops + "</div>",
         buttons: [{ id: "go", label: fanLast() ? "Fantasy points" : G.over ? (G.one ? "The winner" : "The champion") : "Season standings" }], countdown: 15000, hold: function () { return annWaits("fan_best"); },   /* (nobody presses, Game speed Fast: whose sheet was the best is still heard) */
@@ -2702,7 +2710,7 @@
       var nx = nextRace(), btns = nx.buttons.slice().sort(function (a, b) { return (a.id === ch ? 0 : 1) - (b.id === ch ? 0 : 1); }), rb = realBit(nx.nx);
       var rv1 = rivLine(cols);   /* brief 95 B: the rivals who race tonight */
       var title = heats.length > 1 ? "Tonight's heats" : heats.length ? "Tonight's " + heats[0].label : "The gate";
-      var p = panel({ kind: "lineup", real: realOf(c, G.ri), eyebrow: "Round " + (G.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue), title: title,
+      var p = panel({ kind: "lineup", real: realOf(c, G.ri), eyebrow: roundOf(G.ri) + " · " + (c.city || c.venue), title: title,
         sub: esc((heats.length > 1 ? "Each team's riders are shared out evenly between the heats." : "In gate-pick order: the fastest in qualifying picks first.") + (mineW.length ? " " + (mineW.length > 3 ? plural(mineW.length, "rider") + " from this table" : mineW.join(" · ")) + "." : "")),
         sum: rv1, body: body, buttons: btns, countdown: 20000, info: { kind: "lineup", title: title, mine: mine, next: (c.city || c.venue) + " · " + nx.nx.label } });
       var res = await p; luCols = null; return res;
@@ -2905,7 +2913,7 @@
       var f = ui.fan, Q = f.q, c = G.cal[G.ri], b = Q.rows[0], T = MX.Quali.fmt, last = Q.rows[Q.cut - 1], out = Q.rows.filter(function (r) { return r.extra; }).length;
       var mine = G.humans.map(function (h, k) { return { k: k, r: MX.Quali.rowOf(Q, h) }; }).filter(function (x) { return x.r; }).sort(function (x, y) { return x.r.place - y.r.place; }), more = mine.length > 6 ? mine.length - 5 : 0;
       var chips = (more ? mine.slice(0, 5) : mine).map(function (x) { return '<span class="mxpf-me" style="--seat:' + hex(x.k) + '"><b>' + ord(x.r.place) + "</b> " + esc(x.r.name) + (x.r.prov ? " (provisional)" : "") + "</span>"; }).join("") + (more ? '<span class="mxpf-me is-more">+' + more + " more on the phones</span>" : "");
-      var p = panel({ kind: "quali", eyebrow: "Round " + (G.ri + 1) + " of " + G.cal.length + " · " + (Q.kind || c.venue || ""), title: Q.title + " · " + Q.city,
+      var p = panel({ kind: "quali", eyebrow: roundOf(G.ri) + " · " + (Q.kind || c.venue || ""), title: Q.title + " · " + Q.city,
         sub: "Fastest today: <b>#" + esc(b.plate) + " " + esc(b.name) + "</b>, " + esc(T(b.best)), sum: '<div class="mxpf-mine">' + chips + "</div>",
         body: '<ol class="mxpf-ten" aria-label="The ten fastest">' + Q.rows.slice(0, 10).map(function (r) { return qLi(r); }).join("") + '</ol><p class="mxpf-cut">' + esc("The fastest " + Q.cut + " ride " + dayW() + "." + (last ? " Last one in: #" + last.plate + " " + last.name + ", " + T(last.best) + "." : "") + (out ? " " + plural(out, "rider") + (out === 1 ? " goes home." : " go home.") : "")) + "<span>" + esc("Small: " + Q.ses.map(function (x) { return x.toLowerCase(); }).join(", ")) + "</span></p>",
         buttons: [picks ? { id: "go", label: "Pick your top five", sub: "on your phones" } : { id: "go", label: "Next: the line-up" }], countdown: 30000, status: Q.title + ": " + Q.city, hint: picks ? "Phones: the whole list, and your picks" : "",
@@ -2970,7 +2978,7 @@
       var key = '<ol class="mxpf-key" style="--n:' + slots.length + '" aria-label="How it ended">' + slots.map(function (s) { var id = fin[s < 5 ? s : F.bonus - 1], R = id && G.riders[id]; return '<li class="' + (s === 5 ? "is-bn" : "") + '"><span>' + esc(FA.slotName(F, s) + (s === 5 ? " (bonus)" : "")) + "</span>" + (R ? plateHTML(R) + '<b data-fit="' + esc(R.name) + '">' + esc(R.name) + "</b>" : "<b>-</b>") + "</li>"; }).join("") + "</ol>";
       var w = tn[0], none = ks.filter(function (k) { return !by[k]; }).map(function (k) { return F.sheets[k].name; });
       stats.fanPanels = (stats.fanPanels || 0) + 1;
-      var p = panel({ kind: "fantasy", stay: !!back, eyebrow: "Round " + (rs.ri + 1) + " of " + G.cal.length + " · " + (c.city || c.venue), title: "Fantasy points",
+      var p = panel({ kind: "fantasy", stay: !!back, eyebrow: roundOf(rs.ri) + " · " + (c.city || c.venue), title: "Fantasy points",
         sub: w && w.pts ? "Best of the round: <b>" + esc(w.name) + "</b>, with " + plural(w.pts, "point") + (w.pts >= FA.PTS.perfect ? ": a perfect round!" : ".") + (none.length ? " " + esc(listNames(none)) + ": no picks this round." : "") : "No points in this round.",
         body: '<div class="mxpf-fan">' + key + '<div class="mxpf-two"><section><h3>' + (dayW() === "today" ? "Today" : "Tonight") + "</h3>" + fanTab(tn, "Points of this round") + "</section><section><h3>The season, " + plural(G.results.length, "round") + "</h3>" + fanTab(sz, "The season's fantasy table") + "</section></div></div>",
         buttons: [{ id: "go", label: back ? "Back to the standings" : G.over ? (G.one ? "The winner" : "The champion") : "Season standings" }], countdown: 20000, status: "Fantasy points", hint: "Phones: your own sheet",
@@ -3040,12 +3048,12 @@
         var ch = pend; pend = null;
         if (!ch) {
           if (!G.results.length && !(G.round && G.round.races.some(function (x) { return x.res; }))) {
-            var nx0 = nextRace(), cl = G.cal;
+            var nx0 = nextRace(), cl = G.one ? [G.cal[G.ri]] : G.cal;   /* (the audit: one race shows its own track, not the 17-round calendar) */
             var rvS0 = rivSide(), bt0 = roundButtons(nx0); if (rvS0 && MX.Rivals.top(G, 2).length > 1) bt0.push({ id: "riv", label: "All rivalries" });   /* brief 95 B: the rivalries that came along from last season */
             for (;;) {
-            ch = await panel({ kind: "season", eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: plural(cl.length, "round") + ", " + G.roster.length + " real riders",
-              sub: esc("Round 1: " + (cl[0].city || cl[0].venue) + (cl[0].date ? ", " + fmtDate(cl[0].date) : "") + ". Tonight: " + progWords(G.round.F) + "." + carryTxt()),
-              body: rivWith('<ol class="mxp-res"' + (rvS0 ? ' data-cols="2"' : "") + ' aria-label="The calendar">' + cl.map(function (c, i) { return '<li><span class="mxp-rp">' + (i + 1) + '</span><span class="mxp-rn">' + esc((c.city || c.venue) + (c.venue && c.city && !(rvS0 && realOf(c, i)) ? " · " + c.venue : "")) + '</span><span class="mxp-rx">' + esc(c.date ? fmtDate(c.date) : "") + (c.title ? "" : " · no points") + "</span></li>"; }).join("") + "</ol>", rvS0),
+            ch = await panel({ kind: "season", eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: G.one ? "One race: " + oneNm() : plural(cl.length, "round") + ", " + G.roster.length + " real riders",
+              sub: esc((G.one ? "" : "Round 1: ") + (cl[0].city || cl[0].venue) + (cl[0].date ? ", " + fmtDate(cl[0].date) : "") + ". Tonight: " + progWords(G.round.F) + "." + carryTxt()),
+              body: rivWith('<ol class="mxp-res"' + (rvS0 ? ' data-cols="2"' : "") + ' aria-label="The calendar">' + cl.map(function (c, i) { return '<li><span class="mxp-rp">' + (G.one ? G.ri + 1 : i + 1) + '</span><span class="mxp-rn">' + esc((c.city || c.venue) + (c.venue && c.city && !(rvS0 && realOf(c, i)) ? " · " + c.venue : "")) + '</span><span class="mxp-rx">' + esc(c.date ? fmtDate(c.date) : "") + (c.title || G.one ? "" : " · no points") + "</span></li>"; }).join("") + "</ol>", rvS0),
               buttons: bt0, countdown: 20000, info: { kind: "season", title: G.year + " " + SHORTS[G.series], next: roundNext(nx0) } });
             if (ch !== "riv" || !H.live()) break;
             await rivalsPanel("Back to the calendar"); if (!H.live()) return; }
