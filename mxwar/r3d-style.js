@@ -12,11 +12,13 @@ const cl=(x,a,b)=>x<a?a:x>b?b:x;
 function fnv(s){ let h=2166136261>>>0; s=String(s||""); for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h>>>0; }   /* (course.js hash: the same function) */
 export const DEVK=["ag","sm","cn","wp","sc","ft"];   /* the six traits that develop (G.sty rows are in this order) */
 const BASE=new Map();
-function base(name){
-  let B=BASE.get(name); if(B) return B;
-  const sty=styleOf(name), hm=fnv("man|"+(name||"")), q=n=>((hm>>>n)&255)/255, d=i=>digit(sty,i);
-  B={ag:d(0)?d(0)/10:0.30+0.5*q(3), sm:d(1)?d(1)/10:0.30+0.5*q(9), cn:d(4)?d(4)/10:0.35+0.4*q(15), wp:d(3)?d(3)/10:0.30+0.5*q(21), sc:d(5)?(d(5)-1)/9:q(1), wh:d(6)?(d(6)-1)/9:q(5), ft:d(7)?d(7)/10:0.3+0.5*q(11), fl:d(10)?d(10)/10:0.25+0.4*q(17), nz:q(23), real:!!sty};
-  BASE.set(name,B); return B;
+/* the ERA (round 3): a man nobody wrote about rides like his time (before the nineties nobody scrubbed or whipped, the whoops were ridden seated and bouncing); only the numbers the table does not hold move. year 0 = no era. (styles.js: the same) */
+const eraOf=y=>y>0?cl((y-1972)/53,0,1):1;
+function base(name,year){
+  const yb=year>0?Math.round(year/3):0, ck=name+"|"+yb; let B=BASE.get(ck); if(B) return B;
+  const sty=styleOf(name), hm=fnv("man|"+(name||"")), q=n=>((hm>>>n)&255)/255, d=i=>digit(sty,i), e=year>0?eraOf(year):1;
+  B={ag:d(0)?d(0)/10:0.30+0.5*q(3), sm:d(1)?d(1)/10:0.30+0.5*q(9), cn:d(4)?d(4)/10:(0.35+0.4*q(15))*(0.82+0.18*e), wp:d(3)?d(3)/10:0.15+(0.15+0.5*q(21))*(0.55+0.45*e), sc:d(5)?(d(5)-1)/9:q(1)*(0.12+0.88*e), wh:d(6)?(d(6)-1)/9:q(5)*(0.10+0.90*e), ft:d(7)?d(7)/10:0.3+0.5*q(11), fl:d(10)?d(10)/10:0.25+0.4*q(17), nz:q(23), real:!!sty, e};
+  BASE.set(ck,B); return B;
 }
 function derive(T){
   T.bd=cl(0.50*T.sc+0.30*T.ag+0.20*T.fl,0,1);
@@ -25,8 +27,8 @@ function derive(T){
   return T;
 }
 /* the traits of a man at a time of the season; dev = [ag, sm, cn, wp, sc, ft] steps or null */
-export function traitsOf(name,dev){
-  const B=base(name||""), T={ag:B.ag,sm:B.sm,cn:B.cn,wp:B.wp,sc:B.sc,wh:B.wh,ft:B.ft,fl:B.fl,nz:B.nz,real:B.real,bd:0,ins:0,lo:0};
+export function traitsOf(name,dev,year){
+  const B=base(name||"",year), T={ag:B.ag,sm:B.sm,cn:B.cn,wp:B.wp,sc:B.sc,wh:B.wh,ft:B.ft,fl:B.fl,nz:B.nz,real:B.real,e:B.e,bd:0,ins:0,lo:0};
   if(dev) for(let i=0;i<DEVK.length;i++){ const k=DEVK[i], v=+dev[i]||0; if(v) T[k]=cl(T[k]+cl(v,-0.15,0.15),0,1); }
   return derive(T);
 }

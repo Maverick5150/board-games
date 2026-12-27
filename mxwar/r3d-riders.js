@@ -228,7 +228,7 @@ export function createRiders(list,opts){
     filmLive:0,filmCap:lo?4:12,
     lb:new Float32Array(n*16),   /* (number 8: the LIVE bike's world matrix of the last step: a replay borrows R.pb and does not give it back) */
     pb:new Float32Array(n*PB),   /* brief 72: what poseBike was given this frame, a rider a row (the bike's world matrix, the suspension, the wheels, the mud, the bars, the red plate): the cams' lite replay ring records it */
-    rig:list.map((r,i)=>newRig(i,r.name,r.dev)),bones:boneData,boneTex,U,hiInst,loInst,nHi:Math.max(0,opts.riderHi!=null?opts.riderHi:(lo?3:8)),nHiMax:opts.riderHiMax|0,bigPx:opts.riderBigPx||0,sz:new Float32Array(n),dt:1/60,t:0,order:[],lod:new Int8Array(n),stats:{hi:0,lo:0,tris:hiModel.tris}};
+    rig:list.map((r,i)=>newRig(i,r.name,r.dev,opts.year)),bones:boneData,boneTex,U,hiInst,loInst,nHi:Math.max(0,opts.riderHi!=null?opts.riderHi:(lo?3:8)),nHiMax:opts.riderHiMax|0,bigPx:opts.riderBigPx||0,sz:new Float32Array(n),dt:1/60,t:0,order:[],lod:new Int8Array(n),stats:{hi:0,lo:0,tris:hiModel.tris}};
   grp.userData.R=R;   /* (r3d-look.js: the shadows under the bikes are thrown by the riders as drawn) */
   /* scratch */
   R._m=new THREE.Matrix4(); R._q=new THREE.Quaternion(); R._e=new THREE.Euler(0,0,0,"YZX"); R._v=new THREE.Vector3(); R._s=new THREE.Vector3(1,1,1);

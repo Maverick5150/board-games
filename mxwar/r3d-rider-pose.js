@@ -59,10 +59,10 @@ function riderStyle(i){
 }
 /* (number 19: a rider without a name keeps the old index style; the new numbers are neutral) */
 const NEUTRAL={whB:0.07,whD:0.04,inF:0.04,sitK:1,hbZ:0.03,legK:1.0,legQ:1.0,loose:1.0,pre:1.0,air:1.0,airH:0,airP:0,tire:0.5};
-export function newRig(i,name,dev){
+export function newRig(i,name,dev,year){
   return {init:false, S:new Float64Array(24),   /* springs: [x,v] pairs: 0 pelvis x, 2 y, 4 z, 6 pitch, 8 roll, 10 head pitch, 12 head yaw, 14 shoulder sway, 16 stand */
     pp:[0,0,0], pv:[0,0,0], a:[0,0,0], afx:0, afy:0, pL:0, airP:false, sfv:0, hr:0, ph:i*1.7+0.3, tw:0, fl:new Float64Array(12), flv:new Float64Array(12), fl0:false, w:0, hand:[0,0,0,0,0,0], foot:[0,0,0,0,0,0], err:{hand:0,foot:0},
-    sty:name!=null&&name!==""?poseStyle(traitsOf(name,dev),name,PT):Object.assign(riderStyle(i),NEUTRAL), sf:0, mode:"", bl:null, to:newTear(i), wk:newWork(i)};
+    sty:name!=null&&name!==""?poseStyle(traitsOf(name,dev,year),name,PT):Object.assign(riderStyle(i),NEUTRAL), sf:0, mode:"", bl:null, to:newTear(i), wk:newWork(i)};
 }
 /* ---------------- brief 82 THE TEAR-OFF (the CEO, 2026-12-23: "have the riders rip off their tear strips on their goggles when it collects too much dirt"; VIEW ONLY: the bike, its line, speed and clock are untouched, only the left arm moves) ----------------
    The lens dirt is st.lens 0..1 (r3d-fx.js grows it with the roost thrown at him, speed and a wet track; r3d-riders.js hands it to the shader). When it passes HIS threshold (0.60-0.85, seeded by his index) and the moment is SAFE

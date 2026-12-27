@@ -3268,7 +3268,7 @@ function rivCal(){ var c=$("calList"), rl=$("rivList"); if(!c) return; if(!onTV(
   var f=Math.max(0,Math.min(k-Math.floor((n-1)/2),c.children.length-n)); var g1=c.children.length>1?c.children[1].offsetTop-c.children[0].offsetTop:0; if(g1>0) c.style.maxHeight=(n*g1)+"px";   /* (whole rows only) */ c.scrollTop=Math.max(0,c.children[f].offsetTop-c.children[0].offsetTop); }
 /* number 19: how he rides (styles.js): five bars and one sentence; the same words on the Party TV and the phones */
 function styCard(R){
-  var Y=MX.Styles; if(!Y) return ""; var c=Y.card(R.name,MX.Season.styDev(G,R.name));
+  var Y=MX.Styles; if(!Y) return ""; var c=Y.card(R.name,MX.Season.styDev(G,R.name),G.year);
   return '<div class="mx-sty"><ul class="mx-sty__b">'+c.bars.map(function(b){ return '<li><span>'+esc(b[0])+'</span><span class="mx-sty__t" role="img" aria-label="'+esc(b[0])+' '+b[1]+' of 100"><i style="width:'+Math.max(4,b[1])+'%"></i></span></li>'; }).join("")+'</ul><p class="mx-line">'+esc(c.line)+'</p></div>';
 }
 /* every rivalry, or one rider's card (his place, his points and his rivals) */

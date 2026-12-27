@@ -48,7 +48,7 @@ function brain(name,rt){ var Q=QL(), h=Q?Q.hs(low(name)):0, u=function(i){ retur
    a cool head and a steady hand, so at the end of a race he is the one who does not lose it. Zero in the mean (traits are taken from 0.5), 12 points at most; only a season made with o.rstyle "on" (a season saved before has no key and rides as it did) */
 function tilt(G,id,b){
   if(!G||!G.o||G.o.rstyle!=="on") return b; var S=MX.Styles||(typeof require==="function"?(function(){ try{ return require("./styles.js"); }catch(e){ return null; } })():null); if(!S) return b;
-  var T=S.traits(G.riders[id].name,G.sty&&G.sty[G.riders[id].name]), w=T.ag-0.5, sm=T.sm-0.5, cl=function(x){ return x<0?0:x>100?100:Math.round(x); };
+  var T=S.traits(G.riders[id].name,G.sty&&G.sty[G.riders[id].name],G.year), w=T.ag-0.5, sm=T.sm-0.5, cl=function(x){ return x<0?0:x>100?100:Math.round(x); };
   return [b[0],cl(b[1]+24*w*0.5+12*(0.5-sm)*0.5-3),cl(b[2]+16*sm-8*w-1),cl(b[3]+10*sm-1)];   /* (the offsets keep the mean at zero over 200 names: +3.2, +0.9, +0.8 before) */
 }
 
