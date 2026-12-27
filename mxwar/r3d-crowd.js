@@ -27,7 +27,7 @@ const PAL={
         [.014,.014,.016,8],[.480,.480,.472,4],[.243,.032,.030,4],[.024,.041,.123,5],[.100,.100,.104,4],[.089,.089,.053,2],[.317,.252,.161,2],[.377,.140,.049,1]]};   /* caps and hats: 6-13 */
 const glArr=(n,L)=>"const vec3 "+n+"["+L.length+"]=vec3["+L.length+"]("+L.map(c=>"vec3("+c[0].toFixed(3)+","+c[1].toFixed(3)+","+c[2].toFixed(3)+")").join(",")+");\n";
 /* (package 12: the light on the stands x 0.45, the upper tiers dimmer still: a dark calm mass in which you only sense the people) */
-const STAND_K=0.32, TIER=[1.0,0.80,0.60];
+const STAND_K=0.40, TIER=[1.0,0.80,0.60];
 const COOL="vec3(0.80,0.86,1.0)", WARM="vec3(1.0,0.79,0.55)";   /* the light of the stands: a cool night level and the warm pools of the banks (r3d-stadium-bowl.js lightAt) */
 const HASH=`uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
 float rnd(uvec2 p,uint k){ return float(pcg(p.x*1973u+p.y*9277u+k*26699u+1u))*(1.0/4294967295.0); }
@@ -50,8 +50,9 @@ const REACH=`float reach(float c){ return 44.0*(1.0-smoothstep(0.18,0.55,c)); }`
 
 /* the uniforms both share, and the per-frame work: frame(dt, tw, clk (race seconds or null), lap, len, RST (the riders' states) or null, Li (the leader), done) */
 export function crowdState(o){
+  const KL=o.gain<0.6?0.35:0.46;   /* (the Fire TV's own setting draws more light per number: it takes less) */
   const spots=[]; for(let i=0;i<6;i++) spots.push(new THREE.Vector4(0,0,1,0)); const key=new Int16Array(6).fill(-1), want=new Float32Array(6), hold=new Float32Array(6);
-  const U={uSpot:{value:spots},uAll:{value:0.05},uLead:{value:new THREE.Vector4(0,0,95,0)},uT:{value:0},uGain:{value:o.gain*STAND_K},uGainC:{value:o.gainC*STAND_K},uFogK:{value:0.55},uFar:{value:new THREE.Vector2(o.far-14,o.far)},uFlash:{value:o.flash?1:0},uBlur:LENS.blur};
+  const U={uSpot:{value:spots},uAll:{value:0.05},uLead:{value:new THREE.Vector4(0,0,95,0)},uT:{value:0},uGain:{value:o.gain*KL},uGainC:{value:o.gainC*KL},uFogK:{value:0.55},uFar:{value:new THREE.Vector2(o.far-14,o.far)},uFlash:{value:o.flash?1:0},uBlur:LENS.blur};
   let doneT=-1; const FG=o.fight||null;   /* number 11: a fight (r3d-fight.js): { on, x, z }: the people nearest to it get up, point and film */
   /* a place that keeps following its rider until he is down again; then it fades (the people sit down one after the other) */
   const put=(k,x,z,r,w)=>{ let f=-1; for(let i=1;i<6;i++) if(key[i]===k){ f=i; break; } if(f<0) for(let i=1;i<6;i++) if(spots[i].w<0.06&&want[i]<=0){ f=i; key[i]=k; spots[i].w=0; break; } if(f<0) return; const s=spots[f]; s.x=x; s.y=z; s.z=r; want[f]=w; hold[f]=0.5; };
