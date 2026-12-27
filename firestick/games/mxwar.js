@@ -422,8 +422,11 @@
     Q + ".mxp-cap .bgv-cap{--bgv-left:.8rem; --bgv-right:.8rem; position:relative; left:auto; bottom:auto; flex-direction:row; align-items:baseline; gap:.6rem; margin:0 .8rem; max-width:calc(100% - 1.6rem); max-height:calc(var(--cap-h,4.9rem) - .5rem); padding:.25rem .9rem .3rem .8rem}",
     Q + ".mxp-cap .bgv-cap__text{font-size:var(--fs-sm);line-height:1.25;-webkit-line-clamp:3}",
     Q + ".mxp-cap .bgv-cap__who{font-size:var(--fs-micro)}",
+    /* the 15 px floor on this TV: every size of this game's screens starts at 15 px at 960x540 (the shared TV scale starts at 10.5) */
+    "html[data-pgame=\"mxwar\"][data-tv]{--fs-micro:1.25rem;--fs-xs:1.25rem;--fs-sm:1.25rem;--fs-md:1.3rem;--fs-lg:1.45rem}",
     Q + ".mxp-capidle{position:absolute;left:.8rem;right:.8rem;top:0;bottom:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);opacity:.75;transition:opacity 180ms ease-out}",
     Q + ".mxp-cap .bgv-cap.is-on ~ .mxp-capidle{opacity:0}",
+    Q + ".mxp-cap.is-spk .mxp-capidle{opacity:0}",   /* (the caption element can be made after the idle line, so the sibling rule above misses: the cap box says it is speaking) */
     /* THE RACE FILLS THE TV (brief 113; the CEO, 2026-12-24: "on the TV, the race should take up the entire screen. And then the rider's seconds, the rider's time and everything, all the other information
        should be displayed on everybody's phone ... make this look like a legit motocross race that you could watch on TV"): from the gate to the flag the picture has the whole screen; only a small race
        clock and, for a moment, a line at the bottom left, as on TV. Any key of the remote brings the buttons and the top bar for a few seconds (.mx-ctl). The old split screen: "Times on the TV" */
@@ -460,22 +463,22 @@
   function fk(sel) { return FKIND.map(function (k) { return Q + '#mxpPanel[data-kind="' + k + '"]' + (sel ? " " + sel : ""); }).join(","); }
   var FCSS = [
     fk("") + "{bottom:0;right:0;gap:.5rem;padding:.9rem 1.4rem 1rem}",
-    fk(".bg-eyebrow") + "{font-size:1.17rem;letter-spacing:.12em}",
+    fk(".bg-eyebrow") + "{font-size:1.25rem;letter-spacing:.12em}",
     fk(".mxp-ph") + "{flex-wrap:nowrap;align-items:flex-start;gap:1.5rem}",
     fk(".mxp-ph > div:first-child") + "{flex:1 1 auto;min-width:0}",
     fk(".mxp-ph h2") + "{font-size:2.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     fk(".mxp-ph p") + "{margin-top:.25rem;font-size:1.25rem;line-height:1.3;color:var(--text-1)}",
     fk(".mxp-ph p b") + "{color:var(--gold-100)}",
     fk(".mxp-acts") + "{padding:.35rem .4rem .2rem}",
-    fk(".mxp-acts .bg-btn small") + "{font-size:1.17rem}",
+    fk(".mxp-acts .bg-btn small") + "{font-size:1.25rem}",
     Q + ".mxpf-mine{flex:0 1 auto;max-width:46%;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.35rem .5rem;padding-top:.15rem}",
-    Q + ".mxpf-me{display:inline-flex;align-items:center;gap:.4rem;padding:.2rem .75rem;border-radius:var(--r-pill);background:#262038;box-shadow:inset 0 0 0 .14rem var(--seat,#e7ca90);font:var(--fw-ui-strong) 1.2rem/1.25 var(--font-ui);color:var(--text-1);white-space:nowrap}",
+    Q + ".mxpf-me{display:inline-flex;align-items:center;gap:.4rem;padding:.2rem .75rem;border-radius:var(--r-pill);background:#262038;box-shadow:inset 0 0 0 .14rem var(--seat,#e7ca90);font:var(--fw-ui-strong) 1.25rem/1.25 var(--font-ui);color:var(--text-1);white-space:nowrap}",
     Q + ".mxpf-me b{color:var(--gold-100)}",
     Q + ".mxpf-me.is-more{box-shadow:none;background:none;color:var(--text-2)}",
     /* fix61: the announcers talk over the qualifying and the picks: these panels use the whole height, so the announcers' band sits inside them, to the right of the one button (it never covers it) */
     Q + ".mxp.has-cap.is-annshow > .mxp-cap{position:absolute;grid-area:auto;left:auto;right:1.4rem;bottom:.45rem;width:calc(50% - 2rem);height:4.9rem;margin:0;z-index:21}",
     Q + ".mxp.is-annshow > .mxp-cap .bgv-cap{margin:0 .3rem;max-width:calc(100% - .6rem);max-height:calc(100% - .3rem)}",
-    Q + ".mxp.is-annshow > .mxp-cap .bgv-cap__text{font-size:1.17rem;line-height:1.2}",
+    Q + ".mxp.is-annshow > .mxp-cap .bgv-cap__text{font-size:1.25rem;line-height:1.2}",
     Q + ".mxp.is-annshow > .mxp-panel .mxp-acts .bg-btn small{min-width:0;white-space:normal;text-align:left;line-height:1.15}",
     Q + ".mxp.has-cap.is-annshow > .mxp-panel .mxp-acts{max-width:calc(50% - .4rem)}",
     Q + ".mxp.has-cap.is-annshow > .mxp-panel .mxp-acts .bg-btn{max-width:100%}",
@@ -487,84 +490,84 @@
     Q + ".mxpf-ten .mx-pl{font-size:1.4rem}",
     Q + ".mxpf-n{display:grid;min-width:0}",
     Q + ".mxpf-n b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui-strong) 1.5rem/1.28 var(--font-ui)}",
-    Q + ".mxpf-n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui) 1.17rem/1.25 var(--font-ui);color:var(--text-2);font-variant-numeric:tabular-nums}",
+    Q + ".mxpf-n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui) 1.25rem/1.25 var(--font-ui);color:var(--text-2);font-variant-numeric:tabular-nums}",
     Q + ".mxpf-t{display:grid;gap:.12rem;justify-items:end;font-variant-numeric:tabular-nums;white-space:nowrap}",
     Q + ".mxpf-t b{font:800 1.7rem/1.05 var(--font-ui);color:var(--gold-100)}",
-    Q + ".mxpf-t span{font:var(--fw-ui) 1.17rem/1.15 var(--font-ui);color:var(--text-2)}",
-    Q + ".mxpf-cut{display:flex;justify-content:space-between;gap:1.2rem;margin:.35rem 0 0;font:var(--fw-ui) 1.2rem/1.35 var(--font-ui);color:var(--text-2);white-space:nowrap;overflow:hidden}",
+    Q + ".mxpf-t span{font:var(--fw-ui) 1.25rem/1.15 var(--font-ui);color:var(--text-2)}",
+    Q + ".mxpf-cut{display:flex;justify-content:space-between;gap:1.2rem;margin:.35rem 0 0;font:var(--fw-ui) 1.25rem/1.35 var(--font-ui);color:var(--text-2);white-space:nowrap;overflow:hidden}",
     Q + ".mxpf-cut span{color:var(--text-3)}",
     /* who is ready (left), today's fastest ten small (right) */
     Q + ".mxpf-pk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:1.3rem;height:100%}",
     Q + ".mxpf-pk section{display:flex;flex-direction:column;gap:.7rem;min-width:0;min-height:0}",
     Q + ".mxpf-who{flex:0 1 auto;display:grid;grid-auto-flow:column;grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));grid-template-rows:repeat(var(--rows,4),minmax(1.9rem,2.9rem));gap:.3rem .7rem;min-height:0}",
     Q + ".mxpf-w{display:flex;align-items:center;gap:.6rem;min-width:0;padding:0 .8rem 0 .35rem;border-radius:.55rem;background:var(--ink-3);color:var(--text-1);overflow:hidden}",
-    Q + ".mxpf-w i{flex:none;display:grid;place-items:center;width:1.75rem;height:1.75rem;border-radius:50%;background:var(--seat,#e7ca90);color:var(--seat-ink,#0b0a12);font:var(--fw-caps) 1.17rem/1 var(--font-ui);font-style:normal}",
+    Q + ".mxpf-w i{flex:none;display:grid;place-items:center;width:1.75rem;height:1.75rem;border-radius:50%;background:var(--seat,#e7ca90);color:var(--seat-ink,#0b0a12);font:var(--fw-caps) 1.25rem/1 var(--font-ui);font-style:normal}",
     Q + ".mxpf-w b{flex:1 1 auto;display:flex;align-items:center;min-width:0;font:var(--fw-ui-strong) 1.35rem/1.3 var(--font-ui)}",
     Q + ".mxpf-w b > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
     Q + ".mxpf-w b .bg-ico{flex:none;width:1em;height:1em;margin-left:.35rem;color:var(--text-2)}",
-    Q + ".mxpf-w em{flex:none;font:var(--fw-ui) 1.17rem/1.1 var(--font-ui);font-style:normal;color:var(--text-2);white-space:nowrap}",
+    Q + ".mxpf-w em{flex:none;font:var(--fw-ui) 1.25rem/1.1 var(--font-ui);font-style:normal;color:var(--text-2);white-space:nowrap}",
     Q + ".mxpf-w.is-in em{color:#9fe0a8}",
-    Q + ".mxpf-how{margin:0;font:var(--fw-ui) 1.2rem/1.4 var(--font-ui);color:var(--text-2)}",
+    Q + ".mxpf-how{margin:0;font:var(--fw-ui) 1.25rem/1.4 var(--font-ui);color:var(--text-2)}",
     Q + ".mxpf-how[hidden]{display:none}",
     Q + ".mxpf-list{list-style:none;margin:0;padding:0;display:grid;grid-template-rows:repeat(10,minmax(0,1fr));gap:.18rem;min-height:0}",
     Q + ".mxpf-list li{gap:.6rem}",
     Q + ".mxpf-list .mxpf-p{font-size:1.4rem}",
-    Q + ".mxpf-list .mx-pl{font-size:1.17rem;line-height:1}",
+    Q + ".mxpf-list .mx-pl{font-size:1.25rem;line-height:1}",
     Q + ".mxpf-list .mxpf-n b{font-size:1.3rem}",
     Q + ".mxpf-list .mxpf-t b{font-size:1.3rem}",
     /* the points: how it ended on top, then the round and the season */
     Q + ".mxpf-fan{display:grid;grid-template-rows:auto minmax(0,1fr);gap:.6rem;height:100%}",
     Q + ".mxpf-key{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--n,6),minmax(0,1fr));gap:.5rem}",
     Q + ".mxpf-key li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.15rem .45rem;padding:.35rem .6rem .4rem;border-radius:.55rem;background:#241d12;box-shadow:inset 0 0 0 .1rem rgba(231,202,144,.4);min-width:0}",
-    Q + ".mxpf-key li > span:first-child{grid-column:1 / -1;font:var(--fw-caps) 1.17rem/1.1 var(--font-ui);color:var(--gold-200)}",
-    Q + ".mxpf-key .mx-pl{font-size:1.17rem;line-height:1.05;min-width:2.2em}",
-    Q + ".mxpf-key b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui-strong) 1.2rem/1.3 var(--font-ui);color:var(--text-1)}",
+    Q + ".mxpf-key li > span:first-child{grid-column:1 / -1;font:var(--fw-caps) 1.25rem/1.1 var(--font-ui);color:var(--gold-200)}",
+    Q + ".mxpf-key .mx-pl{font-size:1.25rem;line-height:1.05;min-width:2.2em}",
+    Q + ".mxpf-key b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui-strong) 1.25rem/1.3 var(--font-ui);color:var(--text-1)}",
     Q + ".mxpf-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.4rem;min-height:0}",
     Q + ".mxpf-two section{display:flex;flex-direction:column;min-width:0;min-height:0}",
-    Q + ".mxpf-two h3{margin:0 0 .3rem;font:var(--fw-caps) 1.17rem/1.15 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--gold-200)}",
+    Q + ".mxpf-two h3{margin:0 0 .3rem;font:var(--fw-caps) 1.25rem/1.15 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--gold-200)}",
     Q + ".mxpf-tab{flex:1 1 auto;list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));grid-template-rows:repeat(var(--rows,4),minmax(0,2.7rem));gap:.22rem .6rem;min-height:0}",
     Q + ".mxpf-tab li{grid-template-columns:2rem minmax(0,1fr) auto auto}",
     Q + ".mxpf-tab .mxpf-p{font-size:1.4rem}",
     Q + ".mxpf-tab .mxpf-n b{font-size:1.35rem}",
     Q + ".mxpf-tab .mxpf-t b{font-size:1.45rem}",
-    Q + ".mxpf-tab em{font:var(--fw-ui) 1.17rem/1.1 var(--font-ui);font-style:normal;color:var(--text-2);white-space:nowrap}",
+    Q + ".mxpf-tab em{font:var(--fw-ui) 1.25rem/1.1 var(--font-ui);font-style:normal;color:var(--text-2);white-space:nowrap}",
     Q + ".mxpf-tab li.is-top{box-shadow:inset 0 0 0 .14rem var(--gold-300)}",
     Q + ".mxpf-tab li.is-top.is-me{box-shadow:inset .35rem 0 0 var(--seat,#e7ca90),inset 0 0 0 .14rem var(--gold-300)}",
     Q + ".mxpf-tab.is-two em{display:none}",
     Q + ".mxpf-tab.is-two li{gap:.4rem;padding-right:.5rem;grid-template-columns:1.7rem minmax(0,1fr) auto}",
-    Q + ".mxpf-tab.is-two .mxpf-p{font-size:1.2rem}",
-    Q + ".mxpf-tab.is-two .mxpf-n b," + Q + ".mxpf-tab.is-two .mxpf-t b{font-size:1.2rem}",
+    Q + ".mxpf-tab.is-two .mxpf-p{font-size:1.25rem}",
+    Q + ".mxpf-tab.is-two .mxpf-n b," + Q + ".mxpf-tab.is-two .mxpf-t b{font-size:1.25rem}",
     fk("[data-fit].is-cond") + "{font-family:\"MXW Barlow Condensed\",\"Barlow Condensed\",\"Roboto Condensed\",\"sans-serif-condensed\",\"Arial Narrow\",sans-serif;font-weight:700;letter-spacing:.01em}",
     /* the champion's screen: the fantasy winner's own line, on the right of the title */
     Q + '#mxpPanel[data-kind="final"] .mxp-ph{flex-wrap:nowrap}',
     Q + '#mxpPanel[data-kind="final"] .mxp-ph > div:first-child{flex:1 1 auto;min-width:0}',
-    Q + ".mxpf-champ{flex:0 0 auto;align-self:center;max-width:40%;padding:.45rem 1rem;border-radius:var(--r-lg);background:#46340f;box-shadow:inset 0 0 0 .14rem #f0d48a;font:var(--fw-ui-strong) 1.2rem/1.25 var(--font-ui);color:#f6e2b4}"
+    Q + ".mxpf-champ{flex:0 0 auto;align-self:center;max-width:40%;padding:.45rem 1rem;border-radius:var(--r-lg);background:#46340f;box-shadow:inset 0 0 0 .14rem #f0d48a;font:var(--fw-ui-strong) 1.25rem/1.25 var(--font-ui);color:#f6e2b4}"
   ].join("\n");
   /* brief 95 B: the rivalries: beside the standings (as many as fit), a panel of their own, the strip of the line-up, the mark in the tower, the chip in the race. Nothing under 14 px on the 960x540 page (1.17rem) */
   var RCSS = [
     Q + ".mxp-rvw{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.12fr);gap:1.4rem;height:100%}",
     Q + ".mxp-rvw > .mxp-res{min-height:0;overflow:hidden}",
     Q + ".mxp-rvs{display:flex;flex-direction:column;gap:.45rem;min-width:0;min-height:0;overflow:hidden}",
-    Q + ".mxp-rvs h3{margin:0;font:var(--fw-caps) 1.17rem/1.15 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--gold-200)}",
+    Q + ".mxp-rvs h3{margin:0;font:var(--fw-caps) 1.25rem/1.15 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--gold-200)}",
     /* beside the calendar the card is narrow: the two names have the first line to themselves, the chip stands at the end of the last one */
     Q + ".mxp-rvs .mxp-rv__who{grid-column:1 / -1;flex-wrap:wrap}",
     Q + ".mxp-rvs .mxp-rv__s{grid-column:1;order:4}", Q + ".mxp-rvs .mxp-rv__w{grid-column:2;order:5;align-self:end}",
     Q + ".mxp-rvg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem 1.2rem;align-content:start;height:100%}",
-    Q + ".mxp-rv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.18rem .7rem;align-items:center;align-content:start;min-width:0;padding:.45rem .8rem .5rem;border-radius:.6rem;background:var(--ink-3);box-shadow:inset 0 0 0 .1rem rgba(231,202,144,.28);font:var(--fw-ui) 1.2rem/1.3 var(--font-ui);color:var(--text-1)}",
+    Q + ".mxp-rv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.18rem .7rem;align-items:center;align-content:start;min-width:0;padding:.45rem .8rem .5rem;border-radius:.6rem;background:var(--ink-3);box-shadow:inset 0 0 0 .1rem rgba(231,202,144,.28);font:var(--fw-ui) 1.25rem/1.3 var(--font-ui);color:var(--text-1)}",
     Q + ".mxp-rv.is-me{background:#262038;box-shadow:inset .35rem 0 0 var(--seat,#e7ca90)}",
     Q + ".mxp-rv__who{display:flex;align-items:center;gap:.4rem;min-width:0;font:var(--fw-ui-strong) 1.4rem/1.25 var(--font-ui);white-space:nowrap;overflow:hidden}",
-    Q + ".mxp-rv__who .mx-pl{flex:none;font-size:1.17rem;line-height:1.05}",
+    Q + ".mxp-rv__who .mx-pl{flex:none;font-size:1.25rem;line-height:1.05}",
     Q + ".mxp-rv__m{display:inline-flex;align-items:center;gap:.4rem;min-width:0;max-width:100%}",
     Q + ".mxp-rv__m > span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}",
     Q + ".mxp-rv .is-cond{font-family:\"MXW Barlow Condensed\",\"Barlow Condensed\",\"Roboto Condensed\",\"sans-serif-condensed\",\"Arial Narrow\",sans-serif;letter-spacing:.01em}",   /* (fitRiv) */
-    Q + ".mxp-rv__who i{flex:none;font-style:normal;font-weight:var(--fw-ui);font-size:1.17rem;color:var(--text-2)}",
-    Q + ".mxp-rv__w{justify-self:end;padding:.12rem .6rem .16rem;border-radius:var(--r-pill);background:rgba(231,202,144,.16);box-shadow:inset 0 0 0 .1rem rgba(231,202,144,.5);font:var(--fw-ui-strong) 1.17rem/1.2 var(--font-ui);color:var(--gold-100);white-space:nowrap}",
+    Q + ".mxp-rv__who i{flex:none;font-style:normal;font-weight:var(--fw-ui);font-size:1.25rem;color:var(--text-2)}",
+    Q + ".mxp-rv__w{justify-self:end;padding:.12rem .6rem .16rem;border-radius:var(--r-pill);background:rgba(231,202,144,.16);box-shadow:inset 0 0 0 .1rem rgba(231,202,144,.5);font:var(--fw-ui-strong) 1.25rem/1.2 var(--font-ui);color:var(--gold-100);white-space:nowrap}",
     Q + ".mxp-rv.is-blood > .mxp-rv__w{background:#4a1016;box-shadow:inset 0 0 0 .1rem #ff8d86;color:#ffd3cf}",
     Q + ".mxp-rv__h{grid-column:1 / -1;position:relative;height:.32rem;border-radius:var(--r-pill);background:rgba(255,255,255,.12);overflow:hidden}",
     Q + ".mxp-rv__h i{position:absolute;left:0;top:0;bottom:0;border-radius:inherit;background:linear-gradient(90deg,var(--gold-300),var(--gold-100))}",
     Q + ".mxp-rv.is-blood > .mxp-rv__h i{background:linear-gradient(90deg,#a3151f,#ff6a5e)}",
     Q + ".mxp-rv__y{grid-column:1 / -1}",
-    Q + ".mxp-rv__s{grid-column:1 / -1;font-size:1.17rem;color:var(--text-2)}",
+    Q + ".mxp-rv__s{grid-column:1 / -1;font-size:1.25rem;color:var(--text-2)}",
     Q + ".mxp-rv__s b{color:var(--gold-100);font-weight:var(--fw-ui-strong)}",
     Q + ".mxp-rv__t{grid-column:1 / -1;min-width:0}", Q + ".mxp-rv__t > span{display:block}", Q + ".mxp-rv.is-run .mxp-rv__t > span{display:inline}",
     Q + ".mxp-rvh .mxp-rv__h{display:none}",
@@ -574,7 +577,7 @@
     Q + ".mxp-rvh .mxp-rv{padding:.28rem .8rem .32rem;gap:.08rem .7rem}",
     /* the results: the sentence about two rivals stands in the free room beside the title, over the chips (fitRiv: its left edge): the head is as tall as without it, the list keeps every row */
     Q + '#mxpPanel[data-kind="results"] .mxp-ph{position:relative}',
-    Q + ".mxp-ph .mxp-rvl{position:absolute;top:0;right:0;left:45%;margin:0;font-size:1.17rem;line-height:1.25;text-align:right;text-wrap:balance;color:var(--text-1)}",
+    Q + ".mxp-ph .mxp-rvl{position:absolute;top:0;right:0;left:45%;margin:0;font-size:1.25rem;line-height:1.25;text-align:right;text-wrap:balance;color:var(--text-1)}",
     Q + ".mxp-ph .mxp-rvl b{color:var(--gold-100)}",
     Q + ".mxp-out{margin-left:.5rem;font-size:.72em;opacity:.8;white-space:nowrap}",   /* number 9: out, back at round N */
     Q + ".mxp-out2{margin:.3rem 0 0;font-size:1.05rem;line-height:1.25;color:var(--text-1);opacity:.9}",
@@ -1436,7 +1439,8 @@
           clock: function () { return modelOn() ? { t: rv.clock(), rate: modelRate(ui.rc) } : null; },
           career: function (n) { try { return MX.Journal ? MX.Journal.career(null, n) : []; } catch (e) { return []; } } });   /* mxann4: the people's earlier seasons on this TV */   /* the race clock the picture is at: the commentator reads the race at that moment */
         var capEls = booth.attach({ band: $("mxpCap") });
-        if (capEls && capEls.band) { var idle = document.createElement("span"); idle.className = "mxp-capidle"; idle.textContent = "Adam and Eric on the call"; $("mxpCap").appendChild(idle); }
+        if (capEls && capEls.band) { var idle = document.createElement("span"); idle.className = "mxp-capidle"; idle.textContent = "Adam and Eric on the call"; $("mxpCap").appendChild(idle);
+          try { var capBox = $("mxpCap"); new MutationObserver(function () { capBox.classList.toggle("is-spk", !!capBox.querySelector(".bgv-cap.is-on")); }).observe(capBox, { attributes: true, subtree: true, childList: true, attributeFilter: ["class"] }); } catch (e) { } }
         annBand(); try { window.BGVoice.onReady(function () { annIdle(); }); } catch (e) { }
       } catch (e) { booth = null; }
     }
@@ -2748,14 +2752,14 @@
     function lineupDue() { var RG = G && G.round; return !!(RG && !G.over && !G.race && !(RG.cur > 0) && !RG.races.some(function (r) { return r.res; }) && ui.lineSeen !== G.ri); }
     var luCols = null;
     function fitLineup() {
-      var body = $("mxpPBody"); if (!body || !luCols) return; var rem = remPx(), gap = rem * .2;
+      var body = $("mxpPBody"); if (!body || !luCols) return; var rem = remPx(), gap = rem * .12;
       Array.prototype.forEach.call(body.querySelectorAll("ol[data-lu]"), function (ol) {
         var col = luCols[+ol.getAttribute("data-lu")]; if (!col) return;
         ol.innerHTML = ""; ol.style.removeProperty("--rows");
-        var room = ol.clientHeight, cols = +(ol.getAttribute("data-cols") || 1), per = Math.max(3, Math.floor((room + gap) / (rem * 1.55 + gap)));
-        if (cols === 3 && col.ids.length > per * cols) cols = 4; ol.classList.toggle("is-4", cols === 4);   /* brief 95 B: forty riders on one gate: four columns without the make's name (the plate has its colour), so every rider is on the screen */
+        var room = ol.clientHeight - Math.round(rem * .9), cols = +(ol.getAttribute("data-cols") || 1), per = Math.max(3, Math.floor((room + gap) / (rem * 1.3 + gap)));
+        var maxC = cols === 3 ? 5 : cols === 2 ? 3 : 2; while (cols < maxC && col.ids.length > per * cols) cols++; ol.classList.toggle("is-4", cols >= (+ol.getAttribute("data-cols") === 3 ? 4 : 3));   /* (the 15 px rows: forty riders in five columns when four will not hold them) */   /* brief 95 B: forty riders on one gate: four columns without the make's name (the plate has its colour), so every rider is on the screen */
         var rowsX = capRows(col.ids, per * cols), shown = Math.ceil(rowsX.length / cols);
-        var rh = clamp(Math.floor((room - (shown - 1) * gap) / Math.max(1, shown)), Math.round(rem * 1.5), Math.round(rem * 1.9));
+        var rh = clamp(Math.floor((room - (shown - 1) * gap) / Math.max(1, shown)), Math.round(rem * 1.2), Math.round(rem * 1.9));
         ol.style.setProperty("--cols", String(cols)); ol.style.setProperty("--rows", String(shown)); ol.style.setProperty("--rh", rh + "px");
         ol.innerHTML = rowsX.map(function (x) { if (x.sep) return '<li class="is-sep" aria-hidden="true">...</li>'; var R = G.riders[x.id]; return resLi(x.id, x.p, ""); }).join("");
         /* the audit: the surname only (the plate has the team's colour): 15 px names in four columns were cut ("Joey Sa...", "Ma...") */
