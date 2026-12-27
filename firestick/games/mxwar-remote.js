@@ -264,7 +264,7 @@
         from: function (o) {
           if (o.k === "ready") { if (o.e !== epoch || failed) return; ready = true; readyT = now(); blackN = 0; fly = o.fl || null; seen = false; hist.length = 0; fT = now(); var f0 = frames, t0 = now(), w = waitR; waitR = null; if (o.st) st = o.st;
             (function go() { if (failed) return; if (v.requestVideoFrameCallback ? frames > f0 : v.videoWidth) { seen = true; } if (seen || now() - t0 > 2500) { if (w) w.ok(); if (!seen) { var q = setInterval(function () { if (failed || seen) { clearInterval(q); return; } if (frames > f0) { seen = true; clearInterval(q); } }, 100); } return; } setTimeout(go, 40); })(); return; }
-          if (o.k === "cut") { cutAck = o.id; cutAckT = now(); return; }
+          if (o.k === "cut") { cutAck = o.id; cutAckT = now(); GL.__mxCuts = (GL.__mxCuts | 0) + 1; return; }
           if (o.k === "st") { st = o.st; if (o.falls) falls = o.falls; return; }
           if (o.k === "falls") { falls = o.falls; return; }
           if (o.k === "shown") { if (o.n === "replay") st.rp = 1; if (o.n === "replayEnd") st.rp = 0; if (!failed && on) out(o.n, o.i); return; }
@@ -417,7 +417,7 @@
     }
     function call(m) { try { var x = V[m.f] && V[m.f].apply(V, m.a || []); if (m.f === "camReplay" || m.f === "camMode") mirror(); if (m.f === "focus" && m.a && m.a[0] && m.a[0].lineId != null) ackCut(m.a[0].lineId); return x; } catch (e) { warn(m.f, e); } }
     /* E1 (v131): the phone tells the TV the moment its director has gone to what the line is about (the voice waits for it) */
-    function ackCut(id) { var n = 0; (function p() { var ok = true; try { ok = !V.storyReady || V.storyReady(id); } catch (e) { ok = true; } if (ok || ++n > 12) send({ k: "cut", id: id }); else setTimeout(p, 50); })(); }
+    function ackCut(id) { var n = 0; (function p() { var ok = true; try { ok = !V.storyReady || V.storyReady(id); } catch (e) { ok = true; } if (ok || ++n > 12) { GL.__mxAcks = (GL.__mxAcks | 0) + 1; GL.__mxAckN = n; send({ k: "cut", id: id }); } else setTimeout(p, 50); })(); }
     function state() { var s = { mode: "auto", rp: 0, modes: [] }; try { var q = V.camState(); s.mode = q.mode; s.rp = q.replay ? 1 : 0; s.modes = V.camModes(); } catch (e) { } return s; }
     function mirror() { if (!V || !E.built) return; var a = state(), k = JSON.stringify(a); if (k !== sentS) { sentS = k; send({ k: "st", st: a }); } try { var L = V.crashes ? V.crashes().map(function (x) { return { s: x.s, why: x.why, o: x.o, kind: x.kind, T: x.T, lap: x.lap }; }) : [], j = JSON.stringify(L); if (j !== sentF) { sentF = j; send({ k: "falls", falls: L }); } } catch (e) { } }
     function on(m) {
