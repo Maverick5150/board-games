@@ -328,7 +328,7 @@
     Q + ".mxp-tower.is-cols2 .mx-tw__c{display:none}",
     Q + ".mx-tw__c{display:none !important}",   /* fix19: the card column is gone in every view */   /* NO CARDS ON THE RACE PICTURE (the CEO, 2026-12-21): the tower has no card column over the 3D race: place, name, last lap, gap */
     Q + ".mxp.is-3d .mxp-tower:not(.is-cols2) li{grid-template-columns:1.5rem auto minmax(0,1fr) 4.2rem 4.4rem}",
-    Q + ".mxp-rt{flex:none;margin-left:auto;padding-left:.5rem;font:var(--fw-ui) min(1.1rem,calc(var(--rh,1.7rem) * .7))/1.2 var(--font-ui);color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}",
+    Q + ".mxp-rt{flex:none;margin-left:auto;padding-left:.5rem;font:var(--fw-ui) max(15px,min(1.1rem,calc(var(--rh,1.7rem) * .7)))/1.2 var(--font-ui);color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}",
     Q + ".mxp-tl{text-align:right;white-space:nowrap;color:var(--text-2);font-variant-numeric:tabular-nums}",
     Q + ".mxp-tower li.is-sep{background:none;height:.2rem}",
     Q + ".mxp-tp{font:400 var(--fs-md)/1 var(--font-display);color:var(--gold-100);text-align:center;font-variant-numeric:tabular-nums}",
@@ -357,7 +357,7 @@
     Q + ".mxp-acts{display:flex;flex-wrap:wrap;gap:1.5rem;padding:.5rem .25rem .25rem}",
     Q + ".mxp-acts .bg-btn small{display:block;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);opacity:.9}",
     Q + ".mxp-res{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--rows,10),var(--rh,1.7rem));grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));gap:.2rem 1.25rem;align-content:start}",
-    Q + ".mxp-res li{display:flex;align-items:center;gap:.45rem;height:var(--rh,1.7rem);min-width:0;padding:0 .5rem 0 .3rem;border-radius:.45rem;background:var(--ink-3);overflow:hidden;font:var(--fw-ui-strong) min(1.25rem,calc(var(--rh,1.7rem) * .78))/1 var(--font-ui);color:var(--text-1);white-space:nowrap}",   /* (the CEO: nothing under 15 px on the TV: names at 15 px where the rows are tall enough, smaller only when 40 riders crowd them) */
+    Q + ".mxp-res li{display:flex;align-items:center;gap:.45rem;height:var(--rh,1.7rem);min-width:0;padding:0 .5rem 0 .3rem;border-radius:.45rem;background:var(--ink-3);overflow:hidden;font:var(--fw-ui-strong) max(15px,min(1.25rem,calc(var(--rh,1.7rem) * .78)))/1 var(--font-ui);color:var(--text-1);white-space:nowrap}",   /* (the CEO: nothing under 15 px on the TV: names at 15 px where the rows are tall enough, smaller only when 40 riders crowd them) */
     Q + ".mxp-res li.is-me{box-shadow:inset .3rem 0 0 var(--seat,#e7ca90);background:#262038}",
     Q + ".mxp-res li.is-sep{background:none;justify-content:center;color:var(--text-2)}",
     Q + ".mxp-rp{flex:none;min-width:1.6rem;font:400 var(--fs-md)/1 var(--font-display);color:var(--gold-100);text-align:center}",
@@ -2749,19 +2749,21 @@
         var r = L[i], R = G.riders[r.id], m = A.mk(R.bike), RVs = rvOn() ? MX.Rivals.of(G, r.id, 2) : [];
         var pr = panel({ kind: "rcard", stay: true, eyebrow: (i + 1) + " of " + n + " · " + ord(r.place) + " with " + plural(r.pts, "point"), title: "Rider card",
           body: '<div class="mxp-rcw"><div id="mxpCard"></div>' + (RVs.length ? '<section class="mxp-rvs mxp-rcd" aria-label="Duels"><h3>The duels</h3>' + RVs.map(function (P) { return rvCard(P, { brief: 1 }); }).join("") + "</section>" : "") + "</div>",
-          buttons: [{ id: "next", label: "Next rider", sub: i + 2 <= n ? G.riders[L[i + 1].id].name : G.riders[L[0].id].name }, { id: "prev", label: "Previous rider" }, { id: "back", label: "Back to the standings" }], countdown: 0, hint: "OK: next rider", info: { kind: "standings", title: "Rider card", next: "" } });
+          buttons: [{ id: "next", label: "Next rider", sub: i + 2 <= n ? G.riders[L[i + 1].id].name : G.riders[L[0].id].name }, { id: "prev", label: "Previous rider" }, { id: "back", label: "Back to the standings" }], countdown: 0, info: { kind: "standings", title: "Rider card", next: "" } });
         MX.RCard.mount($("mxpCard"), { name: R.name, num: R.plate, color: m[0], accent: m[0] === "#f2f4f8" ? "#183a8c" : (m[1] === "#0b0a12" ? "#16161c" : "#f2f2f6"), bike: R.bike, year: G.year, dev: MX.Season.styDev(G, R.name), form: MX.RCard.formOf(G, r.id) }, { w: 800 });
         ch = await pr; if (ch === "back" || !H.live()) return; i = (i + (ch === "prev" ? n - 1 : 1)) % n;
       }
     }
     function rivWith(ol, side) { return side ? '<div class="mxp-rvw">' + ol + side + "</div>" : ol; }
+    function fitRvg() { var g = document.querySelector("#mxpPBody .mxp-rvg"); if (!g) return; var ys = [].slice.call(g.querySelectorAll(".mxp-rv__y")).filter(function (y) { return y.querySelector("b"); }).reverse(), i; for (i = 0; i < ys.length; i++) ys[i].style.display = ""; for (i = 0; i < ys.length && g.scrollHeight > g.clientHeight + 1; i++) ys[i].style.display = "none"; }   /* how each rides is the first thing to go when four cards do not fit */
     async function rivalsPanel(back) {
       /* four at a time, the people of this table first, then the hottest: OK goes on to the next four, the last page goes back */
       var all = rvList(0), n = all.length, i = 0; stats.rivals = (stats.rivals || 0) + 1;
       for (;;) {
         var L = all.slice(i, i + 4), more = i + 4 < n, btns = [{ id: "back", label: back || "Back to the standings" }]; if (more) btns.unshift({ id: "more", label: "More rivalries", sub: (i + 5) + (n > i + 5 ? " to " + Math.min(n, i + 8) : "") + " of " + n });
-        var ch = await panel({ kind: "rivals", stay: true, eyebrow:G.year + " " + LONG[G.series] + " · " + G.cls, title: "Rivalries", sub: esc((n > 4 ? (i + 1 === i + L.length ? (i + 1) + "" : (i + 1) + " to " + (i + L.length)) + " of " + n + ". " : "") + "All made up by the game from what happened in its own races."),
+        var pr = panel({ kind: "rivals", stay: true, eyebrow:G.year + " " + LONG[G.series] + " · " + G.cls, title: "Rivalries", sub: esc((n > 4 ? (i + 1 === i + L.length ? (i + 1) + "" : (i + 1) + " to " + (i + L.length)) + " of " + n + ". " : "") + "All made up by the game from what happened in its own races."),
           body: '<div class="mxp-rvg">' + L.map(function (P) { return rvCard(P, { more: 1 }); }).join("") + "</div>", buttons: btns, countdown: 0, hint: "Phones: your own rivals", info: { kind: "standings", title: "Rivalries", next: "" } });
+        fitRvg(); setTimeout(fitRvg, 500); var ch = await pr;   /* (the audit: the second row of rivalries ran under the buttons, a sentence cut in the middle) */
         if (ch !== "more" || !H.live()) return; i += 4;
       }
     }
