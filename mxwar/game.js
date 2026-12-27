@@ -1892,7 +1892,7 @@ function drawYou(rows){
   var pos=pre?"On the gate":c.tag==="out"?"DNF":c.tag==="pits"?"out":T.ordText(row.place)+" of "+n;
   var gap=pre?"the gate drops on your tap":c.tag==="down"?"down: getting going again":c.tag==="out"?"crashed out of the race":c.tag==="pits"?"pulled off":row.place===1?"leading the race":c.gap+(tv?" leader":" to the leader")+(row.int!=null?" · "+T.secText(row.int,1)+(tv?" ahead":" to the rider ahead"):"");
   var rid=redId(), RR=rid?G.riders[rid]:null;
-  var redT=RR?plateHTML(RR)+" Red plate: "+esc(RR.name)+(rid===seatId(s)?" (you)":""):"Red plate: nobody yet", rvY=rivYou(s,rows,pre);   /* (the points leader: season.js redPlate; the first race has none) */
+  var rpW=(G.year||2012)>=2012?"Red plate":"Points leader", redT=RR?plateHTML(RR)+" "+rpW+": "+esc(RR.name)+(rid===seatId(s)?" (you)":""):rpW+": nobody yet", rvY=rivYou(s,rows,pre);   /* (the points leader: season.js redPlate; the first race has none) */
   $("youRed").classList.toggle("has-rv",!!rvY); $("youRed").innerHTML=rvY?"<span>"+redT+"</span>"+rvY:redT;   /* brief 95 B: your rival and where he is, beside the red plate, or under it where the card is narrow */
   $("youTag").innerHTML=plateHTML(R)+" "+esc(who); $("youPos").textContent=pos; $("youGap").textContent=gap; $("youLaps").hidden=pre;   /* no laps to show on the gate */
   $("youLast").textContent="Previous lap "+(row.last!=null?T.fmtLap(row.last):"-");   /* (brief 70: the time of the lap just ridden; "Last lap" read as the final lap) */ $("youBest").textContent="Best "+(row.best!=null?T.fmtLap(row.best):"-")+(row.fl?" · fastest of the race":"");
