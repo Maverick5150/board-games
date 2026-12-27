@@ -47,16 +47,22 @@ float mxPth=mix(0.25,0.76,uWetK.y), mxPe=mxHol+mxPw+0.10*mxPl+0.06*sin(vWxz.x*0.
 mxPe+=0.09;
 #endif
 float mxPud=uWetK.y>0.0?smoothstep(mxPth+0.012,mxPth-0.012,mxPe):0.0;
-float mxPrim=uWetK.y>0.0?smoothstep(mxPth+0.075,mxPth+0.012,mxPe)*(1.0-mxPud):0.0;`;
-const RIM=`diffuseColor.rgb*=(1.0-0.62*mxPrim)*mix(uWxK.w,1.0,mxPud);\n`;
+float mxPrim=uWetK.y>0.0?smoothstep(mxPth+0.075,mxPth+0.012,mxPe)*(1.0-mxPud):0.0;
+/* (the water does not depend on the relief: long pools in the ruts, 15 to 40 cm wide and 1 to 6 m long, and larger pools, laid by the riding line's own coordinates; a third of the ground in a downpour) */
+float mxPA=dot(vWxz,mxPd), mxPS=dot(vWxz,vec2(-mxPd.y,mxPd.x));
+float mxPf=min(cos(mxPS*5.2+2.4*sin(mxPA*0.55+0.8*sin(mxPS*0.31))+0.9*mxPl)-0.50-0.34*sin(mxPA*0.11+mxPS*0.17+1.0)+mxPw*2.2, (sin(mxPA*0.33+1.7*sin(mxPS*0.21)+0.5*sin(mxPA*0.07*mxPS))+0.20)*1.8);
+mxPf=max(mxPf,(sin(vWxz.x*0.43+1.2*sin(vWxz.y*0.31))*sin(vWxz.y*0.51+1.1*sin(vWxz.x*0.27))+0.5*sin(vWxz.x*0.17+vWxz.y*0.23)-0.62+mxPw*1.5)*1.4);
+float mxPfw=max(0.05,fwidth(mxPf)*1.2); float mxPu2=uWetK.y>0.0?smoothstep(-mxPfw,mxPfw,mxPf)*(1.0-0.5*smoothstep(0.08,0.4,fwidth(mxPf))):0.0;
+mxPrim=max(mxPrim*(1.0-mxPu2),uWetK.y>0.0?smoothstep(-0.22,-0.02,mxPf)*(1.0-mxPu2):0.0); mxPud=max(mxPud,mxPu2);`;
+const RIM=`diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.0116,0.0072,0.0052),0.85*mxPrim)*mix(uWxK.w,1.0,mxPud);\n`;
 const MIR=`if(uWxK.w>1.05&&mxPud<0.5){ float wh=(mxC.g-0.5)*1.2+(mxC.b-0.5)*0.8+(mxM.g-0.5)*0.7, wc2=clamp(dot(normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz),normalize(vViewPosition)),0.0,1.0);
   outgoingLight+=vec3(0.050,0.054,0.062)*smoothstep(0.12,0.55,wh)*(0.40+0.60*(1.0-wc2))*(1.0-mxPud)*smoothstep(40.0,10.0,length(vViewPosition)); }   /* (a cool shine on the flanks of the wet crumbs and ruts that look to the sky's light side; never a square cell) */
 if(mxPud>0.01){ vec3 wV=normalize(vViewPosition), wN=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); float wc=clamp(dot(wN,wV),0.0,1.0);
   float wr=sin(vWxz.x*2.9+1.7*sin(vWxz.y*1.9))*sin(vWxz.y*4.3+1.3*sin(vWxz.x*2.3))+0.6*sin(vWxz.y*11.0+vWxz.x*0.7);
   vec3 wR=reflect(-wV,wN); wR=normalize(wR+wN*(0.012*wr)); vec3 wD=normalize((vec4(wR,0.0)*viewMatrix).xyz); wD.y=max(wD.y,0.003); wD=normalize(wD);
-  vec3 wsk=min(wxSky(wD,1.0-wc),vec3(0.5))*uWxK.y*0.34*vec3(0.80,0.86,0.95)*(0.76+0.22*smoothstep(-0.7,0.8,mxPl))*(0.92+0.08*wr);
-  float wis=smoothstep(0.30,0.72,sin(vWxz.x*7.0+1.3*sin(vWxz.y*5.0))*sin(vWxz.y*6.0+1.1*sin(vWxz.x*4.0)));   /* (crumbs and clods stand out of the water here and there) */ float wf=0.22+0.50*pow(1.0-wc,2.0);
-  outgoingLight=mix(outgoingLight,wsk*0.9+outgoingLight*0.22,clamp(wf*smoothstep(0.0,0.75,mxPud)*uWxK.x*(1.0-0.75*wis),0.0,0.9)); }
+  vec3 wsk=min(wxSky(wD,1.0-wc)*4.2,vec3(2.6))*uWxK.y*(0.85+0.15*(1.0-wc))*vec3(0.88,0.93,1.0)*(0.76+0.22*smoothstep(-0.7,0.8,mxPl))*(0.92+0.08*wr);
+  float wis=smoothstep(0.30,0.72,sin(vWxz.x*7.0+1.3*sin(vWxz.y*5.0))*sin(vWxz.y*6.0+1.1*sin(vWxz.x*4.0)));   /* (crumbs and clods stand out of the water here and there) */ float wf=0.30+0.62*pow(1.0-wc,2.0);
+  outgoingLight=mix(outgoingLight,wsk+outgoingLight*0.12,clamp(wf*smoothstep(0.0,0.75,mxPud)*uWxK.x*(1.0-0.35*wis),0.0,0.95)); }
 `;
 export function trackFs(f,look){
   if(!(look&&look.puddles>0)) return f;
