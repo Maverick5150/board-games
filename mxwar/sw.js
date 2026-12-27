@@ -1,5 +1,5 @@
 // Offline cache for Motocross War (the season files data/<series>-<year>.js are cached on first use: every .js the page fetches is stored) (bump VERSION to force update)
-const VERSION = "mxwar-v119";
+const VERSION = "mxwar-v123";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 // [bcast] the music (mxshow S0): mxwar/audio/<pkg>/ (pkg.json + the content-hashed .m4a files) lives in its own cache, filled on first use and KEPT across
 // versions (a new VERSION never re-downloads audio: a changed file has a new name), cache-first; Range requests (the streamed menu tracks) are answered
@@ -14,7 +14,7 @@ const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "../sound.js", "
 // the 3D race view (race3d.js and its modules from the development branch mxvis, mxwar/CONTRACT.md): every module, the course scripts, the dirt tiles, three.js r160
 // and the add-ons the view imports. BG_audit/sprint/mxlive/sync-view.sh copies the view and rewrites the next two lines (the synced commit; the list).
 // mxwar 3D view: synced from mxvis fd207c6 (BG_audit/sprint/mxlive/sync-view.sh writes this line and the ASSETS3D list)
-const ASSETS3D = [/*3d:assets*/ "./r3d-settle.js", "./r3d-joy.js", "./r3d-director.js", "./r3d-linecam.js", "./r3d-lines.js", "./art/trees30-lo.webp", "./course.js", "./crashsim.js", "./r3d-getup.js", "./r3d-after.js", "./r3d-jumps.js", "./r3d-air.js", "./r3d-riding.js", "./r3d-shade.js", "./r3d-gear.js", "./data/tracks.js", "./data/real.js", "./data/ground.js", "./site.js", "./layouts.js", "./onerace.js", "./r3d-bike-model.js", "./r3d-bike.js", "./r3d-cams.js", "./r3d-crash.js", "./r3d-crowd.js", "./r3d-dirt-relief.js", "./r3d-fx.js", "./r3d-lead-env.js", "./r3d-lead-post.js", "./r3d-look.js", "./r3d-outdoor.js", "./r3d-camp.js", "./r3d-flight.js", "./r3d-finish.js", "./r3d-exit.js", "./r3d-exitgate.js", "./venues.js", "./tree-atlas.js", "./crowd-atlas.js", "./art/crowd-lo.webp", "./art/stand-lo.webp", "./art/stand-rows.webp", "./r3d-perf-bench.js", "./r3d-perf-warm.js", "./r3d-crew.js", "./r3d-props.js", "./r3d-quality.js", "./r3d-rider-apparel.js", "./r3d-rider-model.js", "./r3d-rider-pose.js", "./r3d-riders.js", "./r3d-stadium-art.js", "./r3d-stadium-bowl.js", "./r3d-track.js", "./r3d-util.js", "./r3d-world.js", "./race3d.js", "./r3d-dirt-tiles.js", "../ui/vendor/three-0.160.0.module.min.js", "../ui/vendor/three-addons/Pass.js", "../ui/vendor/three-addons/SMAAPass.js", "../ui/vendor/three-addons/SMAAShader.js" /*/3d:assets*/];
+const ASSETS3D = [/*3d:assets*/ "./r3d-settle.js", "./r3d-joy.js", "./r3d-director.js", "./r3d-linecam.js", "./r3d-lines.js", "./art/trees30-lo.webp", "./course.js", "./crashsim.js", "./r3d-getup.js", "./r3d-after.js", "./r3d-jumps.js", "./r3d-air.js", "./r3d-riding.js", "./r3d-shade.js", "./r3d-sky.js", "./r3d-gear.js", "./data/tracks.js", "./data/real.js", "./data/ground.js", "./site.js", "./layouts.js", "./onerace.js", "./r3d-bike-model.js", "./r3d-bike.js", "./r3d-cams.js", "./r3d-crash.js", "./r3d-crowd.js", "./r3d-dirt-relief.js", "./r3d-fx.js", "./r3d-lead-env.js", "./r3d-lead-post.js", "./r3d-look.js", "./r3d-outdoor.js", "./r3d-camp.js", "./r3d-flight.js", "./r3d-finish.js", "./r3d-exit.js", "./r3d-exitgate.js", "./venues.js", "./tree-atlas.js", "./crowd-atlas.js", "./art/crowd-lo.webp", "./art/stand-lo.webp", "./art/stand-rows.webp", "./r3d-perf-bench.js", "./r3d-perf-warm.js", "./r3d-crew.js", "./r3d-props.js", "./r3d-quality.js", "./r3d-rider-apparel.js", "./r3d-rider-model.js", "./r3d-rider-pose.js", "./r3d-riders.js", "./r3d-stadium-art.js", "./r3d-stadium-bowl.js", "./r3d-track.js", "./r3d-util.js", "./r3d-world.js", "./race3d.js", "./r3d-dirt-tiles.js", "../ui/vendor/three-0.160.0.module.min.js", "../ui/vendor/three-addons/Pass.js", "../ui/vendor/three-addons/SMAAPass.js", "../ui/vendor/three-addons/SMAAShader.js" /*/3d:assets*/];
 
 // mxfix1 (review fix): the race screen's condensed face (index.html "MXW Barlow Condensed", assets/fonts/), offline from the first visit. The install drops
 // a repeated address (Cache.addAll fails on a list that names one twice, and the visual pack's list names these files too)
@@ -25,7 +25,7 @@ ASSETS.push("./places.js");   // fix61: the real places, for the announcers
 ASSETS.push("./racecraft.js");   // number 39: racecraft and the form of the day (the model)
 ASSETS.push("./causes.js");   // brief 98: why a rider goes down (the model, the picture and the words read it)
 ASSETS.push("./rivals.js");   // brief 95 B: the rivalries (the model and every word)
-ASSETS.push("./boothclips.js", "./announce-rec.js");   // number 28: the recorded announcers' player (the packs in audio/booth/ are cached when used, by the audio branch below)
+ASSETS.push("./boothclips.js", "./announce-rec.js", "./booth-memory.js");   // number 28: the recorded announcers' player (the packs in audio/booth/ are cached when used, by the audio branch below)
 ASSETS.push("../firestick/mxdraw.html", "../firestick/games/mxwar-remote.js");   // number 32: a phone draws the race for the TV
 ASSETS.push("./beat.js");   // mxbeat: the beat model (MXWar.Beat; a line of its own: the ASSETS line is shared by several sprints)
 
@@ -72,7 +72,7 @@ const keep = (name, req, res) => { if (res && res.status === 200) { const c = re
 async function audio(req) {
   const url = req.url, c = await caches.open(AUDIO);
   // number 28: the booth's index.json is the one file of audio/booth/ that changes (the packs carry a content hash in their names): network first, the cached copy when offline
-  if (/\/audio\/booth\/index\.json$/.test(new URL(url).pathname)) {
+  if (/\/audio\/booth\/(index\.json|names\.json|n\/[^\/]+\.json)$/.test(new URL(url).pathname)) {   // names.json and the name shards n/<ab>.json keep their names when they change too (they were cache-first for ever: a new name never arrived)
     try { const res = await fetch(new Request(url, { cache: "no-cache" })); if (res.status === 200) { const old = await c.match(url), now = res.clone(); try { await c.put(url, res.clone()); } catch (x) { } boothPrune(c, old, now); } return res; }
     catch (x) { const hit = await c.match(url); if (hit) return hit; throw x; }
   }
