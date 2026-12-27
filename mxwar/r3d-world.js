@@ -147,6 +147,7 @@ function gateBuild(C,look,n,year){
   const state={grp:grp,pads:GS.plates,board:GS.stage,slots:slots,pad:pad,gw:gw,th:th,x:f.x,z:f.z,y:f.y||0,drop:0,dropT:-1,steel:steelMesh};
   state.slotLat=function(k){ return -gw/2+pad*(k+0.5); };   /* lateral (right +) of slot k */
   state.made={ht:GS.ht,shift:GS.shift}; state.set=function(a){ GS.set(a); if(state.sh) state.sh(a); };   /* (state.sh: the gate's shadow on the strip goes down with it: r3d-track.js) */   /* a = 0 (up) .. 1 (down, flat on the dirt toward the riders' front) */
+  state.fall=GS.fall?function(t,rs,RST,g){ const a=GS.fall(t,rs,RST,g); if(state.sh) state.sh(a); return a; }:null;   /* (the gate team: the frames fall on the race clock, each onto its rider's tyre: r3d-gatesteel.js) */
   state.set(0);
   return state;
 }
