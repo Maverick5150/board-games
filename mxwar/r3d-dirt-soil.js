@@ -34,7 +34,7 @@ export function soilPending(kind,W){ const e=STORE[kind+W]; return !!e&&!e.tile&
 export function soilKinds(look){
   look=look||{}; const s=look.soil; let n=s==="sand"?"sand":s==="clay"?"clay":s==="loam"?"tilled":"tilled", p=s==="sand"?"sandline":s==="clay"?"clayline":"line";
   if(look.trk){ const h=look.trk[1], r=parseInt(h.slice(1,3),16), g=parseInt(h.slice(3,5),16), b=parseInt(h.slice(5,7),16), lum=(r*0.3+g*0.59+b*0.11)/255, sat=(Math.max(r,g,b)-Math.min(r,g,b))/Math.max(1,Math.max(r,g,b));
-    if(lum>0.40&&sat<0.38){ n="sand"; p="sandline"; } else if(r>g*1.45&&lum>0.22){ n="clay"; p="clayline"; } else if(lum<0.18){ n=look.wet||look.rain?"loam":"tilled"; } }
+    if(lum>0.40&&sat<0.42){ n="sand"; p="sandline"; } else if(r>g*1.45&&lum>0.22){ n="clay"; p="clayline"; } else if(lum<0.215){ n="loam"; } }
   if(look.wet||look.rain) n=n==="sand"?"sand":"loam";
   return [n,p];
 }
