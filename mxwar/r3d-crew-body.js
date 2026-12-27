@@ -52,13 +52,13 @@ export function crewBody(lo,card){
   const DU=[0.80,0.75,0.68];
   /* the trousers' seat, closed under the crotch; the top (it narrows to the waist, broadens at the chest and the shoulders); the shirt's collar under a vest */
   const TH=(a,keep)=>lo?keep.map(k=>a[k]):a;   /* (on the TV fewer rings along a limb: it bends at its joints, not along it; rings marked 1 in their fifth place are left out on the TV anyway) */
-  lathe(0,0,[[1.01,0.100,0.146],[0.93,0.114,0.166],[0.86,0.110,0.160,1,1],[0.80,0.098,0.140],[0.776,0.062,0.072,0.8]],0,2,{reg:R_TROU,y0:1.01,y1:0.0,cap:true,capT:0.235});
-  lathe(0,0,[[0.950,0.124,0.176,0.80],[1.00,0.118,0.166],[1.05,0.112,0.154,1,1],[1.12,0.114,0.156],[1.22,0.122,0.168,1,1],[1.32,0.128,0.180],[1.40,0.124,0.188,1,1],[1.452,0.108,0.180],[1.497,0.080,0.135],[1.535,0.054,0.060]],1,1,{reg:R_TOP,y0:1.535,y1:0.975,cap:true});
+  lathe(0,0,TH([[1.01,0.100,0.146],[0.93,0.114,0.166],[0.86,0.110,0.150,1,1],[0.80,0.094,0.104],[0.770,0.058,0.058,0.95]],[0,1,3]),0,2,{reg:R_TROU,y0:1.01,y1:0.0,cap:true,capT:0.16});
+  lathe(0,0,TH([[0.950,0.124,0.176,0.80],[1.00,0.118,0.166],[1.05,0.112,0.154,1,1],[1.12,0.114,0.156],[1.22,0.122,0.168,1,1],[1.32,0.128,0.182],[1.40,0.124,0.194,1,1],[1.452,0.110,0.198],[1.497,0.082,0.150],[1.535,0.054,0.062]],[0,3,5,7,9]),1,1,{reg:R_TOP,y0:1.535,y1:0.975,cap:true});
   if(!lo) lathe(0.004,0,[[1.482,0.082,0.092],[1.540,0.062,0.068]],1,14,{reg:R_SLV,y0:1.47,y1:0.70,n:10});
   /* the neck, the head (a jaw and a chin: the lower rings sit forward): one of the twelve faces */
-  lathe(0.004,0,[[1.50,0.050,0.053],[1.60,0.049,0.051]],2,4,{reg:R_SKIN,n:lo?6:8,y0:1.60,y1:1.50});
+  lathe(0.004,0,[[1.50,0.050,0.053],[1.60,0.049,0.051]],2,4,{reg:R_SKIN,n:lo?5:8,y0:1.60,y1:1.50});
   const HD=[[1.556,0.043,0.047,1,0,0.004],[1.5718,0.060,0.053,0.92,0,0.028],[1.5947,0.072,0.060,1,1,0.025],[1.6194,0.083,0.067,1,0,0.018],[1.6493,0.091,0.072,1,1,0.011],[1.6810,0.095,0.074,1,0,0.006],[1.7162,0.093,0.073,1,1,0.000],[1.7496,0.081,0.066,1,0,-0.005],[1.776,0.051,0.044,1,1,-0.009]];
-  const HY0=1.79, HY1=1.555; lathe(0.010,0,HD,2,4,{reg:R_FACE,y0:HY0,y1:HY1,cap:true,capT:0,n:12,warp:true});
+  const HY0=1.79, HY1=1.555; lathe(0.010,0,HD,2,4,{reg:R_FACE,y0:HY0,y1:HY1,cap:true,capT:0,n:lo?10:12,warp:true});
   { const ring=y=>{ let a=HD[0], b=HD[HD.length-1]; for(let i=0;i<HD.length-1;i++) if(y>=HD[i][0]&&y<=HD[i+1][0]){ a=HD[i]; b=HD[i+1]; break; } const u=(y-a[0])/((b[0]-a[0])||1); return [a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u,a[5]+(b[5]-a[5])*u]; };
     const front=y=>{ const r=ring(y); return 0.010+r[2]+r[0]; }, T=y=>(HY0-y)/(HY0-HY1), Sz=(z,y)=>{ const a=Math.asin(Math.max(-1,Math.min(1,z/ring(y)[1]))); return WARP(0.5+a/TAU); };
     /* the nose: its bridge, tip, wings and the columella, normals rounded (it is lit as skin, not as a shard) */
@@ -71,27 +71,27 @@ export function crewBody(lo,card){
       const fa=[0.016,1.694,z0], fb=[0.020,1.642,z0], ba=[-0.012,1.700,z1], bb=[-0.006,1.648,z1];
       triN([fa,fb,ba],[ne,ne,ne],Cn,W,2,4,[[s0+sd*0.02,T(1.694)],[s0+sd*0.02,T(1.642)],[s0-sd*0.03,T(1.700)]],R_FACE); triN([ba,fb,bb],[ne,ne,ne],Cn,W,2,4,[[s0-sd*0.03,T(1.700)],[s0+sd*0.02,T(1.642)],[s0-sd*0.03,T(1.648)]],R_FACE); } }
   /* the cap: a crown that sits on the skull, low at the back, at the brows in front; a bill that curves down at its sides (with his own hair, a beanie: the shader folds the bill away and shapes the crown) */
-  lathe(0.010,0,[[1.692,0.102,0.081,0.9,0,0.006],[1.722,0.101,0.080,1,1,0.003],[1.752,0.090,0.073,1,0,-0.003],[1.774,0.066,0.056,1,1,-0.006],[1.788,0.026,0.022,1,0,-0.008]],2,9,{reg:R_CAP,y0:1.79,y1:1.68,cap:true,capT:0,tilt:(a,q)=>q===0?0.012*Math.cos(a):q===1?0.006*Math.cos(a):0});
+  lathe(0.010,0,[[1.692,0.102,0.081,0.9,0,0.006],[1.722,0.101,0.080,1,1,0.003],[1.752,0.090,0.073,1,0,-0.003],[1.774,0.066,0.056,1,1,-0.006],[1.788,0.026,0.022,1,0,-0.008]],2,9,{reg:R_CAP,y0:1.79,y1:1.68,cap:true,capT:0,n:lo?6:12,tilt:(a,q)=>q===0?0.012*Math.cos(a):q===1?0.006*Math.cos(a):0});
   { const nb=lo?4:6, rows=lo?1:2, V=[]; for(let k=0;k<=nb;k++){ const a=-1.05+2.1*k/nb, ca=Math.cos(a), sa=Math.sin(a), ix=0.016+0.102*ca, iz=0.081*sa, dx=ca*0.081, dz=sa*0.102, dl=Math.hypot(dx,dz), L=0.064*Math.pow(Math.max(0,Math.cos(a*0.95)),0.55)+0.006, q2=a/1.05;
       for(let w=0;w<=rows;w++){ const f=w/rows; V.push([ix+dx/dl*L*f,1.692+0.012*ca-0.010*f-0.016*q2*q2*f*(0.6+0.4*f),iz+dz/dl*L*f,k/nb,f]); } }
     const st=rows+1, n0=P.length/3; for(let k=0;k<nb;k++) for(let w=0;w<rows;w++){ const a=V[k*st+w], b=V[(k+1)*st+w], c=V[(k+1)*st+w+1], d=V[k*st+w+1], cen=[0.03,1.80,0]; qd([a[0],a[1],a[2]],[b[0],b[1],b[2]],[c[0],c[1],c[2]],[d[0],d[1],d[2]],cen,W,2,9,[[a[3],0.92],[b[3],0.92],[c[3],0.98],[d[3],0.98]],R_CAP); }
     for(let i=n0;i<P.length/3;i++) J[i*4+3]=1; }   /* (the bill: aJ.w 1) */
   for(const s of [-1,1]){ const u=s<0?3:5, t=s<0?7:9, zc=s*SHZ, zl=s*0.095, mir=s>0;
     /* the arm: the deltoid (closed at the top), the biceps, the elbow, the forearm, the cuff; then the hand (18 cm: palm, fingers, a thumb toward the front) */
-    lathe(0,zc,TH([[1.162,0.050,0.053],[1.22,0.054,0.057,1,1],[1.32,0.059,0.062],[1.405,0.064,0.067,1,1],[1.455,0.068,0.071],[1.497,0.060,0.063],[1.524,0.036,0.038]],[0,2,4,5,6]),u,14,{n:lo?6:9,reg:R_SLV,y0:1.47,y1:0.70,mir,cap:true,capT:0});
-    lathe(0,zc,TH([[1.152,0.051,0.053],[1.11,0.050,0.052,1,1],[1.04,0.046,0.049],[0.97,0.041,0.044,1,1],[0.905,0.035,0.038],[0.892,0.032,0.035,0.8]],[0,2,4,5]),u+1,14,{n:lo?6:9,v:1,reg:R_SLV,y0:1.47,y1:0.70,mir});
-    lathe(0.004,zc,TH([[0.900,0.030,0.020],[0.862,0.044,0.019,1,1],[0.815,0.046,0.018],[0.772,0.042,0.016,1,1],[0.738,0.034,0.013],[0.722,0.020,0.009]],[0,2,4,5]),u+1,16,{n:lo?5:8,reg:R_HAND,y0:0.905,y1:0.72,mir,cap:true,capT:1});
+    lathe(0,zc,TH([[1.162,0.050,0.053],[1.22,0.054,0.057,1,1],[1.32,0.058,0.061],[1.405,0.062,0.065,1,1],[1.445,0.063,0.066],[1.478,0.054,0.057],[1.500,0.030,0.032]],[0,2,4,6]),u,14,{n:lo?5:9,reg:R_SLV,y0:1.47,y1:0.70,mir,cap:true,capT:0});
+    lathe(0,zc,TH([[1.152,0.051,0.053],[1.11,0.050,0.052,1,1],[1.04,0.046,0.049],[0.97,0.041,0.044,1,1],[0.905,0.035,0.038],[0.892,0.032,0.035,0.8]],[0,2,5]),u+1,14,{n:lo?5:9,v:1,reg:R_SLV,y0:1.47,y1:0.70,mir});
+    lathe(0.004,zc,TH([[0.900,0.030,0.020],[0.862,0.044,0.019,1,1],[0.815,0.046,0.018],[0.772,0.042,0.016,1,1],[0.738,0.034,0.013],[0.722,0.020,0.009]],[0,2,5]),u+1,16,{n:lo?4:8,reg:R_HAND,y0:0.905,y1:0.72,mir,cap:true,capT:1});
     { const tz=zc-s*0.016; box(0.026,0.050,0.792,0.862,tz-0.011,tz+0.011,u+1,16,W,R_HAND,[0.45,0.3,0.55,0.7]); }
     /* the leg: a thigh that starts inside the seat and tapers, the knee, a calf, the hem wide on the boot; the boot (30 cm, a sole) */
     const v0=P.length/3;
-    lathe(0,zl,TH([[0.975,0.094,0.078],[0.90,0.104,0.098,1,1],[0.80,0.102,0.102],[0.70,0.096,0.098,1,1],[0.60,0.090,0.092],[0.512,0.085,0.087,0.85]],[0,2,4,5]),t,2,{n:lo?7:10,reg:R_TROU,y0:1.01,y1:0.0,mir});
-    lathe(0,zl,TH([[0.515,0.085,0.087,0.85],[0.46,0.083,0.085,1,1],[0.38,0.082,0.085],[0.29,0.082,0.085,1,1],[0.20,0.083,0.087],[0.135,0.086,0.090,DU],[0.098,0.090,0.094,[0.62,0.56,0.50]]],[0,2,4,5,6]),t+1,2,{n:lo?7:10,reg:R_TROU,y0:1.01,y1:0.0,mir});
+    lathe(0,zl,TH([[0.975,0.096,0.094],[0.90,0.104,0.100,1,1],[0.80,0.102,0.102],[0.70,0.096,0.098,1,1],[0.60,0.090,0.092],[0.492,0.087,0.089,0.95]],[0,2,5]),t,2,{n:lo?6:10,reg:R_TROU,y0:1.01,y1:0.0,mir});
+    lathe(0,zl,TH([[0.532,0.086,0.088,0.95],[0.46,0.083,0.085,1,1],[0.38,0.082,0.085],[0.29,0.082,0.085,1,1],[0.20,0.083,0.087],[0.135,0.086,0.090,DU],[0.098,0.090,0.094,[0.62,0.56,0.50]]],[0,2,5,6]),t+1,2,{n:lo?6:10,reg:R_TROU,y0:1.01,y1:0.0,mir});
     hull(zl,lo?[[-0.078,0.050,0.0,0.128],[0.07,0.056,0.0,0.090],[0.226,0.034,0.0,0.040]]:[[-0.078,0.049,0.0,0.130],[-0.02,0.054,0.0,0.134],[0.07,0.057,0.0,0.086],[0.16,0.053,0.0,0.058],[0.226,0.034,0.0,0.036]],t+1,17,W);
     if(!lo) hull(zl,[[-0.082,0.051,0.0,0.024],[0.230,0.037,0.0,0.020]],t+1,17,[0.35,0.33,0.31],0.004);
     for(let i=v0;i<P.length/3;i++){ const y=P[i*3+1]; P[i*3+2]+=s*SPLAY*Math.min(1,Math.max(0,(HIP-y)/HIP)); } }   /* (the feet a little apart: he stands, not to attention) */
   /* in the right hand: the pole and the cloth (they go on along the forearm), or the board */
   lathe(0,SHZ,[[0.96,0.012,0.012],[-0.50,0.012,0.012]],11,7,{n:3});
-  { const nx=lo?12:16, ny=lo?2:4, b=P.length/3; for(let a=0;a<=nx;a++) for(let q=0;q<=ny;q++) vert(a/nx,-0.48+q/ny*0.60,SHZ,0,0,1,W,11,3,a/nx,q/ny,a/nx,1-q/ny,R_FLAG); for(let a=0;a<nx;a++) for(let q=0;q<ny;q++){ const e=b+a*(ny+1)+q; I.push(e,e+ny+1,e+1,e+1,e+ny+1,e+ny+2); } }
+  { const nx=lo?8:16, ny=lo?2:4, b=P.length/3; for(let a=0;a<=nx;a++) for(let q=0;q<=ny;q++) vert(a/nx,-0.48+q/ny*0.60,SHZ,0,0,1,W,11,3,a/nx,q/ny,a/nx,1-q/ny,R_FLAG); for(let a=0;a<nx;a++) for(let q=0;q<ny;q++){ const e=b+a*(ny+1)+q; I.push(e,e+ny+1,e+1,e+1,e+ny+1,e+ny+2); } }
   { const b=[]; for(const [x,e] of [[0,0],[0.012,0.03]]) for(const q of [[-1,-1],[1,-1],[1,1],[-1,1]]) b.push(vert(x+0.03,0.56+q[1]*(0.24-e),SHZ-0.12+q[0]*(0.30-e),1,0,0,x?[0.62,0.62,0.6]:[0.02,0.02,0.025],11,6)); I.push(b[0],b[1],b[2],b[0],b[2],b[3],b[4],b[5],b[6],b[4],b[6],b[7]); }
   /* the tools: a rake (head, teeth) and a shovel (a blade) on the same pole, the arm hanging: the head on the ground */
   box(-0.17,0.17,0.0,0.045,SHZ-0.012,SHZ+0.012,11,10,W); if(!lo) for(let q=-3;q<=3;q++) box(q*0.05-0.007,q*0.05+0.007,-0.045,0.0,SHZ-0.008,SHZ+0.008,11,10,W);
@@ -204,6 +204,6 @@ export function crewMat(U,q){ const lo=!!(q&&(q.lo||(q.texMax||2048)<=512)), map
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform sampler2D uCrewMap; uniform float uRdy;\nvarying vec3 vFl; varying float vAl; varying float vSh; varying vec3 vCU; varying vec3 vC1; varying vec3 vC2;\nvec3 flagC(vec3 f){ if(f.x<1.5) return vec3(0.92,0.62,0.02); if(f.x<2.5) return vec3(0.86,0.86,0.82); if(f.x<3.5) return vec3(0.03,0.40,0.09); if(f.x<4.5) return mod(floor(f.y*7.98)+floor(f.z*5.98),2.0)<0.5?vec3(0.86,0.84,0.78):vec3(0.008); return f.x<5.5?vec3(0.62,0.02,0.03):vec3(0.03,0.09,0.55); }")
       .replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.a*=vAl;\nif(vFl.x>0.5) diffuseColor.rgb=flagC(vec3(floor(vFl.x+0.5),vFl.yz))*0.75*vSh;\nfloat tapeW=0.0; if(vCU.z>0.75){ vec3 tx=texture2D(uCrewMap,vCU.xy).rgb; tapeW=vCU.z>1.5?0.0:tx.b; diffuseColor.rgb*=vCU.z>1.5?pow(tx,vec3(2.2)):mix(mix(vC1,vC2,tx.g),vec3(0.66,0.67,0.65),tx.b)*(tx.r*2.0); } else if(vCU.z>0.25) diffuseColor.rgb*=vC1;")
       .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n#if NUM_DIR_LIGHTS > 0\nif(vFl.x>0.5) diffuseColor.rgb*=mix(0.60,1.0,smoothstep(-0.12,0.12,dot(normal,directionalLights[0].direction)));\n#endif")
-      .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(0.05,0.05,0.048)*tapeW; { vec3 vv=normalize(vViewPosition), up=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); float rim=pow(1.0-clamp(abs(dot(normal,vv)),0.0,1.0),3.0)*(0.35+0.65*clamp(dot(normal,up)+0.3,0.0,1.0)); totalEmissiveRadiance+=vec3(0.060,0.061,0.064)*rim*(1.0-step(0.5,vFl.x))*vAl; }");   /* (the tape sends the floodlight back toward the lens; a thin rim of light on the edges that face up) */   /* (the tape sends the floodlight back toward the lens) */
+      .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(0.05,0.05,0.048)*tapeW; { vec3 vv=normalize(vViewPosition), up=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); float rim=pow(1.0-clamp(abs(dot(normal,vv)),0.0,1.0),3.0)*(0.35+0.65*clamp(dot(normal,up)+0.3,0.0,1.0)); totalEmissiveRadiance+=vec3(0.060,0.061,0.064)*rim*(1.0-step(0.5,vFl.x))*vAl; }");   /* (the tape sends the floodlight back toward the lens; a thin rim of light on the edges that face up) */
     const upd=()=>{ RD.value=map.userData.ok?1:0; }; upd(); m.userData.rdy=upd; };
   m.userData.sheet=map; m.userData.RD=RD; m.customProgramCacheKey=()=>"mx-crew5"; return m; }
