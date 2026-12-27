@@ -1502,7 +1502,7 @@ function startGame(humans, cpus, rollOff){
   if(rollOff && rules.first==="youngest"){
     // Hasbro 2022: the youngest player goes first (Player 1's seat: Red until a colour is picked); nobody pops for it
     turn=TR.whoFirst(rules,players,hc[0]).turn;
-    buildBoard(); takeSnap();
+    busy=true; buildBoard(); takeSnap();   // nobody can pop until the first turn begins (as the roll-off below)
     setStatus(`<span class="dot" style="background:${CSSCOL[players[turn]]}"></span> `+TR.say.first(esc(pn(players[turn])),t=>"<b>"+t+"</b>"));
     rollOffChips({rounds:[]});
     later(beginTurn, 1200);
