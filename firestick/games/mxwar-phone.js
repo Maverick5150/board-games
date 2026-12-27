@@ -298,7 +298,7 @@
       try { document.body.classList.toggle("mxph-racing", !!(R && (st.ph === "race" || st.ph === "gate"))); } catch (e) { }
       var html = '<div class="pgph mxph">' + (st.afk ? api.afkHTML("mxTake") : "") + who;
       if (st.show) html += '<button type="button" class="opt bg-btn bg-btn--block opt--seat mxph-go" data-seat="' + (api.seat() || 1) + '" id="mxShowSkip">Skip<small>The TV goes straight on</small></button>';   /* number 14: any phone ends the show */
-      if (st.iv) html += '<div class="mxph-box" role="status" style="display:block"><b>Interview</b><br>' + esc(st.iv.w) + ": " + esc(st.iv.t) + '<br><small>Made up by the game from the race results</small></div><button type="button" class="opt bg-btn bg-btn--block mxph-go" id="mxIvSkip">Skip<small>Straight to the results on the TV</small></button>';   /* number 15: the interview on the TV: its words and Skip */
+      if (st.iv) html += '<div class="mxph-box" role="status" style="display:block"><b>Interview</b><br>' + esc(st.iv.w) + ": " + esc(st.iv.t) + '</div><button type="button" class="opt bg-btn bg-btn--block mxph-go" id="mxIvSkip">Skip<small>Straight to the results on the TV</small></button>';   /* number 15: the interview on the TV: its words and Skip */
       if (st.iv) { /* number 15: during an interview the phone shows only its words and Skip (no race chips) */ }
       else if (st.ph === "signup" && st.su) html += asking && kind === "signup" ? signupHTML(st, api) : readyHTML(st, api);
       else if (R && (st.ph === "race" || st.ph === "gate")) {
