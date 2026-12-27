@@ -16,7 +16,7 @@ function style(){
   +".mx-rough[hidden]{display:none}.mx-rough__q{margin:0;font-weight:700;text-align:center}.mx-rough__b{display:flex;gap:.4rem}.mx-rough__b .bg-btn{flex:1;min-height:3.2rem}"
   +".mx-rough__t{position:absolute;left:.7rem;right:.7rem;bottom:.22rem;height:3px;border-radius:2px;background:#ecb967;transform-origin:left;transform:scaleX(1)}"
   +".mx-rough__ok{margin:0;text-align:center;font-weight:700;padding:.3rem 0}"
-  +"@media (min-width:700px){html[data-tv] .mx-rough.is-fly{position:fixed;z-index:60;width:var(--rw,15rem);right:var(--rr,3rem);top:var(--rt,9rem);left:auto;gap:.5rem;padding:.55rem .6rem .8rem;background:rgba(14,12,18,.9);animation:mxRoughIn .18s ease-out}"
+  +"@media (min-width:700px){html[data-tv] .mx-rough.is-fly{position:fixed;z-index:60;width:var(--rw,15rem);right:var(--rr,3rem);top:var(--rt,9rem);left:auto;gap:.55rem;padding:.7rem .6rem .8rem;background:rgba(14,12,18,.9);animation:mxRoughIn .18s ease-out}"
   +"html[data-tv] .mx-rough.is-fly .mx-rough__q{font-size:.95rem;line-height:1.15}html[data-tv] .mx-rough.is-fly .mx-rough__b{flex-direction:column;gap:.45rem}html[data-tv] .mx-rough.is-fly .mx-rough__b .bg-btn{min-height:2.3rem;padding:.2rem .5rem;font-size:.95rem}}"
   +".mx-rule,.mxp-rule{margin:.15rem 0 0;font:600 .8rem/1.3 var(--font-ui,sans-serif);color:#ffd9c2}.mx-rule b,.mxp-rule b{color:#ecb967}"
   +"@keyframes mxRoughIn{from{opacity:0;transform:translateX(.6rem)}to{opacity:1;transform:none}}";
@@ -60,7 +60,8 @@ var TG={warn:"Warning",time:"penalty",places:"places lost",dsq:"Disqualified",ej
 function tag(q){ return q.t==="time"?"+"+q.sec+" s":q.t==="places"?"-"+(q.pl||3)+" places":q.t==="susp"?"Suspended "+q.rounds:TG[q.t]||""; }
 function sheet(done,G,cls){
   var out=[], made=0; ((done&&done.rough)||[]).forEach(function(q){ if(!q||!q.t||q.t==="none") return; var R=G&&G.riders&&G.riders[q.id]; if(!R) return; if(/made up/.test(q.txt||"")) made=1;
-    out.push('<p class="'+cls+'"><b>Officials:</b> '+esc(last(R.name)+", "+String(q.txt||"").replace(/ \(made up.*$/,"")+".")+"</p>"); });
+    var tx=String(q.txt||"").replace(/ \(made up.*$/,"").replace(/^([A-Z])(?=[a-z])/,function(c){ return c.toLowerCase(); }).replace(": ",", ");
+    out.push('<p class="'+cls+'"><b>Officials:</b> '+esc(last(R.name)+", "+tx+".")+"</p>"); });
   if(made&&out.length) out[out.length-1]=out[out.length-1].replace("</p>"," The game makes the rulings up from what happens in the race.</p>");
   return out.join("");
 }
