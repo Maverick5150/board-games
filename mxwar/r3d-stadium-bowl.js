@@ -20,6 +20,7 @@ import {culture} from "./r3d-culture.js";   /* number 29: what makes a real stad
 import {exitPlan,cutMouth,tunnelParts,darkMesh,MOUTH} from "./r3d-exitgate.js";   /* number 13: the tunnel the riders leave by */
 import {kindOf,windowOf} from "./r3d-stadium-kinds.js";   /* which building it is: its roof, its shape, its tiers, its seats (the stadiums' kinds) */
 import {buildRoof} from "./r3d-stadium-roof.js";
+import {glowGeo,glowUniforms,glowVS,glowFrame} from "./r3d-cull.js";   /* the Fire TV budget: each glow sprite drawn only where its light shows */
 import {profileOf,cutGeo,cutRows,seatTint} from "./r3d-stadium-shape.js";
 import {viewParts,glassTex} from "./r3d-stadium-view.js";
 
@@ -68,24 +69,27 @@ function loft(M,LV,segs,pr,sub,fn){
 /* a sprite glow: instanced camera-facing quads (soft light or starburst from the sheet), additive; per instance: position + size (the matrix), a tint (instance colour), the sprite and a
    twinkle. Tone mapping and the colour space are the frame's own (so the glow looks the same drawn directly or through a post chain). */
 export function glowSprites(sheet,list,U){
-  const geo=new THREE.PlaneGeometry(1,1), n=list.length, kind=new Float32Array(n), amp=new Float32Array(n), ph=new Float32Array(n);
-  const mat=new THREE.ShaderMaterial({uniforms:{map:{value:sheet},uTime:U.uTime,uHdr:{value:1},uTiles:{value:(sheet.userData&&sheet.userData.tiles)||2}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,
-    vertexShader:`attribute float aKind; attribute float aAmp; attribute float aPh; varying vec2 vUv; varying vec3 vCol; varying float vK; varying float vI; uniform float uTime;
-void main(){ vUv=uv; vK=aKind; vCol=instanceColor; vI=aAmp*(0.86+0.14*sin(uTime*(3.0+aPh*5.0)+aPh*40.0));
+  const geo=glowGeo(), n=list.length, kind=new Float32Array(n), amp=new Float32Array(n), ph=new Float32Array(n);
+  const mat=new THREE.ShaderMaterial({uniforms:Object.assign({map:{value:sheet},uTime:U.uTime,uHdr:{value:1},uTiles:{value:(sheet.userData&&sheet.userData.tiles)||2}},glowUniforms()),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,
+    vertexShader:`attribute float aKind; attribute float aAmp; attribute float aPh; varying vec2 vUv; varying vec3 vCol; varying float vK; varying float vI; uniform float uTime; uniform float uHdr;
+${glowVS()}
+void main(){ vK=aKind; vCol=instanceColor; vI=aAmp*(0.86+0.14*sin(uTime*(3.0+aPh*5.0)+aPh*40.0));
   float s=length(instanceMatrix[0].xyz);
   if(aKind>1.5){   /* a beam of haze: fixed along its axis (column 1 = from the lamp bank to its far end), turned round the axis to face the eye; wider and fainter toward the far end */
-    vec4 b=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.0), t=modelViewMatrix*vec4(instanceMatrix[3].xyz+instanceMatrix[1].xyz,1.0), c=mix(b,t,uv.y);
-    vec3 sd=normalize(cross(t.xyz-b.xyz,c.xyz)); c.xyz+=sd*position.x*s*(0.30+0.70*uv.y); vI*=smoothstep(8.0,34.0,-c.z); gl_Position=projectionMatrix*c; }
-  else { vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); c.xy+=position.xy*s; c.z+=min(s*0.35,2.0)+min(s*0.12,9.0)*step(12.0,s);   /* (a big glow is pulled toward the eye so that the roof girders beside the lamp do not cut it) */ vI*=mix(1.0,smoothstep(6.0,34.0,-c.z),step(6.0,s)); gl_Position=projectionMatrix*c; } }`,
-    fragmentShader:`uniform sampler2D map; uniform float uHdr; uniform float uTiles; varying vec2 vUv; varying vec3 vCol; varying float vK; varying float vI;
-void main(){ vec2 uv=vec2((vUv.x+vK)/uTiles,vUv.y); vec4 t=texture2D(map,uv); gl_FragColor=vec4(vCol*t.rgb*t.a*vI*1.5*uHdr,t.a);   /* uHdr: 1 = the plain frame, 2.5 = the HDR chain is on (r3d-look.js sets it): the glows rise above the bloom threshold */
+    vec2 q=mxGlowAt(mxGlowCut(vCol*vI*1.5*uHdr,aKind,99.0)); vUv=q+0.5;   /* (the whole quad; vAc: its alpha test) */
+    vec4 b=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.0), t=modelViewMatrix*vec4(instanceMatrix[3].xyz+instanceMatrix[1].xyz,1.0), c=mix(b,t,vUv.y);
+    vec3 sd=normalize(cross(t.xyz-b.xyz,c.xyz)); c.xyz+=sd*q.x*s*(0.30+0.70*vUv.y); vI*=smoothstep(8.0,34.0,-c.z); gl_Position=projectionMatrix*c; }
+  else { vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); c.z+=min(s*0.35,2.0)+min(s*0.12,9.0)*step(12.0,s);   /* (a big glow is pulled toward the eye so that the roof girders beside the lamp do not cut it) */ vI*=mix(1.0,smoothstep(6.0,34.0,-c.z),step(6.0,s));
+    vec2 q=mxGlowAt(mxGlowCut(vCol*vI*1.5*uHdr,aKind,s*projectionMatrix[1][1]*uVH*0.5/max(-c.z,1e-3))); vUv=q+0.5; c.xy+=q*s; gl_Position=projectionMatrix*c; } }`,   /* (the Fire TV budget, r3d-cull.js: the octagon round the light that shows) */
+    fragmentShader:`uniform sampler2D map; uniform float uHdr; uniform float uTiles; varying vec2 vUv; varying vec3 vCol; varying float vK; varying float vI; varying float vAc;
+void main(){ vec2 uv=vec2((vUv.x+vK)/uTiles,vUv.y); vec4 t=texture2D(map,uv); if(t.a<vAc) discard; gl_FragColor=vec4(vCol*t.rgb*t.a*vI*1.5*uHdr,t.a);   /* uHdr: 1 = the plain frame, 2.5 = the HDR chain is on (r3d-look.js sets it): the glows rise above the bloom threshold */
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`});
   const m=new THREE.InstancedMesh(geo,mat,n), M=new THREE.Matrix4(), c=new THREE.Color();
   list.forEach((g,i)=>{ if(g.k===2){ M.set(g.s,g.ax,0,g.x, 0,g.ay,0,g.y, 0,g.az,g.s,g.z, 0,0,0,1); } else { M.makeScale(g.s,g.s,g.s); M.setPosition(g.x,g.y,g.z); } m.setMatrixAt(i,M); c.setRGB(g.r,g.g,g.b); m.setColorAt(i,c); kind[i]=g.k||0; amp[i]=g.a==null?1:g.a; ph[i]=g.p==null?(i*0.6180339)%1:g.p; });
   geo.setAttribute("aKind",new THREE.InstancedBufferAttribute(kind,1)); geo.setAttribute("aAmp",new THREE.InstancedBufferAttribute(amp,1)); geo.setAttribute("aPh",new THREE.InstancedBufferAttribute(ph,1));
-  mat.userData.hdr=true; m.instanceMatrix.needsUpdate=true; if(m.instanceColor) m.instanceColor.needsUpdate=true; m.frustumCulled=false; m.renderOrder=5; return m;   /* userData.hdr: already written for the HDR chain (the lead's L.apply leaves it alone) */
+  mat.userData.hdr=true; m.instanceMatrix.needsUpdate=true; if(m.instanceColor) m.instanceColor.needsUpdate=true; m.frustumCulled=false; m.renderOrder=5; glowFrame(m); return m;   /* userData.hdr: already written for the HDR chain (the lead's L.apply leaves it alone) */
 }
 
 export function stadium(C,look,q,root,ctx){
