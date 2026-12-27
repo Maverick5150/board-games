@@ -31,7 +31,7 @@ export function wallTex(lo,paintBoards){
   x.save(); x.translate(0,PH+P1); paintBoards(x,PH); x.restore();
   /* ---- the second row: dark cloths hung on the wall, 110-230 px each (1.2-2.6 m), half of them without a word ---- */
   x.save(); x.translate(0,PH); x.beginPath(); x.rect(0,0,W,P1); x.clip(); x.scale(sc,sc);
-  const base=["#1c2030","#181b26","#241c1e","#161d24","#20222a","#1a1e1c","#2a2428"], ink=["#8a8e9c","#b49a62","#9c4a44","#7e9aa8","#a8a49a"], words=["FULL SEND","BIG AIR","HOLESHOT","WHOOPS","MX WAR","FLAT OUT","RACE DAY","MAIN EVENT"];
+  const base=["#1c2030","#181b26","#241c1e","#161d24","#20222a","#1a1e1c","#2a2428"], ink=["#8a8e9c","#b49a62","#9c4a44","#7e9aa8","#a8a49a"], words=["FULL SEND","BIG AIR","HOLESHOT","WHOOPS","GATE DROP","FLAT OUT","RACE DAY","MAIN EVENT"];
   let wi=0; const splits=[[256],[128,128],[100,156],[156,100],[88,168],[168,88],[120,136],[136,120]];
   for(let pn=0;pn<8;pn++){ let px=pn*256; for(const w of splits[(pn*5+3)%8]){ const col=base[(R()*base.length)|0], g=x.createLinearGradient(0,0,0,88); g.addColorStop(0,col); g.addColorStop(1,"#0a0b10");
     x.fillStyle=g; x.fillRect(px,0,w-3,88);
@@ -47,7 +47,7 @@ export function wallTex(lo,paintBoards){
   for(let i=0;i<40;i++){ x.fillStyle="rgba(0,0,0,"+(0.1+R()*0.2)+")"; x.fillRect(R()*2048,R()*96,18+R()*60,1.5); }   /* seams and stains of the concrete */
   x.fillStyle="rgba(0,0,0,0.35)"; for(let b=0;b<2048;b+=128) x.fillRect(b,0,2,96);
   /* the people first (behind the tubes): on about 40 % of the length, in knots of two to four, each knot inside its panel */
-  for(let pn=0;pn<8;pn++){ if(pn===WALL.open) continue; let lx=pn*256+22+R()*30; for(let kn=0;kn<2;kn++){ if(R()>(kn?0.3:0.85)) break; const n=2+((R()*3)|0), sp=26+R()*8; if(lx+n*sp>pn*256+244) break; for(let k=0;k<n;k++){ const h=64+R()*18; leaner(x,lx+12+k*sp,30-R()*4,h,R); } lx+=n*sp+30+R()*20; } }
+  /* (the men behind the wall: out (eggs on coloured rectangles); the suites stay dark and empty until they get the crowd sheet's people) */
   /* the opening: black, a faint warm edge and two shapes inside (one whole panel, 2.9 m) */
   { const ox=WALL.open*256, ow=256; x.fillStyle="#020203"; x.fillRect(ox,0,ow,96); x.fillStyle="rgba(255,190,120,0.10)"; x.fillRect(ox,0,3,96); x.fillRect(ox+ow-3,0,3,96); x.fillStyle="#090a0e"; x.fillRect(ox,0,ow,10);
     x.fillStyle="rgba(255,200,130,0.14)"; x.beginPath(); x.ellipse(ox+ow*0.5,86,ow*0.32,9,0,0,7); x.fill(); x.fillStyle="#0e1014"; x.fillRect(ox+ow*0.3,48,10,48); x.fillRect(ox+ow*0.62,52,10,44); }

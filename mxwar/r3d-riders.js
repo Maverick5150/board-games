@@ -22,6 +22,7 @@ import {newRig,poseRide,poseBody,poseKick,poseJoints,jointsOf,workStep,blendStar
 export {jointsOf};   /* (number 8: how he is drawn now, for the fall that starts from it: race3d.js) */
 import {applyApparel,AP_VERT_DECL,AP_VERT_SET} from "./r3d-rider-apparel.js";   /* the outfit painted in the fragment shader (polish step) */
 import {clothSheet} from "./r3d-rider-cloth.js";   /* the cloth package: the folds baked from a cloth simulation */
+import {dressList} from "./r3d-era.js";   /* the periods: a maker's colours by year */
 import {gearTexture,gearCell,gearSet,packRGB} from "./r3d-gear.js";   /* number 30: the race gear: the atlas of printed layouts, who wears what */
 import {printNew,printStep} from "./r3d-crisp.js";   /* crystal clear surfaces: the three biggest riders' back and chest print at twice the atlas' fineness */
 export {BIKE} from "./r3d-bike.js";   /* (the old import path) */
@@ -178,7 +179,7 @@ function instAttrs(n){ const mk=()=>{ const a=new THREE.InstancedBufferAttribute
 
 /* ---------------- the rider set ---------------- */
 export function createRiders(list,opts){
-  opts=opts||{};
+  opts=opts||{}; list=dressList(list,opts.year);   /* (an older season: every maker's colours of that year, r3d-era.js) */
   const n=list.length, lo=!!opts.lo, grp=new THREE.Group();
   const mk=(geo,count,mat)=>{ const m=new THREE.InstancedMesh(geo,mat,count); m.frustumCulled=false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grp.add(m); return m; };
   const aScale=(opts.texMax||2048)<=512?0.5:1;
