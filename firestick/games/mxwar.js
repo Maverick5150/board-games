@@ -2692,7 +2692,7 @@
       ui.lastRes = { label: e.label, order: e.order.slice(), city: c.city || c.venue };
       var TX = e.tm || last.tm || null, Tt = MX.Time, tmap = {}, topT = null;
       if (TX && Tt) TX.rows.forEach(function (r) { tmap[r[0]] = { laps: r[1], t: r[2], dnf: !!r[3] }; if (topT == null && !r[3]) topT = r; });
-      function timeCell(id, i) { var x = tmap[id]; if (!x || !topT) return ""; if (x.dnf) return "DNF"; if (i === 0) return Tt.fmtRace(x.t); var dl0 = topT[1] - x.laps; return dl0 > 0 ? "+" + dl0 + (dl0 > 1 ? " Laps" : " Lap") : Tt.fmtGap((x.t - topT[2]) / 1000); }
+      function timeCell(id, i) { var x = tmap[id]; if (!x || !topT) return ""; if (x.dnf) return e.dnf && e.dnf[id] && e.dnf[id].why === "crash" ? "" : "DNF"; if (i === 0)   /* (a fall's DNF has its own tag, "DNF lap 1": the row said DNF twice) */ return Tt.fmtRace(x.t); var dl0 = topT[1] - x.laps; return dl0 > 0 ? "+" + dl0 + (dl0 > 1 ? " Laps" : " Lap") : Tt.fmtGap((x.t - topT[2]) / 1000); }
       var fastTxt = TX && TX.best ? "Fastest lap: #" + G.riders[TX.best.id].plate + " " + String(G.riders[TX.best.id].name || "").split(" ").pop() + " " + Tt.fmtLap(TX.best.t) + " (lap " + TX.best.k + ")" : "";
       var rowsX = capRows(e.order, 40).map(function (x) { var tc = x.sep ? "" : timeCell(x.id, x.p - 1); return x.sep ? '<li class="is-sep" aria-hidden="true">...</li>' : resLi(x.id, x.p, (tc ? '<span class="mxp-rt">' + esc(tc) + "</span>" : "") + resultTags(e, x.id, x.p - 1)); }).join("");
       var nxt = ui.pendRound ? null : nextRace(), rvT = rvOn() ? MX.Rivals.after(G) : "", ijT = MX.Injury ? MX.Injury.after(G) : "";   /* brief 95 B: what the race did between two rivals */
@@ -2701,9 +2701,9 @@
       for (;;) {
         var ch = await panel({ kind: "results", sim: simmed, eyebrow: roundOf(e.ri) + " · " + (c.city || c.venue) + (simmed ? " · skipped" : ""), title: e.label + " results",
           sub: resultLine(e),
-          sum: (MX.RoughUI && e.rough ? MX.RoughUI.sheet(e, G, "mxp-rule") : "") + (rvT ? '<p class="mxp-rvl"><b>Rivals:</b> ' + esc(rvT) + "</p>" : "") + (ijT ? '<p class="mxp-rvl">' + esc(ijT) + "</p>" : "") + '<div class="mxp-sum"><span class="mxp-chip is-hot">Holeshot: ' + esc(e.hs != null ? G.riders[e.hs].name : "none") + '</span>' + (TX && topT ? "" : '<span class="mxp-chip">' + plural(last.battles || 0, "lap") + "</span>") + (fastTxt ? '<span class="mxp-chip">' + esc(fastTxt) + "</span>" : "") + "</div>" + fightP(),
+          sum: (MX.RoughUI && e.rough ? MX.RoughUI.sheet(e, G, "mxp-rule") : "") + (rvT || ijT ? '<p class="mxp-rvl"' + (rvT && ijT ? ' style="-webkit-line-clamp:3"' : "") + ">" + (rvT ? "<b>Rivals:</b> " + esc(rvT) + (ijT ? " " : "") : "") + esc(ijT) + "</p>" : "") /* (one box for the rivals and the injury news: in two boxes they stood on the same spot, one over the other) */ + '<div class="mxp-sum"><span class="mxp-chip is-hot">Holeshot: ' + esc(e.hs != null ? G.riders[e.hs].name : "none") + '</span>' + (TX && topT ? "" : '<span class="mxp-chip">' + plural(last.battles || 0, "lap") + "</span>") + (fastTxt ? '<span class="mxp-chip">' + esc(fastTxt) + "</span>" : "") + "</div>" + fightP(),
           body: '<ol class="mxp-res" aria-label="Results">' + rowsX + "</ol>", buttons: btns, countdown: 20000,
-          info: { kind: "results", title: e.label + " results", res: resultsFor(e), rows: phRows(capRows(e.order, 22), function (id, p) { return (timeCell(id, p - 1) + " " + tagTxt(resultTags(e, id, p))).trim(); }) } });
+          info: { kind: "results", title: e.label + " results", res: resultsFor(e), rows: phRows(capRows(e.order, 22), function (id, p) { return (timeCell(id, p - 1) + " " + tagTxt(resultTags(e, id, p - 1))).trim(); }) } });   /* (resultTags counts places from 0, as the TV's rows: the phones showed every rider the points of the place behind him) */
         if (ch !== "stand") { annLeave(ui.pendRound ? "round" : ""); return ch; }   /* brief 106: the results are closed: nothing more is said about that race */
         await standingsPanel(false);
       }
