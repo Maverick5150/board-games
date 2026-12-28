@@ -35,10 +35,10 @@ export function trackU(U,look,hi){
   let M; try{ M=moodOf(look); }catch(e){ return; } if(!M||!(look.puddles>0)) return;
   const stadium=!!M.stadium, dark=!!(M.night||M.dome), EMPTY=new THREE.DataTexture(new Uint8Array([0,0,0,0]),1,1); EMPTY.needsUpdate=true;
   const top=lin(M.skyTop||M.top||"#454f5c"), hor=lin(M.skyHor||M.hor||"#79828c"), sc=dark?new THREE.Color(0x000000):lin(M.sunC||"#fff0d8"), tint=M.tint||[1,1,1], S=soilK(M,stadium);
-  /* uWxK: it rains, night, a stadium, how much of the sun the clouds let through (the mood's disc: none in the rain, so no sun in the water and no glitter); uWxS: the wet soil's gain; uWxF: the sky's own gain on this tier (r3d-look.js: the film's exposure 1.42 on the phone's tiers, 1 on the TV's), the height of a stadium's lamp
-     banks (sine of their angle up); uWxL: the lamps' light; uWxSt: what stands at the foot of the sky (outdoors the far land, in the haze; a stadium's stands) */
+  /* uWxK: it rains, night, a stadium, how much of the sun the clouds let through (the mood's disc: none in the rain, so no sun in the water and no glitter); uWxS: the wet soil's gain; uWxF: the exposure of the film this tier's picture goes through after it is drawn (r3d-look.js: the phone's tiers draw into the post chain, 1.42),
+     the height of a stadium's lamp banks (sine of their angle up); uWxL: the lamps' light; uWxSt: what stands at the foot of the sky (outdoors the far land, in the haze; a stadium's stands) */
   const V={uWxP:{value:EMPTY},uWxPo:{value:0},uWxSun:{value:sunDir(M,stadium)},uWxTop:{value:new THREE.Vector3(top.r,top.g,top.b)},uWxHor:{value:new THREE.Vector3(hor.r,hor.g,hor.b)},uWxSc:{value:new THREE.Vector3(sc.r,sc.g,sc.b)},uWxT:{value:new THREE.Vector3(tint[0],tint[1],tint[2])},
-    uWxK:{value:new THREE.Vector4(M.rain?1:0,dark?1:0,stadium?1:0,stadium||dark?0:(M.disc==null?1:M.disc))},uWxS:{value:new THREE.Vector3(S[0],S[1],S[2])},uWxF:{value:new THREE.Vector4(Math.pow(hi?1.42:1.0,-0.55),M.dome?0.62:0.50,0,0)},
+    uWxK:{value:new THREE.Vector4(M.rain?1:0,dark?1:0,stadium?1:0,stadium||dark?0:(M.disc==null?1:M.disc))},uWxS:{value:new THREE.Vector3(S[0],S[1],S[2])},uWxF:{value:new THREE.Vector4(hi?1.42:1.0,M.dome?0.62:0.50,0,0)},
     uWxL:{value:stadium?(dark?new THREE.Vector4(2.4,2.25,1.95,0):new THREE.Vector4(1.1,1.05,0.95,0)):new THREE.Vector4(0,0,0,0)},
     uWxSt:{value:stadium?(dark?new THREE.Vector3(0.042,0.038,0.035):new THREE.Vector3(hor.r*0.35,hor.g*0.35,hor.b*0.35)):new THREE.Vector3(hor.r*0.36,hor.g*0.42,hor.b*0.38)},uWxR:WXR};
   if(M.pano&&(!stadium||M.dusk)){ const T=panoTex(M.pano,!!hi,()=>{}), set=()=>{ V.uWxP.value=T; V.uWxPo.value=1; }; if(T.userData.ok) set(); else T.userData.cb.push(set); }
@@ -52,25 +52,27 @@ vec3 wxSky(vec3 d,float sm){ float el=max(d.y,0.0), sd=max(dot(d,uWxSun),0.0);
      dome's white blocks of cloud made the pools snow) */
   if(uWxK.x>0.5) c=min(c,uWxHor*1.12);   /* (and no cloud in the water brighter than the low sky the eye sees beside it) */
   return c; }
-/* what the water shows in the direction d: the sky as the dome draws it (r3d-sky.js: its gain uK, then SKY_FILM where the picture goes through the film; measured: 0.9 of the sky at the same angle); at its foot a ragged band of far land
-   1 to 7 degrees high (a stadium: the stands to 25 degrees, and the lamp banks above them, which no film holds down) */
-vec3 wxMirror(vec3 d){ vec3 c=wxSky(d,0.0); float el=d.y, az=atan(d.x,d.z+1e-6);
-  if(uWxK.z<0.5){ float hz=0.060+0.035*sin(az*2.0+1.3)+0.018*sin(az*5.0+0.4)+0.007*sin(az*17.0+2.0); c=mix(c,uWxSt,smoothstep(hz+0.012,hz-0.006,el)); }
-  else { float cr=fract(sin(floor(az*57.3)*12.9898+floor(el*90.0)*78.233)*43758.55); c=mix(c,uWxSt*(0.70+0.60*cr),smoothstep(0.46,0.36,el)); }   /* (a stadium: its stands, a crowd in the lamps' light, speckled) */
-  c*=uWxF.x;
+/* the sky as the dome softens itself before the film (r3d-sky.js uFilm, r3d-look.js SKY_FILM): on the TV in the material, whose film follows; on the phone's tiers the post chain films the picture at
+   its own exposure, and the material has no TONE_MAPPING (left out, the water was the raw sky, twice the dome's: snow-white pools from the riders' cameras and a white film at a flat look, review 5) */
+vec3 wxFilm(vec3 c){
 #ifdef TONE_MAPPING
-  { float L=max(dot(c*toneMappingExposure,vec3(0.3,0.6,0.1)),1e-5); c*=0.37658*pow(L,-0.258065); }
+  float L=max(dot(c*toneMappingExposure,vec3(0.3,0.6,0.1)),1e-5);
+#else
+  float L=max(dot(c*uWxF.x,vec3(0.3,0.6,0.1)),1e-5);
 #endif
+  return c*0.37658*pow(L,-0.258065); }
+/* what the water shows in the direction d: the sky as the dome draws it (r3d-sky.js: its gain uK, then SKY_FILM where the picture goes through the film; measured: 0.9 of the sky at the same angle); at its foot a ragged band of the land, the fences and the people round the track
+   1.5 to 10 degrees high (at 1 to 7 a rider's camera, which sees its pools at 5 to 11 degrees, found only sky in them: snow-white pools, review 5) (a stadium: the stands to 25 degrees, and the lamp banks above them, which no film holds down) */
+vec3 wxMirror(vec3 d){ vec3 c=wxSky(d,0.0); float el=d.y, az=atan(d.x,d.z+1e-6);
+  if(uWxK.z<0.5){ float hz=0.100+0.045*sin(az*2.0+1.3)+0.022*sin(az*5.0+0.4)+0.008*sin(az*17.0+2.0); c=mix(c,uWxSt,smoothstep(hz+0.012,hz-0.006,el)); }
+  else { float cr=fract(sin(floor(az*57.3)*12.9898+floor(el*90.0)*78.233)*43758.55); c=mix(c,uWxSt*(0.70+0.60*cr),smoothstep(0.46,0.36,el)); }   /* (a stadium: its stands, a crowd in the lamps' light, speckled) */
+  c=wxFilm(c);
   c*=vec3(0.99,0.985,0.98);
   if(uWxK.z>0.5){ float a=fract(az*1.909859)-0.5, e=el-uWxF.y, lc=abs(cos(a*203.0)), lr=abs(cos(e*126.0)); lc*=lc; lc*=lc; lr*=lr; lr*=lr;
     c+=uWxL.rgb*(0.60*exp(-a*a*260.0-e*e*400.0)*(0.15+0.85*lc*lc*lr*lr)+0.025*exp(-e*e*20.0)); }   /* (the lamp banks round the rim, 3 degrees high, which the ripples break into streaks (6 high, a small pool was a white plate), and their glow in the wet air: a faint one, the pools are black between the lamps; a bank is eight lamps across and four rows high: a small pool that lay in it whole was a white sticker, review 3) */
   return c; }
 /* the sky without its clouds, as the film shows it: the sheen of wet soil (a film of water, its picture of the sky blurred) */
-vec3 wxSkyC(vec3 d){ vec3 c=mix(uWxHor,uWxTop,pow(max(d.y,0.0),0.45))*uWxF.x;
-#ifdef TONE_MAPPING
-  { float L=max(dot(c*toneMappingExposure,vec3(0.3,0.6,0.1)),1e-5); c*=0.37658*pow(L,-0.258065); }
-#endif
-  return c; }
+vec3 wxSkyC(vec3 d){ return wxFilm(mix(uWxHor,uWxTop,pow(max(d.y,0.0),0.45))); }
 /* the push under a water's edge: up to 0.4 m, most of it slow (a rut drifts 0.3 m over 15 m), a little of it short (7 cm over 3 m, 3 cm over 1.5 m): no edge runs straight, none wriggles */
 vec2 wxJit(vec2 p){ return vec2(sin(p.x*0.37+p.y*0.8+1.4*sin(p.y*0.21+1.0))*0.30+sin(p.x*1.7-p.y*1.3+2.1)*0.07+sin(p.x*4.3+p.y*3.1+0.7)*0.03,
   sin(p.x*0.41+p.y*0.9+1.6*sin(p.x*0.13+2.0))*0.30+sin(p.x*1.9-p.y*2.1+0.3)*0.07+sin(p.x*4.1+p.y*2.9+1.9)*0.03); }
@@ -114,12 +116,13 @@ float mxPg0=(mxPth-mxPe)*4.0;   /* (> 0: under the water line of the hollows) */
 /* (pools in the ruts, 35 to 50 cm wide, in pieces of 1.6 to 4.7 m with gaps between, in six ruts of ten, each rut its own; vTm = metres along and across the track. No two ruts the same distance apart, 0.85 to 3.5 m:
    the spacing may not fold back (it did, 1.5 times over: where it stood still a rut became a ribbon of one width, review 2)). mxVgc: its slope per metre along and across */
 float mxPA=vTm.x+mxPj.x, mxPS=vTm.y+mxPj.y+0.16*sin(vTm.y*1.7+0.9)+0.06*sin(vTm.y*3.9+2.0), mxPk0=floor(mxPS*0.7321127+0.5), mxPh=fract(sin(mxPk0*91.37+3.1)*43758.55);
-float mxVa1=mxPA*0.55+mxPh*6.0, mxVa2=mxPA*1.6+mxPh*11.0; mxPS+=0.10*sin(mxVa1)+0.05*sin(mxVa2);   /* (each rut wanders 15 cm to the sides over 5 to 10 m) */
+float mxVa1=mxPA*0.55+mxPh*6.0, mxVa2=mxPA*1.6+mxPh*11.0, mxVa3=mxPA*4.3+mxPh*5.0; mxPS+=0.10*sin(mxVa1)+0.05*sin(mxVa2)+0.035*sin(mxVa3);   /* (each rut wanders 15 cm to the sides over 5 to 10 m, and
+   3 cm every 1.5 m) */
 float mxPi=mxPS*4.6, mxVn=-4.6*sin(mxPi), mxVb1=mxPA*(1.0+0.3*mxPh)+mxPh*20.0, mxVb2=mxPA*3.3+mxPh*7.0, mxVb3=mxPA*(0.35+0.4*mxPh)+mxPh*40.0+0.7*sin(mxPA*0.19+mxPh*9.0);
 float mxVx=sin(mxVb1)+0.5*sin(mxVb3), mxVt=clamp((mxVx+0.35)/0.7,0.0,1.0);
-float mxVc=cos(mxPi)-0.62+0.85*mxVt*mxVt*(3.0-2.0*mxVt)-0.80+0.12*sin(mxVb2)-step(mxPh,0.40)*2.0;   /* (pools like capsules, 1.6 to 4.7 m: one width along most of their length, round at their ends (a sine's
-   slow swell drew teardrops with needle points, review 3), a gap as long again; mxVx: where along the rut they lie) */
-vec2 mxVgc=vec2(mxVn*(0.055*cos(mxVa1)+0.08*cos(mxVa2))+0.85*6.0*mxVt*(1.0-mxVt)/0.7*((1.0+0.3*mxPh)*cos(mxVb1)+(0.175+0.2*mxPh)*cos(mxVb3))+0.396*cos(mxVb2),mxVn*(1.0+0.272*cos(vTm.y*1.7+0.9)+0.234*cos(vTm.y*3.9+2.0)));
+float mxVc=cos(mxPi)-0.62+0.85*mxVt*mxVt*(3.0-2.0*mxVt)-0.80+0.22*sin(mxVb2)-step(mxPh,0.40)*2.0;   /* (pools like capsules, 1.6 to 4.7 m: one width along most of their length, round at their ends (a sine's
+   slow swell drew teardrops with needle points, review 3), a gap as long again; mxVx: where along the rut they lie. Their width swells and narrows by a third every 2 m: of one width they were strips of grey tape down a straight, review 5) */
+vec2 mxVgc=vec2(mxVn*(0.055*cos(mxVa1)+0.08*cos(mxVa2)+0.1505*cos(mxVa3))+0.85*6.0*mxVt*(1.0-mxVt)/0.7*((1.0+0.3*mxPh)*cos(mxVb1)+(0.175+0.2*mxPh)*cos(mxVb3))+0.726*cos(mxVb2),mxVn*(1.0+0.272*cos(vTm.y*1.7+0.9)+0.234*cos(vTm.y*3.9+2.0)));
 float mxVfc=1.0-smoothstep(0.03,0.08,mxPm);   /* (further off than a pixel of 3 cm a rut's thread of water fades (it broke into crawling bars); faded, not cut: a cut there was a line across the screen in steps of two pixels) */
 /* (wider pools where the ground lies flat: round lumps 2 to 8 m, few (a fifth of the straight was too many: snow from the tower); mxVgb: their slope per metre of world x, z) */
 vec2 mxPx=vWxz+mxPj.yx*0.6; vec3 mxVn1=wxNd(mxPx*0.30), mxVn2=wxNd(mxPx*0.85+vec2(7.1,3.3)), mxVn3=wxNd(vWxz*3.1+vec2(2.3,8.1));
@@ -162,12 +165,15 @@ if(uWetK.x>0.2&&mxPud<0.99){ float wh=(mxC.g-0.5)*1.2+(mxC.b-0.5)*0.8+(mxM.g-0.5
 #ifdef MX_RUT
   wlow=max(wlow,clamp(mxDp*2.0,0.0,1.0));
 #endif
-  float wf=(0.10+0.66*pow(1.0-wc,3.0))*(0.35+0.65*wlow*smoothstep(0.906,0.985,mxPup))*smoothstep(0.2,0.5,uWetK.x)*(1.0-mxPud);   /* (the ruts shine more only where water stays in them, under 10 degrees, none past 25: down a jump's face the riders' line was a grey waterfall, review 3;
-     the rim round a pool no more than the ground beside it: it is the dark ring, and shining it drew a pale halo round every pool from the riders' cameras, review 4) */
-#ifndef STANDARD
-  outgoingLight=mix(outgoingLight,wxSkyC(reflect(wG,vec3(0.0,1.0,0.0))),wf);   /* (the sheen of a wet ground: a film of water that holds the sky, dull from above, bright toward a flat look, most in the bottoms of the ruts and the hollows.
-     Not on the phone's tiers: there the mud's own gloss holds the sky, and this over it was the sky twice, a lilac-grey film over the whole track from the riders' cameras) */
+  float wcf=clamp(dot(normalize(mxNg),wV),0.0,1.0), wf=(0.10+0.66*pow(1.0-wcf,3.0))*(0.35+0.65*wlow*smoothstep(0.906,0.985,mxPup))*smoothstep(0.2,0.5,uWetK.x)*(1.0-mxPud);   /* (the ruts shine more only where water stays in
+     them, under 10 degrees, none past 25: down a jump's face the riders' line was a grey waterfall, review 3; the rim round a pool no more than the ground beside it: it is the dark ring, and shining it drew a pale
+     halo round every pool from the riders' cameras, review 4; how flat the look is, to the face of the ground and not to the level: a jump's face that looks at a low camera was a grey gravel heap, review 5) */
+#ifdef STANDARD
+  outgoingLight=max(outgoingLight-reflectedLight.indirectSpecular-reflectedLight.directSpecular*(1.0-0.5*max(uWxK.y,uWxK.z)),0.0);   /* (the phone's tiers: the mud's own gloss
+     off on a wet day, but for half the lamps'; under the overcast it held the bright sky, a lilac-grey film over the track from the riders' cameras and a cream glaze in the
+     evening, review 5. The sheen below is the same on both pictures) */
 #endif
+  outgoingLight=mix(outgoingLight,wxSkyC(reflect(wG,vec3(0.0,1.0,0.0))),wf);   /* (the sheen of a wet ground: a film of water that holds the sky, dull from above, bright toward a flat look, most in the bottoms of the ruts and the hollows) */
   if(uWxK.x>0.5&&uWxK.z<0.5) outgoingLight+=(vec3(0.016,0.017,0.019)*(0.25+1.1*wGl)+uWxSc*uWxK.w*0.12*wGb*smoothstep(0.20,0.55,wh))*smoothstep(0.10,0.50,wh)*(0.35+0.65*(1.0-wc))*(1.0-mxPud)*(0.25+0.75*wFar); }   /* (the shine on the flanks of the wet crumbs and ruts that look to the light) */
 if(mxPud>0.01||mxPrim>0.01){
   float wr=sin(vWxz.x*2.9+1.7*sin(vWxz.y*1.9))*sin(vWxz.y*4.3+1.3*sin(vWxz.x*2.3))+0.6*sin(vWxz.y*11.0+vWxz.x*0.7+2.0*sin(vWxz.x*3.1));
