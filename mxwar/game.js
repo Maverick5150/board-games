@@ -887,7 +887,7 @@ function barTitle(){
   if(setupShown()) t=liveGame()?"Paused":ui.result?(G&&G.one?"Race over":"Season over"):cfg.one?"One race":"New season";
   else if(!G) t="New season";
   else if(G.over&&ui.finished===gen) t=G.one?"Race over":"Season over";
-  else if(ui.view==="race"&&ui.rc){ var c=G.cal[Math.min(G.ri,G.cal.length-1)]; t=(dayCls()&&innerWidth<520?"":(c.city||c.venue)+" · ")+dayCls()+(ui.label||""); }   /* (a phone: the class and the race; the city is in the race's own head) */
+  else if(ui.view==="race"&&ui.rc){ var c=rcCal(); t=(dayCls()&&innerWidth<520?"":(c.city||c.venue)+" · ")+dayCls()+(ui.label||""); }   /* (a phone: the class and the race; the city is in the race's own head) */
   else t=G.year+" · round "+Math.min(G.ri+1,G.cal.length)+" of "+G.cal.length;
   if(e.textContent!==t) e.textContent=t;
 }
@@ -1825,9 +1825,10 @@ function flipCard(el,id,ms,zoom){
 }
 function whoHTML(s){ var id=seatId(s), R=G.riders[id]; return plateHTML(R)+'<span class="mx-sn">'+esc(R.name)+"</span>"+(R.kind==="human"&&G.humans.length===1&&!/^you$/i.test(R.name)?' <span class="mx-you">You</span>':""); }
 function focusHuman(){ var hs=raceHumans(); if(!hs.length) return -1; var rc=ui.rc, need=RC.need(rc); if(need.length) return need[0]; var al=hs.filter(function(s){ return !rc.r[s].out; }); return al.length?al[0]:hs[0]; }
+function rcCal(){ var ri=ui.home&&ui.rc&&ui.rc.over&&G.last&&G.last.ri!=null?G.last.ri:Math.min(G.ri,G.cal.length-1); return G.cal[ri]||G.cal[G.cal.length-1]; }   /* (the smaller class's season is already at its next round when its race is over: the city of the race on the screen) */
 function renderRace(){
   var rc=ui.rc; if(!rc||!G) return;
-  var c=G.cal[Math.min(G.ri,G.cal.length-1)], series=G.series;
+  var c=rcCal(), series=G.series;
   if(!$("trackArt").firstChild||$("trackArt").getAttribute("data-k")!==series){ $("trackArt").innerHTML=A.track(series==="mx"?"outdoor":"stadium","r"); $("trackArt").setAttribute("data-k",series); }
   $("raceTitle").textContent=(c.city||c.venue)+" · "+dayCls()+ui.label;
   if(!disp) disp={cnt:rc.r.map(function(p){ return p.pk.length; })};
