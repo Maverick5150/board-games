@@ -79,12 +79,12 @@ var CSS=[
   "background:radial-gradient(95% 70% at 50% 14%,var(--paper-50,#fbf6ea) 0%,var(--paper-100,#f1e8d4) 62%,var(--paper-200,#e5d9bf) 100%);"+
   "border:1px solid #a89570;box-shadow:inset 0 0 0 calc("+CW+"*.035) var(--paper-50,#fbf6ea),inset 0 0 0 calc("+CW+"*.035 + 1px) rgba(107,81,36,.4),0 2px 5px #0009;box-sizing:border-box;overflow:hidden}",
 ".wf.red{color:#b3263a}",
-".wf .tl,.wf .tr{position:absolute;top:calc("+CW+"*.05);display:flex;flex-direction:column;align-items:center;gap:calc("+CW+"*.02);font-style:normal;line-height:1;pointer-events:none}",
-".wf .tl{left:calc("+CW+"*.075)}.wf .tr{right:calc("+CW+"*.075)}",
-".wf .tl b,.wf .tr b{font:400 max("+FM+",calc("+CW+"*.3))/1 "+FD+";letter-spacing:-.02em;font-variant-numeric:lining-nums}",
-".wf-pp{display:block;width:calc("+CW+"*.19);height:calc("+CW+"*.19);fill:currentColor}",
+".wf .tl,.wf .tr{position:absolute;top:calc("+CW+"*.045);display:flex;flex-direction:column;align-items:center;gap:calc("+CW+"*.01);font-style:normal;line-height:1;pointer-events:none}",
+".wf .tl{left:calc("+CW+"*.06)}.wf .tr{right:calc("+CW+"*.06)}",
+".wf .tl b,.wf .tr b{font:400 max("+FM+",calc("+CW+"*.38))/1 "+FD+";letter-spacing:-.06em;font-variant-numeric:lining-nums}",
+".wf-pp{display:block;width:calc("+CW+"*.22);height:calc("+CW+"*.22);fill:currentColor}",
 ".wf-pp.st{width:calc("+CW+"*.2);height:calc("+CW+"*.2);color:#c99f5e}",
-".wf-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:currentColor}",
+".wf-art{position:absolute;left:7%;top:13%;width:86%;height:86%;pointer-events:none;fill:currentColor}",   /* big-index faces (the CEO, 2026-12-27: "the numbered tokens should be clearly visible. They should be bigger"): the rank is .38 of the width, the picture sits a little smaller and lower so nothing touches it */
 ".wf.jk{color:#2a2742;background:radial-gradient(95% 70% at 50% 14%,#fffaf0 0%,#eeeaf8 64%,#d9d3ea 100%)}",
 ".wf.jk.jr{color:#9b1f3a;background:radial-gradient(95% 70% at 50% 14%,#fffaf0 0%,#ffeef0 64%,#f1d3d8 100%)}",
 ".wf-jt{position:absolute;left:0;right:0;bottom:calc("+CW+"*.045);text-align:center;text-decoration:none;font:400 max("+FM+",calc("+CW+"*.19))/1 "+FD+";letter-spacing:.04em;color:inherit;white-space:nowrap}",

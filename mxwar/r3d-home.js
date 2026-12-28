@@ -4,7 +4,8 @@
    WHO: the riders of data/riderlore.js (home: "City, State" or a state) whose home state is the round's state. Only real riders, only their own names and numbers, plain words on cardboard, no slogans.
    COST: ONE mesh of six signs and their sticks (96 triangles, one draw call, one 512 x 256 texture painted once per race); the six places are moved each frame in place (nothing is allocated); nothing at all when
    nobody at the race is at home. createHome(THREE) -> H: set(look, list) per race, frame(dt, rs, list, leaderIdx, C, Co, hf, racing), dispose(). */
-import {dress} from "./r3d-out-things.js";   /* DIFFERENCE 16: the race trucks of the pits in the colours of this race's riders, the first four with a number and a name */
+import {dress} from "./r3d-out-things.js";
+import {fansSet} from "./r3d-culture.js";   /* (2026-12-27) the stadium fans' signs and flags are painted for each race's riders */   /* DIFFERENCE 16: the race trucks of the pits in the colours of this race's riders, the first four with a number and a name */
 const PI=Math.PI;
 const ST={alabama:"AL",arizona:"AZ",california:"CA",colorado:"CO",florida:"FL",georgia:"GA",illinois:"IL",indiana:"IN",kansas:"KS",maryland:"MD",michigan:"MI",minnesota:"MN",mississippi:"MS",missouri:"MO","new york":"NY","north carolina":"NC",ohio:"OH",oklahoma:"OK",oregon:"OR",pennsylvania:"PA","south carolina":"SC",tennessee:"TN",texas:"TX",washington:"WA",wisconsin:"WI",idaho:"ID",utah:"UT",nevada:"NV",iowa:"IA",kentucky:"KY","new jersey":"NJ","west virginia":"WV"};
 export function stateOf(home){ const h=String(home||"").toLowerCase(); let best=""; for(const k in ST) if(h.indexOf(k)>=0&&k.length>best.length) best=k; return best?ST[best]:""; }   /* ("Northern California" -> CA; "Washington" would not match "washington, d.c.": none is in the lore) */
@@ -17,7 +18,7 @@ export function createHome(THREE){
   const g=new THREE.BufferGeometry(), pos=new Float32Array(NS*8*3), uv=new Float32Array(NS*8*2), idx=[];
   for(let i=0;i<NS;i++){ const b=i*8; idx.push(b,b+1,b+2,b,b+2,b+3,b+4,b+5,b+6,b+4,b+6,b+7); }
   g.setAttribute("position",new THREE.BufferAttribute(pos,3)); g.setAttribute("uv",new THREE.BufferAttribute(uv,2)); g.setIndex(idx);
-  const cv=document.createElement("canvas"); cv.width=512; cv.height=256; const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace; tx.generateMipmaps=false; tx.minFilter=THREE.LinearFilter;
+  const cv=document.createElement("canvas"); cv.width=512; cv.height=256; const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace; tx.generateMipmaps=true; tx.minFilter=THREE.LinearMipmapLinearFilter; tx.anisotropy=4;   /* (crystal clear surfaces: mip levels, so the names do not sparkle when the signs are small) */
   const mat=new THREE.MeshBasicMaterial({map:tx,side:THREE.DoubleSide,alphaTest:0.5,fog:true}), mesh=new THREE.Mesh(g,mat); mesh.frustumCulled=false; mesh.visible=false; mesh.name="mx-home-signs";
   const S={on:false,hero:-1,idx:[],text:[],a:new Float32Array(NS),side:new Float32Array(NS),off:new Float32Array(NS),k:new Float32Array(NS),tilt:new Float32Array(NS),hot:0,prev:{},lead:false,lastRank:99,passT:-99,t:0,said:-9,key:""};
   mesh.userData.S=S;
@@ -28,7 +29,7 @@ export function createHome(THREE){
       x.textAlign="center"; x.textBaseline="middle"; x.fillStyle=c[1]; x.fillText(t,0,3+((i*5)%3-1)); x.restore(); }
     x.fillStyle="#8a6a44"; x.fillRect(0,224,512,32); tx.needsUpdate=true; };
   const H={mesh:mesh,state:S,
-    set(look,list){ try{ dress(mesh.parent,list); }catch(e){} S.on=false; mesh.visible=false; S.idx=homeRiders(look,list); if(!S.idx.length) return false; S.on=true; S.hero=-1; S.hot=0; S.prev={}; S.t=0; S.passT=-99;
+    set(look,list){ try{ dress(mesh.parent,list); }catch(e){} try{ fansSet(look,list,homeRiders(look,list)); }catch(e){} S.on=false; mesh.visible=false; S.idx=homeRiders(look,list); if(!S.idx.length) return false; S.on=true; S.hero=-1; S.hot=0; S.prev={}; S.t=0; S.passT=-99;
       let h=0; const key=(look.venue||"")+"|"+S.idx.join(","); for(let i=0;i<key.length;i++) h=(h*31+key.charCodeAt(i))|0; S.seed=h;
       for(let i=0;i<NS;i++){ const r=((h>>>(i*3))&7)/7; S.side[i]=r>0.5?1:-1; S.off[i]=3.4+r*2.6; S.k[i]=0; S.tilt[i]=(r-0.5)*0.3; S.a[i]=-1e9; }
       S.list=list; return true; },

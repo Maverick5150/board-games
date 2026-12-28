@@ -57,7 +57,7 @@ function seg(i,t){ var a=PTS[i], b=PTS[i+1], x=a.x+(b.x-a.x)*t, y=a.y+(b.y-a.y)*
 function startPos(){ return {x:84,y:1006,a:0}; }
 function centre(n){ buildPath(); n=Math.max(0,Math.min(END,n|0)); return POS[n]; }
 /* the start plate holds up to 4 movers side by side (players start OFF the path, at START) */
-function startSlot(i,n){ var c=startPos(), off=n<=2?[[-20,-14],[20,-14]]:[[-22,-26],[22,-26],[-22,10],[22,10]]; var o=off[i]||[0,0]; return {x:c.x+o[0],y:c.y+o[1]}; }
+function startSlot(i,n){ var c=startPos(), off=n<=2?[[-26,-24],[26,-24]]:[[-28,-40],[28,-40],[-28,2],[28,2]]; var o=off[i]||[0,0]; return {x:c.x+o[0],y:c.y+o[1]}; }   // far enough apart that no two letters touch
 
 /* ---------------- shared gradients (cards and board) ---------------- */
 function gradDefs(){
@@ -262,7 +262,7 @@ function build(host,bd){
   var sp=startPos();
   var start='<g class="cd-start"><circle cx="'+sp.x+'" cy="'+sp.y+'" r="62" fill="#05060c" opacity=".35" transform="translate(4 6)"/><circle cx="'+sp.x+'" cy="'+sp.y+'" r="60" fill="url(#cdGold)" stroke="#5a3a10" stroke-width="2"/>'+
     '<circle cx="'+sp.x+'" cy="'+sp.y+'" r="50" fill="#fff4f8" stroke="#ff8fc4" stroke-width="4" stroke-dasharray="8 6"/>'+
-    '<text class="cd-startlbl" x="'+sp.x+'" y="'+(sp.y+42)+'" text-anchor="middle">Start</text></g>';
+    '<text class="cd-startlbl" x="'+sp.x+'" y="'+(sp.y+52)+'" text-anchor="middle">Start</text></g>';
   var bg='<rect width="'+W+'" height="'+H+'" fill="url(#cdNight)"/><rect y="250" width="'+W+'" height="'+(H-250)+'" fill="url(#cdGround)"/>';
   var boardDefs='<defs>'+
     '<linearGradient id="cdNight" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0f2a"/><stop offset=".28" stop-color="#3a1a3c"/><stop offset="1" stop-color="#2a1420"/></linearGradient>'+
@@ -317,7 +317,21 @@ function warn(list){
 }
 function shortcutPts(from){ var s=SC[from]; return s?s.pts:null; }
 
-CY.Board={W:W,H:H,END:END,COL:COL,PICS:PICS,get L(){ buildPath(); return L; },ROAD:ROAD,centre:centre,startSlot:startSlot,build:build,label:label,mark:mark,clearMarks:clearMarks,
+/* the movers' letters (Dec 2026, the owner: the numbered tokens "should be bigger"): two players never share one (colour-blind safe), a clash
+   takes the initial and the first later letter still free (Clara Cl, Christine Ch); the letter is an SVG text, white with a dark edge (never a
+   dark letter on a red or brown mover), in a layer above every mover so that a neighbour never hides it (index.html: .cd-ini) */
+function marks(names,first){
+  var base=names.map(function(n){ return String(first?first(n):(String(n).trim().charAt(0)||"?")).toUpperCase(); }), out=base.slice(), used={};
+  base.forEach(function(m){ if(base.indexOf(m)===base.lastIndexOf(m)) used[m]=1; });
+  base.forEach(function(m,i){
+    if(base.indexOf(m)===base.lastIndexOf(m)) return;
+    var nm=String(names[i]).replace(/[^A-Za-z0-9]/g,""), k, c;
+    for(k=1;k<=nm.length;k++){ c=k<nm.length?m.charAt(0)+nm.charAt(k).toLowerCase():m.charAt(0)+(i+1); if(!used[c]){ used[c]=1; out[i]=c; break; } }
+  });
+  return out;
+}
+function letter(m){ m=String(m); return '<svg class="cd-ini'+(m.length>1?" is-two":"")+'" aria-hidden="true" focusable="false"><text x="50%" y="56%">'+m.replace(/&/g,"&amp;").replace(/</g,"&lt;")+"</text></svg>"; }
+CY.Board={W:W,H:H,END:END,COL:COL,PICS:PICS,marks:marks,letter:letter,get L(){ buildPath(); return L; },ROAD:ROAD,centre:centre,startSlot:startSlot,build:build,label:label,mark:mark,clearMarks:clearMarks,
   glow:glow,spire:spire,warn:warn,shortcutPts:shortcutPts,cardSVG:cardSVG,backSVG:backSVG,picSVG:picSVG,cardWords:cardWords,defs:defs,
   _geom:function(){ buildPath(); return {L:L,LEN:LEN,pos:POS}; },state:function(){ return st; },
   _art:{gradDefs:gradDefs,spireSVG:spireSVG,starPath:starPath,gumdrop:gumdrop,lollipop:lollipop}};   // the art generator (BG_audit/games/candy/page/gen-art.js) draws the icons and the hero from these

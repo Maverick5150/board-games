@@ -587,7 +587,7 @@ function fit(){
   var n=SC.size, vw=document.documentElement.clientWidth, vh=window.innerHeight, tv=onTV(), land=vw>vh, rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||16;
   if(land) play.setAttribute("data-tabs",""); else play.removeAttribute("data-tabs");
   if($("gwBoard").hidden) return;
-  var gap=tv?8:4, nameH=tv?Math.round(rem*.875*1.25)+2:16, cols, rows, fw, pad=tv?16:8;
+  var gap=tv?8:4, nameH=tv?Math.round(rem*1.6*1.25)+2:22, cols, rows, fw, pad=tv?16:8;   /* the names under the faces are 1.6rem on the TV, 16 px on a phone (Dec 2026) */
   if(!land){
     cols=n/4; rows=4;
     var pw=play.clientWidth; fw=Math.floor((pw-pad-(cols-1)*gap)/cols);

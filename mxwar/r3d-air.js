@@ -44,8 +44,8 @@ export function airPre(tl,d,run){ return tl>0&&tl<0.95?0.30*(1-sstep(0.42,0.95,t
    where they are, what lies between them is drawn out into a straight or one long gentle bend; nothing moves more than about a metre, less where two lanes run side by side. Stadiums only (outdoors the land was measured) ---------------- */
 const TAU=Math.PI*2, norm=a=>{ while(a>Math.PI) a-=TAU; while(a<-Math.PI) a+=TAU; return a; };
 /* (N1, 2026-12-27, the CEO: "they'll zigzag ... no, they just got to keep moving forward") one smooth line through the points X with the weights W: min sum W (x-X)^2 + a sum (third difference)^2 on the closed loop: the bend changes gently from one point to the next and
-   nothing else moves. A banded solve (the loop laid out with some overlap at both ends), a few milliseconds, once per course */
-function fair(X,W,a){ const n=X.length, E=Math.min(n-1,120), M=n+2*E, f=()=>new Float64Array(M), b0=f(), b1=f(), b2=f(), b3=f(), y=f(), q=i=>(((i-E)%n)+n)%n; for(let i=0;i<M;i++){ b0[i]=W[q(i)]; y[i]=W[q(i)]*X[q(i)]; }
+   nothing else moves. A banded solve (the loop laid out with some overlap at both ends; open: a road with two ends), a few milliseconds, once per course */
+export function fair(X,W,a,open){ const n=X.length, E=open?0:Math.min(n-1,120), M=n+2*E, f=()=>new Float64Array(M), b0=f(), b1=f(), b2=f(), b3=f(), y=f(), q=i=>(((i-E)%n)+n)%n; for(let i=0;i<M;i++){ b0[i]=W[q(i)]; y[i]=W[q(i)]*X[q(i)]; }
   for(let j=0;j+3<M;j++){ b0[j]+=a; b0[j+1]+=9*a; b0[j+2]+=9*a; b0[j+3]+=a; b1[j]-=3*a; b1[j+1]-=9*a; b1[j+2]-=3*a; b2[j]+=3*a; b2[j+1]+=3*a; b3[j]-=a; }
   for(let i=0;i<M;i++){ let d=b0[i], l1=b1[i], l2=b2[i]; if(i>0){ const e=b0[i-1]; d-=b1[i-1]*b1[i-1]*e; l1-=b1[i-1]*b2[i-1]*e; l2-=b1[i-1]*b3[i-1]*e; y[i]-=b1[i-1]*y[i-1]; } if(i>1){ const e=b0[i-2]; d-=b2[i-2]*b2[i-2]*e; l1-=b2[i-2]*b3[i-2]*e; y[i]-=b2[i-2]*y[i-2]; } if(i>2){ d-=b3[i-3]*b3[i-3]*b0[i-3]; y[i]-=b3[i-3]*y[i-3]; }
     b0[i]=d; b1[i]=l1/d; b2[i]=l2/d; b3[i]/=d; }
