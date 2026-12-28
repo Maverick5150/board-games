@@ -19,7 +19,7 @@ export const MAP={JW:0.52,JT:0.57,JH:0.60,ST:0.58,SH:0.66,PT:0.045,PH:0.675,BT:-
 /* the numbers on the jersey: the back's box (half width, bottom, height) with the name over it, the chest's */
 export const NUMB={BW:0.185,BY:0.104,BH:0.392,FW:0.100,FY:0.225,FH:0.150,FV:0.76};
 
-const WORDS=["HOLESHOT","BIG AIR","FLAT OUT","MOTOCROSS","RACE DAY","ROOST CO","PINNED","GATE 13","WHOOPS","BERM","THROTTLE","RED DIRT"];
+const WORDS=["HOLESHOT","BIG AIR","FLAT OUT","MOTOCROSS","RACE DAY","ROOST CO","PINNED","SCRUB","WHOOPS","BERM","THROTTLE","RED DIRT"];   /* (the tester: "GATE 13" on a jersey read as his gate beside the TV's "Gate 3"; no "war": rule 2) */
 const FONT="Manrope, system-ui, sans-serif";
 const rng=s=>()=>{ s|=0; s=s+0x6D2B79F5|0; let t=Math.imul(s^s>>>15,1|s); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
 export function hash(s){ let h=2166136261; s=String(s); for(let i=0;i<s.length;i++) h=Math.imul(h^s.charCodeAt(i),16777619)>>>0; h^=h>>>13; h=Math.imul(h,1540483477)>>>0; return (h^h>>>15)>>>0; }
