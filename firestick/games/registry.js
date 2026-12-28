@@ -59,6 +59,8 @@
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/rivals.js"); if (j >= 0 && t.indexOf("../mxwar/fights.js") < 0) t.splice(j + 1, 0, "../mxwar/fights.js", "../mxwar/words-11.js"); } })();
   /* number 10: rough stuff and the officials (mxwar/rough.js), after rivals.js; the phones never load it */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/rivals.js"); if (j >= 0 && t.indexOf("../mxwar/rough.js") < 0) t.splice(j + 1, 0, "../mxwar/rough.js", "../mxwar/rough-ui.js"); var a = t.indexOf("../mxwar/announce.js"); if (a >= 0 && t.indexOf("../mxwar/words-10.js") < 0) t.splice(a, 0, "../mxwar/words-10.js"); } })();
+  /* number 9 in Party too: injuries (mxwar/injury.js), after rough-ui.js as on the solo page; only a season made from now on carries the mark (G.o.injuries), a saved one rides as before; the phones never load it */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/rough-ui.js"); if (t.indexOf("../mxwar/injury.js") < 0) t.splice(j >= 0 ? j + 1 : t.length, 0, "../mxwar/injury.js"); } })();
   var tvDefs = {}, phoneDefs = {}, loaded = {}, loading = {};
   function get(id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; }
   function loadOne(src) {
