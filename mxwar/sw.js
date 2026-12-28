@@ -1,5 +1,5 @@
 // Offline cache for Motocross War (the season files data/<series>-<year>.js are cached on first use: every .js the page fetches is stored) (bump VERSION to force update)
-const VERSION = "mxwar-v159";
+const VERSION = "mxwar-v160";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 // [bcast] the music (mxshow S0): mxwar/audio/<pkg>/ (pkg.json + the content-hashed .m4a files) lives in its own cache, filled on first use and KEPT across
 // versions (a new VERSION never re-downloads audio: a changed file has a new name), cache-first; Range requests (the streamed menu tracks) are answered
@@ -73,6 +73,7 @@ ASSETS.push("./r3d-crew-body.js", "./r3d-crew-shape.js", "./r3d-crew-acts.js", "
 ASSETS.push("./r3d-crowd-cells.js");   // the people in the stands: where each of the 64 is on the sheet (the pictures, art/stand2-*.webp, are fetched when a stadium is built)
 ASSETS.push("./r3d-era.js", "./r3d-era-looks.js", "./r3d-era-bike.js", "./r3d-era-livery.js");   // the older seasons (1974 to 2019): periods and makers' colours, the bikes of their time, their printed graphics
 ASSETS3D.push("./r3d-people-light.js");   // the people's own light: the sky round a standing man and the bounce of the sunlit ground (r3d-people.js and the crew read it; a line of its own)
+ASSETS3D.push("./r3d-hand.js");   // the hands package: the glove that is a hand, its fingers bent in the shader (a line of its own)
 
 // Updates: a new VERSION re-downloads every asset (cache "reload" skips the browser's HTTP cache, so cache-first icons are fresh too)
 // and takes over at once (skipWaiting + clients.claim). Pages and scripts are network-first, so a published update loads on the
