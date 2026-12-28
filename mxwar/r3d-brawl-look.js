@@ -387,23 +387,35 @@ export function createBrawlLook(THREE,o){
   let SPOTS=[], SPRAY=[], nSp=0, lastS=null, BL=[], paintT=0; const DIRT=lin(0x4b3726), SRU=new Int32Array(3); const PLV=new Float64Array(3), PLS=[null,null,null];
   /* the faces: how much each wound has bled at T (more after every punch that lands on him) */
   function level(b,T,PL,r){ if(T<b.t) return 0; let lv=0.50*sst(b.t,b.t+0.7,T)+0.015*(T-b.t); for(const w of PL.blows){ if(w.who===r||w.t<b.t+0.15) continue; if(w.land===1||w.kind==="down"&&w.land!==3) lv+=(0.22+0.14*(w.pw||0.5))*sst(w.t,w.t+0.8,T); } return clamp(lv,0,1); }
-  function paint(k,T,PL){ const P=HD[k], r=lastF.role(k), th=P.th, yy=P.y, c0=P.c0; let any=false; for(const b of BL) if(b.who===r&&T>=b.t) any=true; if(!any&&!P.painted) return; P.painted=true;
+  /* the mouth: open when he shouts (while he points and yells, as he shoves, while he is dragged off and led away), in syllables; the jaw drops up to 1.3 cm, the lips part dark (paint) */
+  const SHO=new Float64Array(2);
+  function shoutOf(k,T,PL){ const r=lastF.role(k); let s=0; for(const p of PL.point) if(p.who===r) s=Math.max(s,sst(p.t0,p.t0+0.2,T)*(1-sst(p.t1-0.1,p.t1+0.3,T)));
+    for(const w of PL.shove) if(w.who===r) s=Math.max(s,sst(w.t-0.15,w.t+0.05,T)*(1-sst(w.t+0.5,w.t+0.9,T)));
+    const s0=PL.sec&&PL.sec.length?PL.sec[0].t:9e9; if(T>s0+0.4) s=Math.max(s,0.85*(1-sst(PL.tEnd-2.5,PL.tEnd-1,T)));
+    return s>0?s*clamp(0.55+0.55*Math.sin(T*8.3+k*1.7)*Math.sin(T*2.9+k*0.6),0,1):0; }
+  function jaw(k,sh){ if(sh<=0.02) return; const P=HD[k], e=RH[k], yy=P.y, th=P.th; let j=P.s*3;
+    for(let i=0;i<P.n;i++,j+=3){ const y=yy[i], t=th[i]; if(y>-0.066||t>9) continue; const w=sh*sst(1.5,0.5,Math.abs(t))*sst(-0.066,-0.073,y); if(w<=0) continue; const dy=-0.013*w, dx=-0.004*w;
+      pos[j]+=e[0]*dx+e[3]*dy; pos[j+1]+=e[1]*dx+e[4]*dy; pos[j+2]+=e[2]*dx+e[5]*dy; } }
+  function paint(k,T,PL){ const P=HD[k], r=lastF.role(k), th=P.th, yy=P.y, c0=P.c0, sh=SHO[k]; let any=false; for(const b of BL) if(b.who===r&&T>=b.t) any=true; if(!any&&!P.painted&&sh<=0.02) return; P.painted=true;
     const L=PLV, S=PLS; let n=0; for(const b of BL){ if(b.who!==r||n>2) continue; L[n]=level(b,T,PL,r); S[n]=b; n++; }
     let j=P.s*3; for(let i=0;i<P.n;i++,j+=3){ const t=th[i], y=yy[i]; if(t>9){ continue; } let m=0;
       for(let q=0;q<n;q++){ const lv=L[q]; if(lv<=0) continue; const b=S[q], sd=b.side;
         /* (from the nostrils over the lip and the chin; from a split at the corner of the mouth down the chin; from a cut in the eyebrow down beside the eye and over the cheek; wider and longer as it goes on) */
         if(b.src==="nose"){ const y0=-0.044, len=0.045+0.105*lv, tc=sd*0.05+sd*0.45*Math.max(0,y0-y), wv=0.20+0.24*lv; m=Math.max(m,G(t-tc,wv)*(y<y0+0.006?1:0)*sst(y0-len-0.008,y0-len+0.008,y),0.9*G(t,0.16)*G(y-y0,0.008)); if(lv>0.45) m=Math.max(m,0.85*G(t+sd*0.06,0.07+0.05*lv)*(y<y0?1:0)*sst(y0-0.05-0.006,y0-0.05+0.006,y)); m=Math.max(m,0.85*lv*G(t,0.40)*G(y+0.062,0.016)); }
-        else if(b.src==="lip"){ const y0=-0.072, len=0.025+0.065*lv, tc=sd*0.12+sd*0.25*Math.max(0,y0-y); m=Math.max(m,G(t-tc,0.12+0.12*lv)*(y<y0+0.006?1:0)*sst(y0-len-0.007,y0-len+0.007,y),0.95*G(t-sd*0.12,0.09)*G(y-y0,0.009)); }
+        else if(b.src==="lip"){ const y0=-0.072, len=0.035+0.085*lv, tc=sd*0.12+sd*0.25*Math.max(0,y0-y); m=Math.max(m,G(t-tc,0.15+0.16*lv)*(y<y0+0.006?1:0)*sst(y0-len-0.007,y0-len+0.007,y),0.95*G(t-sd*0.12,0.09)*G(y-y0,0.009)); }
         else { const y0=0.024, len=0.035+0.11*lv, tc=sd*(0.50+0.40*Math.max(0,y0-y)/0.1); m=Math.max(m,G(t-tc,0.10+0.08*lv)*(y<y0+0.006?1:0)*sst(y0-len-0.008,y0-len+0.008,y),0.95*G(t-sd*0.50,0.13)*G(y-y0,0.010)); }
         m=Math.max(m,0.45*lv*G(t-sd*0.8,0.35)*G(y+0.03,0.035));
         if(b.src!=="brow"&&lv>0.4) m=Math.max(m,0.75*sst(0.4,0.8,lv)*G(t-sd*0.42,0.24)*G(y+0.050+0.04*Math.max(0,sd*t-0.2),0.010));   /* (wiped with the back of a glove: a smear from the nose out over the cheek) */ }
-      m=clamp(m,0,0.97); colr[j]=lerp(c0[i*3],BLD[0],m); colr[j+1]=lerp(c0[i*3+1],BLD[1],m); colr[j+2]=lerp(c0[i*3+2],BLD[2],m); if(P.r0) rgh[P.s+i]=lerp(P.r0[i],0.18,m); }
+      m=clamp(1.30*m,0,0.97); const dk=sst(0.55,0.95,m), br=lerp(BLD[0],BLD2[0],dk), bg=lerp(BLD[1],BLD2[1],dk), bb=lerp(BLD[2],BLD2[2],dk);   /* (thicker where it runs: darker; a dull wet sheen, never a white glint) */
+      colr[j]=lerp(c0[i*3],br,m); colr[j+1]=lerp(c0[i*3+1],bg,m); colr[j+2]=lerp(c0[i*3+2],bb,m); if(P.r0) rgh[P.s+i]=lerp(P.r0[i],0.34,m);
+      if(sh>0.02){ const mo=sh*G(t,0.24)*G(y+0.0672,0.0052); if(mo>0.01){ colr[j]=lerp(colr[j],0.030,mo); colr[j+1]=lerp(colr[j+1],0.008,mo); colr[j+2]=lerp(colr[j+2],0.008,mo); } } }   /* (the mouth open: dark inside) */
     aC.needsUpdate=true; aR.needsUpdate=true; }
   /* the drops: on the jersey (chest frame), on a glove, on the dirt (made at the start of the fight, seeded) */
   function spot(kind,man,t,x,y,z,rw,rt,ex){ if(SPOTS.length>=NSP) return; const s={kind,man,t,x,y,z,rw,rt,hand:0,wx:0,wz:0,set:false,dk:0}; if(ex) Object.assign(s,ex); SPOTS.push(s); }
   function makeSpots(F){ SPOTS=[]; const PL=F.plan(), r=rng(PL.seed*7.31+3.7);
     for(const b of BL){ const man=F.role(0)===b.who?0:1, other=1-man, ro=b.who;
-      let t=b.t+0.7; for(let i=0;i<14;i++){ const sm=i===2||i===6||i===10; spot(1,man,t,0.158,0.05+0.17*r(),(r()-0.5)*0.17,sm?0.064:0.018+0.020*r(),sm?0.016:0.012+0.008*r(),{dk:r()}); t+=0.5+0.9*r(); }
+      let t=b.t+0.7; for(let i=0;i<14;i++){ const sm=i===2||i===6||i===10, zs=(r()<0.5?-1:1)*(0.025+0.075*r()); spot(1,man,t,0.158,0.13+0.10*r(),zs,sm?0.064:0.018+0.020*r(),sm?0.016:0.012+0.008*r(),{dk:r()}); t+=0.5+0.9*r(); }   /* (down the collar and off to one side, where it runs from the chin: never on his number) */
+      if(PL.down&&b.who===PL.down.bot) spot(1,other,PL.down.tMount+0.8,0.150,0.17,(r()<0.5?-1:1)*0.12,0.050,0.014,{dk:r()});   /* (his blood on the other man's jersey, from the ground: a smear by the shoulder) */
       let ng=0; for(const w of PL.blows){ if(w.who===ro||w.land!==1||w.t<b.t||ng>=3) continue; spot(2,other,w.t+0.04,0,0,0,0.028,0.014,{hand:w.hand}); ng++; }
       t=b.t+1.4; for(let i=0;i<6;i++){ spot(3,man,t,0,0,0,0.011+0.012*r(),0.004,{ox:(r()-0.5)*0.16,oz:(r()-0.5)*0.16}); t+=1.3+1.8*r(); } }
     /* the dirt they pick up on the ground: smears on the back and the shoulders of both when they go down */
@@ -501,7 +513,7 @@ export function createBrawlLook(THREE,o){
     /* the heads and the necks, from the moment the helmet leaves the head */
     for(let k=0;k<2;k++){ const J=men[k].Js, r=F.role(k), idx=k?S.b:S.a; frames(k,J); let tL=9e9; for(const H of HL) if(H.h&&H.owner===k) tL=Math.min(tL,H.tL); const off=T>=tL;
       if(R&&R.helmOff) R.helmOff[idx]=off?1:0; if(R&&R.pinHi) R.pinHi[idx]=1;
-      if(off){ put(HD[k],RH[k],HO[k][0],HO[k][1],HO[k][2]); neck(k); } else { hide(HD[k]); hide(NK[k]); } void r; }
+      if(off){ put(HD[k],RH[k],HO[k][0],HO[k][1],HO[k][2]); SHO[k]=shoutOf(k,T,PL); jaw(k,SHO[k]); neck(k); } else { hide(HD[k]); hide(NK[k]); } void r; }
     paintT-=dt; if(paintT<=0){ paintT=0.1; for(let k=0;k<2;k++) if(HD[k].on) paint(k,T,PL); }
     /* the security men */
     for(let j=0;j<3;j++){ const J=F.secJ?F.secJ(j):null, k=2+j; if(!J){ hide(HD[k]); hide(NK[k]); hide(SB[j]); continue; } frames(k,J); put(HD[k],RH[k],HO[k][0],HO[k][1],HO[k][2]); neck(k); poseSec(SB[j],J,k,F.secHand?F.secHand(j):null); }
