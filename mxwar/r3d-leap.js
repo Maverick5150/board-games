@@ -177,7 +177,7 @@ export function leapStep(r,C,Co,aF,aR,gF,gR,vgF,vgR,dt,v,kg,axle,free){
     const lz=x>=P.xm-0.25, tF=P.cF&&(lz&&kF<0||lF<0.05), tR=P.cR&&(lz&&kR<0||lR<0.05);   /* (before the landing a tyre that brushes a top is taken by its spring as it is drawn: wheelExt; the flight goes on) */
     if(!tF&&!tR&&!stuck&&x<P.xt+6){ F.y=yF; F.v=vF; B.y=yR; B.v=vR; F.fly=B.fly=1; F.lo=B.lo=null; return true; }
     /* a tyre is on the dirt: from the state of the last frame both ends go on as springs (the one still up falls free till it touches) */
-    P.on=3; P.now=1; P.imp=Math.max(tF?vgF-F.v:0,tR?vgR-B.v:0,0); }
+    P.on=3; P.now=1; P.imp=Math.max(tF?vgF-F.v:0,tR?vgR-B.v:0,0); if(GOOD[P.J&&P.J.H&&P.J.H.k]) P.hq=clamp(P.imp,0.7,9); }   /* (the physicist of jumps, 2026-12-28: a good landing tells the dust and the knees how hard the tyre REALLY came down: soft on a slope throws little dirt; a mistake keeps what the race says) */
   const sub=Math.max(1,Math.ceil(dt/(1/120))), h=dt/sub;
   for(let k=0;k<sub;k++){ axle(F,null,gF,vgF,h,v,kg); axle(B,null,gR,vgR,h,v,kg); }
   return true;
