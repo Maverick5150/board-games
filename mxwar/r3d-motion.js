@@ -36,7 +36,7 @@ function lineOfS(C){ const S=C.S; let L=LINES.get(S); if(L&&L.src===S.x&&L.N===S
 const sstep=(a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
 export function drawn(C,r,fr,o){
   o.x=fr.x; o.z=fr.z; o.th=fr.th;
-  if(!C||r.ex>=2) return o;   /* (the way out has a path of its own, r3d-exit.js) */
+  if(!C||r.ex>=2||C.e4&&C.even!=null&&(!r.onStart||C.S&&C.S.evn)) return o;   /* (the way out has a path of its own, r3d-exit.js. N1: a course whose line is even by itself (r3d-air.js evenLanes, r3d-straight.js, r3d-startroad.js) needs nothing here: what was left of it, 3 cm in a tight turn, stood as a step at the joint of start road and lap: every rider jumped aside there) */
   let L, A, i, j, f;
   if(r.onStart){ const S=C.S; if(!S||!S.x||!S.th||!(S.n>8)) return o; L=lineOfS(C); A=S.th; const g=clamp(Math.max(0,r.P||0)/S.ds,0,S.n-1); i=Math.floor(g); j=Math.min(S.n-1,i+1); f=g-i; }
   else { if(!C.x||!C.th||!(C.N>8)||!(C.L>0)) return o; L=lineOf(C); A=C.th; let w=(r.s||0)%C.L; if(w<0) w+=C.L; const g=w/C.ds, i0=Math.floor(g); i=i0%L.N; j=(i+1)%L.N; f=g-i0; }
