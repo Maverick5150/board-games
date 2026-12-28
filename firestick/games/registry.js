@@ -41,6 +41,8 @@
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/announce-lines.js"); if (j >= 0 && t.indexOf("../mxwar/places.js") < 0) t.splice(j, 0, "../mxwar/places.js"); } })();
   /* number 39: racecraft and the form of the day (mxwar/racecraft.js), as above; the phones never load it */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/racecraft.js") < 0) t.splice(j + 1, 0, "../mxwar/racecraft.js"); } })();
+  /* both classes every race day: mxwar/raceday.js (MXWar.Day) loads right after the season */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/raceday.js") < 0) t.splice(j + 1, 0, "../mxwar/raceday.js"); } })();
   /* number 19: the riders' style traits (mxwar/styles.js) load before racecraft.js, as above */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/racecraft.js"); if (j >= 0 && t.indexOf("../mxwar/styles.js") < 0) t.splice(j, 0, "../mxwar/styles.js"); } })();
   /* number 19: the rider card (mxwar/rcard.js; the phones load it and the traits too, for the card they open from a name) */
@@ -62,6 +64,8 @@
   /* the long pre-game and post-game of a round (mxwar/race-show.js), right after the talk of the shows (show-talk.js); the phones never load it */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/show-talk.js"); if (j >= 0 && t.indexOf("../mxwar/race-show.js") < 0) t.splice(j + 1, 0, "../mxwar/race-show.js"); } })();
 (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/race-show.js"); if (j >= 0 && t.indexOf("../mxwar/show-formats.js") < 0) t.splice(j + 1, 0, "../mxwar/show-formats.js"); } })();
+  /* Adam and Eric together (mxwar/exchanges-28.js the texts, mxwar/exchanges.js the player): after the recorded booth's player, as on the solo page */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/boothclips.js"); if (j >= 0 && t.indexOf("../mxwar/exchanges.js") < 0) t.splice(j + 1, 0, "../mxwar/exchanges-28.js", "../mxwar/exchanges.js"); } })();
   var tvDefs = {}, phoneDefs = {}, loaded = {}, loading = {};
   function get(id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; }
   function loadOne(src) {

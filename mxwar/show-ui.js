@@ -174,7 +174,7 @@ function start(kind,G,api,segs,resolve){
   var el=mount(kind,api), V=api.V||null, i=-1, T=0, born=Date.now(), over=false, kp=MX.Show.last(), slotOn=false;
   var order=null; try{ var lr=G.last; if(kind==="post"&&lr&&lr.order){ order=lr.order.slice(0,6); order.label="FINAL"; } }catch(e){}
   var prog=$("mxsProg"); prog.innerHTML=segs.map(function(){ return "<i></i>"; }).join("");
-  var where=""; try{ var pst=kind==="post"&&kp; var c=G.cal[pst&&kp.ri!=null?kp.ri:G.ri]||{}; where=(c.city||c.venue||"")+" · "+(pst?kp.label:(segs.raceLabel||"")); where=where.replace(/ · $/,""); }catch(e){}
+  var where=""; try{ var pst=kind==="post"&&kp; var c=G.cal[pst&&kp.ri!=null?kp.ri:G.ri]||{}, dc=MX.Day&&MX.Day.small(G)?MX.Day.nick(G).cls+" ":""; where=(c.city||c.venue||"")+" · "+dc+(pst?kp.label:(segs.raceLabel||"")); where=where.replace(/ · $/,""); }catch(e){}   /* (a race of the smaller class says its class: "Los Angeles · 125 West Main Event") */
   if(kind==="post"&&MX.Photos){ try{ var cc=G.cal[kp&&kp.ri!=null?kp.ri:G.ri]||{}; MX.Photos.begin({key:(kp&&kp.key)||"",venue:cc.venue||cc.city||"",label:kp&&kp.label||"",year:G.year}); }catch(e){} }   /* number 14-pre: this race's stills for the next place's look back */
   $("mxsTop").innerHTML='<b class="mxs-bug">'+(kind==="pre"?"Coming up":"Highlights")+'</b><span class="mxs-where" id="mxsWhere">'+esc(where)+"</span>";
   if(order&&order.length){ $("mxsTick").innerHTML=tickHTML(G,order); $("mxsTick").hidden=false; el.classList.add("has-tick"); }
@@ -184,7 +184,7 @@ function start(kind,G,api,segs,resolve){
   /* K: the race a moment belongs to (show.js): the one that has just been run plays as it is; another race of today is played with its own riders (cast), a qualifying ride with one man alone on the track (only) */
   function raceOf(K,m,sp){ if(K&&K.R&&!(kind==="post"&&K===MX.Show.last())){ sp.G=K.R; if(K.ride) sp.only=[m.a]; else { try{ sp.cast=MX.Show.cast(G,K); }catch(e){} } } return sp; }
   function specOf(seg){ return raceOf(seg.K,seg.m,specOf0(seg)); }
-  function specOf0(seg){ return { t0:seg.m.t0, t1:seg.m.t1, tm:seg.m.tm, a:seg.m.a, d:seg.m.d, k:seg.m.k, two:seg.m.k==='finish'||(seg.m.k==='near'&&seg.m.gap!=null&&seg.m.gap<0.2), slow:seg.slow?0:1, rec:seg.rec||null, back:seg.back?1:0, one:seg.one?1:0, cold:seg.cold?1:0, hero:seg.hero?1:0, hi:seg.hi?1:0 }; }
+  function specOf0(seg){ return { t0:seg.m.t0, t1:seg.m.t1, tm:seg.m.tm, a:seg.m.a, d:seg.m.d, k:seg.m.k, two:seg.m.k==='finish'||(seg.m.k==='near'&&seg.m.gap!=null&&seg.m.gap<0.2), slow:seg.slow?0:1, rec:seg.rec||null, back:seg.back?1:0, one:seg.one?1:0, cold:seg.cold?1:0, hero:seg.hero?1:0, hi:seg.hi?1:0, brief:seg.brief?1:0 }; }
   function keyOfSeg(seg){ var m=seg.m; try{ if(V&&V.clipKey) return V.clipKey(specOf(seg)); }catch(e){} return (m.k||"")+"|"+(m.tm|0)+"|"+m.a+"|"+m.d; }
   function prepFrom(j){ if(!V||!V.clipPrep) return; var s1=segs[j]; if(s1&&reelOK(s1)){ reelPick(s1); if(RL.q) try{ V.clipPrep(reelSpec(RL.q)); }catch(e){} return; } for(var q=j;q<segs.length;q++){ var sg=segs[q]; if(sg.k==="clip"&&sg.m){ try{ V.clipPrep(specOf(sg)); }catch(e){} return; } } }
   /* THE REEL (the CEO, 2026-12-27: "the announcer should be talking about it, and you should be watching at the same time ... right now it's just still shots of a bike"): under every card that is talked over, before and after the race, riders are riding: the men of the card in
@@ -194,7 +194,7 @@ function start(kind,G,api,segs,resolve){
   try{ var SHq=MX.Show, K0q=SHq&&SHq.last?SHq.last():null; if(SHq&&SHq.reelKey) segs.concat(segs.spare||[]).forEach(function(s){ if(s&&s.k==="clip"&&s.m){ var Kx=s.K||K0q; if(Kx&&Kx.key) RL.used[SHq.reelKey(Kx,s.m)]=1; } }); }catch(e){}
   function live1(seg){ if(seg.ride&&seg.sec&&V&&V.clipTake) return false; return !!(seg.venue||seg.tag==="THE PLACE"||seg.tag==="THE TRACK"||seg.tag==="THE CROWD"||seg.tag==="AT THE GATE"); }   /* (ride: a stop of the lap has a man riding through it from the first frame, never the empty track) */
   function reelOK(seg){ return !!(V&&V.clip&&V.clipTake&&MX.Show.reel&&RL.bad<4&&seg&&seg.k!=="clip"&&seg.k!=="slot"&&!(seg.k==="next"&&seg.m)&&!live1(seg)); }
-  function reelPick(seg){ if(RL.q&&RL.seg===seg) return RL.q; var q=null; try{ q=(MX.RaceShow&&MX.RaceShow.reel&&MX.RaceShow.reel(G,kind,seg,RL.used))||MX.Show.reel(G,kind,seg,RL.used); if(q) MX.Show.reelTake(q,RL.used); }catch(e){ q=null; } RL.q=q; RL.seg=seg; return q; }
+  function reelPick(seg){ if(RL.q&&RL.seg===seg) return RL.q; var q=null, gq=seg&&seg.G||G; try{ q=(MX.RaceShow&&MX.RaceShow.reel&&MX.RaceShow.reel(gq,kind,seg,RL.used))||MX.Show.reel(gq,kind,seg,RL.used); if(q) MX.Show.reelTake(q,RL.used); }catch(e){ q=null; } RL.q=q; RL.seg=seg; return q; }   /* (seg.G: a segment of the other class of the evening takes its pictures from that class's races) */
   function reelSpec(q){ var m=q.m; return raceOf(q.K,m,{ t0:m.t0, t1:m.t1, tm:m.tm, a:m.a, d:m.d, k:m.k, two:false, slow:1, rec:null, back:0, one:1, cold:m.cold?1:0, hurry:1 }); }
   /* spec -> a promise of the clip: the picture that is on goes on until the new lens is found (1.4 s at most), then the clip takes over in one cut */
   function takeClip(sp,still,then){ return new Promise(function(res){ var t0=Date.now(); sp.hurry=1; try{ V.clipPrep(sp); }catch(e){} (function w(){ if(over||still&&!still()){ res(false); return; } var ok=true, busy=false; try{ ok=!V.clipReady||V.clipReady(sp); }catch(e){} try{ busy=!!V.clipInfo(); }catch(e){}
@@ -208,7 +208,7 @@ function start(kind,G,api,segs,resolve){
   /* the reel goes to the man a line names now (race-show.js lineReady: the line waits for him) */
   st.reelNow=function(){ var seg=segs[i]; if(over||!seg||!RL.on||!reelOK(seg)) return false; RL.q=null; RL.seg=null; return reelRun(seg); };
   function tagOf(q){ var t=$("mxsWhere"), s=whereOf(q.K); if(t) t.textContent=s; }
-  function whereOf(K){ var c={}; try{ c=G.cal[K.ri]||{}; }catch(e){} return (c.city||c.venue||"")+(K.label?" \u00b7 "+K.label:""); }
+  function whereOf(K){ var c={}, g0=K&&K.G||G, dc=""; try{ c=g0.cal[K.ri]||{}; if(MX.Day&&MX.Day.small(g0)) dc=MX.Day.nick(g0).cls+" "; }catch(e){} return (c.city||c.venue||"")+(K.label?" \u00b7 "+dc+K.label:""); }   /* (a record of the other class: its own calendar and its class, "Los Angeles · 125 West Main Event") */
   var STAT=MX.ShowUI&&MX.ShowUI.stat||{ reel:[] };
   function wipe(cls){ var w=$("mxsWipe"); if(!w||reduced()) return; w.className="mxs-wipe"; void w.offsetWidth; w.className="mxs-wipe "+cls; }
   var QC=null;
@@ -259,13 +259,13 @@ function start(kind,G,api,segs,resolve){
     if(seg.k==="photo"){ main.style.display="none"; el.classList.add("is-photo"); still.innerHTML='<img class="mxs-ph" alt="" src="'+String(seg.u).replace(/"/g,"")+'">'; }
   }
   function showLower(seg){
-    var lt=$("mxsLt"); lt.innerHTML='<div class="mxs-lt1">'+chip(G,seg.lt.id)+esc(seg.lt.name)+'</div><div class="mxs-lt2">'+esc(seg.lt.l2)+"</div>";
+    var lt=$("mxsLt"); lt.innerHTML='<div class="mxs-lt1">'+chip(seg.G||G,seg.lt.id)+esc(seg.lt.name)+'</div><div class="mxs-lt2">'+esc(seg.lt.l2)+"</div>";
     void lt.offsetWidth; lt.classList.add("is-on");
   }
   function mark(){ var a=prog.children; for(var k=0;k<a.length;k++) a[k].className=k<i?"is-done":k===i?"is-on":""; }
   /* 2026-12-28, THE LENGTH (the owner: "They're too short"): a show has its length (segs.len: the long ones 4:30 to 5:30, the ones between two races 60 to 120 s). Short of it at its
      spare point (before the result, before the stakes), the spare plays of this race come in (each once); over it, a card that may go (opt) goes. The interview counts as it really was. */
-  var LEN=segs.len||null, SPARE=(segs.spare||[]).slice(), SPAT=segs.spareAt||null;
+  var LEN=segs.len||null, SPARE=(segs.spare||[]).slice(), SPAT=segs.spareAt||null, LOST=0;
   function estOf(s){ if(!s) return 0; if(s.k==="slot") return api.slot&&kind==="post"?45000:0; if(s.k==="clip") return s.ms||8000; if(s.talk) return Math.max(s.min||0,Math.min(s.max||30000,1400+(s.talk.length||1)*1800)); return s.ms||4000; }
   function restEst(j,all){ var t=0; for(var q=j;q<segs.length;q++) if(all||!segs[q].opt||segs[q].spare) t+=estOf(segs[q]); return t; }
   function lenFit(){ if(!LEN||i>=segs.length) return; var el=Date.now()-born;
@@ -274,8 +274,9 @@ function start(kind,G,api,segs,resolve){
   /* A PLAY (the CEO, 2026-12-27: "the announcer should be talking about it, and you should be watching at the same time"): the picture comes first; its title, its name plate and its words start with the first frame of the ride, never over the picture before it */
   function playSeg(seg,took){
     QC=null; var on=false, done=false, mine=function(){ return !over&&segs[i]===seg; }, fwd=function(){ if(done||!mine()) return; done=true; clearTimeout(T); next(); };
-    T=setTimeout(function(){ if(!on){ STAT.lost=(STAT.lost||0)+1; fwd(); } },16500);   /* (its riders never came: on to the next card) */
-    takeClip(specOf(seg),mine,function(){ if(on||!mine()) return; on=true; clearTimeout(T);
+    if(LOST>=2){ STAT.lost=(STAT.lost||0)+1; T=setTimeout(fwd,0); return; }   /* (two plays in a row never came: the picture is gone, the show goes on with its cards, never a frozen picture) */
+    T=setTimeout(function(){ if(!on){ STAT.lost=(STAT.lost||0)+1; LOST++; fwd(); } },LOST?6000:16500);   /* (its riders never came: on to the next card) */
+    takeClip(specOf(seg),mine,function(){ if(on||!mine()) return; on=true; LOST=0; clearTimeout(T);
       T=setTimeout(function(){ try{ if(mine()&&V.clipStop) V.clipStop(); }catch(x){} fwd(); },(seg.ms||4000)+14000);   /* (a clip that never ends) */
       mark(); show(seg); if(!took&&i>0&&segs[i-1].k!=="clip") wipe("is-soft");
       if(api.seg) try{ api.seg(seg,i,segs.length); }catch(e){}
@@ -299,7 +300,7 @@ function start(kind,G,api,segs,resolve){
     if(seg.k==="slot"){   /* N5: a place in the running order for the rider interviews (the page's own interview call; nothing there = no time lost) */
       mark(); try{ if(MX.RaceShow) MX.RaceShow.seg(V,G,api,seg,el,kind); if(MX.Interviews&&MX.Interviews.part) MX.Interviews.part(seg.part!=null?{ i:seg.part, more:!!seg.more }:null); }catch(e){}   /* (2026-12-28: the winner's interview between the highlights and the talk, the other men's later) */
       var sd=false, fin=function(){ if(sd||over||segs[i]!==seg) return; sd=true; slotOn=false; clearTimeout(T); try{ el.style.visibility=""; }catch(e){} next(); };
-      var ok=false; if(api.slot){ try{ el.style.visibility="hidden"; slotOn=true; ok=!!api.slot(seg,fin); }catch(e){ ok=false; } }
+      var ok=false; try{ if(seg.limit&&MX.Interviews) MX.Interviews.limitNext=seg.limit; }catch(e){} if(api.slot){ try{ el.style.visibility="hidden"; slotOn=true; ok=!!api.slot(seg,fin); }catch(e){ ok=false; } }
       if(!ok){ slotOn=false; try{ el.style.visibility=""; }catch(e){} sd=true; next(); return; }
       T=setTimeout(fin,seg.max||240000); return; }
     if(seg.k==="clip"&&V&&V.clip&&V.clipTake){ playSeg(seg,took); return; }
@@ -314,7 +315,7 @@ function start(kind,G,api,segs,resolve){
     if(seg.k==="photo"){ setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },350); T=setTimeout(next,hold); return; }
     if(seg.k==="clip"||(seg.k==="next"&&seg.m&&V&&V.clip)){
       var played=false, settled=false, tgo=null;
-      var fallback=function(){ if(settled||over||segs[i]!==seg) return; settled=true; if(!seg.lt){ T=setTimeout(next,hold); return; } el.classList.add("is-still"); $("mxsStill").innerHTML=stillHTML(G,seg); if(seg.lt) showLower(seg); T=setTimeout(next,hold); };
+      var fallback=function(){ if(settled||over||segs[i]!==seg) return; settled=true; if(!seg.lt){ T=setTimeout(next,hold); return; } el.classList.add("is-still"); $("mxsStill").innerHTML=stillHTML(seg.G||G,seg); if(seg.lt) showLower(seg); T=setTimeout(next,hold); };
       if(V&&V.clip){
         var p=null; try{ p=V.clipTake?takeClip(specOf(seg),function(){ return !over&&segs[i]===seg; },function(){ prepFrom(i+1); }):V.clip(specOf(seg)); }catch(e){ p=null; }
         if(p&&p.then&&kind==="post"&&!V.clipTake&&!seg.back&&MX.Photos&&V.photo&&V.clipInfo){ var shot=false, iv=setInterval(function(){ if(over||settled||shot||i<0||segs[i]!==seg){ clearInterval(iv); return; } var ci=null; try{ ci=V.clipInfo(); }catch(e){} if(ci&&ci.phase==="play"&&ci.vis&&ci.ct>=seg.m.tm-80&&ci.ct<=seg.m.tm+2600){ shot=true; clearInterval(iv); MX.Photos.grab(V,{who:seg.lt&&seg.lt.name,k:seg.m.k,cap:seg.lt&&seg.lt.l2}); } },100); }   /* (number 14-pre: a still of the clip at its best moment) */

@@ -74,9 +74,10 @@ const AP_FS_COLOR=`
   apHi=abs(uGearHR.x-vApI.w)<0.5?0:(abs(uGearHR.y-vApI.w)<0.5?1:(abs(uGearHR.z-vApI.w)<0.5?2:-1));
   float fw=clamp(fwidth(P.y)*1.2,0.0012,0.02);
   vec3 dPx=dFdx(P), dPy=dFdy(P), dEx=dFdx(-vViewPosition), dEy=dFdy(-vViewPosition); float mpp=sqrt(max(length(dPx)*length(dPy),1e-12)), dd=clamp(mpp*210.0,1.0,8.0);   /* metres of the rest pose a pixel -> px of the atlas a pixel */
+  float apNr=1.0-smoothstep(0.0034,0.0100,mpp);   /* (2026-12-28, the interview's pictures: "a rider in wet leather": the highlight and the pale edge that part him from the dark stands at racing distance made the shirt of a man who stands before the lens shine like a rain coat: near the lens knit cloth is matt, and black cloth is a dark grey that takes the light) */
   vec3 c=vc, C1=T, C2=A.xyz, C3=vApC; int lay=sty&15, hel=(sty>>4)&15, bt=(sty>>8)&3, hp=(sty>>10)&3; float az=abs(P.z);
   vec3 HA=hp==0?C1:(hp==1?C2:C3), HB=hp==0?C2:C1, HC=hp==2?C2:C3; float dk=1.0-smoothstep(0.02,0.09,max(max(vc.r,vc.g),vc.b));   /* (the modelled dark parts stay: vents, the padding, the sole) */
-  bool nh=fract(part)>0.1;   /* (team H1: the new helmet's parts are painted here, by distance formulas in the shell's own frame: designs in the rider's three colours, a mirror lens, a patterned strap) */
+  bool nh=abs(part-floor(part+0.5))>0.1;   /* (the join: a whole part number can come out of the interpolation as 3.9999998, and fract() of it is not under 0.1: single pixels of boots and trousers took the helmet's paint, a white snow; the distance to the nearest whole number is 0 or 0.25) */   /* (team H1: the new helmet's parts are painted here, by distance formulas in the shell's own frame: designs in the rider's three colours, a mirror lens, a patterned strap) */
   if(nh){
 ${HELM_FS_PAINT}
   } else {
@@ -94,20 +95,20 @@ ${HELM_FS_PAINT}
      n+=apCN.xy*uClothG.x*(bk?vec2(${f2(0.008/(NUMB.BW*2))},${f2(-0.008/NUMB.BH)}):vec2(${f2(0.008/(NUMB.FW*2))},${f2(-0.008/NUMB.FH*NUMB.FV)}));   /* (the print rides the folds: a few mm where the cloth turns) */
      if(n.x>0.01&&n.x<0.99&&n.y>0.01&&n.y<(bk?0.99:${f2(NUMB.FV)})){ apNm=1.0; vec4 t=mxPrint(n,bk?${f2(1/(NUMB.BW*2))}:${f2(1/(NUMB.FW*2))},mpp,vApI.w,vApN);
        float fold=0.80+0.20*smoothstep(0.0,0.5,dot(c,vec3(0.5))); c=mix(c,t.rgb*0.80*fold,t.a); }
-     apGl=0.030; apGp=7.0; }
+     apGl=mix(0.030,0.008,apNr); apGp=7.0; apRm=mix(1.0,0.30,apNr); c+=vec3(0.0070,0.0071,0.0078)*apNr; }
    else if(part<1.5){ float lat=az-0.215, a=atan(P.x,lat)*0.1591549+0.5; vec4 gS=apTex(${v4(REG.SL)},vec2(a,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)}),dd*0.85,lay);
      { float r2=max(P.x*P.x+lat*lat,1e-5); vec3 gu=vec3(lat,0.0,-P.x*sign(P.z))*(0.1591549/r2), gv=vec3(0.0,${f2(-1/MAP.SH)},0.0); vec2 q=vec2(a,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)});
        apCN=apClothAt(${v4(CLOTH_R.SL)},q,gu,gv,dPx,dPy); apCW=1.0-smoothstep(0.42,0.47,P.y); apFrame(gu,gv,dPx,dPy,dEx,dEy); apKn=vec2(sin(a*${f2(0.39/0.0030*2*Math.PI)}),sin(q.y*${f2(MAP.SH/0.0034*2*Math.PI)})); }
      if(a<0.07||a>0.93){ float t=0.5*(a<0.5?1.0-a/0.07:(a-0.93)/0.07); gS=mix(gS,apTex(${v4(REG.SL)},vec2(a<0.5?a+1.0:a-1.0,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)}),dd*0.85,lay),t); }   /* number 30f: the sleeve's back seam: the two edges of the picture meet softly */
-     if(P.y>0.46){ bool bkS=P.x<0.0; vec2 qj=bkS?vec2(0.5+P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-P.y)/${f2(MAP.JH)}):vec2(0.5-P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-P.y)/${f2(MAP.JH)}); gS=mix(gS,apTex(bkS?${v4(REG.JB)}:${v4(REG.JF)},qj,dd,lay),smoothstep(0.46,0.53,P.y)); }   /* the shoulder cap takes the yoke's colour: it was a white ball with a hard edge */
-     c=apCloth(gS,C1,C2,C3,vApD*(P.x>0.0?min(P.x*45.0,1.6):P.x*16.0)); apGl=0.030; apGp=7.0; }
+     if(P.y>0.46){ bool bkS=P.x<0.0; vec2 qj=bkS?vec2(0.5+P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-P.y)/${f2(MAP.JH)}):vec2(0.5-P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-min(P.y,0.487))/${f2(MAP.JH)}); gS=mix(gS,apTex(bkS?${v4(REG.JB)}:${v4(REG.JF)},qj,dd,lay),smoothstep(0.46,0.53,P.y)); }   /* the shoulder cap takes the yoke's colour: it was a white ball with a hard edge; (2026-12-28) in front the shirt's own colour under the yoke: with a hand on the hip the cap comes out in front of the shoulder, and its yoke was a white splinter on a black shirt */
+     c=apCloth(gS,C1,C2,C3,vApD*(P.x>0.0?min(P.x*45.0,1.6):P.x*16.0)); apGl=mix(0.030,0.008,apNr); apGp=7.0; apRm=mix(1.0,0.30,apNr); c+=vec3(0.0070,0.0071,0.0078)*apNr; }
    else if(part<2.5){ ${handPaint(v4(REG.GL))} }   /* (r3d-hand.js: the glove's back, palm, seams and cuff) */
    else if(part<3.5){ float a=atan(P.x-0.006,az-0.095)*0.1591549+0.5;
      { float lat=az-0.095, px=P.x-0.006, r2=max(px*px+lat*lat,1e-5); vec3 gu=vec3(lat,0.0,-px*sign(P.z))*(0.1591549/r2), gv=vec3(0.0,${f2(-1/MAP.PH)},0.0); vec2 q=vec2(a,(${f2(MAP.PT)}-P.y)/${f2(MAP.PH)});
        apCN=apClothAt(${v4(CLOTH_R.PT)},q,gu,gv,dPx,dPy); apCN.xy*=0.6; apCN.z=max(apCN.z,-0.5); apCW=1.0; apFrame(gu,gv,dPx,dPy,dEx,dEy);   /* (the faces package: the leg's folds are steep in the sheet; tilted that far they shone like satin on the lit tiers) */ apKn=vec2(sin(a*${f2(0.60/0.0034*2*Math.PI)}),sin(q.y*${f2(MAP.PH/0.0040*2*Math.PI)})); }
      vec2 tq=vec2(a,(${f2(MAP.PT)}-P.y)/${f2(MAP.PH)});
      if(P.z<0.0){ if(abs(tq.x-0.5)<0.1071&&abs(tq.y-0.50694)<0.19444) tq.y=1.01389-tq.y; else if(abs(tq.x-0.5)<0.135&&tq.y>0.86&&tq.y<0.97) tq.x=1.0-tq.x; }   /* (the left leg is the right one's mirror image: the faces package: the word down the thigh sits on its own label, turned end for end there so that it reads from the knee to the hip; the word round the boot's top is turned across) */
-     bool sw=((sty>>12)&1)==1; { float kx=(P.x-0.006)*(P.y>-0.24?18.0:-26.0); c=apCloth(apTex(${v4(REG.PT)},tq,dd,lay),sw?C2:C1,sw?C1:C2,C3,clamp(vApD,0.0,1.2)*clamp(kx,-0.7,1.5)); } apGl=0.05; apGp=10.0; }
+     bool sw=((sty>>12)&1)==1; { float kx=(P.x-0.006)*(P.y>-0.24?18.0:-26.0); c=apCloth(apTex(${v4(REG.PT)},tq,dd,lay),sw?C2:C1,sw?C1:C2,C3,clamp(vApD,0.0,1.2)*clamp(kx,-0.7,1.5)); } apGl=mix(0.05,0.014,apNr); apGp=10.0; apRm=mix(1.0,0.34,apNr); c+=vec3(0.0060,0.0061,0.0066)*apNr; }
    else if(part<4.5){ float a=atan(P.x-0.010,az-0.095)*0.1591549+0.5; vec3 W=vec3(0.80,0.81,0.83), K=vec3(0.030,0.031,0.036);
      vec3 m=vec3(0.0116,0.0103,0.0103), e=bt==0?vec3(0.030,0.028,0.028):(bt==1?vec3(0.052,0.052,0.056):(bt==2?mix(vec3(0.02),C3,0.30):mix(vec3(0.02),C2,0.30)));   /* boots: #1c1a1a every pair (the faces package: there were white ones and some in the team's colour); the plates a shade off it (#302e2e, #403f41 or a dark tint of the team's colour); only the buckles are light */
      float vk=smoothstep(0.05,0.20,max(max(vc.r,vc.g),vc.b)); c=mix(vc,apMix(apTex(${v4(REG.BT)},vec2(a,(${f2(MAP.BT)}-P.y)/${f2(MAP.BH)}),dd,lay),m,e,C3),vk); apGl=0.16*vk; apGp=26.0; }
@@ -242,6 +243,9 @@ const AP_FS_PHYS=`
  #ifdef USE_CLEARCOAT
   material.clearcoat*=apCc*(1.0-apMk);
  #endif
+#endif
+#if defined(MX_APPAREL) && !defined(MX_APPAREL_HELMET)
+ material.specularColor*=apRm; material.specularF90*=apRm;   /* (2026-12-28: the shirt and the trousers near the lens are knit cloth: under a stadium's lamps a grazing highlight on black cloth was the gloss of leather) */
 #endif
 #if defined(MX_APPAREL) && defined(MX_APPAREL_HELMET)
  material.specularColor*=apSt; material.specularF90*=min(min(apSt.r,apSt.g),min(apSt.b,1.0));   /* the helmet team (r3d-helmet.js): a mirror lens throws the world back in its coating's colour */
