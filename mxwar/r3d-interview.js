@@ -73,7 +73,7 @@ export function createInterview(env){
     return rnd;
   }
   /* ---------------- start / stop ---------------- */
-  I.start=function(sp){ I.stop(); spec=sp; I.i=sp.i; t=0; I.level=0; I.talk=0; I.ask=0; gesture=null; gT=0; gNext=3.2; tone=0; key=""; drink=0; lastLevel=0; kick=0; nodT=-9; looks=0; tLook=0; shW=0;
+  I.start=function(sp){ I.stop(); spec=sp; I.i=sp.i; t=0; I.level=0; I.talk=0; I.ask=0; I.to=-1; I.go=I.lastGo=0; gesture=null; gT=0; gNext=3.2; tone=0; key=""; drink=0; lastLevel=0; kick=0; nodT=-9; looks=0; tLook=0; shW=0;
     setup=((sp.setup|0)%SETUPS.length+SETUPS.length)%SETUPS.length; I.kind=SETUPS[setup]; const h0=hash(sp.id+"|"+sp.seed); camSide=(sp.side!=null?sp.side:((h0&1)?1:-1));
     E1=[sp.cx,sp.cz]; RR=[sp.cz,-sp.cx]; anchor={x:sp.x,z:sp.z}; CR=createIvCrew(!!env.lo,26); scene.add(CR.mesh); LKS=[]; FANS=[]; RP=null; curShot="close";
     { const mm=new THREE.MeshLambertMaterial({color:0x0c0c0e}), g=new THREE.Group(), h=new THREE.Mesh(new THREE.BoxGeometry(0.026,0.026,0.13),mm), c=new THREE.Mesh(new THREE.BoxGeometry(0.064,0.064,0.064),mm); h.position.z=0.065; c.position.z=0.155; g.add(h); g.add(c); g.visible=false; scene.add(g); mic=g; own.push(h.geometry,c.geometry,mm); }
@@ -152,10 +152,10 @@ export function createInterview(env){
     /* the bottle follows his right hand while he drinks */
     if(bottle){ const on=gesture==="bottle"&&gT>0.25&&gT<gD-0.35; bottle.visible=on; if(on){ M.handAt(1,_h); bottle.position.set(_h[0]+Math.cos(M.hc)*0.03,_h[1]+0.05,_h[2]+Math.sin(M.hc)*0.03); bottle.rotation.set(0,0,0); } }
     /* the reporter: the microphone comes to his mouth when he answers and goes back to the reporter's own chin when the reporter asks */
-    { if(M.walk>0.02){ repS.x+=Math.cos(M.h)*M.walk*dt; repS.z+=Math.sin(M.h)*M.walk*dt; } const ry=gyF(repS.x,repS.z), hd=Math.atan2(M.z-repS.z,M.x-repS.x), ch=Math.cos(hd), sh=Math.sin(hd), go=clamp(I.talk*(1-I.ask),0,1);
+    { if(M.walk>0.02){ repS.x+=Math.cos(M.h)*M.walk*dt; repS.z+=Math.sin(M.h)*M.walk*dt; } const ry=gyF(repS.x,repS.z), hd=Math.atan2(M.z-repS.z,M.x-repS.x), ch=Math.cos(hd), sh=Math.sin(hd), told=I.to>=0, go=I.go=told?lerp(I.go||0,I.to,Math.min(1,dt*10)):clamp(I.talk*(1-I.ask),0,1);   /* (told: V.interviewMic says who speaks next, a moment before he does) */
       M.headAt(_hd); const fa=M.hc+M.look, mxw=_hd[0]+Math.cos(fa)*0.12-(Math.cos(fa)*0.04), mzw=_hd[2]+Math.sin(fa)*0.12, myw=_hd[1]-0.07;
       const dx=mxw-repS.x, dz=mzw-repS.z, lx=dx*ch+dz*sh, lz=-dx*sh+dz*ch, ly=myw-ry, SHY=1.40, ex=lx, ey=ly-SHY, ez=lz-0.20, el=Math.hypot(ex,ey,ez)||1, hx=lx-ex/el*0.22, hy=ly-ey/el*0.22, hz=lz-ez/el*0.22;
-      const rc=I.repOn&&RP&&!I.reporterObj; I.lastGo=lerp(I.lastGo||0,go,Math.min(1,dt*5));
+      const rc=I.repOn&&RP&&!I.reporterObj; I.lastGo=told?go:lerp(I.lastGo||0,go,Math.min(1,dt*5));
       if(RP){ const m=RP.m; m.x=repS.x; m.z=repS.z; m.h=hd; m.lean+=((0.16+0.05*go)-m.lean)*Math.min(1,dt*3); m.breath=0.25; m.look=0; m.hand[0].w=m.hand[1].w=8;
         m.goal(1,lerp(0.26,hx,go),lerp(0.02,hz,go),lerp(-0.12,hy-SHY,go)+0.006*Math.sin(t*1.7)); m.goal(0,0.05,-0.30,-0.45); m.step(dt,t); RP.J=m.J; }
       /* HER: a figure loaded from a file by the lead (I.reporterObj = {root, update(dt,t,st)?, hand?}); root faces +x; she stands at repS, turned to him */
