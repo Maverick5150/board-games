@@ -817,6 +817,7 @@ function assemble(THREE,D,T0,how){
   for(const m of soft?[body,hair,soft]:[body,hair]){ m.frustumCulled=false; self.add(m); m.bind(skel,new THREE.Matrix4()); m.castShadow=!LITE&&m!==soft; }
   if(soft){ soft.name="mx-lady-hair-soft"; soft.renderOrder=2; }   /* (her own shade is worked out already: the shadow map would lay blots on her neck) */
   body.name="mx-lady-body"; hair.name="mx-lady-hair"; hair.renderOrder=1;
+  body.renderOrder=0.6;   /* (after the shadows on the ground, as the riders are: a shadow never lies over her boots) */
   /* the soft shadow under her (a painted blob on the ground, no light needed) */
   const sc=(typeof document!=="undefined")?document.createElement("canvas"):new OffscreenCanvas(128,128); sc.width=128; sc.height=128; { const s=sc.getContext("2d"); s.clearRect(0,0,128,128);
     const blob=(x,y,rx,ry,a)=>{ s.save(); s.translate(x,y); s.scale(rx,ry); const g=s.createRadialGradient(0,0,0,0,0,1); g.addColorStop(0,"rgba(0,0,0,"+a+")"); g.addColorStop(0.5,"rgba(0,0,0,"+(a*0.5)+")"); g.addColorStop(1,"rgba(0,0,0,0)"); s.fillStyle=g; s.beginPath(); s.arc(0,0,1,0,TAU); s.fill(); s.restore(); };
@@ -829,14 +830,18 @@ function assemble(THREE,D,T0,how){
 
   /* ===== THE PERSON: how she stands and moves ===== */
   const A=createPose(THREE,self,bones,handFrames,P,shadow);
+  /* where her body is, for the shadow mesh the riders share (r3d-shade.js guests): hips, neck, the middle of the head, knee, ankle, knee, ankle, elbow, hand, elbow, hand, in the world, as she was drawn last */
+  const skullMid=new THREE.Object3D(); skullMid.position.set(0.004,0.055,0); bones[B.head].add(skullMid);
+  const JNT=[bones[B.hips],bones[B.neck],skullMid,bones[B.shinL],bones[B.footL],bones[B.shinR],bones[B.footR],bones[B.foreL],bones[B.handL],bones[B.foreR],bones[B.handR]];
+  function joints(out){ const r=root.matrixWorld.elements; if(!root.parent||Math.abs(r[12]-root.position.x)+Math.abs(r[14]-root.position.z)>0.6) return false; for(let k=0;k<11;k++){ const e=JNT[k].matrixWorld.elements; out[k*3]=e[12]; out[k*3+1]=e[13]; out[k*3+2]=e[14]; } return Math.abs(out[0]-r[12])<1.2; }
   /* the lens: where the camera stood when she was last drawn (she looks into it now and then) */
   let gl0=null, ms0=true;
   body.onBeforeRender=function(r,s,cam){ A.cam.setFromMatrixPosition(cam.matrixWorld); A.camOk=true; crew(r,s,cam);
     if(LITE){ const t=r.getRenderTarget(); if(gl0!==r){ gl0=r; try{ ms0=!!r.getContext().getContextAttributes().antialias; } catch(e){ ms0=true; } } LU.cut.value=(t?t.samples>0:ms0)?0.06:0.45; } };   /* (cut: with several samples a pixel the soft edges are shared out over them; without, the hair is cut where it covers half a pixel) */
   const info={ name:"Victoria Myers", tris:(G.I.length+HG.I.length)/3+2, calls:LITE?3:4, verts:G.n+HG.n, ms:Math.round(now0()-T0), work:D.work, parts:D.parts, count:D.count, how:how, texMB:+((AT*AT*4*1.33+128*128*4*1.33)/1048576).toFixed(1) };
   root.userData.info=info;
-  const L={ root:root, hand:hand, ownMic:true, info:info, body:body, hairMesh:hair, bones:bones, pose:A, light:LU,
-    update:function(dt,t,st){ try{ A.step(root,dt,t,st||{}); }catch(e){ if(!L._warned){ L._warned=1; try{ console.warn("lady-b",e); }catch(x){} } } },
+  const L={ root:root, hand:hand, ownMic:true, info:info, body:body, hairMesh:hair, bones:bones, pose:A, light:LU, joints:joints,
+    update:function(dt,t,st){ shadow.visible=!(st&&st.shade); try{ A.step(root,dt,t,st||{}); }catch(e){ if(!L._warned){ L._warned=1; try{ console.warn("lady-b",e); }catch(x){} } } },
     dispose:function(){ if(root.parent) root.parent.remove(root); body.geometry.dispose(); hair.geometry.dispose(); bodyM.dispose(); hairM.dispose(); if(softM) softM.dispose(); tex.dispose(); stex.dispose(); shM.dispose(); shG.dispose(); skel.dispose&&skel.dispose(); } };
   return L;
 }

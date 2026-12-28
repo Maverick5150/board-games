@@ -24,7 +24,7 @@ export const WHERE_OF=(k)=>WHERE[SETUPS[k%SETUPS.length]];
 export const SETUP_NAMES=SETUPS;
 export function createInterview(env){
   const THREE=env.THREE, scene=env.scene, gy0=env.gy||((x,z)=>0);
-  const I={on:false,i:-1,level:0,talk:0,ask:0,J:null,bikeM:new Float64Array(16),ext:[],x:0,y:0,z:0,kind:""}; let spec=null, t=0, M=null, own=[], grp=null, statics=null, CR=null, bottle=null, mic=null, MECH=null, FANS=[], WALK=[], RP=null, repC=null, repS=null, LKS=[], curShot="close", setup=0, camSide=1, anchor={x:0,z:0}, E1=[1,0], RR=[0,1], gesture=null, gT=0, gD=1, gNext=2.5, gi=0, tone=0, key="", drink=0, lastLevel=0, kick=0, nodT=-9, looks=0, tLook=0, shW=0;
+  const I={on:false,i:-1,level:0,talk:0,ask:0,J:null,bikeM:new Float64Array(16),ext:[],x:0,y:0,z:0,kind:"",guests:null,shared:false}, HER={on:false,P:new Float32Array(33)}; let spec=null, t=0, M=null, own=[], grp=null, statics=null, CR=null, bottle=null, mic=null, MECH=null, FANS=[], WALK=[], RP=null, repC=null, repS=null, LKS=[], curShot="close", setup=0, camSide=1, anchor={x:0,z:0}, E1=[1,0], RR=[0,1], gesture=null, gT=0, gD=1, gNext=2.5, gi=0, tone=0, key="", drink=0, lastLevel=0, kick=0, nodT=-9, looks=0, tLook=0, shW=0;
   const out={eye:[0,0,0],target:[0,0,0],fov:30}; I.out=out;
   const V3=()=>new THREE.Vector3(), hv=V3(), wv=V3(), rv=V3(), rq=new THREE.Quaternion();
   const wp=(a,b)=>[anchor.x+E1[0]*a+RR[0]*b*camSide, anchor.z+E1[1]*a+RR[1]*b*camSide];   /* a place in the stage's frame: a along the lens' axis (toward the camera), b to the screen's right */
@@ -72,7 +72,7 @@ export function createInterview(env){
     setup=((sp.setup|0)%SETUPS.length+SETUPS.length)%SETUPS.length; I.kind=SETUPS[setup]; const h0=hash(sp.id+"|"+sp.seed); camSide=(sp.side!=null?sp.side:((h0&1)?1:-1));
     E1=[sp.cx,sp.cz]; RR=[sp.cz,-sp.cx]; anchor={x:sp.x,z:sp.z}; CR=createIvCrew(!!env.lo,26); scene.add(CR.mesh); LKS=[]; FANS=[]; RP=null; curShot="close";
     { const mm=new THREE.MeshLambertMaterial({color:0x0c0c0e}), g=new THREE.Group(), h=new THREE.Mesh(new THREE.BoxGeometry(0.026,0.026,0.13),mm), c=new THREE.Mesh(new THREE.BoxGeometry(0.064,0.064,0.064),mm); h.position.z=0.065; c.position.z=0.155; g.add(h); g.add(c); g.visible=false; scene.add(g); mic=g; own.push(h.geometry,c.geometry,mm); }
-    const rnd=build(sp);
+    const rnd=build(sp); I.guests=[CR,HER]; HER.on=false;
     /* the rider: standing, facing the reporter who stands a step towards the lens and to the screen's left (b < 0 with camSide) */
     M=createMan(gyF,h0%97); const rp=wp(0.50,0.52); M.x=anchor.x; M.z=anchor.z; M.h=Math.atan2(rp[1]-anchor.z,rp[0]-anchor.x); if(setup===7&&!sp.lady){ M.h=Math.atan2(RR[1]*camSide,RR[0]*camSide); } M.lean=0.5; M.crouch=0.10; M.breath=1; M.look=0; M.hand[0].w=M.hand[1].w=9; I.J=M.J; M.step(0.016,0);
     /* the bike: standing on its stand behind him, or beside */
@@ -92,7 +92,7 @@ export function createInterview(env){
     I.walkSet=setup===7&&!sp.lady;   /* (with the lady reporter the two stand still here too: beside a walking man she would cover him in the close picture; the tester: the rider-model reporter keeps his place, or his back filled the close shot) */ I.rep=RP; I.on=true; I.step(0.016,0,0,false,0,false,""); };
   I.stop=function(){ const LD0=I.reporterObj; if(LD0&&LD0.root){ LD0.root.visible=false; if(LD0.root.parent) LD0.root.parent.remove(LD0.root); }   /* (she leaves the stage with the stage) */
     if(statics){ scene.remove(statics); statics.geometry.dispose(); statics.material.dispose(); statics=null; } if(CR){ scene.remove(CR.mesh); CR.dispose(); CR=null; } FANS.length=0; WALK=[]; RP=null; repC=null; MECH=null; I.rep=null;
-    if(mic){ scene.remove(mic); mic=null; } if(bottle){ scene.remove(bottle); bottle=null; } for(const o of own){ try{ o.dispose&&o.dispose(); }catch(e){} } own.length=0; I.on=false; I.i=-1; I.ext=[]; M=null; };
+    if(mic){ scene.remove(mic); mic=null; } if(bottle){ scene.remove(bottle); bottle=null; } for(const o of own){ try{ o.dispose&&o.dispose(); }catch(e){} } own.length=0; I.guests=null; HER.on=false; I.on=false; I.i=-1; I.ext=[]; M=null; };
   /* ---------------- what he does ---------------- */
   /* the gestures (hand goals in the frame of his shoulders: forward, right, up; r = +1 his right hand) */
   const REST=[[0.03,-0.23,-0.50],[0.03,0.23,-0.50]], HIP=[[0.0,-0.31,-0.42],[0.0,0.31,-0.42]];
@@ -155,7 +155,7 @@ export function createInterview(env){
         m.goal(1,lerp(0.26,hx,go),lerp(0.02,hz,go),lerp(-0.12,hy-SHY,go)+0.006*Math.sin(t*1.7)); m.goal(0,0.05,-0.30,-0.45); m.step(dt,t); RP.J=m.J; }
       /* HER: a figure loaded from a file by the lead (I.reporterObj = {root, update(dt,t,st)?, hand?}); root faces +x; she stands at repS, turned to him */
       const LD=I.reporterObj; if(LD&&LD.root){ if(!LD.root.parent) scene.add(LD.root); LD.root.position.set(repS.x,ry,repS.z); LD.root.rotation.y=-hd; LD.root.visible=true;
-        if(LD.update) try{ LD.update(dt,t,{ask:I.ask,level:I.askLv,talk:I.talk,go:I.lastGo,mouth:[mxw,myw,mzw],nod:0.5+0.5*Math.sin(t*0.9),lens:-E1[0]*sh+E1[1]*ch}); }catch(e){} }
+        if(LD.update) try{ LD.update(dt,t,{ask:I.ask,level:I.askLv,talk:I.talk,go:I.lastGo,mouth:[mxw,myw,mzw],nod:0.5+0.5*Math.sin(t*0.9),lens:-E1[0]*sh+E1[1]*ch,shade:I.shared}); }catch(e){} HER.on=!!(LD.joints&&LD.joints(HER.P)); }
       /* the microphone: on the hand of the forearm that is drawn */
       if(mic){ let hxw=0, hyw=0, hzw=0, dX=0, dY=0, dZ=0, on=true;
         if(rc){ RP.m.handAt(1,_h); hxw=_h[0]; hyw=_h[1]; hzw=_h[2]; dX=mxw-hxw; dY=myw-hyw; dZ=mzw-hzw; const dl=Math.hypot(dX,dY,dZ)||1; dX/=dl; dY/=dl; dZ/=dl; }
