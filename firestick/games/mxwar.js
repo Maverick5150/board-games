@@ -2024,7 +2024,8 @@
     /* ---- number 14: the shows on the TV (mxwar/show.js builds them, show-ui.js draws them over the TV page; the same code as the solo page): pre = before the gate, post = after the flag, before the results.
        The phones get one line (SHW) and a Skip button; OK on the remote, a tap or Skip on any phone ends the show at once. */
     var SHW = { on: false, kind: "", cap: "", i: 0, n: 0 };
-    function showCap(seg) { return seg.k === "clip" ? (seg.tag ? seg.tag + ": " : "") + (seg.lt ? seg.lt.name + " " + seg.lt.l2 : "") : (seg.k === "photo" && seg.lt ? (seg.tag || "Last week") + ": " + seg.lt.name : (seg.big || seg.tag || "")); }
+    function showCap(seg) { var l2 = seg.lt && seg.lt.l2 ? seg.lt.l2.charAt(0).toLowerCase() + seg.lt.l2.slice(1) : "";   /* (one sentence on the phones: "Chloe takes the lead", not "Chloe Takes"; a look back says so: before the LCQ, "Heat 1: ..." read as if Heat 1 came next) */
+      return seg.k === "clip" ? (seg.tag ? (seg.back ? "Look back at " : "") + seg.tag + ": " : "") + (seg.lt ? seg.lt.name + " " + l2 : "") : (seg.k === "photo" && seg.lt ? (seg.tag || "Last week") + ": " + seg.lt.name : (seg.big || seg.tag || "")); }
     async function tvShow(kind, flown) {
       if (!MX.ShowUI || !MX.Show || !H.live() || SHW.on) return "none";
       try { var w3 = Date.now(); while (rv.state3D && rv.state3D() === "loading" && H.live() && Date.now() - w3 < 20000) await raw(150); } catch (e) { }   /* (the 3D picture is still loading: the show waits for it, it is never played on dark cards) */
