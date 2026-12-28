@@ -1247,10 +1247,11 @@ function create(o){
     return again||near||weak||fb;
   }
   /* (2026-12-28) a place said again in this race ("In second." for the third time in the order reads): while the race runs, the same place in other words of the recording ("Running second.", "Holding second."), whole phrases as they were recorded */
-  var RECPLW=/^In (second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\.$/, RECPLA=["Running ","Holding ","Runs ","Sits "];
+  var RECPLW=/^In (first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\.$/, RECPLA=["Running ","Holding ","Runs ","Sits "], RECPL1=["Out in front.","Up front."];   /* (first: "Hill, out in front.") */
   function recPlaceSwap(role,out){ var r=A.race, h=r&&r.hu, has=o.recHas, ch=false; if(!h||!out.units||typeof has!=="function"||!r.gated||r.ckSaid||r.flagged) return;
     out.units.forEach(function(u){ var m=u.nm?null:RECPLW.exec(u.key||u.c), i, a, ok; if(!m||!h[role+"|"+(u.key||u.c)]) return;
-      for(i=0;i<RECPLA.length;i++){ a=RECPLA[i]+m[1]+"."; ok=false; try{ ok=!!has(role,a); }catch(e){ ok=false; } if(ok&&!h[role+"|"+a]){ u.c=u.s=a; delete u.key; ch=true; return; } } });
+      var alts=m[1]==="first"?RECPL1:RECPLA.map(function(x){ return x+m[1]+"."; });
+      for(i=0;i<alts.length;i++){ a=alts[i]; ok=false; try{ ok=!!has(role,a); }catch(e){ ok=false; } if(ok&&!h[role+"|"+a]){ u.c=u.s=a; delete u.key; ch=true; return; } } });
     if(ch){ var cp=recCap(out.units); out.c=cp.c; out.s=cp.s; } }
   /* the phrases (units, names left out) said in this race, as they were filled: "That's fifth!" and "That's third!" are two */
   function heardHere(role,out){ var h=A.race&&A.race.hu; if(!h||!out.units) return false; for(var i=0;i<out.units.length;i++){ var u=out.units[i]; if(!u.nm&&h[role+"|"+(u.key||u.c)]) return true; } return false; }
