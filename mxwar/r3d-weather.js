@@ -150,7 +150,7 @@ float mxPu1=max(mxVuc,mxVub), mxPu2=clamp(0.5+mxPg/max(fwidth(mxPg0)*1.4,1e-4),0
 vec2 mxVwc=wxGw(mxVsc,mxJx,mxJy); float mxVdc=mxVFc/max(length(mxVwc),0.3), mxVdb=mxVFb/max(length(mxVgb),0.3);   /* (metres to the edge, + inside: the field over its slope) */
 float mxPd=mxPu1>=mxPu2?(mxVuc>=mxVub?mxVdc:mxVdb):mxPg*0.25; vec2 mxPn=mxPu1>=mxPu2?(mxVuc>=mxVub?mxVwc/max(length(mxVwc),1e-6):mxVgb/max(length(mxVgb),1e-6)):vec2(0.0);   /* (and the way into the water) */
 float mxPud=uWetK.y>0.0?max(mxPu1,mxPu2):0.0;
-float mxVrc=clamp(1.0+mxVdc/0.15,0.0,1.0), mxVrb=clamp(1.0+mxVdb/0.15,0.0,1.0), mxPr2=clamp(1.0+mxPg/0.30,0.0,1.0), mxPrim=uWetK.y>0.0?max(max(mxVrc*mxVrc*mxVfc,mxVrb*mxVrb),0.6*mxPr2*mxPr2)*(1.0-mxPud)*(0.35+0.65*mxLev):0.0;   /* (the wet ring: darkest at the water, gone at 15 cm, no ink line) */`;
+float mxVrc=clamp(1.0+mxVdc/0.15,0.0,1.0), mxVrb=clamp(1.0+mxVdb/0.15,0.0,1.0), mxPr2=clamp(1.0+mxPg/0.30,0.0,1.0), mxPrim=uWetK.y>0.0?max(max(mxVrc*mxVfc,mxVrb),0.6*mxPr2)*(1.0-mxPud)*(0.35+0.65*mxLev):0.0;   /* (the wet ring: darkest at the water, gone at 15 cm, no ink line; evenly, not squared: squared it was gone at 5 cm, review 6) */`;
 /* the soil: a wet day's gain (not under the water: GL_COLOR darkens that), the rim darker and warmer still (after r3d-track.js GL_COLOR, on the soil as it is drawn) */
 const RIM=`diffuseColor.rgb*=mix(uWxS,vec3(1.0),mxPud)*mix(vec3(1.0),vec3(0.62,0.55,0.48),0.70*mxPrim);\n`;
 /* (and under the water the crumbs and the ruts at a fifth of their contrast: the water is thick brown and lies flat over them (it showed them at three fifths: a tyre's rut ran on through a pool as if it
@@ -171,7 +171,8 @@ if(uWetK.x>0.2&&mxPud<0.99){ float wh=(mxC.g-0.5)*1.2+(mxC.b-0.5)*0.8+(mxM.g-0.5
 #ifdef STANDARD
   outgoingLight=max(outgoingLight-reflectedLight.indirectSpecular-reflectedLight.directSpecular*(1.0-0.5*max(uWxK.y,uWxK.z)),0.0);   /* (the phone's tiers: the mud's own gloss
      off on a wet day, but for half the lamps'; under the overcast it held the bright sky, a lilac-grey film over the track from the riders' cameras and a cream glaze in the
-     evening, review 5. The sheen below is the same on both pictures) */
+     evening, review 5. Half of it kept brought the film back, 0.43 where the TV has 0.27, and lit the near ground at a flat look no more than 0.13 to 0.15: what keeps that
+     darker than the TV's is the phone's own light, review 6. The sheen below is the same on both pictures) */
 #endif
   outgoingLight=mix(outgoingLight,wxSkyC(reflect(wG,vec3(0.0,1.0,0.0))),wf);   /* (the sheen of a wet ground: a film of water that holds the sky, dull from above, bright toward a flat look, most in the bottoms of the ruts and the hollows) */
   if(uWxK.x>0.5&&uWxK.z<0.5) outgoingLight+=(vec3(0.016,0.017,0.019)*(0.25+1.1*wGl)+uWxSc*uWxK.w*0.12*wGb*smoothstep(0.20,0.55,wh))*smoothstep(0.10,0.50,wh)*(0.35+0.65*(1.0-wc))*(1.0-mxPud)*(0.25+0.75*wFar); }   /* (the shine on the flanks of the wet crumbs and ruts that look to the light) */
