@@ -243,7 +243,7 @@ function store(){ if(ST) return ST; var s=null; try{ var raw=g.localStorage&&g.l
   if(!s||s.v!==1||!s.s||!s.q) s={ v:1, n:0, vn:{}, s:{}, q:{}, lq:"", sec:"" }; ST=s; return s; }
 function persist(){ try{ if(g.localStorage&&ST) g.localStorage.setItem(SK,JSON.stringify(ST)); }catch(e){} }
 function resetStore(){ ST={ v:1, n:0, vn:{}, s:{}, q:{}, lq:"", sec:"" }; persist(); return ST; }
-K.fresh=14; K.freshLong=200; K.freshQ=16; K.minAns=4500; K.fillTo=30000; K.minTalk=25000; K.want=3; K.limit=56000; K.limitR=50000; K.minTalkR=26000; K.fillToR=38000;   /* (voices28: a talk of a regional voice is at most 50 s, then her close and his goodbye are on top) */ /* (N5) a short filler sentence is not told again inside 14 interviews of his voice (the pool of one voice and one key holds 1 to 3 of them), a long recorded answer not inside 200; a question never twice while the pool has one not yet heard, then the one heard longest ago if that was 40 interviews back */
+K.fresh=14; K.freshLong=200; K.freshQ=16; K.minAns=4500; K.fillTo=30000; K.minTalk=25000; K.want=3; K.limit=56000; K.limitR=50000; K.minTalkR=30000; K.minTalkP=26000; K.fillToR=38000;   /* (voices28: a talk of a regional voice is at most 50 s, then her close and his goodbye are on top) */ /* (N5) a short filler sentence is not told again inside 14 interviews of his voice (the pool of one voice and one key holds 1 to 3 of them), a long recorded answer not inside 200; a question never twice while the pool has one not yet heard, then the one heard longest ago if that was 40 interviews back */
 function sid(t){ return hashS(t).toString(36); }
 function strip(t){ return String(t).replace(/^\s*\[[^\]]+\]\s*/,""); }
 function f3(t){ return strip(t).toLowerCase().replace(/[^a-z' ]/g," ").trim().split(/\s+/).slice(0,3).join(" "); }
@@ -286,7 +286,7 @@ function isRider(w){ return /^(V\d|R_)/.test(String(w)); }
 function covOf(ctx,vid){ var c=ctx.rc||(ctx.rc={}); if(c[vid]) return c[vid]; var RV=RVm(); return (c[vid]=RV&&typeof ctx.has==="function"?RV.cover(vid,ctx.has):{keys:{},n:0}); }
 function pickR(ctx,vid,rk,m,c,seed){
   var L=covOf(ctx,vid).keys[rk], RV=RVm(), best=null; if(!L||!RV) return null;
-  L.forEach(function(t){ if(ctx.used[t]||!RV.fits(t,rk,m,c||{})||(ctx.hurt&&FINE.test(t))) return; var age=ageS(vid,t); if(age<1) return; var h=hashS(seed+"|"+t); if(!best||age>best.age||(age===best.age&&h<best.h)) best={t:t,age:age,h:h}; });
+  L.forEach(function(t){ if(ctx.used[t]||!RV.fits(t,rk,m,c||{})||(ctx.hurt&&FINE.test(t))) return; var age=ageS(vid,t); if(age<1&&!ctx.rep) return; var h=hashS(seed+"|"+t); if(!best||age>best.age||(age===best.age&&h<best.h)) best={t:t,age:age,h:h}; });   /* (ctx.rep: a man with a pinned voice may tell the answer of his last interview again when it is all that is left: his voice stays his) */
   return best?best.t:null; }
 function optR(ctx,vid,m,c,key){ var RV=RVm(), O=RV?RV.opts(key,m,c):[], i; for(i=0;i<O.length;i++) if(pickR(ctx,vid,O[i][0],m,c,"")) return { rk:O[i][0], qk:O[i][1] }; return null; }
 function stepR(ctx,vid,f,m,seed){ var t=pickR(ctx,vid,f.opt.rk,m,f.c,seed); if(!t) return null; var role="R_"+vid; return { who:role, text:t, units:[t], ks:[f.key], key:f.key, rk:f.opt.rk, vid:vid, ev:null, ms:estMs(role,t), long:true }; }
@@ -294,20 +294,31 @@ function goodbyeR(ctx,vid,m,seed){ var RV=RVm(), L=RV.goodbye(m), i; for(i=0;i<L
 function copyOf(a){ var o={}, k; for(k in a) o[k]=a[k]; return o; }
 function snap(ctx){ return { used:copyOf(ctx.used), f3:copyOf(ctx.f3), qlast:ctx.qlast, repeats:ctx.repeats, asked:KEPT&&KEPT.asked?copyOf(KEPT.asked):{} }; }
 function restore(ctx,s){ ctx.used=s.used; ctx.f3=s.f3; ctx.qlast=s.qlast; ctx.repeats=s.repeats; if(KEPT) KEPT.asked=s.asked; }
-/* the voice of a man for this interview: his pinned voice (this season), else his star's, else his region's; each in turn is tried on a copy of the talk and taken when the talk is a real one (the result question answered, 25 s or more) */
+/* the voice of a man for this interview. A man keeps ONE voice for a whole season (S.pin, set when his first regional interview is heard; a star's own voice is his from the start): with the pinned voice a talk is taken when it answers his result and is 26 s or more, and an answer
+   may be told again when it is all that is left (his voice stays his; the repeat is the lesser fault). With no voice pinned yet each voice of his region is tried in turn on a copy of the talk and the first that tells nothing he has told before (30 s or more) is taken, else the one with the fewest repeats.
+   Any exception here costs this man his regional voice for this one interview (he speaks in his old voice), never the whole show. */
 function regionalTalk(G,m,usedV,o,ctx,resv){
+  var sn0=snap(ctx);
+  try{ return regionalTalk0(G,m,usedV,o,ctx,resv); }
+  catch(e){ try{ restore(ctx,sn0); }catch(x){} ctx.rep=false; if(KEPT) KEPT.rerr=String(e&&e.message||e); return null; } }
+function regionalTalk0(G,m,usedV,o,ctx,resv){
   var RV=RVm(); if(!RV||!RV.loaded()||!KEPT) return null; var P=G&&G.riders&&G.riders[m.id]; if(!P||!P.name) return null;
-  var rider={ id:m.id, name:P.name, kind:m.human?"human":P.kind, human:!!m.human }, S=store(), sid=String(G.sid||""), pn=S.pin&&S.pin[sid], pinned=pn&&pn[P.name]||null;
+  var rider={ id:m.id, name:P.name, kind:m.human?"human":P.kind, human:!!m.human }, S=store(), sid=String(G.sid||""), pn=S.pin&&S.pin[sid], pinned=pn&&pn[P.name]||null, cand=RV.candidates(rider), own=!m.human&&P.kind==="pro"?RV.star(P.name):null, hadPin=!!(pinned&&cand.indexOf(pinned)>=0);
+  if(!hadPin){ pinned=null; if(own&&cand.indexOf(own)>=0) pinned=own; }   /* (a star's own voice is his from the first interview) */
   var taken=copyOf(usedV), vk; for(vk in resv) if(resv[vk]!==m.s) taken[vk]=1;   /* (a star's voice is kept for the star, who may sit later in the show) */
   if(m.human){ try{ KEPT.R.r.forEach(function(r){ var q=G.riders[r.id], sv=q&&q.kind==="pro"?RV.star(q.name):null; if(sv) taken[sv]=1; }); }catch(e){} }   /* (the person at home never takes a voice that is some rider's own in this field) */
-  var list=RV.pick(rider,{ has:o.has, taken:taken, pinned:pinned }), i, best=null;
-  /* each voice in turn is tried on a copy of the talk: a talk is real when the result question is answered and it is long enough; the first voice that tells nothing he has told before wins, else the one with the fewest repeats */
-  for(i=0;i<list.length&&i<8;i++){ var vid=list[i], sn=snap(ctx), t=talk(G,m,vid,o,ctx);
+  var list=RV.pick(rider,{ has:o.has, taken:taken, pinned:pinned }), i, best=null, sn, t;
+  if(pinned){
+    if(list.indexOf(pinned)<0) return null;   /* (his voice is not ready or sits in this show already: the old voice this once; the pin stays) */
+    sn=snap(ctx); ctx.rep=true; t=talk(G,m,pinned,o,ctx); ctx.rep=false;
+    if(t.steps.length&&t.res&&t.ms>=K.minTalkP) return { v:pinned, t:t, pin:hadPin?null:{ sid:sid, name:P.name, vid:pinned } };
+    restore(ctx,sn); return null; }
+  for(i=0;i<list.length&&i<8;i++){ var vid=list[i]; sn=snap(ctx); t=talk(G,m,vid,o,ctx);
     if(t.steps.length&&t.res&&t.ms>=K.minTalkR){ var reps=0; t.steps.forEach(function(s){ if(isRider(s.who)&&ageS(vid,s.text)<1e9) reps++; });
       if(reps===0) return { v:vid, t:t, pin:{ sid:sid, name:P.name, vid:vid } };
       if(!best||reps<best.reps) best={ v:vid, reps:reps }; }
     restore(ctx,sn); }
-  if(best){ var t2=talk(G,m,best.v,o,ctx); return { v:best.v, t:t2, pin:{ sid:sid, name:P.name, vid:best.v } }; }
+  if(best){ t=talk(G,m,best.v,o,ctx); return { v:best.v, t:t, pin:{ sid:sid, name:P.name, vid:best.v } }; }
   return null; }
 function newCtx(o){ return { used:{}, f3:{}, has:o&&o.has, qlast:store().lq||"", repeats:0, lady:ladyOn(o) }; }
 function estMs(role,text){ var P=isRider(role)?K.rider:K.host; return Math.round(String(text).length/P.cps*1000+P.pause); }

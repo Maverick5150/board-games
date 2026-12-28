@@ -69,7 +69,8 @@ function pick(rider,o){
 var RX={
   ins:/\binside\b/i, out:/\boutside\b/i,
   lead:/\b(lead|leader|leading|led|out front)\b|\bwire to wire\b/i,
-  every:/\bevery (single )?lap\b|\bwire to wire\b|\bstart to finish\b|\b(whole|entire) race\b|\ball race\b|\ball day\b/i,
+  every:/\bevery (single )?lap\b|\bwire to wire\b|\bstart to finish\b|\b(whole|entire) race\b|\ball race\b|\ball day\b|\bgate to the (flag|line|finish)\b|\boff the gate and never\b|\bnever backed off\b/i,
+  farback:/\b(way back|back of the (pack|field)|dead last|at the back)\b/i,
   won:/\b(won(?!['’])|win|wins|winner|victory)\b/i,
   close:/\bright on me\b|\bon my (rear|back|wheel|tail)\b|\bbreathing down\b|\bso close\b|\bclose behind\b|\bbehind me\b/i,
   crash:/\b(crash(ed|es|ing)?|fell|tucked|went down|slid|sliding|down i went|twisted)\b/i,
@@ -87,7 +88,8 @@ function fits(t,rk,m,c){
   var X=flagsOf(t), win=m.place===1&&!m.dnf, d=c&&c.clip&&c.clip.d!=null?c.clip.d:-1, falls=!!(m.falls&&m.falls.length);
   if(X.ins||X.out){ if(rk==="pass"||rk==="took_lead"){ var ti=m.tries&&m.tries.inside||{}, tw=m.tries&&m.tries.wide||{}; if(X.ins&&!(d>=0&&ti[d])) return false; if(X.out&&!(d>=0&&tw[d])) return false; } else return false; }   /* (the side of a pass is told only when the record shows that side) */
   if(X.lead&&!(win||m.took||(m.led|0)>0)) return false;
-  if(X.every&&!(rk==="win_wire"&&m.wire)) return false;
+  if(X.every&&!(win&&m.wire)) return false;   /* (a wire-to-wire winner may tell it with any winner's key; nobody else may) */
+  if(X.farback&&!((m.lap1|0)>=Math.max(12,0.5*(m.n|0)))) return false;   /* ("way back" is told only by a man who really was in the back half after lap 1) */
   if(X.won&&!(win||rk==="p2"||rk==="p3")) return false;
   if(X.close&&rk!=="win_close"&&rk!=="l_held"&&rk!=="battle") return false;
   if((X.crash||X.up)&&rk!=="fall"&&!falls) return false;
@@ -109,12 +111,13 @@ var MAP={
 };
 function opts(key,m,c){
   var k=/^fall_/.test(key)?"fall":key, L=MAP[k]; if(!L) return [];   /* (p45, p6, dnf, s_top3, s_mid, alone, l_out: no regional answer: those men stay with their old voice) */
+  if(k==="took_lead"&&m.wire) return [];   /* (a man who led every lap did not "get by him" and take the lead) */
   if(k==="fall"&&!(m.rem&&!m.dnf&&!hurt(m))) return [];   /* (every fall answer says he got up and rode on) */
   if((k==="mid"||k==="back")&&(m.net|0)>=4) return [];   /* (a "bad day" answer is not told by a man who came through the field) */
   return L;
 }
-/* his closing words: a winner (or a podium man) his own, else the one for every race */
-function goodbye(m){ return m.place<=3&&!m.dnf?["c_win","c_race"]:["c_race"]; }
+/* his closing words: a winner his own, else the one for every race */
+function goodbye(m){ return m.place===1&&!m.dnf?["c_win","c_race"]:["c_race"]; }   /* (c_win has a winner's words: "the best feeling there is": only the winner tells it) */
 
 /* ---------------- the clean text and the clip key ---------------- */
 function clean(t){ return String(t).replace(/\[[^\]]*\]/g,"").replace(/\s+/g," ").replace(/^\s+|\s+$/g,""); }   /* (the same as rec/mk28.py: the audio tags are for the recording only) */

@@ -345,6 +345,7 @@ function raceLabel(G){ var RG=G.round; if(!RG) return ""; var r=RG.races.filter(
    already built, on the gate or under way, keeps the start it was made with) */
 function gateStart(o){ if(o&&o.war&&o.war.fg==null) o.war.fg="on"; return o; }
 function startRace(G){
+  try{ var RVp=MX.RiderVoices; if(RVp&&RVp.load&&typeof setTimeout==="function") setTimeout(function(){ try{ RVp.load(); }catch(x){} },4000); }catch(x){}   /* voices28: the home regions and the regional answers are fetched while the race runs, not at its finish line */
   if(G.over) return [];
   if(G.race) return [];
   if(!G.round) startRound(G);
