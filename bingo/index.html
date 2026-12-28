@@ -33,6 +33,7 @@
   html[data-tv]{scroll-padding-bottom:0}
   body.bg-app{overflow-x:hidden; touch-action:manipulation}
   .bg-topbar__title .bg-eyebrow{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  html:not([data-tv]) body:not(.bn-in-setup) .bg-topbar__title .bg-eyebrow{font-size:var(--fs-sm)}   /* "American Bingo" over the name: 14 px, not 12 */
   body.bg-app--scene [data-stage-text], body.bg-app--felt [data-stage-text]{text-shadow:0 0 .15em rgba(4,5,12,.95), 0 0 .45em rgba(4,5,12,.8), 0 0 1em rgba(4,5,12,.55)}
   body.bg-app--scene .bg-section > [data-stage-text]{text-shadow:0 0 .1em rgba(4,5,12,1), 0 0 .3em rgba(4,5,12,.95), 0 0 .7em rgba(4,5,12,.8), 0 0 1.3em rgba(4,5,12,.5)}
 
@@ -131,18 +132,19 @@
   .bn-cnt{font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui); color:#fff; min-height:2.5em}
   .bn-cnt small{display:block; margin-top:.1rem; font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui); color:#e7d9ec}
   .bn-last{--li:2.4rem; display:flex; align-items:center; gap:.25rem; min-height:calc(var(--li) * 1.12); min-width:0; flex-wrap:nowrap; overflow:hidden}
-  .bn-ls{flex:none; margin-right:.2rem; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:#e7d9ec}
+  .bn-ls{flex:none; margin-right:.2rem; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); color:#e7d9ec}
   .bn-li{flex:none; font-size:var(--li); line-height:1; opacity:.96}
   .bn-li .bgp-ball__l, .bn-big .bgp-ball__l{display:none}
   .bn-big .bgp-ball__l{display:block}
   .bn-prize{display:flex; align-items:center; gap:.5rem; min-width:0}
   .bn-prize .bgp-pat{flex:none}
   .bn-pname{min-width:0; font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui); color:var(--bg-gold)}
-  .bn-pname small{display:block; font:var(--fw-ui) var(--fs-micro)/1.25 var(--font-ui); color:#e7d9ec}
-  .bn-game-l{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:#e7d9ec}
+  .bn-pname small{display:block; font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui); color:#e7d9ec}
+  .bn-game-l{font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); color:#e7d9ec}
   .bn-ladder{grid-area:lad; display:flex; gap:.35rem; margin:0; padding:0; list-style:none}
-  .bn-rung{flex:1 1 0; min-width:0; display:grid; gap:.05rem; padding:.3rem .45rem; border-radius:var(--r-md); background:rgba(0,0,0,.3); box-shadow:inset 0 0 0 1px rgba(240,212,138,.28); font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:#e7d9ec}
+  .bn-rung{flex:1 1 0; min-width:0; display:grid; gap:.05rem; padding:.3rem .45rem; border-radius:var(--r-md); background:rgba(0,0,0,.3); box-shadow:inset 0 0 0 1px rgba(240,212,138,.28); font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); color:#e7d9ec}
   .bn-rung b{font-weight:var(--fw-ui-strong); color:#fff}
+  .bn-rung i{font-style:normal}
   .bn-rung.is-now{background:var(--accent-paper); box-shadow:inset 0 0 0 2px var(--bg-gold); color:#fff}
   .bn-rung.is-done{opacity:.8}
   .bn-rung.is-done span::before{content:"\2713 "}
@@ -157,7 +159,7 @@
   .bn-tabs::-webkit-scrollbar{display:none}
   .bn-tab{flex:1 0 5.2rem; display:grid; align-content:center; justify-items:center; gap:.05rem; min-height:2.75rem; padding:.25rem .6rem; border:0; border-radius:var(--r-md); background:var(--ink-3); color:var(--text-1);
     box-shadow:inset 0 0 0 1px var(--line-1); font:var(--fw-ui-strong) var(--fs-sm)/1.15 var(--font-ui); cursor:pointer}
-  .bn-tab small{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2)}
+  .bn-tab small{font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-2)}
   .bn-tab[aria-pressed="true"]{background:var(--accent-paper); box-shadow:inset 0 0 0 2px var(--accent-bright); color:#fff}
   .bn-tab[aria-pressed="true"] small{color:#fff}
   .bn-tab.is-ready small{color:var(--bg-gold); font-weight:var(--fw-ui-strong)}
@@ -168,7 +170,7 @@
   .bn-cards{display:flex; flex-direction:column; align-items:center; gap:.6rem; min-width:0; margin:auto}
   .bn-cards.is-multi{display:grid; grid-template-columns:repeat(var(--bn-cols,1),auto); justify-content:center; gap:.5rem}
   .bn-cw{display:grid; gap:.2rem; justify-items:center; min-width:0}
-  .bn-ctag{font:var(--fw-ui-strong) var(--fs-micro)/1.2 var(--font-ui); color:#fff; text-shadow:0 0 .3em #000}
+  .bn-ctag{font:var(--fw-ui-strong) var(--fs-xs)/1.2 var(--font-ui); color:#fff; text-shadow:0 0 .3em #000}
   .bn-cw.is-cur .bgp-card{box-shadow:0 0 0 3px var(--accent-bright), 0 2px 8px rgba(0,0,0,.35)}
   .bn-cards .bgp-card{max-width:none}
   .bn-cards .bgp-hdr b{font-size:max(var(--fs-micro), calc(var(--ch) * .34))}
@@ -186,11 +188,11 @@
   .bg-seg > button{padding-inline:.3rem}   /* "Computer (watch)" fits its button on a 390 px phone */
   .bn-seat{flex:0 0 9.75rem; position:relative; display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto auto 1fr; column-gap:.45rem; align-items:start; padding:.4rem .55rem .4rem .6rem; border-radius:var(--r-md);
     background:rgba(8,5,12,.55); box-shadow:inset 0 0 0 1px var(--line-1), inset .25rem 0 0 var(--seat)}
-  .bn-seat .bg-token{grid-row:1 / span 3; width:1.9rem; height:1.9rem; font-size:var(--fs-micro); margin-top:.1rem}
+  .bn-seat .bg-token{grid-row:1 / span 3; width:1.9rem; height:1.9rem; font-size:var(--fs-xs); margin-top:.1rem}
   .bn-sn{min-width:0; font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui); color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-  .bn-sl{min-width:0; font:var(--fw-ui) var(--fs-micro)/1.25 var(--font-ui); color:#e7d9ec; overflow-wrap:anywhere}
+  .bn-sl{min-width:0; font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui); color:#e7d9ec; overflow-wrap:anywhere}
   .bn-sl b{color:#fff}
-  .bn-ss{min-width:0; font:var(--fw-ui) var(--fs-micro)/1.25 var(--font-ui); color:#e7d9ec; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; min-height:2.5em}
+  .bn-ss{min-width:0; font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui); color:#e7d9ec; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; min-height:2.5em}
   .bn-seat.is-you .bn-sn::after{content:" (you)"; font-weight:var(--fw-ui)}
   .bn-seat.is-lead{box-shadow:inset 0 0 0 1px var(--bg-gold), inset .25rem 0 0 var(--seat)}
   .bn-seat.is-lock{background:#4a1a12; box-shadow:inset 0 0 0 2px #ffa08f, inset .25rem 0 0 var(--seat)}
@@ -202,7 +204,7 @@
   .bn-tg:focus-visible, .bn-tg.is-focus{outline:none; box-shadow:var(--focus-ring)}
   .bn-tg span:last-child{color:var(--accent-text); font-weight:var(--fw-ui)}
   .bn-pan{padding:.5rem; border-radius:var(--r-md); background:rgba(8,5,12,.6); box-shadow:inset 0 0 0 1px var(--line-1)}
-  .bn-pan .bgp-tote{--tc:1.65rem; --tf:var(--fs-micro); gap:.15rem}
+  .bn-pan .bgp-tote{--tc:1.65rem; --tf:var(--fs-xs); gap:.15rem}
   .bn-pan .bgp-tote.is-90{--tc:2rem; --tf:var(--fs-sm)}
   .bn-pan .bgp-tr{gap:.15rem}
   /* the bar: BINGO! and Pause, never over a card */
@@ -210,7 +212,7 @@
   .bn-bingo{flex:1 1 auto; min-width:0; min-height:4rem; display:grid; place-content:center; justify-items:center; gap:.1rem; padding:.3rem .75rem; border:0; border-radius:var(--r-lg); cursor:pointer; text-align:center;
     background:linear-gradient(180deg,var(--accent-bright),var(--accent)); color:var(--accent-ink); box-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 .25rem 1rem var(--accent-glow); -webkit-tap-highlight-color:transparent}
   .bn-bingo b{font:400 var(--fs-xl)/1.1 var(--font-display); letter-spacing:.02em; max-width:100%; overflow-wrap:anywhere}
-  .bn-bingo small{font:var(--fw-ui-strong) var(--fs-micro)/1.2 var(--font-ui); max-width:100%; overflow-wrap:anywhere}
+  .bn-bingo small{font:var(--fw-ui-strong) var(--fs-xs)/1.2 var(--font-ui); max-width:100%; overflow-wrap:anywhere}
   .bn-bingo:active{transform:scale(.985)}
   .bn-bingo.is-go{background:linear-gradient(180deg,#fff6c9,var(--bg-gold)); box-shadow:inset 0 1px 0 #fff, 0 0 0 3px var(--accent-bright), 0 .25rem 1.25rem rgba(240,212,138,.55)}
   .bn-bingo.is-confirm{background:linear-gradient(180deg,#8a3a2e,#5e2018); color:#fff; box-shadow:inset 0 0 0 2px #ffa08f}
@@ -248,7 +250,7 @@
   .bn-rr.is-win{box-shadow:inset 0 0 0 1.5px var(--bg-gold)}
   .bn-rr i{flex:none; min-width:1.5rem; font-style:normal; font-weight:var(--fw-ui); color:#e7d9ec}
   .bn-rr i:first-child{font-weight:800; color:var(--accent-text)}
-  .bn-rr .bg-token{flex:none; width:1.6rem; height:1.6rem; font-size:var(--fs-micro)}
+  .bn-rr .bg-token{flex:none; width:1.6rem; height:1.6rem; font-size:var(--fs-xs)}
   .bn-rn{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .bn-rd{display:flex; gap:.6rem; justify-content:center; flex-wrap:wrap}
   .bn-rd .bg-btn{min-height:var(--tap)}
@@ -257,7 +259,7 @@
   .bn-final li{display:flex; align-items:center; gap:.55rem; padding:.35rem .6rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1);
     font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
   .bn-final li.is-lead{box-shadow:inset 0 0 0 1.5px var(--gold-200)}
-  .bn-final .bg-token{width:1.6rem; height:1.6rem; font-size:var(--fs-micro); flex:none}
+  .bn-final .bg-token{width:1.6rem; height:1.6rem; font-size:var(--fs-xs); flex:none}
   .bn-final .bn-fn{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .bn-final .bn-fc{flex:none; font-variant-numeric:tabular-nums; color:var(--text-2)}
   .bn-final .bn-fr{flex:none; min-width:1.5rem; font-weight:800; color:var(--accent-text)}
@@ -354,6 +356,8 @@
   @media (min-width: 30em){ #versions{grid-template-columns:repeat(2,minmax(0,1fr))} }
 
   /* ---------- TV (html[data-tv], 1rem = 24px at 1080p): the call, YOUR cards, the tote board and the seats; nothing scrolls ---------- */
+  /* the table's words on the theme's 16 px scale (ui/theme.css gives Bingo its tight 10.5 px one, too small from a sofa); the set-up page keeps it */
+  html[data-tv][data-game="bingo"] body:not(.bn-in-setup){--fs-micro:1.3334rem; --fs-xs:1.3334rem; --fs-sm:1.3334rem; --fs-md:1.375rem; --fs-lg:1.5rem; --fs-xl:1.75rem; --fs-2xl:2.1rem; --fs-3xl:2.7rem; --fs-4xl:3.4rem; --fs-5xl:4.4rem}
   html[data-tv] .bn-setup{display:grid; grid-template-columns:minmax(0,32rem) minmax(0,34rem); column-gap:3.5rem; justify-content:center; align-items:start; width:auto; padding:0 var(--gutter) 2rem}
   html[data-tv] .bn-col{display:block; min-width:0}
   html[data-tv] .bn-hero{margin:1.5rem 0 0; border-radius:var(--r-xl); padding-top:34%}
@@ -376,10 +380,11 @@
   html[data-tv] .bn-scroll{display:contents}
   html[data-tv] .bn-cardbox{flex:1 1 auto; overflow:auto}
   html[data-tv] .bn-call{grid-template-columns:minmax(0,1fr); grid-template-areas:"ball" "info" "lad" "stat"; align-content:start; overflow:hidden; padding:.75rem; row-gap:.6rem}
-  html[data-tv] .bn-big{justify-self:center; width:9rem; height:9rem; font-size:9rem}
+  html[data-tv] .bn-big{justify-self:center; width:7.5rem; height:7.5rem; font-size:7.5rem}   /* (9rem: the 16 px words under it need the room) */
   html[data-tv] .bn-last{--li:2.7rem; display:grid; grid-template-columns:repeat(5,max-content); justify-content:start; row-gap:.2rem; column-gap:.3rem; min-height:calc(var(--li) * 1.12 + 1.5rem)}
-  html[data-tv] .bn-last .bn-ls{grid-column:1 / -1; margin:0}
-  html[data-tv] .bn-ladder{flex-direction:row}
+  html[data-tv] .bn-last .bn-ls{grid-column:1 / -1; margin:0 0 0 .3rem}
+  html[data-tv] .bn-last{--li:3.03rem; column-gap:.2rem; margin:0 -.3rem}   /* the five earlier balls a little bigger, into the panel's edge: their numbers 16 px (were 14.3) */
+  html[data-tv] .bn-li .bgp-ball.is-90 .bgp-ball__n{font-size:.44em}   /* a 90-ball has no letter: its number as big as the 75-ball's (16 px, was 12.3) */
   html[data-tv] .bn-rung{padding:.3rem .4rem}
   html[data-tv] .bn-status{min-height:3.6em; max-height:none}
   html[data-tv] .bn-sl{white-space:normal; overflow:visible; text-overflow:clip}
@@ -387,11 +392,29 @@
   html[data-tv] .bn-side{overflow:hidden}
   html[data-tv] .bn-seats-l{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; gap:.25rem}
   html[data-tv] .bn-seat{flex:none; padding:.2rem .4rem .2rem .55rem}
-  html[data-tv] .bn-seat .bg-token{width:2rem; height:2rem}
-  html[data-tv] .bn-ss{-webkit-line-clamp:2; min-height:0}
+  html[data-tv] .bn-seat .bg-token{width:1.6rem; height:1.6rem}   /* (2rem: "Medium computer" needs the room) */
+  html[data-tv] .bn-ss{-webkit-line-clamp:1; min-height:1.25em}   /* one line at 16 px: the seats leave the called numbers their room */
+  html[data-tv] .bn-seat:not(.x) .bg-token{grid-row:1 / span 2}   /* the status line runs under the token, the whole width of the seat */
+  html[data-tv] .bn-ss{grid-column:1 / -1}
+  html[data-tv] .bn-seat.is-quiet .bn-ss{font-size:1.1667rem}   /* the resting "Medium computer" / "Your seat": 14 px fits (what a player says or does is 16 px) */
+  html[data-tv] .bn-game-l{display:none}
+  html[data-tv] .bn-status.is-nofit{visibility:hidden}   /* game.js: the resting tip ("Press OK on a number…", also in the key hints) when it would be cut */
+  html[data-tv] .bn-cards .bgp-c.is-free .bgp-n, html[data-tv] .bn-wincard .bgp-c.is-free .bgp-n, html[data-tv] .bn-rcards .bgp-c.is-free .bgp-n{font-size:min(max(.875rem, calc(var(--ch) * .27)), calc(var(--cw) * .32)); letter-spacing:0}   /* FREE inside its square, never cut (on four small cards it is small: the pink dot already marks the square) */
+  html[data-tv] .bn-ladder{flex-direction:column; gap:.2rem}   /* the 90-ball prizes one line each ("Line (now)   1 point"): at 16 px three narrow boxes took four lines */
+  html[data-tv] .bn-rung{display:flex; justify-content:space-between; gap:.5rem; padding:.1rem .5rem}
+  html[data-tv] .bn-rung .bn-rx{display:none}   /* "(now)" / "(won)": the lit row and the tick already say it; each prize stays one line */
+  html[data-tv] .bn-call.has-lad .bn-prize{display:none}   /* with the 90-ball ladder (prize, points, the one being played) the picture and its words repeat it: their room goes to what the caller says */   /* "American Bingo" is in the top bar: its room goes to the hint under it, which was cut */
+  html[data-tv] .bn-nc{display:none}   /* "1 card ·": every player has as many cards as the others, the TV keeps the wins */
+  html[data-tv] .bn-seats-l.is-many .bn-seat{grid-template-rows:auto; align-items:center; padding:.15rem .4rem .15rem .55rem}   /* 5 to 8 players: one line a seat */
+  html[data-tv] .bn-seats-l.is-many .bn-seat .bg-token{grid-row:auto; width:1.6rem; height:1.6rem; margin:0}
+  html[data-tv] .bn-seats-l.is-many .bn-sl, html[data-tv] .bn-seats-l.is-many .bn-ss{display:none}
   html[data-tv] .bn-tg{display:none}
-  html[data-tv] .bn-pan .bgp-tote{--tc:1.7rem; --tf:var(--fs-micro)}
-  html[data-tv] .bn-pan .bgp-tote.is-90{--tc:1.35rem; --tf:var(--fs-micro)}
+  /* the called numbers: 16 px (were 10.5), the 75-ball board in two rows for each letter (1-8 and 9-15) so the numbers fit their squares;
+     game.js (fitTote) makes the rows as tall as the side column allows */
+  html[data-tv] .bn-pan .bgp-tote{--tc:1.7rem; --tf:1.3334rem; gap:.25rem}
+  html[data-tv] .bn-pan .bgp-tote.is-90{--tc:1.35rem; --tf:1.3334rem}
+  html[data-tv] .bn-pan .bgp-tote.is-75 .bgp-tr{grid-template-columns:1.9rem repeat(8,minmax(0,1fr)) !important}
+  html[data-tv] .bn-pan .bgp-tote.is-75 .bgp-tl{grid-row:span 2; width:auto; height:auto !important; font-size:calc(var(--tc) * 1.1)}
   html[data-tv] .bn-bar{justify-self:center; width:min(100%,62rem); gap:1.5rem}
   html[data-tv] .bn-bingo, html[data-tv] .bn-sidebtn{min-height:4.25rem}
   html[data-tv] .bn-bingo b{font-size:var(--fs-2xl)}
