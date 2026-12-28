@@ -19,7 +19,7 @@ import {SEAT_BD} from "./r3d-rider-seat.js";
 import {buildRider,NB} from "./r3d-rider-model.js";
 import {helmWords} from "./r3d-helmet.js";   /* the helmet team: the words on the helmets */
 export {NB};   /* (brief 72: the cams' lite replay ring copies NB*12 floats a rider from R.bones) */
-import {newRig,poseRide,poseBody,poseKick,poseJoints,jointsOf,workStep,blendStart,blendStep,_SKO} from "./r3d-rider-pose.js";
+import {newRig,poseRide,poseBody,poseKick,poseJoints,neckOf,jointsOf,workStep,blendStart,blendStep,_SKO} from "./r3d-rider-pose.js";
 export {jointsOf};   /* (number 8: how he is drawn now, for the fall that starts from it: race3d.js) */
 import {applyApparel,AP_VERT_DECL,AP_VERT_SET} from "./r3d-rider-apparel.js";   /* the outfit painted in the fragment shader (polish step) */
 import {HAND_VS,handsInit,handsPose,handsCommit} from "./r3d-hand.js";   /* (2026-12-28: the gloves are hands: the fingers bent in the shader by a few numbers a hand, r3d-hand.js) */
@@ -152,6 +152,8 @@ const SKIN_COLOR=`
  { float sl=aFx.x; int sty=int(aInstC.y+0.5); vec3 tint=sl<0.5?aInstA.yzw:(sl<1.5?aInstB.xyz:(sl<2.5?vec3(1.0):(sl<3.5?(((sty&1)!=0)?aInstB.xyz:aInstA.yzw):(sl<4.5?(((sty&2)!=0)?aInstB.xyz:aInstA.yzw):(((sty&4)!=0)?aInstB.xyz:aInstA.yzw))))); vColor.rgb*=tint; vColor.rgb=mix(vColor.rgb,vec3(0.26,0.17,0.10),aFx.z*aInstC.x*0.78); }
 #endif
 `;
+/* one piece of a shader exchanged; the piece must be there (a later change of the words must not switch the matt cloth off in silence) */
+function matt(s,a,b){ if(s.indexOf(a)<0) console.warn("r3d-riders: the matt cloth found no "+a); return s.replace(a,b); }
 /* patch a three.js material: kind "main" (lit), "depth" (the shadow pass), opts.atlas (the number patch's atlas cell from aInstC.zw) */
 function skinMat(mat,U,kind,opts){
   opts=opts||{};
@@ -163,6 +165,7 @@ function skinMat(mat,U,kind,opts){
          scene alpha is 0, the post chain's crumb mask (r3d-lead-post.js): never smeared, the depth of field still reads his depth. The canvas has no alpha: no effect without the chain) */
       .replace("#include <opaque_fragment>","#include <opaque_fragment>\n if(uMxMask>1.5||uMxMask>0.5&&mxKept()) gl_FragColor.a=0.0;"); sh.uniforms.uMxMask=MX_MASK; }
     if(kind==="main") sh.fragmentShader=KEY_RIM(sh.fragmentShader);   /* (light and shadow team: the bright edge toward the key light, r3d-key.js) */
+    if(kind==="main"&&opts.apparel&&opts.kind==="cloth") sh.fragmentShader=matt(sh.fragmentShader,"vec3(1.0),0.55)","vec3(1.0),0.55*apRm*apRm)");   /* (2026-12-28: that edge is more than half white: on a black shirt before the lens it was the gloss of wet leather; apRm: r3d-rider-apparel.js, 1 at racing distance, 0.3 near the lens) */
     if(kind==="main") sh.fragmentShader=sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n/* the near-lens fade (director note D12: no body ever fills the lens): a dithered dissolve between 1.15 m and 0.5 m from the camera (milestone 2 polish; was 1.7 / 0.8); never the chase subject (milestone 2 merge: r3d-util.js MX_KEEP) */\n { float mxZ=vViewPosition.z; if(mxZ<1.15&&!mxKept()){ float mxA=smoothstep(0.5,1.15,mxZ); if(mxA<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))) discard; } }");
     if(kind==="main"&&opts.kind==="shell"){ sh.uniforms.uHelmOff=U.uHelmOff; sh.vertexShader="#define MX_HELMOFF\nuniform float uHelmOff[64];\n"+sh.vertexShader; }
     if(kind==="main"&&opts.kind==="cloth"&&opts.fing){ sh.uniforms.uHelmOff=U.uHelmOff; sh.vertexShader="#define MX_FACEOFF\nuniform float uHelmOff[64];\n"+sh.vertexShader; }
@@ -171,7 +174,7 @@ function skinMat(mat,U,kind,opts){
       sh.fragmentShader="#define MX_WRINKLE\nvarying vec3 vMxP; varying float vMxK;\n"+sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n { float w=sin(vMxP.y*46.0+2.2*sin(vMxP.x*29.0+vMxP.z*35.0))*0.55+sin(vMxP.y*83.0+vMxP.z*41.0+1.7)*0.25; diffuseColor.rgb*=1.0+0.06*w*vMxK; }"); }
     /* a rim of the rider's own colour on the edges facing away from the camera: the riders stand out of the dark stands as in a backlit cover */
     if(opts.rim){ sh.uniforms.uRim={value:opts.rim}; sh.fragmentShader="uniform float uRim;\n"+sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n float mxRim=pow(1.0-clamp(dot(normalize(normal),normalize(vViewPosition)),0.0,1.0),3.0); totalEmissiveRadiance+=diffuseColor.rgb*mxRim*uRim;"); }
-    if(opts.rimLo){ sh.uniforms.uLensRim=LENS.rim; sh.fragmentShader="uniform float uLensRim;\n"+sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>"+RIM_FS); }   /* (number 30 C: the floodlights' edge on the Fire TV's tier) */
+    if(opts.rimLo){ sh.uniforms.uLensRim=LENS.rim; sh.fragmentShader="uniform float uLensRim;\n"+sh.fragmentShader.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>"+(opts.apparel&&opts.kind==="cloth"?matt(RIM_FS,"*0.75+0.05)","*0.75+0.05*apRm*apRm)"):RIM_FS)); }   /* (number 30 C: the floodlights' edge on the Fire TV's tier) */
     if(opts.atlas) sh.uniforms.uGrid={value:opts.atlas};
     let vs=sh.vertexShader.replace("#include <common>","#include <common>\n"+SKIN_DECL+(opts.atlas?"uniform vec2 uGrid;\n":""));
     vs=vs.replace("#include <beginnormal_vertex>",SKIN_NORMAL).replace("#include <begin_vertex>",SKIN_POS).replace("#include <color_vertex>",SKIN_COLOR);
@@ -299,7 +302,7 @@ export function poseRider(R,i,B,st){
   /* milestone 2: a change of pose kind (riding -> the fall, the walk back -> riding again at the remount) BLENDS from the pose he showed last frame (0.16 s into a fall, 0.55 s onto the bike) */
   const rig=R.rig[i], mode=st.body||st.J?"body":st.kk?"kick":"ride", base=i*NB*12, ref=st.body?st.body.elements:e;   /* (st.J, number 8: the drawn joints of the falling body or of the get-up, in the world) */
   if(rig.mode&&rig.mode!==mode&&R.shown&&R.shown[i]&&!st.J) blendStart(rig,R.bones,base,ref,mode==="ride"?(rig.mode==="kick"?0.30:0.55):mode==="kick"?0.24:0.16); if(st.J) rig.blOn=false;   /* (a fall starts from the pose he has on the bike: nothing to blend) */
-  rig.mode=mode;
+  rig.mode=mode; neckOf(rig,R.helmOff[i]>0||(R.pinHi&&R.pinHi[i]>0),R.dt);
   if(st.J) poseJoints(rig,st.J,R.bones,base);
   else if(st.body) poseBody(rig,st.body,st.limbs,R.dt,R.bones,base);
   else if(st.kk) poseKick(rig,e,st,R.dt,R.bones,base);   /* brief 100: he kick-starts the bike */

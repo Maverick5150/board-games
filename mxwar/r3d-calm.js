@@ -20,7 +20,9 @@ export const CALM={
   ABA:20,                  /* no A, B, A within 20 s */
   TAIL:2.0,                /* a fight: held until decided and 2 s more */
   ZOOM:0.06,               /* the lens: 6 % of its focal length a second at most */
-  VOICE:0.9                /* the voice begins this long after the cut it asked for */
+  VOICE:0.9,               /* the voice begins this long after the cut it asked for */
+  COMFORT:9.0,             /* past its shortest hold a shot runs this long (or to its longest) unless it has gone weak or a real story comes */
+  ZDEAD:0.03               /* the lens holds still until a change of 3 % is wanted; then it goes one way */
 };
 
 /* the riders a shot is about: its subject and the one it is with */
@@ -43,6 +45,7 @@ export function createMemory(){
       if(B.fall||meet(cr,B.r)) return false;
       for(let q=k-1;q>=0;q--){ const X=H[q]; if(X.wide||X.fall) continue; if(T-X.T1>=CALM.ABA) break; if(meet(cr,X.r)) return true; }
       return false; },
+    seen(i,T,X){ for(let q=H.length-1;q>=0;q--){ const e=H[q]; if(T-e.T1>=X) break; if(e.r.indexOf(i)>=0) return true; } return false; },   /* (was rider i in a shot that ended less than X s ago, a fall's shot too) */
     sinceWide(){ let k=0; for(let i=H.length-1;i>=0;i--){ if(H[i].wide) return k; k++; } return k; },
     last(){ return H.length?H[H.length-1]:null; },
     prev(){ return H.length>1?H[H.length-2]:null; }
@@ -79,7 +82,7 @@ export function createHand(){
   const H={init:false,yaw:0,pitch:0,vy:0,vp:0,ay:0,ap:0,wy:0,wp:0,py:0,pp:0,lead:0,R:10};
   const wrap=a=>{ a%=2*Math.PI; if(a>Math.PI) a-=2*Math.PI; else if(a<-Math.PI) a+=2*Math.PI; return a; };
   H.reset=function(){ H.init=false; };
-  /* one frame: E, T (THREE vectors; T is changed in place), dt, snap, o = {om (rad/s), amax (rad/s2), jmax (rad/s3), lead (the share of the half-width the look leads him by), hf, vf (the half-angles across and up, radians)} */
+  /* one frame: E, T (THREE vectors; T is changed in place), dt, snap, o = {om (rad/s), amax (rad/s2), jmax (rad/s3), wmax (rad/s, the top turning speed), lead (the share of the half-width the look leads him by), hf, vf (the half-angles across and up, radians), P (the shot's own rider)} */
   H.step=function(E,T,dt,snap,o){
     const dx=T.x-E.x, dy=T.y-E.y, dz=T.z-E.z, hd=Math.sqrt(dx*dx+dz*dz)||1e-6, R=Math.sqrt(hd*hd+dy*dy)||1e-6;
     let yD=Math.atan2(dz,dx), pD=Math.atan2(dy,hd);
@@ -95,11 +98,16 @@ export function createHand(){
       let ay=om*om*ey+2*om*(H.wy-H.vy), ap=om*om*ep+2*om*(H.wp-H.vp);
       ay=Math.max(-am,Math.min(am,ay)); ap=Math.max(-am,Math.min(am,ap));
       const jl=jm*dt; ay=Math.max(H.ay-jl,Math.min(H.ay+jl,ay)); ap=Math.max(H.ap-jl,Math.min(H.ap+jl,ap)); H.ay=ay; H.ap=ap;
-      H.vy+=ay*dt; H.vp+=ap*dt; H.yaw+=H.vy*dt; H.pitch+=H.vp*dt;
-      /* the rider never leaves the picture because of the hand: at most 55 % of the half-angle from where the rig looks */
-      const lim=Math.max(0.05,(o&&o.hf?o.hf:0.5)*0.55), e2=wrap(yD-H.yaw), e3=pD-H.pitch, lv=Math.max(0.04,(o&&o.vf?o.vf:0.35)*0.45);
+      H.vy+=ay*dt; H.vp+=ap*dt; if(o&&o.wmax){ const w=Math.sqrt(H.vy*H.vy+H.vp*H.vp); if(w>o.wmax){ H.vy*=o.wmax/w; H.vp*=o.wmax/w; } }   /* (a top turning speed: no whip) */
+      H.yaw+=H.vy*dt; H.pitch+=H.vp*dt;
+      /* the rig's aim stays in the picture: at most 80 % of the half-width, 75 % of the half-height from where the rig looks (the rider himself: below) */
+      const lim=Math.max(0.05,(o&&o.hf?o.hf:0.5)*0.8), e2=wrap(yD-H.yaw), e3=pD-H.pitch, lv=Math.max(0.04,(o&&o.vf?o.vf:0.35)*0.75);
       if(e2>lim){ H.yaw=yD-lim; if(H.vy<H.wy) H.vy=H.wy; } else if(e2<-lim){ H.yaw=yD+lim; if(H.vy>H.wy) H.vy=H.wy; }
       if(e3>lv){ H.pitch=pD-lv; if(H.vp<H.wp) H.vp=H.wp; } else if(e3<-lv){ H.pitch=pD+lv; if(H.vp>H.wp) H.vp=H.wp; }
+      /* and the shot's own rider (o.P) never leaves it: at most 85 % of the half-width from the middle, 90 % of the half-height (a last resort: the follow above keeps him nearer the middle) */
+      if(o&&o.P){ const px=o.P.x-E.x, pz=o.P.z-E.z, py=o.P.y+0.9-E.y, ys=Math.atan2(pz,px), ps=Math.atan2(py,Math.sqrt(px*px+pz*pz)||1e-6), e4=wrap(ys-H.yaw), e5=ps-H.pitch, l4=(o.hf||0.5)*0.85, l5=(o.vf||0.35)*0.9;
+        if(e4>l4){ H.yaw=ys-l4; if(H.vy<H.wy) H.vy=H.wy; } else if(e4<-l4){ H.yaw=ys+l4; if(H.vy>H.wy) H.vy=H.wy; }
+        if(e5>l5){ H.pitch=ps-l5; if(H.vp<H.wp) H.vp=H.wp; } else if(e5<-l5){ H.pitch=ps+l5; if(H.vp>H.wp) H.vp=H.wp; } }
       H.R=R; }
     const cp=Math.cos(H.pitch); T.x=E.x+Math.cos(H.yaw)*cp*R; T.z=E.z+Math.sin(H.yaw)*cp*R; T.y=E.y+Math.sin(H.pitch)*R;
     return T; };
@@ -110,6 +118,7 @@ export function createHand(){
 export function zoomStep(z,want,dt){
   if(!(dt>0)) return z.last;
   const t0=Math.tan(z.last*Math.PI/360), t1=Math.tan(want*Math.PI/360); let lr=Math.log(t1/t0); const lim=CALM.ZOOM*dt;
+  if(z.d===0&&Math.abs(lr)<CALM.ZDEAD) return z.last;   /* (no small settling move that would fix the way the lens may go) */
   if(lr>lim) lr=lim; else if(lr<-lim) lr=-lim;
   if(Math.abs(lr)>1e-5){ const d=lr>0?1:-1; if(z.d!==0&&d!==z.d) lr=0; else z.d=d; }
   z.last=Math.atan(t0*Math.exp(lr))*360/Math.PI; return z.last;
