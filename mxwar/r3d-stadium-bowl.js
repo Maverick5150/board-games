@@ -371,6 +371,7 @@ export function stadium(C,look,q,root,ctx){
   if(WIN&&!kind.keep) viewParts(THREE,root,{kind:kind,win:WIN,ring:ring,cx:cx,cz:cz,segs:segs,util:{canvas:canvas},lo:lo,floorX:W/2,floorZ:D/2});   /* (what stands behind the open side: r3d-stadium-view.js) */
   const redraw=()=>{ drawBoard(bx,512,256,board); bt2.needsUpdate=true; board.dirty=false; };
   ctx.screen=function(lap,len,num){ board.lap=lap|0; board.len=len|0; if(num!=null) board.num=num; if(!lap) board.T=null; board.dirty=true; redraw(); };
+  ctx.screenFmt=function(tm){ board.tm=tm&&tm.fmt&&tm.fmt.min>0?tm:null; redraw(); };   /* (the tester: a race on the clock, "3 min + 1 lap": the board said "5 laps", a guess) */
   ctx.screen(0,0,null);
   /* the night sky and the haze of a big night */
   if(lo){ ctx.sky(0x030407,0x090c14,0x1b1e28); ctx.fog(0x1a2a48,12,720); CR.uFogK.value=1.0;   /* (sky team, reviews 3 and 4: "the far stands as sharp as the riders": the same dark air nearer, 18 to 26 parts in 100 at 100 to 150 m, and the crowd takes it whole: softer at the back, never lighter) */   /* (package 11: the air lifts black to about 0.05 at the far wall, with a blue cast; it was 0.07-0.10 and grey. After the lead's new film curve the look lays

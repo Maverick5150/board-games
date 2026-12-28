@@ -1849,6 +1849,7 @@ function hudRows(rows,hud){
 function hudHeadSet(head,yon){ ui.hudHead=head; var h=document.querySelector(".mx-tower__h"); if(h) h.classList.toggle("is-yel",!!yon); }
 function drawTower(){
   var rc=ui.rc, tw=$("tower"); if(!rc||!tw||ui.view!=="race"||!G) return;
+  if(tw.parentNode.style.visibility) tw.parentNode.style.visibility="";
   var rows=liveRows(); if(!rows){ legacyTower(ui.twMark); return; }
   var tv=onTV(), n=rows.length, key=gen+"|"+G.rkey+"|"+n;
   if(TW.key!==key){ TW.key=key; twBuild(rc); }
@@ -2931,7 +2932,7 @@ function simDone(wasLive,ev){
   annFeed(ev);   /* a race run at once is told in a few lines ("Quick look at ..." / "Fast forward to the flag") */
   var done=null; ev.forEach(function(e){ if(e.e==="raceDone") done=e; if(e.e==="roundDone") ui.pendRound=e; if(e.e==="seasonOver") ui.pendSeason=e; });
   save();
-  if(ui.view==="race"&&ui.rc){ ui.rc=null; }
+  if(ui.view==="race"&&ui.rc){ ui.rc=null; var tw0=$("tower").parentNode; if(tw0) tw0.style.visibility="hidden"; }   /* (the tester: after a skip the tower, its clock and the YOU box behind the results showed the moment of the skip: "1st of 22" under a podium that says 2nd) */
   if(done) openResults(done,true);
   if(!wasLive&&ui.view==="season") renderSeason();
 }

@@ -811,6 +811,7 @@ function create0(host,hooks){
      again, a new screen) is placed at once, the gate down. V.setModel(null): the view's own clock. V.model() -> on. V.liveState(): the tests' look at it. */
   V.setModel=function(G0,o){
     LIVE=G0&&G0.tm&&MX.Time&&MX.Time.walker?{G:G0,walk:MX.Time.walker(G0),clock:(o&&typeof o.clock==="function")?o.clock:()=>0,ct:-1,rate:1,yk:-1,yw:[],ord:null}:null;
+    if(world&&world.ctx&&world.ctx.screenFmt) world.ctx.screenFmt(G0&&G0.tm);   /* (the big screen: a race on the clock shows its minutes, not a guessed number of laps) */
     { const L=G0&&G0.tm&&G0.tm.rv; rvOf=null; if(L&&L.length){ rvOf={}; L.forEach(x=>{ rvOf[x[0]+"|"+x[1]]=x[2]; }); } }   /* brief 95 B: the rivals on this gate, for the cameras (r3d-cams.js actScan) */
     if(C&&R&&LIVE) rowsByStart(G0);
     if(C) MX.Course.road(C,slOn());   /* (brief 91: a race with the gate start goes by the start road as it is ridden, every other one by the road as traced, as ever) */
@@ -2009,7 +2010,7 @@ function create0(host,hooks){
     if(!R) return;
     cam.updateMatrixWorld();
     const show2=[], camP=cam.position, th=Math.tan(cam.fov*PI/360)*2, px=tv()?clamp(Math.round((GL.innerHeight||1080)/36),15,30):24;   /* TV tags scale with the screen like its text */
-    const rpl=CAMS.replaying()||FLY.on;   /* (nor in the flight before the race) brief 72: no number tags in a replay (they would sit over the live riders, not the replayed ones) */
+    const rpl=CAMS.replaying()||FLY.on||ivOn();   /* (nor in the flight before the race, nor in an interview: the tester saw a "67" over a head behind him) brief 72: no number tags in a replay (they would sit over the live riders, not the replayed ones) */
     rs.forEach((r,i)=>{ if(rpl||(r.gone&&!r.crash)||!r.pos){ tagAt(R,i,null,0); return; } show2.push([camP.distanceTo(r.pos),i]); });
     const max=3, mine=new Set(meSeats.concat(redSeat>=0?[redSeat]:[]));
     show2.sort((a,b)=>(mine.has(b[1])-mine.has(a[1]))||a[0]-b[0]);   /* the person's and the red plate first, then the nearest */

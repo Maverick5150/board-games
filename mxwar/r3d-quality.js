@@ -496,7 +496,7 @@ export function createQuality(env){
       if(phoneOn&&phoneW>0) cap=phoneW/w;   /* (a phone that draws for the TV: the size of the picture is a fixed width, whatever this phone's pixel ratio is) */
       /* (maxPRtv, milestone 2: a TV WebView may report 960 x 540 CSS pixels at a device pixel ratio of 2; with the old cap of 1.0 the FIRE TV tier started at 720x405 there instead of 960x540) */
       prCap=Math.max(0.5,cap);
-      { const fw=isTV()&&e.res.floorW?e.res.floorW:0; let fs=STEPS.length-1; if(fw){ fs=0; STEPS.forEach((v,i)=>{ if(prCap*v*w>=fw-0.5) fs=i; }); } if(fs!==floorSi){ floorSi=fs; setRung(); } }   /* (N3: the floor of a TV picture: the last step that is still 960 px wide) */
+      { const fw=isTV()?(e.res.floorW||0):Math.min(w,e.res.floorW||960); let fs=STEPS.length-1; if(fw){ fs=0; STEPS.forEach((v,i)=>{ if(prCap*v*w>=fw-0.5) fs=i; }); } if(fs!==floorSi){ floorSi=fs; setRung(); } }   /* (N3: the floor of a TV picture: the last step that is still 960 px wide; the tester: a phone's picture is never drawn smaller than it stands on the screen: at 0.75 it was the blurriest picture of the game) */
       pr=Math.max(0.5,prCap*STEPS[rung.si]); live.pr=pr; pendPR=0;   /* (a resolution step that waited for a cut is part of this new size) */
       /* the ladder's steps are relative to the cap; a cap that is itself small leaves the steps alone, it never goes below half of it */
     }
