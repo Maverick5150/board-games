@@ -315,7 +315,7 @@ function startInfo(series,year,roundN,cal,lapT,rl,era){
   if(lapT>0&&Math.abs(C.Tlap/lapT-1)>0.04){ var want=Math.max(C.Tlap*0.70,Math.min(C.Tlap*1.15,lapT)), fit={}, k; for(k in pk.layout) if(Object.prototype.hasOwnProperty.call(pk.layout,k)) fit[k]=pk.layout[k]; fit.vavg=C.L/want; C=Co.build(fit); }
   var T1=C.T1, th=Math.max(0.05*T1,Math.min(0.6*T1,Co.tOfD(C,C.hsD)));
   if(!(T1>0)||!(C.Tlap>0)||!(th>0)) return null;
-  return {id:pk.layout.id,shared:!!pk.shared,L:C.L,D1:C.D1,hsD:C.hsD,Tlap:C.Tlap,T1:T1,th:th,C:C,lc:Co.launch?Co.launch(C,lapT>0?C.Tlap/lapT:1,th,era?eraK(year):1):null};   /* (C: the course itself: season.js asks causes.js where on it a rider can go down) */   /* (lc, brief 91: the front rider's launch on this start, in the race's seconds) */
+  return {id:pk.layout.id,shared:!!pk.shared,L:C.L,D1:C.D1,hsD:C.hsD,Tlap:C.Tlap,T1:T1,th:th,C:C,lc:Co.launch?Co.launch(C,lapT>0?C.Tlap/lapT:1,th,era?eraK(year):1,2):null};   /* (C: the course itself: season.js asks causes.js where on it a rider can go down) */   /* (lc, brief 91: the front rider's launch on this start, in the race's seconds) */
 }
 
 MX.Layouts={stretch:stretch,fitFor:fitFor,pathLen:pathLen,sxModern:sxModern,hybrid:hybrid,outdoor:outdoor,fromShared:fromShared,pick:pick,lookFor:lookFor,hash:hash,rng:rng,startInfo:startInfo,eraK:eraK,fromPacked:fromPacked,packedFor:packedFor,trackFile:trackFile,realTrack:realTrack};

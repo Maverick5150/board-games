@@ -10,6 +10,7 @@
    Everything is made from the course's own numbers with a fixed hash: the same crumbs lie in the same places in every race; the race model is never touched (Math.random is not used). */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 import {SOIL} from "./r3d-track.js";
+import {lumpTones,lumpSoil} from "./r3d-dirt-light.js";   /* dirt team: outdoors the crumbs are the soil of the place */
 const THREE=THREE_NS;
 
 const DS=0.30, R=60, LC=45, LB=10;   /* row step (m), rows in the ring (about 23 m of track around the lens), crumb slots across, grass tufts a side */
@@ -31,10 +32,10 @@ export function createPhoneGfx(o){
   const scene=o.scene, world=o.world, C=o.C, Co=o.Course, look=o.look||{}, root=new THREE.Group(); root.name="mx-phonegfx";
   const outdoors=C.kind!=="stadium", S=SOIL[look.soil]||SOIL["stadium-dirt"];
   const hex=h=>new THREE.Color(h);
-  const palette=[hex(S[0]),hex(S[1]),hex(S[2])];
+  const palette=lumpTones(look)||[hex(S[0]),hex(S[1]),hex(S[2])];
   const NA=R*LC, NB=R*(LC/3|0), NG=outdoors?R*LB*2:0;
   /* the crumbs and the clods: one material, vertex-lit by the scene's lights, shadows received */
-  const mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,metalness:0});
+  const mat=lumpSoil(new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,metalness:0,envMapIntensity:outdoors?0.1:1}),look);
   const A=new THREE.InstancedMesh(crumbGeo(),mat,NA), B=new THREE.InstancedMesh(clodGeo(),mat,NB);
   A.name="mx-crumbs"; B.name="mx-clods"; [A,B].forEach(m=>{ m.frustumCulled=false; m.receiveShadow=true; m.castShadow=false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count=0;
     m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count*3),3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); root.add(m); });
@@ -53,18 +54,22 @@ export function createPhoneGfx(o){
   /* ---- the ring: R rows, each remembers which row of the track (an unwrapped integer) it holds ---- */
   const key=new Int32Array(R).fill(-2147483648), m4=new THREE.Matrix4(), q4=new THREE.Quaternion(), e4=new THREE.Euler(), v3=new THREE.Vector3(), s3=new THREE.Vector3(), col=new THREE.Color(), fo={};
   let dens=0, densG=0, shown=false, dirty=false, lastRow=1e9, L=C.L, hasStart=false;
+  /* where the loose dirt lies: in patches (a slow wave along and across the track), and more of it on the walls of a rut and the lip of a berm (where the height changes across the track) than
+     on the flat of the riding line; a mean of about one, so the count and the triangles stay what they were */
+  const clump=(s,lat,y)=>{ const p=0.5+0.5*Math.sin(s*0.83+1.7*Math.sin(lat*0.61+s*0.21))*Math.sin(lat*1.37+0.9*Math.sin(s*0.47)), g=Math.abs(Co.ground(C,((s%L)+L)%L,lat+0.18)-y)+Math.abs(Co.ground(C,((s%L)+L)%L,lat-0.18)-y);
+    return Math.min(2.2,0.25+1.25*p*p+9*g); };
   const rowFill=(rr,ix)=>{
     const sw=(((rr*DS)%L)+L)%L; Co.frame(C,sw,fo); const hw=fo.hw||4, th=fo.th, nx=-Math.sin(th), nz=Math.cos(th);
     for(let j=0;j<LC;j++){
       const k=ix*LC+j, h1=hash(rr,j,1), h2=hash(rr,j,2), h3=hash(rr,j,3), h4=hash(rr,j,4);
       const lat=((j+h1*0.9)/(LC-1)*2-1)*hw*1.0, s=sw+(h2-0.5)*DS, y=Co.ground(C,((s%L)+L)%L,lat), x=fo.x+nx*lat+Math.cos(th)*(h2-0.5)*DS, z=fo.z+nz*lat+Math.sin(th)*(h2-0.5)*DS;
-      const sz=0.008+0.032*h3*Math.sqrt(h3)+0.004*h4;   /* 1 to 4 cm: crumbs, mostly the small ones */
-      const live=h4<dens?1:0; const sc=sz*live;
+      const sz=0.008+0.032*h3*h3*h3+0.004*h4;   /* 1 to 4 cm: crumbs, most of them the small ones */
+      const live=h4<dens*clump(s,lat,y)?1:0; const sc=sz*live;
       e4.set(h1*6.28,h2*6.28,h3*6.28); q4.setFromEuler(e4); v3.set(x,y+sz*0.25,z); s3.set(sc*(0.8+h2*0.6),sc,sc*(0.8+h1*0.6)); m4.compose(v3,q4,s3); A.setMatrixAt(k,m4);
-      const c=palette[(h3*2.99)|0], t=0.8+0.4*h1; col.setRGB(c.r*t,c.g*t,c.b*t); A.setColorAt(k,col);
-      if(j%3===0){ const kb=ix*(LC/3|0)+(j/3|0), big=0.034+0.05*h2*h3,   /* clods 7 to 17 cm across: up to a fist and a half */ lb=((j+h4)/(LC-1)*2-1)*hw*0.95, yb=Co.ground(C,((sw%L)+L)%L,lb), live2=hash(rr,j,5)<dens*0.8?1:0;
+      const c=palette[(h3*2.99)|0], t=0.68+0.36*h1; col.setRGB(c.r*t,c.g*t,c.b*t); A.setColorAt(k,col);   /* (a shade darker than the ground they lie on: loose dirt, not pale gravel) */
+      if(j%3===0){ const kb=ix*(LC/3|0)+(j/3|0), big=0.034+0.05*h2*h3,   /* clods 7 to 17 cm across: up to a fist and a half */ lb=((j+h4)/(LC-1)*2-1)*hw*0.95, yb=Co.ground(C,((sw%L)+L)%L,lb), live2=hash(rr,j,5)<dens*0.8*clump(sw,lb,yb)?1:0;
         e4.set(h3*6.28,h1*6.28,h4*6.28); q4.setFromEuler(e4); v3.set(fo.x+nx*lb,yb+big*0.35,fo.z+nz*lb); s3.set(big*live2,big*live2*(0.8+h2*0.4),big*live2); m4.compose(v3,q4,s3); B.setMatrixAt(kb,m4);
-        const c2=palette[(h2*2.99)|0], t2=0.75+0.35*h4; col.setRGB(c2.r*t2,c2.g*t2,c2.b*t2); B.setColorAt(kb,col); }
+        const c2=palette[(h2*2.99)|0], t2=0.64+0.32*h4; col.setRGB(c2.r*t2,c2.g*t2,c2.b*t2); B.setColorAt(kb,col); }
     }
     if(PU){ const pj=((hash(rr,0,9)*LC)|0), ph=hash(rr,1,9);   /* at most one candidate a row, kept only where the dirt is a hollow (lower than 1.5 m before and behind) */
       if(ph<0.05*wet){ const lat=((pj+0.5)/LC*2-1)*hw*0.8, y0=Co.ground(C,sw,lat), ya=Co.ground(C,((sw-1.5)%L+L)%L,lat), yb=Co.ground(C,((sw+1.5)%L+L)%L,lat);
@@ -89,6 +94,7 @@ export function createPhoneGfx(o){
   };
   /* once a frame, after the camera moved */
   PG.frame=function(cam){
+    castFrame();
     if(!root.visible) return; project(cam.position.x,cam.position.z,pr);
     if(pr.d>16||cam.position.y-Co.ground(C,pr.s,0)>30){ if(shown){ A.visible=B.visible=false; if(G) G.visible=false; shown=false; } return; }   /* a camera far from the dirt: nothing to show */
     if(!shown){ A.visible=B.visible=true; if(G) G.visible=true; shown=true; }
@@ -96,15 +102,37 @@ export function createPhoneGfx(o){
     for(let rr=rc-(R>>1);rr<rc+(R>>1);rr++){ const ix=((rr%R)+R)%R; if(key[ix]!==rr){ key[ix]=rr; rowFill(rr,ix); n++; } }
     if(n){ if(PU) PU.instanceMatrix.needsUpdate=true; A.instanceMatrix.needsUpdate=true; B.instanceMatrix.needsUpdate=true; A.instanceColor.needsUpdate=true; B.instanceColor.needsUpdate=true; if(G){ G.instanceMatrix.needsUpdate=true; G.instanceColor.needsUpdate=true; } }
   };
-  /* the blocks and bales beside the track throw shadows (and take the riders') */
-  let casters=null, castOn=false;
+  /* the blocks and bales beside the track throw shadows (and take the riders'): only the ones the key light's shadow box holds this frame, through a proxy that is drawn
+     in the shadow pass alone (its instance count is 0 while the picture itself is drawn: three.js then draws and counts nothing). A stadium's 322 blocks were 35k triangles
+     in every shadow map, most of them outside it. */
+  let casters=null, castOn=false, sunL=null; const PX=[], castRoot=new THREE.Group(), cM=new THREE.Matrix4(), cX=new THREE.Vector3(), cY=new THREE.Vector3(), cZ=new THREE.Vector3(), UPV=new THREE.Vector3(0,1,0);
+  castRoot.name="mx-phonegfx-casters"; scene.add(castRoot);
+  function hideInPicture(){ this.userData.n=this.count; this.count=0; }
+  function showAgain(){ this.count=this.userData.n; }
+  function proxyOf(m){
+    const p=new THREE.InstancedMesh(m.geometry,new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}),Math.max(1,m.count));
+    p.name=m.name+"-shadow"; p.castShadow=true; p.receiveShadow=false; p.frustumCulled=false; p.count=0; p.visible=false; p.userData.src=m; p.userData.n=0; p.userData.sig=-1;
+    p.onBeforeRender=hideInPicture; p.onAfterRender=showAgain; castRoot.add(p); return p;
+  }
+  function castFrame(){
+    if(!castOn||!PX.length) return;
+    if(!sunL){ scene.traverse(o=>{ if(!sunL&&o.isDirectionalLight&&o.castShadow) sunL=o; }); if(!sunL) return; }
+    const sc=sunL.shadow.camera, hx=Math.max(Math.abs(sc.left),Math.abs(sc.right))*1.2+3, hy=Math.max(Math.abs(sc.top),Math.abs(sc.bottom))*1.2+3, T=sunL.target.position;
+    cZ.subVectors(sunL.position,T); if(cZ.lengthSq()<1e-8) return; cZ.normalize(); cX.crossVectors(UPV,cZ); if(cX.lengthSq()<1e-8) cX.set(1,0,0); cX.normalize(); cY.crossVectors(cZ,cX);
+    for(let j=0;j<PX.length;j++){ const p=PX[j], src=p.userData.src, n=Math.min(src.count,p.instanceMatrix.count); let k=0, sig=7;
+      for(let pass=0;pass<2;pass++){   /* (first which ones; the matrices are written only when the set changed) */
+        if(pass===1){ if(sig===p.userData.sig&&k===p.userData.n) break; p.userData.sig=sig; k=0; }
+        for(let i=0;i<n;i++){ src.getMatrixAt(i,cM); cM.premultiply(src.matrixWorld); const e=cM.elements, x=e[12]-T.x, y=e[13]-T.y, z=e[14]-T.z;
+          if(Math.abs(x*cX.x+y*cX.y+z*cX.z)<hx&&Math.abs(x*cY.x+y*cY.y+z*cY.z)<hy){ if(pass===1) p.setMatrixAt(k,cM); else sig=(sig*31+i)|0; k++; } }
+        if(pass===1){ p.count=k; p.userData.n=k; p.instanceMatrix.needsUpdate=true; } } }
+  }
   PG.casters=function(on){
-    if(!casters){ casters=[]; if(world&&world.root) world.root.traverse(m=>{ if(m.isInstancedMesh&&(m.name==="mx-blocks"||m.name==="mx-bales")) casters.push(m); }); }
-    if(on===castOn) return; castOn=on; casters.forEach(m=>{ m.castShadow=on; m.receiveShadow=on; });
+    if(!casters){ casters=[]; if(world&&world.root) world.root.traverse(m=>{ if(m.isInstancedMesh&&(m.name==="mx-blocks"||m.name==="mx-bales")) casters.push(m); }); casters.forEach(m=>{ m.updateWorldMatrix(true,false); PX.push(proxyOf(m)); }); }
+    if(on===castOn) return; castOn=on; casters.forEach(m=>{ m.castShadow=false; m.receiveShadow=on; }); PX.forEach(p=>{ p.visible=on; if(!on){ p.count=0; p.userData.n=0; p.userData.sig=-1; } });
   };
   PG.cost=function(){ const t=m=>{ const g=m.geometry; return (g.index?g.index.count:g.attributes.position.count)/3*(m.count|0); };
-    const own=Math.round((A.count?t(A)*dens:0)+(B.count?t(B)*dens*0.8:0)+(G&&G.count?t(G)*densG:0)), sh=castOn?casters.reduce((a,m)=>a+t(m),0):0;
+    const own=Math.round((A.count?t(A)*dens:0)+(B.count?t(B)*dens*0.8:0)+(G&&G.count?t(G)*densG:0)), sh=castOn?PX.reduce((a,m)=>a+t(m),0):0;
     return {tris:own,calls:(A.count?1:0)+(B.count?1:0)+(G&&G.count?1:0),shadowTris:sh,casters:castOn?casters.length:0,crumbs:A.count?NA*dens|0:0,clods:B.count?NB*dens*0.8|0:0,tufts:G&&G.count?NG*densG|0:0,puddles:PU&&PU.count?puC.reduce((a,v,i)=>a+((i%5===0&&v>-1e8)?1:0),0):0}; };
-  PG.dispose=function(){ scene.remove(root); root.traverse(m=>{ if(m.geometry) m.geometry.dispose(); if(m.material) m.material.dispose(); }); PG.casters(false); };
+  PG.dispose=function(){ scene.remove(root); root.traverse(m=>{ if(m.geometry) m.geometry.dispose(); if(m.material) m.material.dispose(); }); PG.casters(false); scene.remove(castRoot); PX.forEach(p=>{ p.material.dispose(); p.dispose&&p.dispose(); }); };   /* (a proxy shares its block's geometry: that stays) */
   return PG;
 }

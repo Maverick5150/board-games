@@ -7,7 +7,8 @@ const TAU=Math.PI*2;
 function rngf(seed){ let t=seed>>>0; return ()=>{ t=(t+0x6D2B79F5)>>>0; let x=Math.imul(t^(t>>>15),t|1); x^=x+Math.imul(x^(x>>>7),x|61); return ((x^(x>>>14))>>>0)/4294967296; }; }
 /* the picture of a roof as seen from below: x runs round (it repeats), y from the rim (top) to the middle (bottom) */
 function paintRoof(kind,util,lo){
-  const W=lo?256:512, H=lo?256:512, c=util.canvas(W,H), x=c.getContext("2d"), R=rngf(kind.charCodeAt(0)*31+kind.length);
+  const W=lo&&kind!=="slide"?256:512, H=W, c=util.canvas(W,H),   /* (package 11, review 5: a sliding roof's trusses are laid once over the whole floor: at 256 px on the TV they were soft grey bars) */
+    x=c.getContext("2d"), R=rngf(kind.charCodeAt(0)*31+kind.length);
   const fill=(col)=>{ x.fillStyle=col; x.fillRect(0,0,W,H); };
   const line=(x0,y0,x1,y1,col,w,a)=>{ x.globalAlpha=a==null?1:a; x.strokeStyle=col; x.lineWidth=w; x.beginPath(); x.moveTo(x0,y0); x.lineTo(x1,y1); x.stroke(); x.globalAlpha=1; };
   if(kind==="air"){   /* an air-held dome: a pale grey fabric, lit through from inside, a net of cables and long soft folds */
@@ -25,8 +26,9 @@ function paintRoof(kind,util,lo){
     fill("#74767c"); const n=8; for(let i=0;i<n;i++){ const x0=i*W/n; x.fillStyle="rgba(255,252,246,"+(0.05+0.07*(i%2))+")"; x.beginPath(); x.moveTo(x0,0); x.lineTo(x0+W/n,0); x.lineTo(x0+W/n/2,H); x.closePath(); x.fill(); line(x0,0,x0+W/n/2,H,"#2a2c32",3); line(x0+W/n,0,x0+W/n/2,H,"#2a2c32",3); }
     for(let j=1;j<6;j++) line(0,j*H/6,W,j*H/6,"#2a2c32",1.5,0.7); }
   else if(kind==="slide"){   /* a sliding roof, shut: parallel trusses with their cross braces, a dark seam down the middle where the two halves meet; the picture is laid flat over the floor */
-    fill("#20232b"); const n=lo?10:14; for(let i=0;i<=n;i++){ line(i*W/n,0,i*W/n,H,"#0a0b0f",6); line(i*W/n-3,0,i*W/n-3,H,"#4a4e5a",1.4,0.8); }
-    for(let i=0;i<n;i++) for(let j=0;j<10;j++){ line(i*W/n,j*H/10,(i+1)*W/n,(j+1)*H/10,"#33363f",1.4,0.8); line((i+1)*W/n,j*H/10,i*W/n,(j+1)*H/10,"#33363f",1.4,0.8); }
+    /* (package 11, review 4: the panels darker and the trusses' lit chords and braces wider and brighter: under the look's air the steel had gone to ghosts on a flat veil) */
+    fill("#171920"); const n=lo?10:14; for(let i=0;i<=n;i++){ line(i*W/n,0,i*W/n,H,"#08090c",6); line(i*W/n-3,0,i*W/n-3,H,lo?"#767c8c":"#50545e",lo?3.0:1.6,0.9); }   /* (on PC the bloom lifts them: review 4 found the lattice there too bright already) */
+    for(let i=0;i<n;i++) for(let j=0;j<10;j++){ line(i*W/n,j*H/10,(i+1)*W/n,(j+1)*H/10,lo?"#4a4e58":"#33363f",lo?2.2:1.4,0.85); line((i+1)*W/n,j*H/10,i*W/n,(j+1)*H/10,lo?"#4a4e58":"#33363f",lo?2.2:1.4,0.85); }
     for(let j=0;j<=10;j++) line(0,j*H/10,W,j*H/10,"#0a0b0f",2.5,0.8); x.fillStyle="#6a6e7a"; for(let i=0;i<n;i++) for(let j=0;j<10;j++){ x.globalAlpha=0.35; x.fillRect(i*W/n+W/n*0.25,j*H/10+4,W/n*0.5,3); x.globalAlpha=1; } }
   else if(kind==="petal"){   /* eight petals of foil, their seams, a lit ring where they meet */
     fill("#3a3e48"); for(let i=0;i<8;i++){ const x0=i*W/8; const g=x.createLinearGradient(x0,0,x0+W/8,0); g.addColorStop(0,"rgba(255,255,255,0.10)"); g.addColorStop(0.5,"rgba(0,0,0,0.12)"); g.addColorStop(1,"rgba(255,255,255,0.10)"); x.fillStyle=g; x.fillRect(x0,0,W/8,H); line(x0,0,x0,H,"#14161c",5); line(x0+W/16,0,x0+W/16,H,"#5a5e6a",1,0.6); }
@@ -36,7 +38,7 @@ function paintRoof(kind,util,lo){
     const n=lo?8:12; for(let i=0;i<=n;i++){ line(i*W/n,0,i*W/n,H,"#07080c",5); line(0,i*H/n,W,i*H/n,"#07080c",5); line(i*W/n+3,0,i*W/n+3,H,"#6a7488",1,0.5); }
     for(let i=0;i<n*n;i++){ x.fillStyle="rgba("+(R()<0.5?"210,230,255":"255,200,150")+","+(0.03+R()*0.07)+")"; x.fillRect(R()*W,R()*H,W/n*0.8,H/n*0.8); } }
   else {   /* hole / canopy: the underside of a steel roof, girders and plates, a bright strip of lamps along its edge */
-    fill("#1a1c24"); const n=lo?12:18; for(let i=0;i<=n;i++){ line(i*W/n,0,i*W/n,H,"#07080b",4); line(i*W/n+2,0,i*W/n+2,H,"#4a4e5c",1,0.5); } for(let j=0;j<=6;j++) line(0,j*H/6,W,j*H/6,"#07080b",3);
+    fill("#16181f"); const n=lo?12:18; for(let i=0;i<=n;i++){ line(i*W/n,0,i*W/n,H,"#07080b",4); line(i*W/n+2,0,i*W/n+2,H,lo?"#5e6372":"#4a4e5c",lo?2:1.2,lo?0.75:0.6); }   /* (package 11, review 4: the girders' lit edges read through the air) */ for(let j=0;j<=6;j++) line(0,j*H/6,W,j*H/6,"#07080b",3);
     for(let i=0;i<300;i++){ x.fillStyle="rgba("+(R()<0.5?"0,0,0":"120,124,134")+","+(0.04+R()*0.08)+")"; x.fillRect(R()*W,R()*H,6+R()*30,2+R()*10); } }
   hangers(x,W,H,R,kind==="slide"||kind==="glass",kind,lo);
   const t=util.tex(c,true); return t;
@@ -77,8 +79,13 @@ export function buildRoof(THREE,kind,E){
       if(planar) UV.push((x-xmin)/(xmax-xmin),(z-zmin)/(zmax-zmin)); else UV.push(rf*(roof==="petal"?1:roof==="air"?3:roof==="cable"?1:1)*(roof==="rib"?1:1),s);
       /* lit from below: warm where a floodlight bank hangs, dim between; the middle of a dome glows (the lamps' light comes back off the fabric), the rim is dark */
       const p=E.pool?E.pool(rf,L.U[segs]*k):0.5, gl=roof==="air"||roof==="cable"?1.0:roof==="truss"?0.8:0.62;
-      const lvl=(0.40+0.9*gl*(0.40+0.8*Math.min(1,p)))*(0.50+0.50*Math.sin(Math.PI*Math.min(1,s*0.85+0.12)))+0.5*Math.exp(-Math.pow((s-(hole||canopy?0.80:0.16))/0.11,2))*(0.4+0.6*Math.min(1,p)), kk=roof==="air"||roof==="cable"?0.13:0.44;   /* (package 11: a fabric dome as the Metrodome stays paler than steel, but it was 0.34 of white over the whole top of the picture) */   /* (package 11: the roof was 0.10-0.13 of white in the game's pictures, a broadcast's is 0.03-0.08: dark steel; a fabric dome stays the palest) */
-      C.push(base[0]*lvl*kk*1.06,base[1]*lvl*kk,base[2]*lvl*kk*0.94); } }
+      const pp=Math.pow(Math.min(1,p),1.5), ring=0.5*Math.exp(-Math.pow((s-(hole||canopy?0.80:0.16))/0.11,2)), kk=roof==="air"||roof==="cable"?0.13:0.44;
+      /* (package 11, review 5: steel is lit where the lamps hang, at the rim by each bank, and fades to black towards the middle: it read as glowing tubes, as bright over the
+         middle as by the lamps. A fabric dome still glows through as a whole: the lamps' light comes back off it) */
+      const lvl=gl===1.0?(0.40+0.9*gl*(0.40+0.8*Math.min(1,p)))*(0.50+0.50*Math.sin(Math.PI*Math.min(1,s*0.85+0.12)))+ring*(0.4+0.6*Math.min(1,p))
+        :0.15+1.4*pp*Math.exp(-(hole||canopy?Math.abs(s-0.8):s)/0.4)+ring*(0.15+0.85*pp);   /* (package 11: a fabric dome as the Metrodome stays paler than steel, but it was 0.34 of white over the whole top of the picture) */   /* (package 11: the roof was 0.10-0.13 of white in the game's pictures, a broadcast's is 0.03-0.08: dark steel; a fabric dome stays the palest) */
+      const kt=(lo?0.75:1)*(E.dim||1);   /* (a hall dark above its boards: kind.dim) */   /* (package 11: under the lead's new film curve and the look's air the TV's roof read 0.13 of white; 0.03-0.08 asked) */
+      C.push(base[0]*lvl*kk*kt*1.06,base[1]*lvl*kk*kt,base[2]*lvl*kk*kt*0.94); } }
   for(let r=0;r<rows;r++) for(let i=0;i<segs;i++){ const a=r*(segs+1)+i, b=a+1, c=a+segs+1, d=c+1; I.push(a,c,b,b,c,d); }
   /* the lip of a hole: a thin dark band hanging at the inner edge, the edge a ring of lights */
   if(hole||canopy){ const r=rows, s=1, k=1-s*(1-kin), y=rimY+rh*0.55*prof(s)-(canopy?3:0), b0=P.length/3;

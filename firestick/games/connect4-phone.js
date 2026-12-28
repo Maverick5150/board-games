@@ -36,6 +36,10 @@
       /* the board: a strip for the ghost, the columns (buttons) with their holes */
       ".c4ph-bd{position:relative;padding:.35rem .4rem .45rem;border-radius:var(--r-lg);background:linear-gradient(135deg,#4a7bff,#2450c8 45%,#14307f);box-shadow:inset 0 0 0 1.5px rgba(169,194,255,.55),0 .5rem 1rem rgba(0,0,0,.4)}",
       ".c4ph-strip{display:grid;grid-template-columns:repeat(var(--W),1fr);height:2.6rem}",
+      /* the column numbers under the board (Dec 2026): 16 px or more, light with a dark edge */
+      ".c4ph-nums{position:relative;z-index:4;display:grid;grid-template-columns:repeat(var(--W),1fr);margin-top:.1rem}.c4-ph .c4ph-nums{width:calc(var(--cs) * var(--W));margin:0 auto}",
+      ".c4ph-nums i.is-on{color:#ffd27a;transform:scale(1.2)}.c4ph-nums i.is-dim{opacity:.45}",
+      ".c4ph-nums i{display:grid;place-items:center;font:800 17px/1.15 var(--font-ui);font-style:normal;color:#eef3ff;text-shadow:0 0 .08em #000a2e,0 0 .08em #000a2e,0 0 .18em #000a2e,0 .05em .1em #000}",
       ".c4ph-slot{position:relative}",
       ".c4ph-gh{position:absolute;left:12%;right:12%;top:2px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 38% 32%,var(--d-hi) 0%,var(--d) 46%,var(--d-lo) 100%);opacity:.85;box-shadow:0 0 0 2px #fff6c4,0 0 .6rem rgba(255,236,150,.6)}",
       ".c4ph-gh.is-pop{background:transparent;box-shadow:none;opacity:1;display:grid;place-items:center;font:var(--fw-ui-strong) var(--fs-md)/1 var(--font-ui);color:#fff6c4}",
@@ -78,7 +82,7 @@
     return '<div class="pgph c4ph" id="c4Root"><div id="c4Afk"></div>' +
       '<div class="c4ph-who" id="c4Who"><span class="c4ph-me" id="c4Me" aria-hidden="true"></span><div><h1 id="c4Title"></h1><p id="c4Sub"></p></div><div class="c4ph-cnt"><b id="c4Cnt">0</b><span id="c4CntL">discs</span></div></div>' +
       '<div class="c4ph-ev" id="c4Ev" role="status" aria-live="polite"><b id="c4EvT"></b><span id="c4EvS"></span></div>' +
-      '<div class="c4ph-bd" id="c4Bd" role="group" aria-label="The board: pick a column"><div class="c4ph-strip" id="c4Strip" aria-hidden="true"></div><div class="c4ph-cols" id="c4Cols"></div></div>' +
+      '<div class="c4ph-bd" id="c4Bd" role="group" aria-label="The board: pick a column"><div class="c4ph-strip" id="c4Strip" aria-hidden="true"></div><div class="c4ph-cols" id="c4Cols"></div><div class="c4ph-nums" id="c4Nums" aria-hidden="true"></div></div>' +
       '<div class="c4ph-modes" id="c4Modes" role="radiogroup" aria-label="What to do" hidden></div>' +
       '<div class="c4ph-pick" id="c4Pick"><button type="button" class="c4ph-arr" id="c4L" aria-label="One column to the left">&#9664;</button><p class="c4ph-sel" id="c4SelT" role="status"></p><button type="button" class="c4ph-arr" id="c4R" aria-label="One column to the right">&#9654;</button></div>' +
       '<button type="button" class="opt bg-btn bg-btn--block opt--seat c4ph-go" data-seat="' + (api.seat() || 1) + '" id="c4Go" disabled>Drop<small>Wait for your turn</small></button>' +
@@ -135,6 +139,7 @@
     for (i = 0; i < cols.length; i++) {
       var b = cols[i], c = +b.getAttribute("data-c"), ok = legal.indexOf(c) >= 0;
       b.disabled = !ok; b.classList.toggle("is-sel", live.asking && sel.c === c && ok); b.classList.toggle("is-dim", live.asking && !ok);
+      var nmi = document.querySelector("#c4Nums i:nth-child(" + (c + 1) + ")"); if (nmi) { nmi.classList.toggle("is-on", live.asking && sel.c === c && ok); nmi.classList.toggle("is-dim", live.asking && !ok); }   // the chosen column's number turns gold, a full one fades
       b.setAttribute("aria-pressed", String(live.asking && sel.c === c && ok));
       var bottom = b.firstChild; if (bottom) bottom.classList.toggle("is-poptarget", live.asking && mode === "pop" && ok);
     }
@@ -223,7 +228,7 @@
       root.style.setProperty("--W", st.W);
       // the board: rebuilt only when it changed
       var sg = JSON.stringify([st.W, st.H, st.col, st.fix, st.last && [st.last.c, st.last.r, st.last.kind], st.over ? st.lines : 0, st.over ? 1 : 0]);
-      if (sg !== bsig) { bsig = sg; var cols = document.getElementById("c4Cols"); if (cols) cols.innerHTML = boardHTML(st); }
+      if (sg !== bsig) { bsig = sg; var cols = document.getElementById("c4Cols"); if (cols) cols.innerHTML = boardHTML(st); var nmEl = document.getElementById("c4Nums"), nh = "", nc; if (nmEl) { for (nc = 0; nc < st.W; nc++) nh += "<i>" + (nc + 1) + "</i>"; nmEl.innerHTML = nh; } }   // the column numbers under the board
       if (window.Connect4Photo && window.Connect4Photo.phone(document.getElementById("c4Bd"), st.W, st.H) && window.BGPhoto.cur !== "connect4") window.BGPhoto.page("connect4", "ph");   /* the photographed board (connect4/photo.js) */
       // who / what now
       var title, sub, isMe = st.cur === me;
