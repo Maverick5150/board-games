@@ -133,7 +133,7 @@ function standings(G){
   Object.keys(G.fan.rounds).sort(function(a,b){ return a-b; }).forEach(function(ri){ var F=G.fan.rounds[ri]; for(k in F.sheets){ if(!t[k]){ t[k]={key:k,name:k==="cal"?"Adam":k==="bram"?"Eric":F.sheets[k].name,kind:F.sheets[k].kind,pts:0,rounds:0,best:0,x:0}; ord.push(k); } }
     if(F.res) for(k in F.res.byKey){ var r=F.res.byKey[k], e=t[k]; e.pts+=r.pts; e.rounds++; e.x+=r.x|0; if(r.pts>e.best) e.best=r.pts; } });
   var L=ord.map(function(x){ return t[x]; }); L.sort(function(a,b){ return (b.pts-a.pts)||(b.best-a.best)||(b.x-a.x)||(ord.indexOf(a.key)-ord.indexOf(b.key)); });
-  L.forEach(function(e,i){ e.place=i+1; }); return L;
+  L.forEach(function(e,i){ var q=L[i-1]; e.place=q&&q.pts===e.pts&&q.best===e.best&&q.x===e.x?q.place:i+1; }); return L;   /* (a true tie shares its place: the seat order is no merit) */
 }
 MX.Fantasy={on:on,keys:keys,ensure:ensure,at:at,pick:pick,auto:auto,skip:skip,done:done,lock:lock,score:score,points:points,standings:standings,slotName:slotName,PTS:{exact:EXACT,bonus:BONUS,one:ONE,five:FIVE,perfect:127}};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Fantasy;
