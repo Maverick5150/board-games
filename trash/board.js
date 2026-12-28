@@ -166,10 +166,11 @@
      left side, along the top, down the right side, bottom row right of me. Every way to split the others into those five groups is tried at every pair of card widths; the biggest cards that
      leave room for the middle win. All plates are as big as the biggest layout of the round (rows x cols): a layout of fewer cards is drawn top-left aligned in its plate. */
   var COMPACT = false;   // layout() sets it for its second try: thinner plate headers, no footer line under the tiny plates
+  var LBL = 1.05;   // the label row under a card, rem: layout() makes it 1.4 on the TV (16 px labels there)
   var CWO = [4.6, 4.2, 3.8, 3.45, 3.15, 2.9, 2.7, 2.5, 2.3, 2.1, 1.95, 1.8, 1.65, 1.5, 1.4, 1.3, 1.2, 1.1, 1.0, .9, .8, .7];   // other seats' card width, rem
   var CWM = [6.4, 5.8, 5.3, 4.85, 4.45, 4.1, 3.8, 3.5, 3.25, 3.0, 2.8, 2.6, 2.4, 2.2, 2.0, 1.8, 1.6];             // my card width, rem
   function dims(cw, rows, cols, rem, me) {
-    var gap = Math.max(2, Math.round(cw * .07)), pad = Math.max(3, Math.round(cw * .07)), ch = Math.round(cw * 1.42), lbl = cw >= rem * 2.2 ? Math.round(rem * 1.05) : 0, rowh = ch + lbl;
+    var gap = Math.max(2, Math.round(cw * .07)), pad = Math.max(3, Math.round(cw * .07)), ch = Math.round(cw * 1.42), lbl = cw >= rem * 2.2 ? Math.round(rem * LBL) : 0, rowh = ch + lbl;
     var gw = cols * cw + (cols - 1) * gap, gh = rows * rowh + (rows - 1) * gap, tiny = cw < rem * 1.6;
     var hd = Math.round(rem * (me ? (COMPACT ? 1.6 : 1.9) : tiny ? (COMPACT ? 1.05 : 1.3) : (COMPACT ? 1.3 : 1.45))), ft = Math.round(rem * (me ? (COMPACT ? 1.3 : 1.5) : tiny ? (COMPACT ? 0 : 1.15) : (COMPACT ? 1 : 1.25)));
     var pw = Math.max(gw + 2 * pad + 2, Math.round(rem * (me ? (cw < rem * 2.4 ? 6.4 : 8.4) : tiny ? 2.5 : 3.7)));
@@ -216,7 +217,7 @@
   }
   /* layout(n, W, H, rem, {rows, cols, tv}) -> GEO. W x H = the table's size in px. Never throws; GEO.bad = nothing fitted at any size (the plates overlap). */
   function layout(n, W, H, rem, o) {
-    o = o || {}; var rows = o.rows || 2, cols = o.cols || COLS, m = Math.round(rem * .45), gp = Math.max(4, Math.round(rem * .4)), others = n - 1, best = null, ci, mi, bl, br, l, t, r;
+    o = o || {}; LBL = o.tv ? 1.4 : 1.05; var rows = o.rows || 2, cols = o.cols || COLS, m = Math.round(rem * .45), gp = Math.max(4, Math.round(rem * .4)), others = n - 1, best = null, ci, mi, bl, br, l, t, r;
     var minMine = o.tv ? 0 : 44, tryMine = CWM.map(function (v) { return Math.round(v * rem); }), tier, cwo, dO, cwm, dm, ar, cf, score;
     var pass, strict;   // strict: my cards are at least 44 px wide (a thumb); only when no layout has that does the search let them get smaller
     for (strict = o.tv ? 0 : 1; strict >= 0 && !best; strict--) for (pass = 0; pass < 2 && !best; pass++) { COMPACT = pass === 1; for (tier = 0; tier < 3 && !best; tier++) {
