@@ -326,6 +326,9 @@ export const HELM_FS_PAINT=`
     int pal=hmLens(C1,hr5); vec3 cT=hmLT[pal*3], cM=hmLT[pal*3+1], cD=hmLT[pal*3+2];
     float t=gy+0.14*clamp(rw.y,-1.0,1.0);
     vec3 mc=mix(cD,cM,smoothstep(0.30,0.58,t)); mc=mix(mc,cT,smoothstep(0.62,0.97,t));
+    #ifndef MX_APPAREL_HI
+     mc=max(mix(vec3(dot(mc,vec3(0.3,0.6,0.1))),mc,1.18),0.0);   /* (the plain tier, the Fire TV: the film curve takes some colour out of what is bright: the coating a little deeper there keeps it) */
+    #endif
     float lum=(0.03+0.97*smoothstep(0.24,0.50,t))*(1.0-0.42*smoothstep(0.78,1.0,ua))*(1.0-0.50*smoothstep(0.88,1.0,gy));
     float s0=0.30*rw.x+0.18*rw.z-0.10, sd=(gy-0.80)+0.34*(u-s0);
     float sw=smoothstep(0.40,0.62,gy)*(1.0-0.75*ua), stA=(1.0-smoothstep(0.003,0.010,abs(sd)))*sw, stH=(1.0-smoothstep(0.010,0.050,abs(sd)))*sw, stB=(1.0-smoothstep(0.002,0.008,abs(sd+0.085)))*smoothstep(0.45,0.66,gy)*(1.0-0.85*ua);
