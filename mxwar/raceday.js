@@ -47,7 +47,8 @@ function create(IDX,load){
     if(RG){ RG.races.forEach(function(r){ if(r.res) raced++; }); var cur=RG.done?null:RG.races[RG.cur]; if(cur&&cur.st<0) fin=cur.i|0; }
     return {n:cal.n,date:cal.date,raced:raced,P:Math.max(1,F.finals.races|0),final:fin};
   }
-  function dayOk(hn){ var key=D.G.sid+"|"+hn.n; if(D.day.key!==key) D.day={key:key,ok:hn.raced===0}; return D.day.ok; }
+  function dayOk(hn){ var key=D.G.sid+"|"+hn.n; if(D.day.key!==key) D.day={key:key,ok:hn.raced===0,mo:1}; return D.day.ok; }   /* (mo, 2026-12-28, the owner: "in real life both classes practise in the morning": a day made from now on has the big class's qualifying before its first race, D.morning; a day saved before goes on as it was) */
+  D.morning=function(d){ return !!(d&&d.first&&D.day&&D.day.mo); };
   function compOf(d){ for(var i=0;i<D.comps.length;i++) if(D.comps[i].k===d.k) return D.comps[i]; return null; }
   function finalsDone(c){ var RG=c.G.round; if(!RG||c.G.over) return 0; var n=0; RG.races.forEach(function(r){ if(r.res&&r.st<0) n++; }); return n; }
   function finalsOf(c){ var G=c.G, cal=G.cal[G.ri]; return cal?finalsOfCal(G,cal):{n:1,label:"Main Event",kind:"main",tc:false}; }
