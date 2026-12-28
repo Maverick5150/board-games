@@ -2023,7 +2023,7 @@ function create0(host,hooks){
   const ivQuiet=on=>{ if(world&&world.root) world.root.traverse(o=>{ if(o.name==="camp-smoke"||o.name==="camp-life") o.layers.mask=on?0:1; }); };   /* (the far smoke of the camp and its small moving cards, the children on pit bikes and the dogs, rest while the interview is on: two draws nobody sees, they pay for the mechanic and the manager) */
   const ivOn=()=>!!(INTV&&INTV.on&&!(SHOW&&SHOW.on));   /* (E3: while a clip of the race plays under his words the stage steps aside: the riders are the race's again) */
   function ivRider(k,J,bm,bx,bz,bh,hx,hy,hz){ const st=RST[k], be=BM.elements; for(let j=0;j<16;j++) be[j]=bm[j]; st.visible=true;
-    poseRider(R,k,BM,{J:J,mud:st.mud,spinF:0,spinR:0});
+    poseRider(R,k,BM,{J:J,mud:st.mud,spinF:0,spinR:0,hands:INTV&&INTV.handsOf?INTV.handsOf(k):null});   /* (r3d-hand.js: his hands on his hips, pointing, a fist: r3d-interview.js handsOfMan) */
     const gb=be[13]; shadowAt(R,k*2,bx,gb,bz,bh,2.0,0.9,1,0,0,LOOK.blobOp(bx,gb,bz)); shadowAt(R,k*2+1,hx,hy,hz,bh,1.0,0.8,1,0,0,LOOK.blobOp(hx,hy,hz));
     const r=rs[k]; if(r){ r.pos=r.pos||new THREE.Vector3(); r.pos.set(hx,hy+0.6,hz); } }
   function intFrame(dt){ const k=INTV.i, ex=INTV.ext; const rp=INTV.rep; for(let i=0;i<N;i++){ if(i===k||(ex[0]&&ex[0].i===i)||(ex[1]&&ex[1].i===i)) continue; hideRider(R,i); RST[i].visible=false; }   /* (E3: the reporter's forearm is a rider-model body drawn in the close shot only) */

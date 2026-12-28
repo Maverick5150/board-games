@@ -40,13 +40,14 @@ export const HP={
   LEVERL:deg([24,40, 81,71, 76,69, 62,56, 0,  40,40,-60, 0,70]),     /* the left hand: the first finger over the clutch lever (it sits 7 mm lower) */
   RELAX: deg([14,20, 20,27, 27,33, 34,40, 3,  32,22,8, 14,16]),     /* hanging: softly bent, more from the first to the little finger, never straight, never alike */
   FIST:  deg([86,98, 88,100, 90,100, 92,98, 0,  6,40,30, 38,30]),
-  FLAT:  deg([5,7, 4,7, 6,8, 9,9, 5,  30,6,0, 6,4]),                /* lying on the body: the fingers nearly straight, together, the thumb a little apart */
+  FLAT:  deg([5,7, 4,7, 6,8, 9,9, 5,  5,-5,0, 6,4]),                /* lying on the body: the fingers nearly straight, together, the thumb a little apart */
   OPEN:  deg([2,3, 2,3, 3,5, 5,6, 14,  48,4,0, 4,2]),                /* a wave, a flat hand out */
   POINT: deg([4,4, 86,98, 90,100, 92,98, 0,  6,40,30, 38,30]),
   THUMB: deg([86,98, 88,100, 90,100, 92,98, 0,  42,8,-20, 0,0]),     /* a thumb up */
   CUP:   deg([20,24, 18,24, 20,26, 24,28, 4,  28,22,10, 14,14]),     /* round a helmet, clapping */
   HOLD:  deg([52,58, 54,56, 56,54, 60,52, 0,  16,46,6, 18,24]),     /* round a bottle, a microphone, a pole (5 to 6 cm) */
-  PINCH: deg([40,50, 56,68, 68,78, 74,82, 0,  14,40,20, 22,24])     /* the film's tab between the thumb and the first finger */
+  PINCH: deg([40,50, 56,68, 68,78, 74,82, 0,  14,40,20, 22,24]),    /* the film's tab between the thumb and the first finger */
+  WAIST: deg([13,10, 14,10, 17,12, 20,14, 3,  22,0,6, 10,8])        /* on the hip: the fingers follow its round front, the thumb lies along the belt */
 };
 export const HKEY=Object.keys(HP);
 /* the thumb root's turn (a quaternion in (A, R, D)) from al, be, tw: first about its own axis by tw, then the shortest swing from its rest way to the new one */
@@ -197,14 +198,14 @@ function mitten(g,FA,HA,mir){
 /* per rider: hd.cur (2 hands x NP numbers, as drawn), hd.tg (the pose asked for), hd.w (how far each hand is off its grip, eased), hd.ws (the wrist's own angles: twist, flex, sideways, eased), hd.kind (what each hand does now), hd.ck (the hand bones as posed live: a replay that wrote other bones shows the grip and the recorded levers) */
 export function handsInit(n){
   const data=new Float32Array(n*32), tex=new THREE.DataTexture(data,8,n,THREE.RGBAFormat,THREE.FloatType); tex.minFilter=tex.magFilter=THREE.NearestFilter; tex.generateMipmaps=false; tex.needsUpdate=true;
-  const hd={n:n,data:data,tex:tex,cur:new Float32Array(n*2*NP),tg:new Float32Array(n*2*NP),w:new Float32Array(n*2),ws:new Float32Array(n*6),kind:new Int8Array(n*2),ck:new Float64Array(n),live:new Uint8Array(n),q:[0,0,0,1],t:0};
+  const hd={n:n,data:data,tex:tex,cur:new Float32Array(n*2*NP),tg:new Float32Array(n*2*NP),w:new Float32Array(n*2),ws:new Float32Array(n*6),kind:new Int8Array(n*2),ck:new Float64Array(n),live:new Uint8Array(n),q:[0,0,0,1],t:0,tw:new Float32Array(n*2),tp:new Int8Array(n*2)};
   for(let i=0;i<n*2;i++){ hd.cur.set(HP.GRIP,i*NP); hd.tg.set(HP.GRIP,i*NP); }
   return hd; }
-const KIND={GRIP:0,RELAX:1,FIST:2,FLAT:3,OPEN:4,POINT:5,THUMB:6,CUP:7,HOLD:8,PINCH:9};
-const KP=[HP.GRIP,HP.RELAX,HP.FIST,HP.FLAT,HP.OPEN,HP.POINT,HP.THUMB,HP.CUP,HP.HOLD,HP.PINCH];
+const KIND={GRIP:0,RELAX:1,FIST:2,FLAT:3,OPEN:4,POINT:5,THUMB:6,CUP:7,HOLD:8,PINCH:9,WAIST:10};
+const KP=[HP.GRIP,HP.RELAX,HP.FIST,HP.FLAT,HP.OPEN,HP.POINT,HP.THUMB,HP.CUP,HP.HOLD,HP.PINCH,HP.WAIST];
 /* a hand's pose from what it does: an asked pose (st.hands: [left, right], each a name of HP or a number of KIND), the gesture of a rider on his bike, the tear-off, a hand released from the bars */
 function askOf(st,h,o,rel,ride){
-  const a=st.hands; if(a){ const k=a[h]; if(k!=null) return typeof k==="string"?(KIND[k]!=null?KIND[k]:KIND.RELAX):k; }
+  const a=st.hands; if(a){ const k=a[h]; if(k!=null) return typeof k==="string"?(KIND[k]!=null?KIND[k]:KIND.RELAX):k; }   /* (st.hands: [left, right, where the left lies, where the right lies, how far 0..1, how far]: see touchArm) */
   if(!ride) return KIND.RELAX;
   if(h===0&&o&&o.toA>0.02) return KIND.PINCH;
   const g=st.ges; if(g&&g.e>0.02&&h===0){ const k=g.k; return k===1||k===6||k===41?KIND.OPEN:k===2?KIND.FIST:k===40?KIND.CUP:k===42||k===43?KIND.POINT:k===7?KIND.FLAT:k===3?KIND.RELAX:k>=20?KIND.FIST:KIND.RELAX; }
@@ -218,12 +219,14 @@ export function handsPose(R,i,st,SKO){
     hd.kind[i*2+h]=kind; const o=(i*2+h)*NP, tg=hd.tg, cur=hd.cur, P=KP[kind];
     for(let j=0;j<NP;j++){ tg[o+j]=HP.GRIP[j]+(P[j]-HP.GRIP[j])*off; cur[o+j]+=(tg[o+j]-cur[o+j])*k; }
     hd.w[i*2+h]+=(off-hd.w[i*2+h])*(dt>0?kw:1);
-    if(hd.w[i*2+h]>0.002) wrist(R,i,h,kind,hd.w[i*2+h],kw,base); }
+    if(hd.w[i*2+h]>0.002) wrist(R,i,h,kind,hd.w[i*2+h],kw,base);
+    if(!ride){ const a=st.hands, pl=a?TPL[a[2+h]]||0:0, want=pl?(a[4+h]!=null?Math.max(0,Math.min(1,+a[4+h])):1):0, ti=i*2+h; if(pl) hd.tp[ti]=pl;
+      hd.tw[ti]+=(want-hd.tw[ti])*(dt>0?Math.min(1,dt/0.12):1); if(hd.tw[ti]>0.002&&hd.tp[ti]) touchArm(R,i,h,TOUCH[hd.tp[ti]],sst3(hd.tw[ti]),base); else hd.tp[ti]=pl; } }
   let s=0; for(const b of [7,10]) for(let j=0;j<12;j++) s+=B[base+b*12+j]*(j+1); hd.ck[i]=s; hd.live[i]=1;
 }
 /* the wrist: the hand turned from the forearm's own frame to the way its pose wants it (the palm toward the body hanging, onto a surface, out for a wave), within what a wrist can do */
 const WR=[ /* per kind: twist toward the palm facing in (1) or forward (0) .., flex (+ to the palm), sideways (+ toward the little finger) in degrees */
-  [0,0,0],[1,14,8],[0.6,4,4],[0.9,-6,2],[0,-30,0],[0.4,0,-4],[0.9,0,-8],[0.8,10,0],[0.7,-10,6],[0.3,6,0]];
+  [0,0,0],[1,14,8],[0.6,4,4],[0.9,-6,2],[0,-30,0],[0.4,0,-4],[0.9,0,-8],[0.8,10,0],[0.7,-10,6],[0.3,6,0],[0.9,-6,2]];
 function wrist(R,i,h,kind,w,kw,base){
   const B=R.bones, sd=h?1:-1, fa=base+(h?9:6)*12, ha=base+(h?10:7)*12, ch=base+2*12, hd=R.hd, ws=hd.ws, so=(i*2+h)*3;
   const fx=-B[fa+1], fy=-B[fa+5], fz=-B[fa+9], Xx=B[fa], Xy=B[fa+4], Xz=B[fa+8];   /* the forearm: its way to the wrist, its X (the elbow's hinge) */
@@ -253,6 +256,78 @@ function wrist(R,i,h,kind,w,kw,base){
 /* re-square a bone's 3 x 3 (after a blend): columns 0 and 1 kept as near as can be */
 function orth(B,o){ let ax=B[o], ay=B[o+4], az=B[o+8]; let l=Math.hypot(ax,ay,az)||1; ax/=l; ay/=l; az/=l; let bx=B[o+1], by=B[o+5], bz=B[o+9]; const d=ax*bx+ay*by+az*bz; bx-=d*ax; by-=d*ay; bz-=d*az; l=Math.hypot(bx,by,bz)||1; bx/=l; by/=l; bz/=l;
   B[o]=ax; B[o+4]=ay; B[o+8]=az; B[o+1]=bx; B[o+5]=by; B[o+9]=bz; B[o+2]=ay*bz-az*by; B[o+6]=az*bx-ax*bz; B[o+10]=ax*by-ay*bx; }
+/* ---------------- TOUCHING (bodies drawn from joints: the interview, the men beside the track): the arm reaches so that the palm lies on the body ----------------
+   A place: the bone it lies on (left, right), the point on the surface and its outward normal in that bone's rest frame (the right side: the left mirrors z), the way the fingers go along it,
+   and the point of the palm (A, R, D) that rests there. The hand is turned to lie flat on the surface; the arm (upper arm and forearm, the elbow kept on its side) reaches so that the palm point
+   sits 2 mm off the cloth; the forearm takes half of the hand's turn about its own length, as a real forearm does, so the cuff does not wring. Blended by how far the hand lies there (0..1). */
+const TPL={hip:1,thigh:2,chest:3};
+export const TOUCH=[null,
+  /* the hip: the palm on the side of the waist where the jersey meets the pants, the fingers forward and down round its front, the thumb along the belt */
+  {b:[0,0],p:[-0.030,0.020,0.1750],n:[0,0.287,0.958],a:[0.866,-0.50,0],c:[0.052,0.000,-0.0165]},   /* (found by a search over the place, the angle and the curl: the palm and the finger pads 0 to 1 cm off the cloth, nothing deeper than 5 mm in it) */
+  /* the thigh: a hand above the knee, the palm on its front and outside, the fingers down and in */
+  {b:[11,14],p:[0.075,-0.300,0.120],n:[0.80,0,0.60],a:[-0.10,-0.95,-0.30],c:[0.052,0.000,-0.0165]},
+  /* the chest: the palm flat on the jersey over the heart, the fingers toward the other shoulder */
+  {b:[2,2],p:[0.130,0.200,0.050],n:[0.993,0,0.119],a:[0,0.174,-0.985],c:[0.052,0.000,-0.0165]}];   /* (searched as the hip was) */
+function sst3(x){ return x*x*(3-2*x); }
+const TV=new Float64Array(64);
+function bP(B,o,x,y,z,out,k){ out[k]=B[o]*x+B[o+1]*y+B[o+2]*z+B[o+3]; out[k+1]=B[o+4]*x+B[o+5]*y+B[o+6]*z+B[o+7]; out[k+2]=B[o+8]*x+B[o+9]*y+B[o+10]*z+B[o+11]; }
+function bD(B,o,x,y,z,out,k){ out[k]=B[o]*x+B[o+1]*y+B[o+2]*z; out[k+1]=B[o+4]*x+B[o+5]*y+B[o+6]*z; out[k+2]=B[o+8]*x+B[o+9]*y+B[o+10]*z; }
+/* turn a bone by the rotation that takes unit vector u to unit vector v, about the point P */
+function turnBone(B,o,ux,uy,uz,vx,vy,vz,Px,Py,Pz){
+  let ax=uy*vz-uz*vy, ay=uz*vx-ux*vz, az=ux*vy-uy*vx; const s=Math.hypot(ax,ay,az), c=ux*vx+uy*vy+uz*vz; if(s<1e-9) return; ax/=s; ay/=s; az/=s; const t=1-c;
+  const r00=c+ax*ax*t, r01=ax*ay*t-az*s, r02=ax*az*t+ay*s, r10=ay*ax*t+az*s, r11=c+ay*ay*t, r12=ay*az*t-ax*s, r20=az*ax*t-ay*s, r21=az*ay*t+ax*s, r22=c+az*az*t;
+  for(let col=0;col<3;col++){ const x=B[o+col], y=B[o+4+col], z=B[o+8+col]; B[o+col]=r00*x+r01*y+r02*z; B[o+4+col]=r10*x+r11*y+r12*z; B[o+8+col]=r20*x+r21*y+r22*z; }
+  const x=B[o+3]-Px, y=B[o+7]-Py, z=B[o+11]-Pz; B[o+3]=r00*x+r01*y+r02*z+Px; B[o+7]=r10*x+r11*y+r12*z+Py; B[o+11]=r20*x+r21*y+r22*z+Pz; }
+/* turn a bone about the unit axis (x, y, z) through P by the angle a */
+function spinBone(B,o,x,y,z,a,Px,Py,Pz){ if(!(Math.abs(a)>1e-5)||Math.abs(a)>3.1) return; const c=Math.cos(a), s=Math.sin(a);
+  let ux=-y, uy=x, uz=0, l=Math.hypot(ux,uy,uz); if(l<1e-6){ ux=0; uy=-z; uz=y; l=Math.hypot(ux,uy,uz); } ux/=l; uy/=l; uz/=l;
+  const wx=y*uz-z*uy, wy=z*ux-x*uz, wz=x*uy-y*ux, vx=ux*c+wx*s, vy=uy*c+wy*s, vz=uz*c+wz*s;
+  turnBone(B,o,ux,uy,uz,vx,vy,vz,Px,Py,Pz); }
+export function touchArm(R,i,h,T,w,base){
+  const B=R.bones, sd=h?1:-1, ua=base+(h?8:5)*12, fa=base+(h?9:6)*12, ha=base+(h?10:7)*12, bo=base+T.b[h]*12, V=TV;
+  /* the place in the world: the point (0), its normal (3), the fingers' way (6) */
+  bP(B,bo,T.p[0],T.p[1],T.p[2]*sd,V,0); bD(B,bo,T.n[0],T.n[1],T.n[2]*sd,V,3); bD(B,bo,T.a[0],T.a[1],T.a[2]*sd,V,6);
+  let Dx=V[3], Dy=V[4], Dz=V[5]; let l=Math.hypot(Dx,Dy,Dz)||1; Dx/=l; Dy/=l; Dz/=l;
+  let Ax=V[6], Ay=V[7], Az=V[8]; const ad=Ax*Dx+Ay*Dy+Az*Dz; Ax-=ad*Dx; Ay-=ad*Dy; Az-=ad*Dz; l=Math.hypot(Ax,Ay,Az)||1; Ax/=l; Ay/=l; Az/=l;
+  const Zx=Ay*Dz-Az*Dy, Zy=Az*Dx-Ax*Dz, Zz=Ax*Dy-Ay*Dx, S=SPH, C=CPH;
+  M3[0]=Ax*S+Dx*C; M3[1]=-Ax*C+Dx*S; M3[2]=Zx; M3[3]=Ay*S+Dy*C; M3[4]=-Ay*C+Dy*S; M3[5]=Zy; M3[6]=Az*S+Dz*C; M3[7]=-Az*C+Dz*S; M3[8]=Zz;
+  /* the wrist that puts the palm point on the place, 2 mm off it */
+  const q=rest(T.c[0],T.c[1],T.c[2],sd,V2), rx=q[0]-WX, ry=q[1]-WY, rz=q[2]-WZ*sd;
+  const tx=V[0]+Dx*0.002-(M3[0]*rx+M3[1]*ry+M3[2]*rz), ty=V[1]+Dy*0.002-(M3[3]*rx+M3[4]*ry+M3[5]*rz), tz=V[2]+Dz*0.002-(M3[6]*rx+M3[7]*ry+M3[8]*rz);
+  /* where the shoulder, the elbow and the wrist are now */
+  bP(B,ua,0,0.49,0.215*sd,V,9); bP(B,fa,0,0.20,0.215*sd,V,12); bP(B,ha,WX,WY,WZ*sd,V,15);
+  const Sx=V[9], Sy=V[10], Sz=V[11], Ex=V[12], Ey=V[13], Ez=V[14];
+  const Wx=V[15]+(tx-V[15])*w, Wy=V[16]+(ty-V[16])*w, Wz=V[17]+(tz-V[17])*w;
+  /* the arm's reach: two bones, the elbow on the side where it is now */
+  const L1=0.29, L2=0.27; let dx=Wx-Sx, dy=Wy-Sy, dz=Wz-Sz; const d=Math.hypot(dx,dy,dz)||1e-6, dm=Math.min(L1+L2-0.004,Math.max(Math.abs(L1-L2)+0.02,d)); dx/=d; dy/=d; dz/=d;
+  const Gx=Sx+dx*dm, Gy=Sy+dy*dm, Gz=Sz+dz*dm;   /* (the wrist goal, within reach) */
+  let px=Ex-Sx, py=Ey-Sy, pz=Ez-Sz; const pd=px*dx+py*dy+pz*dz; px-=pd*dx; py-=pd*dy; pz-=pd*dz; l=Math.hypot(px,py,pz);
+  if(l<1e-4){ bD(B,fa,0,0,sd,V,18); px=V[18]; py=V[19]; pz=V[20]; const p2=px*dx+py*dy+pz*dz; px-=p2*dx; py-=p2*dy; pz-=p2*dz; l=Math.hypot(px,py,pz)||1; }
+  px/=l; py/=l; pz/=l; const xa=(L1*L1-L2*L2+dm*dm)/(2*dm), ya=Math.sqrt(Math.max(0,L1*L1-xa*xa));
+  /* the elbow on the circle where it can be: the place nearest to where it is now that keeps the wrist within what a wrist does (bent up or down 50 deg, sideways 23 deg), never above the shoulder, never in the body */
+  const qx=dy*pz-dz*py, qy=dz*px-dx*pz, qz=dx*py-dy*px; bP(B,base,0,0,0,V,36); bP(B,base+24,0,0.30,0,V,39);
+  let bx=V[39]-V[36], by=V[40]-V[37], bz=V[41]-V[38]; l=Math.hypot(bx,by,bz)||1; bx/=l; by/=l; bz/=l;
+  let bestC=1e9, bc=1, bsn=0;
+  for(let k=0;k<32;k++){ const an=(k-16)*Math.PI/16, c=Math.cos(an), s=Math.sin(an), ex=Sx+dx*xa+(px*c+qx*s)*ya, ey=Sy+dy*xa+(py*c+qy*s)*ya, ez=Sz+dz*xa+(pz*c+qz*s)*ya;
+    let fx=Gx-ex, fy=Gy-ey, fz=Gz-ez; const fl0=Math.hypot(fx,fy,fz)||1; fx/=fl0; fy/=fl0; fz/=fl0;
+    const fA=fx*Ax+fy*Ay+fz*Az, fD=fx*Dx+fy*Dy+fz*Dz, fZ=fx*Zx+fy*Zy+fz*Zz, fl=Math.atan2(fD,fA), dv=Math.atan2(fZ,fA), e1=Math.max(0,Math.abs(fl)-0.87), e2=Math.max(0,Math.abs(dv)-0.40);
+    const rx=ex-V[36], ry=ey-V[37], rz=ez-V[38], ra=rx*bx+ry*by+rz*bz, rd=Math.hypot(rx-ra*bx,ry-ra*by,rz-ra*bz), e3=Math.max(0,0.20-rd), e4=Math.max(0,ey-Sy+0.03);
+    const cost=e1*e1*4+e2*e2*8+e3*e3*400+e4*e4*60+(1-c)*0.04; if(cost<bestC){ bestC=cost; bc=c; bsn=s; } }
+  const E2x=Sx+dx*xa+(px*bc+qx*bsn)*ya, E2y=Sy+dy*xa+(py*bc+qy*bsn)*ya, E2z=Sz+dz*xa+(pz*bc+qz*bsn)*ya;
+  /* the upper arm turns its elbow there; the forearm goes with it, then turns to the wrist */
+  let ux=Ex-Sx, uy=Ey-Sy, uz=Ez-Sz; l=Math.hypot(ux,uy,uz)||1; ux/=l; uy/=l; uz/=l; let vx=E2x-Sx, vy=E2y-Sy, vz=E2z-Sz; l=Math.hypot(vx,vy,vz)||1; vx/=l; vy/=l; vz/=l;
+  turnBone(B,ua,ux,uy,uz,vx,vy,vz,Sx,Sy,Sz); turnBone(B,fa,ux,uy,uz,vx,vy,vz,Sx,Sy,Sz);
+  bP(B,fa,0,-0.07,0.215*sd,V,21); ux=V[21]-E2x; uy=V[22]-E2y; uz=V[23]-E2z; l=Math.hypot(ux,uy,uz)||1; ux/=l; uy/=l; uz/=l; vx=Gx-E2x; vy=Gy-E2y; vz=Gz-E2z; l=Math.hypot(vx,vy,vz)||1; vx/=l; vy/=l; vz/=l;
+  turnBone(B,fa,ux,uy,uz,vx,vy,vz,E2x,E2y,E2z);
+  /* the hand: its own turn blended in; the forearm takes half the twist about its length */
+  for(let r=0;r<3;r++) for(let c=0;c<3;c++) B[ha+r*4+c]+=(M3[r*3+c]-B[ha+r*4+c])*w;
+  orth(B,ha);
+  { bD(B,fa,0,-1,0,V,24); const fx=V[24], fy=V[25], fz=V[26]; bD(B,fa,1,0,0,V,27); bD(B,ha,CPH,SPH,0,V,30);   /* (the forearm's way, its X; the hand's back) */
+    let hx=V[30], hy=V[31], hz=V[32]; const hp=hx*fx+hy*fy+hz*fz; hx-=hp*fx; hy-=hp*fy; hz-=hp*fz; let xx=V[27], xy=V[28], xz=V[29]; const xp=xx*fx+xy*fy+xz*fz; xx-=xp*fx; xy-=xp*fy; xz-=xp*fz;
+    if(Math.hypot(hx,hy,hz)>0.2&&Math.hypot(xx,xy,xz)>0.2){ const c=xx*hx+xy*hy+xz*hz, s=(xy*hz-xz*hy)*fx+(xz*hx-xx*hz)*fy+(xx*hy-xy*hx)*fz, tw=Math.atan2(s,c); spinBone(B,fa,fx,fy,fz,0.5*tw,E2x,E2y,E2z); } }
+  bP(B,fa,0,-0.07,0.215*sd,V,33);
+  B[ha+3]=V[33]-(B[ha]*WX+B[ha+1]*WY+B[ha+2]*WZ*sd); B[ha+7]=V[34]-(B[ha+4]*WX+B[ha+5]*WY+B[ha+6]*WZ*sd); B[ha+11]=V[35]-(B[ha+8]*WX+B[ha+9]*WY+B[ha+10]*WZ*sd);
+}
 /* into the texture (r3d-riders.js commit, after the levers are known): the lever fingers between grip and lever by how far each finger is on its lever; a rider whose bones a replay wrote holds his grips */
 export function handsCommit(R,nh,I){
   const hd=R.hd; if(!hd) return; const B=R.bones, d=hd.data, cur=hd.cur, Q=hd.q;
@@ -283,3 +358,30 @@ export function handPaint(reg){ return `
     if(cf>0.3&&cf<0.7&&hA>0.07){ float g1=min(min(abs(hR-0.0205),abs(hR+0.0010)),abs(hR+0.0220)); col*=1.0-0.65*(1.0-smoothstep(0.0012,0.0030,g1)); }   /* (the pack's mitten: the gaps between its fingers) */
     c=col*mix(1.0,vc.r,0.9); }
 `; }
+
+/* ---------------- the interview (r3d-interview.js): what his hands do in each of his gestures (st.hands for r3d-riders.js poseRider) ----------------
+   his left on the hip (the palm on it), the right hanging easy; a gesture's hand: the sweep of a pass and the shrug open, the track pointed at, the fist, the palm on his chest; bent over after the race both on the hips */
+export const HK_EXT=["WAIST","WAIST","hip","hip",1,1];   /* (the riders who stand behind him: hands on the hips) */
+export function handsOfMan(o,G,e,lst,bent){
+  let kl="WAIST", pl="hip", wl=1, kr="RELAX", pr=null, wr=0;
+  if(!lst&&G&&e>0.02){
+    if(G==="jump"||G==="shrug"){ kl=e>0.45?"OPEN":"WAIST"; wl=1-e; kr="OPEN"; }
+    else if(G==="pass") kr=e>0.3?"OPEN":"RELAX";
+    else if(G==="track") kr=e>0.3?"POINT":"RELAX";
+    else if(G==="fist") kr=e>0.3?"FIST":"RELAX";
+    else if(G==="chest"){ kr="FLAT"; pr="chest"; wr=e; } }
+  if(bent>0.02){ kr="WAIST"; pr="hip"; wr=Math.max(wr,Math.min(1,bent*1.5)); kl="WAIST"; pl="hip"; wl=1; }
+  o[0]=kl; o[1]=kr; o[2]=pl; o[3]=pr; o[4]=wl; o[5]=wr; return o; }
+
+/* ---------------- THE INTERVIEW MICROPHONE: where its round head belongs (2026-12-28, the owner: "the microphone is going into the writer's face, like it's going inside of their face. It shouldn't do that.") ----------------
+   The reporter aimed at a guessed mouth 8 cm in front of the middle of his head: inside the helmet; she held the ball 17.5 cm from that point toward herself, so standing beside him it ended in the chin bar.
+   This is the place found on the head that is DRAWN (J as poseJoints in r3d-rider-pose.js reads it: the neck half way between the chest's and the head's turns): the ball's middle 13 cm in front of the chin bar's
+   front (0.270 m ahead of the rest head's line, the ball at 0.400; its 2.5 cm round head 10.5 cm off the bar), 4 cm under his mouth, 3 cm toward the reporter; it turns, nods and laughs with his head. (hx, hz: where she stands.) */
+const MIC=[0.388,0.040,0.030], MQ=new Float64Array(18), MH=new Float64Array(4);
+function qMat(q,k,o,b){ const x=q[k], y=q[k+1], z=q[k+2], w=q[k+3]; o[b]=1-2*(y*y+z*z); o[b+1]=2*(x*y-w*z); o[b+2]=2*(x*z+w*y); o[b+3]=2*(x*y+w*z); o[b+4]=1-2*(x*x+z*z); o[b+5]=2*(y*z-w*x); o[b+6]=2*(x*z-w*y); o[b+7]=2*(y*z+w*x); o[b+8]=1-2*(x*x+y*y); }
+export function micSpot(J,hx,hz,out){
+  if(!J) return null; const sg=J[10]*J[14]+J[11]*J[15]+J[12]*J[16]+J[13]*J[17]<0?-1:1; let l=0; for(let k=0;k<4;k++){ MH[k]=J[10+k]+sg*J[14+k]; l+=MH[k]*MH[k]; } l=1/(Math.sqrt(l)||1); for(let k=0;k<4;k++) MH[k]*=l;
+  qMat(J,10,MQ,0); qMat(MH,0,MQ,9); const nx=J[7]+MQ[0]*0.008+MQ[1]*0.27, ny=J[8]+MQ[3]*0.008+MQ[4]*0.27, nz=J[9]+MQ[6]*0.008+MQ[7]*0.27;   /* (the neck: the chest's joint plus its turn of the rest neck) */
+  const hx0=nx+MQ[9]*0.004+MQ[10]*0.08, hy0=ny+MQ[12]*0.004+MQ[13]*0.08, hz0=nz+MQ[15]*0.004+MQ[16]*0.08; qMat(J,14,MQ,0);   /* (the head's joint, then the head's own turn) */
+  const sd=(hx-hx0)*MQ[2]+(hz-hz0)*MQ[8]<0?-1:1, a=MIC[0], b=MIC[1], c=MIC[2]*sd;
+  out[0]=hx0+MQ[0]*a+MQ[1]*b+MQ[2]*c; out[1]=hy0+MQ[3]*a+MQ[4]*b+MQ[5]*c; out[2]=hz0+MQ[6]*a+MQ[7]*b+MQ[8]*c; return out; }
