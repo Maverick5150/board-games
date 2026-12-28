@@ -1893,7 +1893,8 @@
       var rc = ui.rc; if (!rc) { ["mxpLapC", "mxpHsC", "mxpYelC", "mxpFieldC"].forEach(function (x) { $(x).innerHTML = ""; }); return; }
       if (beatChips()) return;   /* mxbeat: the race clock head */
       var lp = Math.min(Math.max(ui.lap, 1), rc.o.len), last = rc.phase !== "gate" && !rc.over && lp === rc.o.len && rc.o.len > 1;
-      $("mxpLapC").innerHTML = rc.phase === "gate" ? "On the gate · " + plural(rc.o.len, "lap") : rc.over ? A.flag() + "Checkered flag" : (last ? A.wflag() : "") + "Lap " + lp + " of " + rc.o.len + (last ? " · last lap" : "");
+      var dcl = DAY.on ? esc(smCls()) + " · " : "";   /* (the small race says its class, as on the solo page: "125 West · Lap 1 of 8") */
+      $("mxpLapC").innerHTML = dcl + (rc.phase === "gate" ? "On the gate · " + plural(rc.o.len, "lap") : rc.over ? A.flag() + "Checkered flag" : (last ? A.wflag() : "") + "Lap " + lp + " of " + rc.o.len + (last ? " · last lap" : ""));
       $("mxpLapC").classList.toggle("is-white", last);
       $("mxpHsC").innerHTML = ui.hs != null ? "Holeshot: " + esc(nm(ui.hs)) : "";
       var yon = !rc.over && rc.phase !== "gate" && (!!(rc.yellow && rc.yellow.lap >= Math.min(rc.battle + 1, rc.o.len)) || (rv.ok && rv.ready() >= 0 && rv.yellowOn()));   /* the engine's yellow (G.yellow: the lap after the crash) or the track's */
@@ -2431,7 +2432,7 @@
     function beatChips() {
       if (!beatOn()) return false; var rc = ui.rc, ct = rv.clock();
       var head = rc.phase === "gate" ? "On the gate · " + (rc.tm.fmt ? rc.tm.fmt.min + " min + " + plural(rc.tm.fmt.plus, "lap") : plural(rc.tm.L, "lap")) : rc.over && !ui.flagged ? "Checkered flag" : MX.Beat.clockHead(rc, ct), last = /^Last lap/.test(head), ck = /^Checkered/.test(head);
-      var el = $("mxpLapC"); if (el.getAttribute("data-h") !== head) { el.setAttribute("data-h", head); el.innerHTML = (ck ? A.flag() : last ? A.wflag() : "") + esc(head); }
+      var el = $("mxpLapC"); if (el.getAttribute("data-h") !== head) { el.setAttribute("data-h", head); el.innerHTML = (DAY.on ? esc(smCls()) + " · " : "") + (ck ? A.flag() : last ? A.wflag() : "") + esc(head); }   /* (the small race says its class, as on the solo page: "125 West · Lap 1 of 8") */
       el.classList.toggle("is-white", last);
       $("mxpHsC").innerHTML = ui.hs != null ? "Holeshot: " + esc(nm(ui.hs)) : "";
       var yon = !rc.over && rc.phase !== "gate" && rv.ok && rv.yellowOn();
