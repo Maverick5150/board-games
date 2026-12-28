@@ -652,6 +652,8 @@ function openHandoff(opts){ const el=$("handoff"), B=BG(); el.classList.add("sho
 function closeHandoff(){ const el=$("handoff"), B=BG(); el.classList.remove("show"); if(B&&B.sheet&&B.sheet.isOpen(el)){ ui.closing=true; try{ B.sheet.close(el); }finally{ ui.closing=false; } } }
 
 /* ---------------- the player strip ---------------- */
+/* the TV: a long name (Christopher) gets a slightly smaller font in its narrow plate, at least 3/4 of the size, so it is whole instead of "Christo..." */
+function fitNames(el){ if(!document.documentElement.hasAttribute("data-tv")) return; el.querySelectorAll(".bg-player__name").forEach(n=>{ n.style.fontSize=""; if(n.scrollWidth<=n.clientWidth) return; const fs=parseFloat(getComputedStyle(n).fontSize); n.style.fontSize=Math.max(fs*.75,Math.floor(fs*n.clientWidth/n.scrollWidth*10)/10)+"px"; }); }
 function turnId(){ if(!G||G.over) return -1; if(G.phase==="write") return curWriter; if(G.phase==="review"&&voteMe>=0) return voteMe; return -1; }
 function legend(){
   const el=$("legend"), B=BG();
@@ -666,6 +668,7 @@ function legend(){
   if(ui.stripKey!==key||el.children.length!==G.players.length){
     ui.stripKey=key; ui.turn=-2; el.className="";
     B.mount.players(el,G.players.map((p,i)=>({name:p.name,meta:p.score+(p.score===1?" pt":" pts"),seat:seatIn(i),cpu:!p.human,token:initials(p.name)})),{scroll:true});
+    fitNames(el); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>fitNames(el));
   } else {
     el.querySelectorAll(".bg-player").forEach((c,i)=>{ const m=c.querySelector(".bg-player__meta"), t=G.players[i].score+(G.players[i].score===1?" pt":" pts"); if(m&&m.textContent!==t) m.textContent=t; });
   }
