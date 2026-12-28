@@ -737,7 +737,8 @@ export function createCams(VIEW){
     const pk=x=>x.victim!=null&&x.subj>=0?pairKey(x.subj,x.victim):null, kk=pk(shot);
     const samePair=!shot.bad&&(shot.type==="act"||shot.type==="chase")&&(c.type==="act"||c.type==="chase")&&shot.t>=0.8&&(c.stage==null||c.stage<0)&&((kk&&kk===pk(c))||(!kk&&pk(c)==null&&shot.subj===c.subj));   /* the picture already shows this pair (a long lens or the chase): the line keeps it, no second cut of the same two riders */
     const same=!shot.bad&&((shot.story===st&&(c.stage==null||shot.stage===c.stage))||samePair||(shot.type===c.type&&shot.subj===c.subj&&(c.victim==null||shot.victim===c.victim)&&(shot.why===c.why||c.type==="crash"))||(calmAuto()&&st.kind!=="crash"&&c.type!=="crash"&&c.type!=="line"&&st.idx.length>0&&st.idx.every(i=>seeIdx(i,false)===1)));   /* (the calm cameraman: the riders the line is about are in the picture already: no cut) */   /* (bad: the director is leaving this shot because he cannot be seen in it, brief 84: without that the line kept the very picture that had lost him) */
-    if(same){ shot.story=st; st.applied=true; if(c.stage!=null) shot.stage=c.stage;   /* (E2: the shot that already shows the first man named takes the line's stage: the cut to the next name still comes) */
+    if(same){ shot.story=st; st.applied=true; if(c.stage!=null) shot.stage=c.stage;
+      if(calmAuto()&&shot.type==="act"&&st.kind!=="crash"&&st.idx.length){ const i0=st.idx[0]; if(i0!==shot.subj&&(shot.victim===i0||shot.victim==null&&seeIdx(i0,false)===1)){ shot.victim=shot.subj; shot.subj=i0; MEM.also(i0); } }   /* (the calm cameraman: the man the line names is in the picture: the lens keeps him in it, no cut) */   /* (E2: the shot that already shows the first man named takes the line's stage: the cut to the next name still comes) */
       if(shot.type!=="crash") shot.max=Math.max(shot.max,Math.min(shot.t+(st.until-VIEW.T)+1,samePair&&shot.type==="act"?10:1e9)); return; }
     if(startKeeps(c)){ st.applyAt=VIEW.T+0.4; return; }   /* (brief 91 round 1: the start shot follows the front group until the holeshot is past) */
     if(young(c)){ st.applyAt=VIEW.T+Math.min(0.3,MIN_SHOT-shot.t+0.02); return; }   /* (E2: the shot on the screen has its 3.5 s first) */
@@ -1320,8 +1321,11 @@ export function createCams(VIEW){
         let dx=E.x-(o.pos.x+fo*tq), dz=E.z-(o.pos.z+go*tq), d=Math.hypot(dx,dz); if(d<2.4){ if(d<0.35){ dx=-go*0.35; dz=fo*0.35; d=0.35; } const k=(2.4-d)/d; E.x+=dx*k; E.z+=dz*k; near=Math.max(near,1-d/2.4); } }   /* riders are solid: a rider close to the lens pushes it away and lifts it over his head */
       if(first||!K.pxS){ K.pxS=new Sd(E.x-ex0); K.pzS=new Sd(E.z-ez0); } E.x=ex0+K.pxS.step(E.x-ex0,0.22,dt); E.z=ez0+K.pzS.step(E.z-ez0,0.22,dt);   /* (the audit: the push glides, as the hero chase's: a rider who overtook the camera bike threw it 3.5 m to the other side in one frame) */
       if(VIEW.C.kind==="stadium") inFloor(E);
-      const hAir=Math.max(0,(rear.oy!=null&&rear.gy!=null?rear.oy-rear.gy:0)), gE=floorFine(E.x,E.z,rear.pos.y), yT=Math.max(pc.g,gE)+2.1+clamp((back-8)*0.12,0,0.7)+0.4*Math.min(2.5,hAir)+1.2*near;
-      if(first) K.eH.snap(yT); E.y=Math.max(K.eH.step(yT,0.35,dt),gE+0.55); duck(K,rear.pos,dt);
+      const hAir=Math.max(0,(rear.oy!=null&&rear.gy!=null?rear.oy-rear.gy:0)), gE=floorFine(E.x,E.z,rear.pos.y);
+      /* (the calm cameraman: up a hill the camera bike climbs with the ground under it (its slope fed forward), instead of lagging two metres under its height and being lifted cell by cell) */
+      let ff=0; if(calmAuto()&&dt>0){ if(K.pgP!=null){ const rt=(pc.g-K.pgP)/dt; K.pgR=K.pgR==null?rt:K.pgR+(rt-K.pgR)*Math.min(1,dt/0.15); ff=clamp(K.pgR*0.35,-2.5,3); } K.pgP=pc.g; }
+      const yT=Math.max(pc.g,gE)+2.1+clamp((back-8)*0.12,0,0.7)+0.4*Math.min(2.5,hAir)+1.2*near;
+      if(first) K.eH.snap(yT); const yH=K.eH.step(yT+ff,0.35,dt); if(calmAuto()&&yH<gE+0.55){ K.eH.x=gE+0.55; if(K.eH.v<0) K.eH.v=0; } E.y=Math.max(yH,gE+0.55); duck(K,rear.pos,dt);
     } else if(shot.cam) E.copy(shot.cam); else E.copy(shot.cam=trackCam(r.s||0,3));
     /* (brief 84: the shot's own rider is an eighth of the picture's height at least: where the two are too far apart for that, the aim goes toward him and the other may leave the picture) */
     const dR=Math.max(3,Math.sqrt((r.pos.x-E.x)*(r.pos.x-E.x)+(r.pos.y-E.y)*(r.pos.y-E.y)+(r.pos.z-E.z)*(r.pos.z-E.z))), zk=szK(), capF=2*Math.atan(1.85/(2*dR*(n>1?0.128:0.138)*zk));
@@ -2191,6 +2195,7 @@ export function createCams(VIEW){
     if(!K.hyT){ K.hyT=new Sd(th); K.tx2=new Sd(r.pos.x); K.tz2=new Sd(r.pos.z); } const yaw=K.hyT.stepA(th,0.2,dt);
     const u=sstep(0,1.3,t), d=3.6-0.7*u+0.25*sstep(1.5,2.6,t), s=1.3-0.2*u;
     tearEye(r,yaw,d,s,E); const g=(r.gy!=null?r.gy:r.pos.y-1);
+    if(calmAuto()&&r.s!=null&&!r.onStart){ const gA=MX.Course.ground(VIEW.C,r.s+d,(r.lat||0)-s); if(isFinite(gA)&&gA>g) E.y+=gA-g; }   /* (the calm cameraman: up a hill the lens ahead of him stands on the ground there, not under it: it was lifted out of the dirt cell by cell) */
     T.set(r.pos.x+Math.cos(yaw)*0.05,g+1.46+0.02*Math.sin(t*2),r.pos.z+Math.sin(yaw)*0.05);
     /* the lead (2026-12-27): THE LENS STAYS WITH THE MAN. (It went with the film: two seconds of a strip over empty dirt and no rider.) The film whips back past his shoulder by itself; the aim leans a quarter of the way toward it for half a second, then his clean goggles have the picture */
     { const R=VIEW.R, fl=R&&R.fl, o=sh.subj*16, live=fl&&fl[o]===1; if(live&&K.fT===undefined) K.fT=t; const a=K.fT===undefined?9:t-K.fT, w0=live&&a<1.0?0.26*sstep(0,0.18,a)*(1-sstep(0.45,1.0,a)):0; K.fW=(K.fW||0)+(w0-(K.fW||0))*Math.min(1,dt*9);
