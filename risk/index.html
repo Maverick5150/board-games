@@ -292,6 +292,8 @@
   html[data-tv] .rk-zoom{gap:1.5rem}
   html[data-tv] #rklog{grid-area:log; align-self:stretch; width:auto; min-height:0; overflow:hidden; margin-top:.5rem; text-align:left}
   html[data-tv] .rk-hints{grid-area:hints; align-self:stretch; justify-content:flex-start; width:auto; min-height:0; overflow:hidden; margin:0 0 .75rem}   /* the remote's keys give way (never the status or the dice) when a long turn fills the column */
+  html[data-tv] .rk-hints{flex-flow:column wrap; align-items:flex-start; align-content:flex-start}   /* ...a whole line at a time: a line with no room moves to a second column, out of the box (it was cut in half) */
+  html[data-tv] .rk-hints > span{width:100%}
   /* TV choice sheets sit over the right-hand column, beside the map; the windows (cards, players) are wider */
   html.bg-fp-open #rkpanel{visibility:hidden}   /* step 10 review: the status and log say who goes first: hidden until the show ends */
   html[data-tv] #rkMove{top:5.25rem; left:auto; right:calc(var(--gutter) - .5rem); width:28rem; max-height:none; margin:0; padding-left:1.5rem; padding-right:1.5rem}   /* a full-height panel over the column */
