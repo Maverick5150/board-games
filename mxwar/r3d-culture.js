@@ -54,7 +54,7 @@ export function culture(THREE,root,E){
   if(kind==="slc2020"){
     /* the stands with nobody in them: the crowd's meshes are hidden, the seats are plain rows (a dark seat, a lighter step) on the same three slopes */
     for(const o of E.crowd||[]) o.visible=false;
-    const seat=hex("#6e1c28"), step=hex("#8f3140"), aisle=hex("#8a7a78"), PR=E.PR, bands=[[PR.low1,E.lo?5:9],[PR.low2,E.lo?5:9],[PR.up,E.lo?6:12]], N=Math.min(n,E.segs||n);
+    const seat=hex("#6e1c28"), step=hex("#8f3140"), aisle=hex("#8a7a78"), PR=E.PR, bands=[[PR.low1,E.lo?5:9],[PR.low2,E.lo?5:9],[PR.up,E.lo?6:12]].filter(b=>b[0]), N=Math.min(n,E.segs||n);   /* (Rice-Eccles has two tiers: no upper one to seat) */
     for(const [pr,rows] of bands) for(let r=0;r<rows;r++){ const t0=r/rows, t1=(r+0.62)/rows, t2=(r+1)/rows, pt=t=>[pr[0]+(pr[2]-pr[0])*t,pr[1]+(pr[3]-pr[1])*t];
       for(let i=0;i<N;i++){ const col=(i%16===0)?aisle:seat, a=pt(t0), b=pt(t1), c=pt(t2); quad(at(i,a[0],0,a[1]),at(i+1,a[0],0,a[1]),at(i+1,b[0],0,b[1]),at(i,b[0],0,b[1]),col,1.15); quad(at(i,b[0],0,b[1]),at(i+1,b[0],0,b[1]),at(i+1,c[0],0,c[1]),at(i,c[0],0,c[1]),i%16===0?aisle:step,1.0); } }
   } else if(kind==="coliseum"){

@@ -85,6 +85,7 @@ void main(){ vec4 t=texture2D(map,vUv); vec2 ts=vUv*uTs; float lod=max(0.0,0.5*l
   /* (tb: the crown round this point: its thickness (the edge) and its average colour (the light the leaves pass on to each other inside the crown); leaf: green over red (the wood has no light through it);
      low: the floor of a wood, in the shade of its roof) */
   vec4 tb=texture2D(map,vUv,2.0), t4=texture2D(map,vUv,4.5); vec3 cb=lin3(tb.rgb/max(tb.a,0.02)), c4=lin3(t4.rgb/max(t4.a,0.02)); float hq=step(7.5,uQ.z); cb=mix(cb,min(cb,c4),uOv*hq); c=mix(c,min(c,min(cb*mix(1.22,1.12,hq),c4*mix(1.3,1.15,hq))),uOv);   /* (under a grey sky the needles' lit tips are no paler than the rest: no frost; the dark between them stays sharp) */
+  if(hq>0.5){ float cL=dot(c,vec3(0.30,0.60,0.10)), bL=dot(cb,vec3(0.30,0.60,0.10)); c*=min(1.0,(0.011+0.30*cL)/max(cL,0.0001)); cb*=min(1.0,(0.011+0.30*bL)/max(bL,0.0001)); }   /* (the PS5 look: a willow bush's picture is six times as light as a fir's: white balls on the hills. The light kinds come down to the woods' own dark green) */
   float ab=t4.a, kf=smoothstep(30.0,70.0,vF.w), eL=1.0-smoothstep(0.35,0.95,tb.a), edge=mix((1.0-smoothstep(0.42,0.82,ab))*(0.3+0.7*eL)*(1.0-smoothstep(0.8,2.2,lod)),0.55*(1.0-smoothstep(0.30,0.85,tb.a)),kf)*(1.0-smoothstep(110.0,190.0,vF.w)),
     gn=length(vec2(dFdx(ab),dFdy(ab))), sd=mix(1.0,smoothstep(-0.35,0.75,dot(-vec2(dFdx(ab),dFdy(ab))/max(gn,0.00001),vSv.xy)),smoothstep(0.15,0.6,vSv.z)*step(0.00001,gn)), leaf=smoothstep(0.08,0.25,(c.g-max(c.r,c.b*1.1))/max(c.g,0.0005)),
     back=smoothstep(0.25,-0.70,vF.x), side=clamp(vF.y,-1.0,1.0), lit=uQ.w*mix(1.0,mix(0.16,0.28,leaf),back)*(1.0+0.30*side), low=vIn*(1.0-smoothstep(0.12,0.62,vF.z));
@@ -93,6 +94,7 @@ void main(){ vec4 t=texture2D(map,vUv); vec2 ts=vUv*uTs; float lod=max(0.0,0.5*l
   float kn=1.0-smoothstep(12.0,80.0,vF.w); col*=mix(1.0,uEn.x,kn);   /* (uEn: the better settings light every other thing with a picture of the sky too, and their film presses the dark of a near crown hard: a near tree gets that light back here) */
   float sg=dot(uSky,vec3(0.3333)); vec3 Ls=mix(vec3(sg),uSky,leaf); float ke=kn*step(7.5,uQ.z); Ls=mix(Ls,mix(vec3(sg),uSun*(sg/max(dot(uSun,vec3(0.3333)),0.0001)),0.35),0.8*ke*leaf);   /* (near on the better settings the shade's light is the sun's, passed on through the leaves: warm, not mint) */
   vec3 F=cb*vTb*Ls*uQ.z*mix(1.0,uEn.y,kn)*(1.0-0.25*low)*mix(0.35-0.25*step(7.5,uQ.z),1.0,leaf); F=mix(F,vec3(dot(F,vec3(0.3333))),0.55*ke); col+=F*exp(-col/max(F,vec3(0.00001)));   /* (bark takes the sky's light grey, not blue: no pale blue pipes) */   /* (the sky's light the leaves pass on into the crown's own shade, cool, and only where it is dark: the film curve's deep blacks never swallow a crown, and the lit side keeps its sun) */
+  if(hq>0.5){ float wL=dot(col,vec3(0.30,0.60,0.10)); col=mix(vec3(wL),col,0.62)*vec3(0.92,0.85,0.74); }   /* (dense dark woods, dull and a little brown, not mint) */
   gl_FragColor=vec4(col,a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -102,7 +104,7 @@ void main(){ vec4 t=texture2D(map,vUv); vec2 ts=vUv*uTs; float lod=max(0.0,0.5*l
     #else
       float fogF=0.65-0.65*exp(min(fogNear-vFogDepth,0.0)*2.5/fogFar);   /* (the air of everything else, r3d-look.js: the old line went to a solid wall: rows of white woods in the rain) */
     #endif
-    float ff=fogF*(1.0-0.5*low*(1.0-uOv)), hz=max(0.0,uHz.z*(1.0-exp(-max(vFogDepth-uHz.x,0.0)/uHz.y))*(1.0-0.8*low*(1.0-uOv))-ff);   /* (the day's own fog first; the air of a clear day on top of it, a little darker than the fog) */
+    float ff=fogF*(1.0-0.5*low*(1.0-uOv))*(1.0-0.55*hq), hz=max(0.0,uHz.z*(1.0-exp(-max(vFogDepth-uHz.x,0.0)/uHz.y))*(1.0-0.8*low*(1.0-uOv))-ff);   /* (the day's own fog first; the air of a clear day on top of it, a little darker than the fog) */
     gl_FragColor.rgb=mix(mix(gl_FragColor.rgb,fogColor*uHz.w,hz),fogColor,ff);
   #endif
 }`;
@@ -118,7 +120,7 @@ export function treeLook(me,o){ if(!me) return me; o=o||{}; const m=me.material,
   me.onBeforeRender=function(r,s,c,g,mt,gr){ ob.call(this,r,s,c,g,mt,gr); if(s&&s!==sc&&s.isScene){ let a=null, b=null; for(const x of s.children){ if(!a&&x.isDirectionalLight) a=x; if(!b&&x.isHemisphereLight) b=x; } if(a||b){ sc=s; sun=a; hemi=b; } }
     if(sun){ const k=sun.intensity*KS; U.uSun.value.set(sun.color.r*k,sun.color.g*k,sun.color.b*k); U.uSd3.value.subVectors(sun.position,sun.target.position).normalize(); U.uRim.value.copy(RIM).multiply(U.uSun.value); }
     if(hemi){ const k=hemi.intensity*KK; U.uSky.value.set((hemi.color.r*0.75+hemi.groundColor.r*0.25)*k,(hemi.color.g*0.75+hemi.groundColor.g*0.25)*k,(hemi.color.b*0.75+hemi.groundColor.b*0.25)*k); }
-    { const a=U.uSun.value, b=U.uSky.value, q=Math.hypot(a.x,a.y,a.z)/Math.max(1e-4,Math.hypot(b.x,b.y,b.z)), d=Math.min(1,Math.max(0,(q-1.6)/2.6)); const e=d*d*(3-2*d), ov=1-e; U.uRim.value.multiplyScalar(e); U.uOv.value=ov; U.uHz.value.set(HZ0.x,HZ0.y*(1-0.38*ov),Math.min(0.85,HZ0.z+0.22*ov),HZ0.w-0.18*ov); }   /* (and under it the air is thicker and paler: each row of a wood greyer than the one before it) */   /* (light through the leaves needs a sun to come through: under a grey sky (the sun hardly brighter than the sky) the edges of a crown get none, no lime fringes on the firs of a rain day) */
+    { const air=!!(s&&s.environment), a=U.uSun.value, b=U.uSky.value, q=Math.hypot(a.x,a.y,a.z)/Math.max(1e-4,Math.hypot(b.x,b.y,b.z)), d=Math.min(1,Math.max(0,(q-1.6)/2.6)); const e=d*d*(3-2*d), ov=1-e; U.uRim.value.multiplyScalar(e); U.uOv.value=ov; U.uHz.value.set(HZ0.x,HZ0.y*(1-0.38*ov),Math.min(0.85,HZ0.z+(air?0.04:0.22)*ov),HZ0.w-(air?0.30:0.18)*ov); }   /* (and under it the air is thicker and paler: each row of a wood greyer than the one before it) */   /* (light through the leaves needs a sun to come through: under a grey sky (the sun hardly brighter than the sky) the edges of a crown get none, no lime fringes on the firs of a rain day) */
     const en=!!(s&&s.environment); U.uQ.value.z=en?EN[2]:6.0; U.uEn.value.set(en?EN[0]:1,en?EN[1]:1.15);   /* (Fire TV: the shade's floor a little higher near, for leaves never darker than 0.05) */ };   /* (EN: gain, the near crowns' lift, the shade's lift on the settings with the sky picture: measured against the Fire TV's picture of the same wood) */   /* (where the scene lights its things with a sky picture too (the better settings), the leaves' own shade gets that much more of it) */
   return me; }
 

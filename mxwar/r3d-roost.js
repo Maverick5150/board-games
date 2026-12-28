@@ -30,9 +30,9 @@ const tune=k=>{ const t=GL.__fxk; return t&&t[k]!=null?t[k]:1; };   /* (tests: _
 const FT={
   stick: {n:9000,  rate:0.62, minPx:1.3,  maxPx:6,  rings:16},
   low:   {n:6000,  rate:0.5,  minPx:1.25, maxPx:7,  rings:12},
-  medium:{n:10000, rate:0.8,  minPx:1.1,  maxPx:8,  rings:24},
-  high:  {n:14000, rate:1.0,  minPx:1.0,  maxPx:10, rings:32},
-  ultra: {n:18000, rate:1.1,  minPx:1.0,  maxPx:11, rings:40}
+  medium:{n:14000, rate:1.2,  minPx:1.1,  maxPx:8,  rings:24},
+  high:  {n:22000, rate:1.8,  minPx:1.0,  maxPx:10, rings:32},
+  ultra: {n:28000, rate:2.2,  minPx:1.0,  maxPx:11, rings:40}
 };
 /* the soil's own throw: n = how many lumps, len = how far and how fast (the slip), el = how high (radians added), sz = their size */
 const SOILF={sand:{n:1.2,len:1.3,el:0.10,sz:0.7},hardpack:{n:0.5,len:1.0,el:0.0,sz:0.75},loam:{n:1.1,len:0.86,el:-0.02,sz:1.25},clay:{n:0.9,len:0.76,el:-0.04,sz:1.32},dflt:{n:1.0,len:0.95,el:0.0,sz:1.1}};
@@ -360,6 +360,7 @@ export function createRoost(K){
     pts.visible=!quiet&&liveL>0; if(rg) rg.visible=!quiet&&liveR>0;   /* (no draw call while nothing flies) */
   };
   R.quiet=function(on){ quiet=!!on; if(on){ pts.visible=false; if(rg) rg.visible=false; } };
+  R.gain=function(k){ mat.uniforms.uGain.value=(T.cGain||1)*(stadium?1.55:1.45)*tune("gain")*k; };   /* (r3d-fx.js: the ground's light outdoors) */
   R.stats=function(){ return {fan:liveL,fanPool:NL,rings:liveR,ringPool:NR,fanReg:+PSF.toFixed(2),soil:soil,pud:PUD}; };
   R.hash=function(){ let a=0; for(let k=0;k<NL*4;k++) a+=(lP[k]>-1e5?lP[k]:0)*(1+(k%5))+lV[k]*(1+(k%3))+lS[k]; return {fan:+a.toFixed(3),live:liveL,rings:liveR}; };
   /* tests: the pool field and whether a point is in the water */

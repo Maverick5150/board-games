@@ -496,6 +496,7 @@ function begin(me,cx){
     return;
   }
   if(me.sl!==sliced()){ me.sl=sliced(); me.packs=packsOfPlan(me.keys,me.seed); fetchFor(me,cx,Object.keys(me.packs),1); return; }   /* (the decoder was measured while this line was loading) */
+  if(me.line&&typeof me.line.still==="function"){ var st=true; try{ st=me.line.still()!==false; }catch(e){} if(!st){ letGo(me,"stale"); return; } }   /* (2026-12-28) what the line says is still true as its sound begins (a leader passed while it loaded is not called the leader: announce.js line.still) */
   me.started=true;
   var pl=plan(me.line.units,me.line.who,me.seed,cx.sampleRate,true);   /* only takes whose packs are in memory (the ones play() loaded) */
   if(!pl){ me.started=false; letGo(me,"pack"); return; }
