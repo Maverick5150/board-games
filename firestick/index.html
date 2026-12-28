@@ -1712,7 +1712,7 @@ function psLobbyDraw(){
   }
   var g0=$("psGo"), goOff=!!(g0&&g0.disabled);
   el.innerHTML=h; paintIcons(el);
-  if(fk&&psOpen()&&(g0=$("psGo"))){ if(g0.disabled){ if(fk==="psGo") fk="psNew"; } else if(goOff&&fk==="psNew") fk="psGo"; }   // brief 120: the first phone is here: the remote stands on Continue (it stood on "Start a new game instead", the only button while nobody was here); the last one left: back
+  if(fk&&(g0=$("psGo"))){ if(g0.disabled){ if(fk==="psGo") fk="psNew"; } else if(goOff&&fk==="psNew") fk="psGo"; }   // brief 120 (every game, not only openSeats: Sorry! stood on "Start a new game instead" when everyone was back): the first phone is here: the remote stands on Continue (it stood on "Start a new game instead", the only button while nobody was here); the last one left: back
   var b;
   if((b=$("psCont"))) b.onclick=psEnter; if((b=$("psDel"))) b.onclick=psDelete; if((b=$("psGo"))) b.onclick=psStart; if((b=$("psNew"))) b.onclick=psLeave;
   if(fk){ var nf=$(fk)||$("psGo")||$("psNew")||$("psCont"); if(nf&&!nf.disabled){ var B=BG(); if(B&&B.focus&&B.focus.enabled&&B.focus.set) B.focus.set(nf); else nf.focus(); } }
