@@ -23,8 +23,8 @@ const RIM=(a)=>{ const t1=sstp(2.5,1.7,a), t2=sstp(1.5,0.9,a); return mix(mix(-0
 function shellBase(th,ph){
   const c=Math.cos(th), s=Math.sin(th), cp=Math.cos(ph), sp=Math.sin(ph);
   let rf=Math.pow(Math.max(c,0),0.85); if(th<0) rf+=(1-rf)*0.30*sstp(0,-0.9,th);   /* a boxy section and a wide lower rim */
-  const cx=sgn(cp)*Math.pow(Math.abs(cp),0.80), cz=sgn(sp)*Math.pow(Math.abs(sp),0.80);   /* (a squarer section: flat sides, the corners turned) */
-  let x=(cp>0?0.150:0.142)*rf*cx, z=0.123*rf*cz, y=s>0?(E80?0.131*s:0.124*Math.pow(s,0.80)):0.145*s;   /* (a flatter top: the crown's shoulders squared) */
+  const pw=E80?0.80:0.70, cx=sgn(cp)*Math.pow(Math.abs(cp),pw), cz=sgn(sp)*Math.pow(Math.abs(sp),pw);   /* (a squarer section: flat sides, the corners turned) */
+  let x=(cp>0?0.150:0.142)*rf*cx, z=0.123*rf*cz, y=s>0?(E80?0.131*s:0.122*Math.pow(s,0.66)):0.145*s;   /* (a flat top, the crown's shoulders squared: from the side a straight line back from the brow, not a dome) */
   /* the face of a crown that is long, not round: the top flattens toward the back */
   if(s>0) y*=1-0.05*sstp(0,-0.9,cp)*s;
   /* the back drawn out (the owner's photographs: a long shell, not a ball): one long slope from the crown down and back to a point over the neck, tucked in under it */
@@ -57,12 +57,13 @@ function chinKz(v){ const K=[[0,0.86],[0.12,0.92],[0.30,0.98],[0.52,1.0],[0.74,0
 function chinPoint(u,v){
   const s=clamp(2*u-1,-1,1), a=Math.abs(s), pl=chinPlan(s), k=chinK(v), kz=chinKz(v), ytop=-0.040+0.032*Math.pow(a,1.6), ybot=-0.125+0.041*Math.pow(a,1.6);
   const y=ytop+(ybot-ytop)*Math.pow(v,0.92);   /* (the plan shrinks toward the ears' line going down and under: a similar curve, so the pointed middle never folds over itself) */
-  return [pl[0]*k,y,pl[1]*kz];
+  let z=pl[1]*kz; if(a>0.80){ const zs=0.955*shellPoint(Math.asin(clamp(y/0.145,-0.95,0.95)),Math.PI/2)[2]; if(Math.abs(z)>zs) z=sgn(z)*mix(Math.abs(z),zs,sstp(0.80,0.93,a)); }   /* (its rear end inside the shell at the ear: it stood a centimetre out of the shell's side, a fin) */
+  return [pl[0]*k,y,z];
 }
 
 /* ---- the visor: u from the root (on the brow) to the front edge, v across (-1 .. 1, the wings at the ends) ---- */
 function visorRoot(v){ const ph=v*1.22, th=0.68-0.34*Math.pow(Math.abs(v),1.6); return shellPoint(th,ph); }
-function visorTip(v){ const a=Math.abs(v); return E80?[0.186-0.10*Math.pow(a,2.3), 0.090-0.042*Math.pow(a,2.2), 0.112*v]:[0.262-0.17*Math.pow(a,2.3), 0.099-0.056*Math.pow(a,2.2), 0.118*v*(1+0.02*a)]; }   /* (long and nearly flat: tipped up a little, not an open hatch) */
+function visorTip(v){ const a=Math.abs(v); return E80?[0.174-0.085*Math.pow(a,2.3), 0.088-0.028*Math.pow(a,2.0), 0.110*v]:[0.262-0.17*Math.pow(a,2.3), 0.099-0.056*Math.pow(a,2.2), 0.118*v*(1+0.02*a)]; }   /* (long and nearly flat: tipped up a little, not an open hatch) */
 function visorPoint(u,v,top){
   const r=visorRoot(v), t=visorTip(v), a=Math.abs(v);
   const lift=0.004*(1-a*a)*(1-a*a);
@@ -135,9 +136,11 @@ export function addModernHelmet(g,T,K){
   /* ---- THE GOGGLES ---- */
   if(!full){ const SW=E80?0.086:0.095, SH=E80?0.042:0.050; patch(8,1,(u,v)=>{ const w=1-0.16*Math.pow(Math.abs(2*v-1),5), z=SW*(2*u-1)*w, y=lensY(z,v,SH); return [lensX(z)+0.003,y,z]; },{part:PART.LENS,col:[0.02,0.02,0.025],slot:2,hint:[1,0,0]}); }   /* (the far pack: the lens alone, a coloured flash at 15 m) */
   if(full){
-    const SW=E80?0.086:0.095, SH=E80?0.042:0.050, FW=0.003, FH=0.003, N=hi?36:24;   /* (the 1980s goggles: smaller) */
+    const SW=E80?0.086:0.095, SH=E80?0.042:0.050, FW=0.003, FH=0.003, N=hi?40:24;   /* (the 1980s goggles: smaller) */
     /* the outline of the lens (a rounded rectangle with the nose cut), traced by u 0..1 round the loop; sw, sh half width and half height, dx how far in front of / behind the lens's face */
-    const loop=(sw,sh,dx,u)=>{ const a=u*Math.PI*2, ca=Math.cos(a), sa=Math.sin(a), e=2/5;
+    const LT=(()=>{ const M=720, L=[0]; let pz=0, py=0; for(let k=0;k<=M;k++){ const a=k/M*Math.PI*2, ca=Math.cos(a), sa=Math.sin(a), z=SW*sgn(ca)*Math.pow(Math.abs(ca),0.4); let y=SH*sgn(sa)*Math.pow(Math.abs(sa),0.4); if(sa<0) y+=(SH*0.50)*gau(z,0,0.024)*(-sa); if(k) L.push(L[k-1]+Math.hypot(z-pz,y-py)); pz=z; py=y; } return L; })();
+    const au=u=>{ const M=LT.length-1, t=clamp(u,0,1)*LT[M]; let lo=0, hi2=M; while(hi2-lo>1){ const m=(lo+hi2)>>1; if(LT[m]<t) lo=m; else hi2=m; } return (lo+(t-LT[lo])/Math.max(LT[hi2]-LT[lo],1e-9))/M*Math.PI*2; };   /* (the outline's points evenly along its length: by angle they stood 4.7 cm apart over the lens's top, and the lens showed through the sagging edges in steps) */
+    const loop=(sw,sh,dx,u)=>{ const a=au(u), ca=Math.cos(a), sa=Math.sin(a), e=2/5;
       const z=sw*sgn(ca)*Math.pow(Math.abs(ca),e); let y=GY+sh*sgn(sa)*Math.pow(Math.abs(sa),e); if(sa<0) y+=(sh*0.50)*gau(z,0,0.024)*(-sa);
       return [lensX(z)+dx,y,z]; };
     /* the lens: a piece of a cylinder */
@@ -162,8 +165,7 @@ export function addModernHelmet(g,T,K){
     /* the strap: 4.5 cm wide, laid on the shell at the goggles' height, from the arm on one side round the back to the arm on the other */
     { const ph0=1.02, nu=hi?36:24, y0=GY-0.0225, y1=GY+0.0225;
       patch(nu,hi?3:2,(u,v)=>{ const ph=ph0+(Math.PI*2-2*ph0)*u, hw=1-0.55*(1-sstp(0,0.075,Math.min(u,1-u))), y=GY+(mix(y0,y1,v)-GY)*hw, th=Math.asin(clamp(y/0.145,-0.95,0.95)), p=shellPoint(th,ph), l=Math.hypot(p[0],p[1],p[2])||1; return [p[0]+p[0]/l*0.0032,p[1]+p[1]/l*0.0032,p[2]+p[2]/l*0.0032]; },{part:PART.STRAP,col:K1,slot:1,hint:p=>[p[0],p[1],p[2]]});   /* (the ends taper to the arms' width: a square end stood off the shell) */
-      /* the slider buckle at the back */
-      if(hi){ const p=shellPoint(0.06,Math.PI*0.995); blob([p[0]-0.003,p[1]+0.0,p[2]],[0.008,0.017,0.020],6,3,{part:PART.GEAR,col:[0.58,0.59,0.61],slot:2}); } }
+    }   /* (no buckle at the back: a white six-sided lump on the strap) */
   }
   /* the rear slots, the crown's vents and the tail's lip are painted (r3d-rider-apparel.js), a small spoiler lip at the back keeps the tail's edge */
   /* the kicked-up tail (spoiler) at the back: a thin plate leaving the shell above the two slots, its edge lifted */
@@ -196,7 +198,9 @@ export function helmWords(THREE,year){
 export const HELM_FS_DECL=`
 /* the helmet team (r3d-helmet.js): the mirror lens's light (emissive), helpers */
 uniform float uHelmY;   /* the season's year (0 = now): the first full-face helmets (1978-89) wear the paint of their time */
-vec3 apMr=vec3(0.0), apSt=vec3(1.0);   /* (apSt: the colour of what a surface mirrors, 1 = as it was; the lens: its coating's) */
+vec3 apMr=vec3(0.0), apSt=vec3(1.0); float apHt=0.0;   /* (apHt: the helmet's relief in metres out of the surface, creases and sunk slots; its slope bends the normal, HELM_FS_BUMP) */
+float hmSat(vec3 c){ float mx=max(max(c.r,c.g),c.b); return mx>1e-4?(mx-min(min(c.r,c.g),c.b))/mx:0.0; }
+float hmTent(float d,float w){ float t=max(0.0,1.0-abs(d)/w); return t*t; }   /* (a ridge: sharp on its line, flattening out to the sides: two planes meeting) */   /* (apSt: the colour of what a surface mirrors, 1 = as it was; the lens: its coating's) */
 float hmS(float d,float fq){ return smoothstep(-fq,fq,d); }   /* inside (d > 0), the edge a pixel wide */
 float hmTri(float x){ return abs(fract(x)-0.5)*2.0; }
 vec3 hmLoud(float r){ int k=int(r*5.0); return k==0?vec3(1.0,0.80,0.02):(k==1?vec3(0.20,1.0,0.10):(k==2?vec3(1.0,0.30,0.01):(k==3?vec3(0.05,0.70,1.0):vec3(1.0,0.06,0.40)))); }   /* a loud accent: fluo yellow, green, orange, cyan, pink */
@@ -218,6 +222,10 @@ vec3 apVentEdge(vec3 c,float d,float fq){ /* a vent seen with depth: a light lip
   float lip=smoothstep(-0.0042-fq,-0.0042+fq,d)*(1.0-smoothstep(-0.0012-fq,-0.0012+fq,d)); float wall=smoothstep(-fq,fq,d)*(1.0-smoothstep(0.0022,0.0022+fq*2.0,d));
   c=mix(c,c*0.35+vec3(0.20),lip*0.65); return mix(c,vec3(0.004),wall*0.8); }
 `;
+export const HELM_FS_BUMP=`
+{ vec3 bsp=-vViewPosition, bsx=dFdx(bsp), bsy=dFdy(bsp), br1=cross(bsy,normal), br2=cross(normal,bsx); float bdt=dot(bsx,br1); vec2 bdh=vec2(dFdx(apHt),dFdy(apHt));
+  if(abs(bdt)>1e-16){ vec3 bg=sign(bdt)*(bdh.x*br1+bdh.y*br2); normal=normalize(abs(bdt)*normal-bg); nonPerturbedNormal=normal; } }   /* the helmet's relief: the slope of apHt bends the normal (the surface gradient from the screen's derivatives: no map, no triangles; zero relief leaves it as it was); the clear coat follows it, its reflections break at the creases (three.js r160: the coat's normal and the highlights' softening are taken from nonPerturbedNormal) */
+`;
 export const HELM_FS_PAINT=`
    vec3 lp=P-vec3(0.020,0.742,0.0); float lx=lp.x, ly=lp.y, lz=abs(lp.z), fq=clamp(fwidth(ly)*1.4,0.0007,0.02); int bd=hel&3, ac=(hel>>2)&3;
    bool e80=uHelmY>1977.5&&uHelmY<1990.0, fluo=!(uHelmY>0.5)||uHelmY>1985.5;   /* (the 1980s: stripes and halves, no fluo before 1986, tinted glass and plain straps; the mirror lens and the loud strap came in the nineties) */
@@ -225,7 +233,7 @@ export const HELM_FS_PAINT=`
    if(part<5.6){ c=vc; apGl=0.9; apGp=80.0; }   /* screws, posts, the buckle: bare metal */
    else if(part<6.6){
     /* THE SHELL: one of six designs, big and sharp, in his team's colours (main, second, third), black or white against them, now and then a loud accent */
-    vec3 K=dot(HA,vec3(0.3,0.6,0.1))>0.30?vec3(0.012):vec3(0.86), LC=(hr2<0.40||!fluo)?HC:hmLoud(hr5); int dsn=e80?(hr<0.45?5:(hr<0.75?3:0)):int(hr*6.0);
+    vec3 K=dot(HA,vec3(0.3,0.6,0.1))>0.30?vec3(0.012):vec3(0.86), LC=(hr2<0.40||!fluo)?HC:hmLoud(hr5); int dsn=e80?(hr<0.45?5:(hr<0.75?3:0)):int(hr*6.0); if(!e80&&dsn==5) dsn=int(hr3*5.0);   /* (halves are the 1980s' paint: a modern helmet takes one of the five sharp designs) */
     c=HA;
     if(dsn==0){   /* the shard: a wedge from the chin side to a point at the back, a pinstripe over it, the lower edge dark with an accent line, two stripes over the crown */
       float e1=(0.36*lx+0.044)-ly, e2=ly-(-0.06*lx-0.004); c=mix(c,HB,hmS(min(e1,e2),fq)); c=mix(c,K,hmS(0.0032-abs(e1+0.0085),fq)*hmS(lx+0.100,fq));
@@ -248,28 +256,41 @@ export const HELM_FS_PAINT=`
     else {   /* halves: the top in the second colour over a stepped line, a pinstripe each side of it */
       float y0=0.024-0.044*clamp((lx+0.025)/0.050,0.0,1.0), b=ly-y0; c=mix(HA,HB,hmS(b,fq)); c=mix(c,K,hmS(0.0030-abs(b+0.0065),fq)); c=mix(c,LC,hmS(0.0030-abs(b-0.0060),fq)*hmS(0.02-lx,fq));
       c=mix(c,K,hmS(-(ly+0.062),fq)); }
-    float pnl=min(0.062-abs(lx-0.030),0.030-abs(lz-0.040))*smoothstep(0.042,0.058,ly); if(!e80) c=mix(c,vec3(0.014),hmS(pnl,fq));   /* black plastic round the vents (none in the 1980s) */
+    float pnl=min(0.0525-abs(lx-0.027),0.0115-abs(lz-0.040))*smoothstep(0.042,0.058,ly), pfr=min(0.0590-abs(lx-0.027),0.0180-abs(lz-0.040));
+    if(!e80){ c=mix(c,vec3(0.022),hmS(pnl,fq)); c=mix(c,c*0.45,hmS(0.0012-abs(pfr),fq)*smoothstep(0.042,0.058,ly)); }   /* each vent's black plastic scoop and the crease framing it (one flat black panel read as a sticker; none in the 1980s) */
     { float ep=(1.0-smoothstep(0.090,0.104,lz))*smoothstep(0.078,0.068,ly)*smoothstep(0.050,0.090,lx)*smoothstep(-0.075,-0.060,ly); c=mix(c,vec3(0.010),ep); }   /* the eye port: its inside black rubber, up over the recess's edge (its slope showed the triangles as a saw edge) */
     float cr=1.0-smoothstep(0.0016,0.0016+fq*2.0,abs(ly+0.22*(lx-0.03)-0.052)); float cl=1.0-smoothstep(0.0016,0.0016+fq*2.0,abs(ly+0.22*(lx-0.03)-0.0615)); c=mix(c,c*0.5+vec3(0.28),cl*0.55*smoothstep(0.085,0.10,lz)*smoothstep(-0.12,-0.06,lx)*(1.0-smoothstep(0.05,0.09,lx))); c=mix(c,c*0.30,cr*smoothstep(0.085,0.10,lz)*smoothstep(-0.12,-0.06,lx)*(1.0-smoothstep(0.05,0.09,lx)));   /* the crease from the screw back and down */
-    float sl=min(0.0475-abs(lx-0.027),0.0065-abs(lz-0.040)); float sd2=min(sl,ly-0.052); float sv=e80?0.0:smoothstep(-fq,fq,sd2)*smoothstep(0.050,0.075,ly); if(!e80){ float mh=0.5+0.5*sin(lx*1100.0)*sin(ly*1100.0+lz*300.0); c=apVentEdge(c,sd2,fq); c=mix(c,vec3(0.014)+vec3(0.03)*mh,sv); }   /* the scooped vents beside the spine: dark mesh */
+    float sl=min(0.0475-abs(lx-0.027),0.0065-abs(lz-0.040)); float sd2=min(sl,ly-0.052); float sv=e80?0.0:smoothstep(-fq,fq,sd2)*smoothstep(0.050,0.075,ly); if(!e80){ float mh=0.5+0.5*sin(lx*1100.0)*sin(ly*1100.0+lz*300.0); c=apVentEdge(c,sd2,fq); c=mix(c,vec3(0.006)+vec3(0.020)*mh,sv); }   /* the scooped vents beside the spine: dark mesh */
     float rs=min(0.030-abs(lz-0.040),0.0070-abs(ly+0.083)); float rsm=smoothstep(-0.115,-0.135,lx); c=apVentEdge(c,rs-1.0*(1.0-rsm),fq); c=mix(c,vec3(0.012),smoothstep(-fq,fq,rs)*rsm);   /* the two slots under the tail */
+    { float hs=-0.0022*smoothstep(-fq,fq,rs)*rsm, hc=0.0;   /* THE RELIEF (the owner's photographs: an angular shell): the rear slots sunk, */
+      if(!e80){ hc+=0.0055*hmTent(ly+0.22*(lx-0.03)-0.057,0.020)*smoothstep(0.070,0.092,lz)*smoothstep(-0.160,-0.110,lx)*(1.0-smoothstep(0.050,0.090,lx));   /* the side crease from the screw back to the tail: two planes meeting, */
+       hc+=0.0045*hmTent(ly+0.028-0.13*lx,0.018)*smoothstep(0.060,0.086,lz)*smoothstep(-0.175,-0.125,lx)*(1.0-smoothstep(-0.015,0.020,lx));   /* the jaw line from the chin bar back to the tail's point, */
+       hc+=0.0020*(1.0-smoothstep(0.0240,0.0300,lz))*smoothstep(0.070,0.090,ly)*smoothstep(-0.140,-0.100,lx)*(1.0-smoothstep(0.080,0.105,lx));   /* the spine's edges over the crown, */
+       hs+=0.0007*hmS(pnl,fq)-0.0028*sv; }   /* each vent's scoop raised and its slot sunk; */
+      apHt=hc*(1.0-smoothstep(0.0035,0.0075,mpp))+hs*(1.0-smoothstep(0.0011,0.0028,mpp)); }   /* (each gone where its width gets under about two pixels: no crawling at race distance) */
     { int wr=int(hr2*8.0)&7; vec3 ink=dot(c,vec3(0.33))>0.5?vec3(0.02):vec3(1.0);
-      if(lz>0.072){ vec2 wq=vec2(0.5+sign(lp.z)*(lx+0.065)/0.106,(ly+0.068)/0.028);   /* (behind the chin bar's end, both sides read from the front) */ if(wq.x>0.0&&wq.x<1.0&&wq.y>0.0&&wq.y<1.0){ vec4 wt=textureLod(uWords,vec2((float(wr&1)+wq.x)*0.5,1.0-(float(wr>>1)+1.0-wq.y)*0.25),log2(max(mpp*600.0,1.0))); c=mix(c,ink,wt.a*0.95); } }   /* one of the game's own sponsor names, on both sides under the strap */
+      if(lz>0.072){ vec2 wq=vec2(0.5+sign(lp.z)*(lx+0.065)/0.106,(ly+0.068)/0.028);   /* (behind the chin bar's end, both sides read from the front) */ if(wq.x>0.0&&wq.x<1.0&&wq.y>0.0&&wq.y<1.0){ vec4 wt=textureLod(uWords,vec2((float(wr&1)+wq.x)*0.5,1.0-(float(wr>>1)+1.0-wq.y)*0.25),log2(max(mpp*2000.0,1.0))); c=mix(c,ink,wt.a*0.95); } }   /* one of the game's own sponsor names, on both sides under the strap */
       { vec2 n=vec2(0.5+lp.z/0.115,0.03+0.72*(ly-0.034)/0.060); if(lx<-0.045&&ly>0.034&&n.x>0.01&&n.x<0.99&&n.y>0.01&&n.y<0.76){ vec4 t=textureLod(uNum,vec2((vApN.x+n.x)*uNumG.x,1.0-(vApN.y+1.0-n.y)*uNumG.y),log2(max(mpp*uNumG.z/0.115,1.0))); c=mix(c,t.rgb,t.a); } }   /* the race number on the back, the whole of it above the strap (the cell's name over it) */
-      if(lz>0.095){ vec2 n=vec2(0.5+sign(lp.z)*(lx-0.060)/0.040,0.03+0.71*(ly+0.050)/0.034); if(lx>0.040&&lx<0.080&&ly>-0.050&&ly<-0.016&&n.x>0.01&&n.x<0.99&&n.y>0.01&&n.y<0.99){ vec4 t=textureLod(uNum,vec2((vApN.x+n.x)*uNumG.x,1.0-(vApN.y+1.0-n.y)*uNumG.y),log2(max(mpp*uNumG.z/0.040,1.0))); c=mix(c,t.rgb,t.a); } } }   /* and small on each side, under the strap, the whole number, read from the front on both sides (it was cut at its foot, and missing on the left) */
+      if(lz>0.095){ vec2 n=vec2(0.5+sign(lp.z)*(lx-0.060)/0.040,0.03+0.71*(ly+0.050)/0.034); if(lx>0.040&&lx<0.080&&ly>-0.050&&ly<-0.016&&n.x>0.01&&n.x<0.99&&n.y>0.01&&n.y<0.99){ vec4 t=textureLod(uNum,vec2((vApN.x+n.x)*uNumG.x,1.0-(vApN.y+1.0-n.y)*uNumG.y),log2(max(mpp*uNumG.z/0.040,1.0))); float lt=dot(c,vec3(0.33)), ln=dot(t.rgb,vec3(0.33)); c=mix(c,abs(ln-lt)<0.35?(lt>0.5?vec3(0.015):vec3(0.95)):t.rgb,t.a); } } }   /* and small on each side, under the strap, the whole number, read from the front on both sides (it was cut at its foot, and missing on the left) */
     { float fr=pow(1.0-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.0,1.0),3.0); apMr+=vec3(0.55,0.65,0.85)*fr*0.20; }   /* edge light */
-    c=mix(c,vc,dk); apGl=0.95; apGp=120.0; apRo=0.34; apCc=0.45; }   /* (apRo, apCc: the physically based tier's roughness and clear coat: glossy paint with small highlights; the full coat mirrored the stadium like glass) */
+    c=mix(c,vc,dk); apGl=0.95; apGp=120.0; apRo=0.34; apCc=0.45; apSt=vec3(0.85); }   /* (apRo, apCc: the physically based tier's roughness and clear coat: glossy paint with small highlights; the full coat mirrored the stadium like glass) */
    else if(part<7.6){
     /* THE VISOR: the main colour, the second from the front or the middle, a contrast stripe, the ribs' edges, a sponsor name across it, three dark slots at its root */
-    float chv=smoothstep(-fq,fq,(lx-0.150)-1.10*lz), fz=clamp(fwidth(lz)*1.4,0.0007,0.02);
-    c=HA; if(bd==0||bd==2) c=mix(c,HB,chv); else if(bd==1) c=mix(c,HB,smoothstep(-fq,fq,0.034-lz)); else c=mix(c,HB,smoothstep(-fq,fq,lx-0.185));
-    c=mix(c,HC,apBand(lz,0.013,0.021,fq)*step(0.5,float(ac&1))+apBand(lx,0.236,0.243,fq)*step(0.5,float(ac>>1)));
+    float fz=clamp(fwidth(lz)*1.4,0.0007,0.02);
+    vec3 VA=HA, VB=HB; if(hmSat(HA)<0.22&&max(hmSat(HB),hmSat(HC))>0.25){ VA=hmSat(HB)>=hmSat(HC)?HB:HC; VB=HA; }   /* (a white or grey main colour: the visor takes the team's colour; white, it read as a bare silver plate) */
+    vec3 KV=dot(VA,vec3(0.3,0.6,0.1))>0.30?vec3(0.012):vec3(0.86); c=VA;
+    if(bd==0){ c=mix(c,VB,hmS(0.0215-lz,fz)); c=mix(c,KV,hmS(0.0022-abs(lz-0.0235),fz)); }   /* the raised middle in the second colour, edged, */
+    else if(bd==1){ float ar=(lx-0.168)-0.95*lz; c=mix(c,VB,hmS(ar,fq)); c=mix(c,KV,hmS(0.0028-abs(ar+0.0060),fq)); }   /* or an arrow to the front, a contrast line behind it, */
+    else if(bd==2){ float sl2=(lx-0.150)-0.40*lz; c=mix(c,VB,hmS(min(0.0215-lz,sl2),fz)); c=mix(c,KV,hmS(0.0030-abs(sl2+0.0045),fq)*hmS(0.066-lz,fz)); }   /* or the middle from a slanted line forward, */
+    else { c=mix(c,KV,hmS(0.0040-abs(lz-0.045),fz)); c=mix(c,VB,hmS(0.0018-abs(lz-0.045),fz)); }   /* or twin contrast stripes along the ribs; */
+    c=mix(c,((ac&1)==1&&hmSat(HC)>0.35&&dot(HC,vec3(0.3,0.6,0.1))<0.55)?HC:vec3(0.016),hmS(lz-0.071,fz));   /* the wings dark or in the third colour when it is a strong one (a pale one made a cream wing), */
+    c=mix(c,HC,apBand(lx,0.236,0.243,fq)*step(0.5,float(ac>>1))*(1.0-hmS(lz-0.071,fz)));   /* now and then a stripe across near the front edge */
     if(!e80){ c*=1.0-0.45*(apBand(lz,0.0285,0.0315,fz)+apBand(lz,0.0605,0.0635,fz));   /* the two ribs' edges */
     c*=1.0+0.35*(apBand(lz,0.0255,0.0285,fz)+apBand(lz,0.0575,0.0605,fz)); }
-    { vec2 wq=vec2((0.050-lp.z)/0.100,0.5-(lx-0.205)/0.032); int wr2=(int(hr2*8.0)+4+int(hr4*3.0))&7; if(wq.x>0.0&&wq.x<1.0&&wq.y>0.0&&wq.y<1.0&&dk<0.25){   /* (the middle of the peak: whole, clear of the slots and the edge; only on its top) */ vec4 wt=textureLod(uWords,vec2((float(wr2&1)+wq.x)*0.5,1.0-(float(wr2>>1)+1.0-wq.y)*0.25),log2(max(mpp*600.0,1.0))); c=mix(c,dot(c,vec3(0.33))>0.5?vec3(0.02):vec3(1.0),wt.a*0.9); } }   /* a sponsor name across the visor */
-    if(!e80){ float dsl=min(lz,abs(lz-0.046)), sd3=min(0.0060-dsl,0.019-abs(lx-0.170)); c=apVentEdge(c,sd3,fq); c=mix(c,vec3(0.006),smoothstep(-fq,fq,sd3)); }   /* the three dark slots, forward on the peak where they show (at its root the brow hid them) */
+    { vec2 wq=vec2((0.050-lp.z)/0.100,0.5-(lx-0.205)/0.032); int wr2=(int(hr2*8.0)+4+int(hr4*3.0))&7; if(wq.x>0.0&&wq.x<1.0&&wq.y>0.0&&wq.y<1.0&&dk<0.25){   /* (the middle of the peak: whole, clear of the slots and the edge; only on its top) */ vec4 wt=textureLod(uWords,vec2((float(wr2&1)+wq.x)*0.5,1.0-(float(wr2>>1)+1.0-wq.y)*0.25),log2(max(mpp*2000.0,1.0))); c=mix(c,dot(c,vec3(0.33))>0.5?vec3(0.02):vec3(1.0),wt.a*0.9); } }   /* a sponsor name across the visor */
+    if(!e80){ float q=lx-0.30*lz, dsl=min(abs(lz-0.037),abs(lz-0.048)), sd3=min(0.0032-dsl,0.022-abs(q-0.165)); c=apVentEdge(c,sd3,fq); c=mix(c,vec3(0.006),smoothstep(-fq,fq,sd3)); apHt=-0.0025*smoothstep(-fq,fq,sd3)*(1.0-smoothstep(0.0011,0.0028,mpp)); }   /* two dark slots each side of the raised middle, sunk (at its root the brow hid them) */
     { float fr=pow(1.0-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.0,1.0),3.0); apMr+=vec3(0.55,0.65,0.85)*fr*0.20; }
-    c=mix(c,vc,smoothstep(0.25,0.55,dk)); apGl=0.35; apGp=44.0; apRo=0.40; apCc=0.30; }   /* (the underside and the front edge plain dark: a third of the top's paint, its letters in pieces, showed under it) */
+    c=mix(c,vc,smoothstep(0.25,0.55,dk)); apGl=0.35; apGp=44.0; apRo=0.55; apCc=0.0; apSt=vec3(0.50); }   /* (satin, and half the mirror at a low angle: seen from under it, the sky's sheen made a painted visor a bare silver plate) */   /* (the underside and the front edge plain dark: a third of the top's paint, its letters in pieces, showed under it) */
    else if(part<8.6){
     /* THE STRAP: 4.5 cm of woven elastic in one of eight big two-colour patterns, a light patch with an emblem at each side */
     float ang=atan(lp.z,lx), us=ang*0.08, vs=(ly-0.008)/0.0225; int sp=e80?(hr4<0.6?4:7):int(hr4*8.0);
@@ -287,7 +308,7 @@ export const HELM_FS_PAINT=`
     if(sp!=4&&sp!=7) s=mix(s,mix(SA,SB,0.5),smoothstep(0.30,0.85,max(fpu/0.013,fpv*1.6)));   /* (checks, stripes and waves finer than about two pixels melt into their mean: at race distance they broke into black and white speckle) */
     { float da=abs(ang)-1.50, pa=apBand(da,-0.33,0.33,0.01)*step(abs(vs),0.86); s=mix(s,SB,e80?0.0:pa);   /* (the 1980s: the name straight on the plain strap, no dark band) */   /* at each side the maker's name on a dark band (one of the game's own words) */
       vec2 wq=vec2(0.5-sign(ang)*da/0.62,vs/0.92+0.5); int wr3=(int(hr2*8.0)+1+int(hr3*3.0))&7;   /* (side, visor and strap: three different names on one helmet) */
-      if(pa>0.0&&wq.x>0.0&&wq.x<1.0&&wq.y>0.0&&wq.y<1.0){ vec4 wt=textureLod(uWords,vec2((float(wr3&1)+wq.x)*0.5,1.0-(float(wr3>>1)+1.0-wq.y)*0.25),log2(max(mpp*600.0,1.0))); s=mix(s,e80?(dot(SA,vec3(0.33))>0.45?vec3(0.02):vec3(0.92)):(dot(SA,vec3(0.33))>0.12?SA:vec3(0.85)),wt.a*pa); } }
+      if(pa>0.0&&wq.x>0.0&&wq.x<1.0&&wq.y>0.0&&wq.y<1.0){ vec4 wt=textureLod(uWords,vec2((float(wr3&1)+wq.x)*0.5,1.0-(float(wr3>>1)+1.0-wq.y)*0.25),log2(max(mpp*2600.0,1.0))); s=mix(s,e80?(dot(SA,vec3(0.33))>0.45?vec3(0.02):vec3(0.92)):(dot(SA,vec3(0.33))>0.12?SA:vec3(0.85)),wt.a*pa); } }
     s*=1.0-0.35*smoothstep(0.82,1.0,abs(vs)); c=s*0.92; apGl=0.12; apGp=20.0; }
    else if(part<9.6){
     /* THE LENS: ONE mirror, a strong colour: bright above, black in its lower third (it mirrors the ground there), darker at its ends and under the frame's top, a white streak of light across
@@ -302,19 +323,24 @@ export const HELM_FS_PAINT=`
     vec3 mc=mix(cD,cM,smoothstep(0.30,0.58,t)); mc=mix(mc,cT,smoothstep(0.62,0.97,t));
     float lum=(0.03+0.97*smoothstep(0.24,0.50,t))*(1.0-0.42*smoothstep(0.78,1.0,ua))*(1.0-0.50*smoothstep(0.88,1.0,gy));
     float s0=0.30*rw.x+0.18*rw.z-0.10, sd=(gy-0.80)+0.34*(u-s0);
-    float sw=smoothstep(0.40,0.62,gy)*(1.0-0.75*ua), stA=(1.0-smoothstep(0.004,0.013,abs(sd)))*sw, stH=(1.0-smoothstep(0.010,0.050,abs(sd)))*sw, stB=(1.0-smoothstep(0.002,0.008,abs(sd+0.085)))*smoothstep(0.45,0.66,gy)*(1.0-0.85*ua);
+    float sw=smoothstep(0.40,0.62,gy)*(1.0-0.75*ua), stA=(1.0-smoothstep(0.003,0.010,abs(sd)))*sw, stH=(1.0-smoothstep(0.010,0.050,abs(sd)))*sw, stB=(1.0-smoothstep(0.002,0.008,abs(sd+0.085)))*smoothstep(0.45,0.66,gy)*(1.0-0.85*ua);
     float hl=pow(max(dot(rv,Lk),0.0),420.0);   /* (the key light's glint: a hard small spark; a soft wide one laid a pale blot over the colour) */
-    apMr=(mc*lum*0.62*(1.0+1.3*stH)+vec3(1.0,0.98,0.94)*(stA*0.34+hl*0.9)+mix(vec3(1.0),mc*2.2,0.5)*stB*0.16)*(1.0-0.75*smoothstep(0.030,0.0,abs(lp.z))*(1.0-smoothstep(0.15,0.38,gy)));   /* (the nose cut stays dark; the streak: a thin white core in a glow of the coating's own colour, not a wide white band) */
+    apMr=(mc*lum*0.70*(1.0+1.3*stH)+vec3(1.0,0.98,0.94)*(stA*0.34+hl*0.9)+mix(vec3(1.0),mc*2.2,0.5)*stB*0.16)*(1.0-0.75*smoothstep(0.030,0.0,abs(lp.z))*(1.0-smoothstep(0.15,0.38,gy)));   /* (the nose cut stays dark; the streak: a thin white core in a glow of the coating's own colour, not a wide white band) */
     apSt=cM*(0.50/max(max(cM.r,cM.g),max(cM.b,1e-3)));
     if(e80){ int tn=int(hr5*3.0); vec3 tc=tn==0?vec3(0.030,0.025,0.020):(tn==1?vec3(0.22,0.085,0.008):vec3(0.25,0.20,0.015));   /* tinted glass of the time: smoke, amber, yellow; what it mirrors is the sky's streak, not a coating */
       apMr=(tc*lum*0.55+vec3(1.0,0.98,0.94)*(stH*0.10+hl*0.6))*(1.0-0.75*smoothstep(0.030,0.0,abs(lp.z))*(1.0-smoothstep(0.15,0.38,gy))); apSt=vec3(1.0); }   /* (what the coating mirrors: the venue's lights in its colour, softer than bare glass would: a floodlight at full strength burnt a white blot into it) */
     c=vec3(0.0); apGl=0.0; apGp=40.0; apRm=0.0; }   /* (black glass: the film curve lifts any grey on it, a key light's 0.02 on the glass took a third of the colour away; the glint is the spark above) */
    else if(part<10.6){
     /* THE CHIN BAR: the main colour, the second down its sides, the third at its lower edge, the middle vent and a slanted vent each side with dark mesh */
-    c=HA; c=mix(c,HB,smoothstep(-fq,fq,lz-0.040)*smoothstep(-0.050,-0.058,ly)); c=mix(c,HC,smoothstep(-0.140,-0.146,ly));
-    float cvv=smoothstep(-fq,fq,min(0.0195-abs(lz),min(-0.058-ly,ly+0.098)))*step(0.15,lx), svv=e80?0.0:smoothstep(-fq,fq,min(0.0175-abs(lz-0.056),min(-0.056-ly+(lz-0.056)*0.8,ly+0.104-(lz-0.056)*0.6)))*step(0.10,lx);
-    float vsd=max(min(0.0195-abs(lz),min(-0.058-ly,ly+0.098)),min(0.0175-abs(lz-0.056),min(-0.056-ly+(lz-0.056)*0.8,ly+0.104-(lz-0.056)*0.6))); c=apVentEdge(c,vsd,fq); float vm=cvv+svv; if(vm>0.0){ vec2 hc=vec2(lz*1000.0,ly*1000.0); float dt=e80?0.0:0.5+0.5*sin(hc.x*2.3)*sin(hc.y*2.6+hc.x*1.3); c=mix(c,vec3(0.012)+vec3(0.06)*dt,clamp(vm,0.0,1.0)); }   /* (the 1980s: a plain hole, no mesh) */
+    vec3 CA=HA, CB=HB; if(dot(HA,vec3(0.3,0.6,0.1))<0.05){ vec3 bb=dot(HB,vec3(0.3,0.6,0.1))>=dot(HC,vec3(0.3,0.6,0.1))?HB:HC; if(dot(bb,vec3(0.3,0.6,0.1))>0.10){ CA=bb; CB=HA; } }   /* (a black main colour: the chin bar in the team's bright one; black, it melted into the neck) */
+    c=CA; c=mix(c,CB,smoothstep(-fq,fq,lz-0.040)*smoothstep(-0.050,-0.058,ly)); c=mix(c,HC,smoothstep(-0.140,-0.146,ly));
+    float fv=min(0.0195-abs(lz),min(-0.058-ly,ly+0.098)), cvv=smoothstep(-fq,fq,fv)*step(0.15,lx);   /* the vent in the muzzle's front: dark net */
+    float sq=ly+0.8*(lz-0.056), ssl=min(0.0018-min(min(abs(sq+0.066),abs(sq+0.078)),abs(sq+0.090)),0.0120-abs(lz-0.056)), svv=e80?0.0:smoothstep(-fq,fq,ssl)*step(0.10,lx);   /* three slanted slots each side, the side itself painted (a net over all of it read as checked cloth) */
+    if(e80){ float s8=min(0.016-abs(lz),0.0028-min(abs(ly+0.070),abs(ly+0.082))); cvv=smoothstep(-fq,fq,s8)*step(0.15,lx); }   /* (the 1980s: two plain slots in the muzzle, no framed vents) */
+    else c=apVentEdge(c,fv*step(0.15,lx)-(1.0-step(0.15,lx)),fq);   /* (the side slots: no light lip, their sunk relief gives the edge; lipped, they read as chrome bars) */
+    if(cvv>0.0){ vec2 hc=vec2(lz*1000.0,ly*1000.0); float dt=e80?0.0:mix(0.5,0.5+0.5*sin(hc.x*3.1)*sin(hc.y*3.4+hc.x*1.3),1.0-smoothstep(0.0004,0.0010,mpp)); c=mix(c,vec3(0.008)+vec3(0.030)*dt,cvv); }   /* (the net: fine and dark, its mean beyond arm's length) */
+    c=mix(c,vec3(0.004),svv); apHt=-0.0030*max(cvv,svv)*(1.0-smoothstep(0.0011,0.0028,mpp));   /* the vents sunk */
     if(!e80){ float rg=1.0-smoothstep(0.0012,0.0012+fq*2.0,lz); c=mix(c,c*0.55+vec3(0.20),rg*0.55*smoothstep(-0.050,-0.060,ly)*smoothstep(-0.118,-0.108,ly)*(1.0-cvv)); }   /* the ridge down the muzzle's middle */
     c=mix(c,vc,dk); apGl=0.45; apGp=60.0; apRo=0.36; apCc=0.40; }
-   else { c=(e80&&vc.r>0.5)?HB*0.80+vec3(0.02):vec3(0.007)+HC*0.025; c=mix(c,vc,dk*0.5); apGl=0.26; apGp=40.0; apRm=0.15; }   /* (the 1980s: the frame in a colour of the team's; the foam and the nose guard stay dark) */   /* the goggles' frame: a thin dark rim (apRm: the plain tier's grey rim kept off it: it turned the frame light grey) */
+   else { c=(e80&&vc.r>0.5)?HB*0.80+vec3(0.02):vec3(0.007)+HC*0.025; c=mix(c,vc,dk*0.5); apGl=dk>0.5?0.05:0.26; apGp=40.0; apRm=dk>0.5?0.0:0.15; }   /* (the foam and the nose guard matte, no rim: seen edge on, the flap was a white spike under the lens) */   /* (the 1980s: the frame in a colour of the team's; the foam and the nose guard stay dark) */   /* the goggles' frame: a thin dark rim (apRm: the plain tier's grey rim kept off it: it turned the frame light grey) */
 `;

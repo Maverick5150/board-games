@@ -7,7 +7,7 @@
 import {REG,MAP,NUMB,CELL,COLS,ROWS} from "./r3d-gear.js";
 import {CLOTH_R} from "./r3d-rider-cloth.js";   /* the cloth package: the folds, seams and flutter baked from a cloth simulation (one sheet under every layout) */
 import {PRINT_GLSL,printHook} from "./r3d-crisp.js";   /* crystal clear surfaces: the near print (the three biggest riders' numbers at twice the fineness) */
-import {HELM_FS_DECL,HELM_FS_PAINT} from "./r3d-helmet.js";   /* the helmet team: the new helmet's paint (shell designs, the mirror lens, strap, visor, chin bar) */
+import {HELM_FS_DECL,HELM_FS_PAINT,HELM_FS_BUMP} from "./r3d-helmet.js";   /* the helmet team: the new helmet's paint (shell designs, the mirror lens, strap, visor, chin bar) */
 
 /* what the vertex shader hands the fragment shader */
 export const AP_VERT_DECL=`
@@ -283,6 +283,9 @@ const AP_FS_GLOSS=`
 /* THE CLOTH'S NORMAL (the cloth package): the sheet's normal turned into the frame of (u, v) on this pixel (both tangents laid flat on the surface's own normal);
    it replaced the creases that were computed from a sine height and the screen's derivatives (a fold computed per 2 x 2 pixels made the square pattern on the shoulders) */
 const AP_FS_BUMP=`
+#if defined(MX_APPAREL) && defined(MX_APPAREL_HELMET)
+${HELM_FS_BUMP}
+#endif
 #if defined(MX_APPAREL) && !defined(MX_APPAREL_HELMET)
 if(apCW>0.0&&uClothG.x>0.0){
   vec3 tu=apCU-normal*dot(apCU,normal), tv=apCV-normal*dot(apCV,normal); float lu=length(tu), lv=length(tv);
