@@ -137,8 +137,8 @@ const GROUND_FN=[
 "  return L*RECIPROCAL_PI; }"].join("\n");
 const SPR_VS=[
 "attribute vec4 aA; attribute vec4 aB; attribute vec4 aC; attribute vec4 aD;",   /* aA = x y z radius; aB = vx vy vz alpha; aC = r g b kind (1..4 puff variants); aD = rotation, the ground under it, -, - */
-"uniform float uH; uniform float uVeil; uniform float uCapR; uniform float uBank; uniform float uMinS;",
-"varying vec2 vUv; varying vec4 vC; varying float vA; varying vec2 vRot; varying vec3 vVP; varying float vGlow; varying float vHt;",
+"uniform float uH; uniform float uVeil; uniform float uCapR; uniform float uBank; uniform float uMinS; uniform vec4 uSun;",
+"varying vec2 vUv; varying vec4 vC; varying float vA; varying vec2 vRot; varying vec3 vVP; varying float vGlow; varying float vHt; varying float vHz;",
 "#include <fog_pars_vertex>",
 "void main(){",
 "  vec4 mvPosition=modelViewMatrix*vec4(aA.xyz,1.0);",
@@ -151,7 +151,8 @@ const SPR_VS=[
 "  alpha*=mix(1.0,0.4,smoothstep(0.7,3.0,aA.y-aD.y))*(1.0-smoothstep(0.9,1.8,aA.y-aD.y));",   /* (wave 2: dust starts at the ground; at head height it is gone: no ghost beside a fallen rider) */              /* m2: denser near the floor, thinner higher up */
 "  alpha*=uVeil;",                                                   /* m2: the whole dust layer's coverage cap (set while the frame is drawn) */
 "  vec3 wd=normalize(aA.xyz-cameraPosition); float ce=0.868*sqrt(max(0.0,1.0-wd.y*wd.y))+0.497*wd.y;",   /* m2: the ring of floodlight banks 30 degrees up all round the bowl: the angle between the view ray and the nearest bank */
-"  vGlow=uBank*0.64/pow(1.36-1.2*clamp(ce,-1.0,1.0),1.5);",          /* forward scattering (Henyey-Greenstein, g 0.6): dust seen against the lights glows, dust seen from above does not */
+"  vGlow=uBank*0.64/pow(1.36-1.2*clamp(ce,-1.0,1.0),1.5);",
+"  vHz=aD.z; vGlow+=aD.z*uSun.w*0.64/pow(1.36-1.2*clamp(dot(wd,uSun.xyz),-1.0,1.0),1.5);",   /* (the haze outdoors: the same forward scatter toward the sun; aD.z = 1 in the haze's slots) */          /* forward scattering (Henyey-Greenstein, g 0.6): dust seen against the lights glows, dust seen from above does not */
 "  vHt=(aA.y-aD.y)+(sn*c.x+cs*c.y)*size*viewMatrix[1][1];",   /* (number 30 D: the height above the ground of this corner of the card: the fragment shader fades the part under the soil, so no card meets the ground in a hard line) */
 "  mvPosition.xy+=off; vVP=mvPosition.xyz; vUv=c*0.5+0.5; vC=aC; vA=alpha;",
 "  gl_Position=projectionMatrix*mvPosition;",
@@ -159,7 +160,7 @@ const SPR_VS=[
 "}"].join("\n");
 const SPR_FS=[
 "uniform sampler2D uAtlas; uniform float uGain;",
-"varying vec2 vUv; varying vec4 vC; varying float vA; varying vec2 vRot; varying vec3 vVP; varying float vGlow; varying float vHt;",
+"varying vec2 vUv; varying vec4 vC; varying float vA; varying vec2 vRot; varying vec3 vVP; varying float vGlow; varying float vHt; varying float vHz;",
 "#include <common>",
 "#include <fog_pars_fragment>",
 "#include <lights_pars_begin>",
@@ -170,7 +171,7 @@ GROUND_FN,
 "  float gk=step(4.5,vC.w), cell=floor(vC.w-0.5-4.0*gk); vec2 uv=(vec2(mod(cell,2.0),floor(cell*0.5))+0.02+0.96*vUv)*0.5; vec4 t=texture2D(uAtlas,uv);",
 "  vec2 nt=t.rg*2.0-1.0; vec3 n=normalize(vec3(vRot.x*nt.x-vRot.y*nt.y,vRot.y*nt.x+vRot.x*nt.y,0.62));",
 "  vec3 L=sceneLight(n,vd,0.25*(1.0-gk))*(1.0-0.26*t.b)+(1.0-gk)*vGlow*vC.rgb*2.4*(0.45+0.55*(1.0-t.b));",   /* the thick middle is a little darker (self shadow) unless the light is behind it */
-"  L=min(L,groundLight()*1.2);",   /* (number 9: a puff is the soil's own dust: never lit brighter than the level ground under the same lamps; a sun behind it no longer makes it glow white) */
+"  L=min(L,groundLight()*(1.2+1.4*vHz));",   /* (the haze against a low sun may glow up to 2.6 times the ground's light: a thin golden veil, never white) */   /* (number 9: a puff is the soil's own dust: never lit brighter than the level ground under the same lamps; a sun behind it no longer makes it glow white) */
 "  float a=pow(t.a,1.6);",
 "  if(gk>0.5){ vec2 g=vUv*9.0+vec2(cell*3.7,cell*1.9); vec2 i=floor(g), f=fract(g); f=f*f*(3.0-2.0*f);",   /* (number 9: the grit is grains, not a cloud: a speckle of value noise thins it into clumps) */
 "    float h00=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5453), h10=fract(sin(dot(i+vec2(1.0,0.0),vec2(127.1,311.7)))*43758.5453), h01=fract(sin(dot(i+vec2(0.0,1.0),vec2(127.1,311.7)))*43758.5453), h11=fract(sin(dot(i+vec2(1.0,1.0),vec2(127.1,311.7)))*43758.5453);",
@@ -369,6 +370,9 @@ export function createFx(opts){
   const RO=createRoost({T,C,look,stadium,grp,rnd,gauss,gAt,now:()=>simT,sdt:()=>stepDt,CRC,CRW,WETK,soil}); FX.roost=RO;
 
   /* ================= SPRITES: dust puffs and haze, one instanced draw call ================= */
+  /* the haze's day (the owner: a dry summer afternoon has a low golden veil over the pack, a wet evening none): outdoors by the day's mood, none on wet ground; the weak tiers get a small pool only on such a day */
+  const MOODN=look.mood&&look.mood.name||"", HZK=stadium?1:(look.wet>0.05||look.rain)?0:MOODN==="gold"?1:MOODN==="hazy"?0.8:MOODN==="noon"?0.6:MOODN==="cu"?0.5:0.4;
+  const SUNC=!stadium&&look.mood&&look.mood.sunC?new THREE.Color(look.mood.sunC):null, SUNM=SUNC?Math.max(SUNC.r,SUNC.g,SUNC.b,1e-3):1, HCOL=SUNC?[SUNC.r,SUNC.g,SUNC.b].map((c,i)=>COL.dust[i]*1.2*(0.55+0.45*c/SUNM)):COL.dust;   /* (outdoors the haze is the dust in the day's sun: golden on a gold afternoon, pale at noon) */
   const NPF=T.puffs, NHZ=T.haze, NR=T.grit||0, NS=NPF+NHZ+NR, H0=NPF, R0=NPF+NHZ;   /* (number 9: R0.. = the fine grit of the roost, drawn with the dust in the same call) */
   let PCe=T.puffsRace||NPF;   /* brief 91 round 2: the dust the emitters may keep alive: the whole pool (110 on the Fire TV tier) for the revs and the first seconds of the start only, then the tier's race pool (40: the cost the stick has always paid) */
   const sPos=new Float32Array(NS*3), sVel=new Float32Array(NS*3), sLife=new Float32Array(NS), sMax=new Float32Array(NS), sSize=new Float32Array(NS), sGrow=new Float32Array(NS), sA0=new Float32Array(NS),
@@ -380,8 +384,9 @@ export function createFx(opts){
     iC=new THREE.InstancedBufferAttribute(aC,4).setUsage(THREE.DynamicDrawUsage), iD=new THREE.InstancedBufferAttribute(aD,4).setUsage(THREE.DynamicDrawUsage);
   sg.setAttribute("aA",iA); sg.setAttribute("aB",iB); sg.setAttribute("aC",iC); sg.setAttribute("aD",iD); sg.instanceCount=NS;
   const atlasTex=atlasTexture(T.atlas);
-  const sm=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.lights,THREE.UniformsLib.fog,{uAtlas:{value:atlasTex},uH:{value:720},uGain:{value:T.gain||1},uVeil:{value:1},uCapR:{value:0.26},uBank:{value:stadium?(T.bank||0):0},uMinS:{value:T.minS||0}}]),
+  const sm=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.lights,THREE.UniformsLib.fog,{uAtlas:{value:atlasTex},uH:{value:720},uGain:{value:T.gain||1},uVeil:{value:1},uCapR:{value:0.26},uBank:{value:stadium?(T.bank||0):0},uSun:{value:new THREE.Vector4(0,1,0,0)},uMinS:{value:T.minS||0}}]),
     vertexShader:SPR_VS,fragmentShader:SPR_FS,lights:true,fog:true,transparent:true,depthWrite:false,depthTest:true});
+  { const d=look.sunDir||[0,1,0], l=Math.hypot(d[0],d[1],d[2])||1; sm.uniforms.uSun.value.set(d[0]/l,d[1]/l,d[2]/l,stadium?0:0.9*HZK); }
   const sprites=new THREE.Mesh(sg,sm); sprites.frustumCulled=false; sprites.renderOrder=3; sprites.name="fx-sprites";
   /* THE VEIL RULE, worked out while the frame is drawn (the drawing camera; the simulation never reads it): the dust layer's opacity-weighted share of the frame,
      with the shader's own fades, is held under T.veil (a hairpin with the lens inside the pack used to be a wall of dust with ghosted riders) */
@@ -422,7 +427,7 @@ export function createFx(opts){
   }
   function haze(x,y,z,vx,vy,vz,r0,grow,life,alpha,col,gy){
     if(NHZ<1) return; const k=nextHz; nextHz=H0+((nextHz-H0+1)%NHZ);
-    sprite(k,x,y,z,vx,vy,vz,r0,grow,life,alpha,[col[0],col[1],col[2]],1+((rnd()*4)|0),rnd()*6.283,0.6,0.1,gy==null?y-0.8:gy);
+    sprite(k,x,y,z,vx,vy,vz,r0,grow,life,alpha,[col[0],col[1],col[2]],1+((rnd()*4)|0),rnd()*6.283,0.6,0.1,gy==null?y-0.8:gy); aD[k*4+2]=stadium?0:1;
   }
 
   /* ================= MOTES: dust floating round the camera (all on the GPU; high tier) ================= */
@@ -591,8 +596,8 @@ export function createFx(opts){
       puff(st.x-cth*off+ox,gR+0.08+0.12*rnd(),st.z-sth*off+rz*side*0.2,cth*v*0.12-cth*(0.3+0.8*rnd())+rx*side*0.9-sgn*bm*rx*1.2,(0.08+0.3*rnd())*(hi>1?1.4:1),sth*v*0.12-sth*(0.3+0.8*rnd())+rz*side*0.9-sgn*bm*rz*1.2,
       (0.5+0.36*rnd()+0.28*efD)*(1-0.4*e.ls),1.05+0.65*rnd()+0.4*efD,1.5+1.0*rnd()+0.4*efD,(0.18+0.13*rnd()+0.15*efD+0.05*sand)*(0.7+0.3*loose)*lf*1.05*WETAIR,cD,0.05,1.4,gR); }   /* (m2: 1.4x bigger, 1.3x faster growing and x1.25 as opaque as the first cut: coverage from size, not opacity; x2.6 opacity drew solid pancakes) */
     /* the haze that hangs over the track behind a fast pack: large, faint, slow, low */
-    e.hA+=(v>6?(0.8+0.7*efD)*lf:0)*dt*PS.h*(st.me?1.3:1)*RATE; n=e.hA|0; e.hA-=n; if(n>3) n=3;
-    while(n-->0) haze(st.x-cth*(1.4+3*rnd())+rx*(rnd()-0.5)*1.5,gR+0.55+0.7*rnd(),st.z-sth*(1.4+3*rnd())+rz*(rnd()-0.5)*1.5,(rnd()-0.5)*0.5,0.12,(rnd()-0.5)*0.5,1.3+0.8*rnd(),0.45+0.25*rnd(),3.2+2.4*rnd(),0.045+0.03*rnd(),COL.dust,gR);
+    e.hA+=(v>6?(0.8+0.7*efD)*lf:0)*dt*PS.h*(st.me?1.3:1)*RATE*HZK; n=e.hA|0; e.hA-=n; if(n>3) n=3;   /* (HZK: the day; the TV tiers have no haze: its big soft cards cost more fill than the stick has) */
+    while(n-->0) haze(st.x-cth*(1.4+3*rnd())+rx*(rnd()-0.5)*1.5,gR+(stadium?0.55+0.7*rnd():0.3+0.45*rnd()),st.z-sth*(1.4+3*rnd())+rz*(rnd()-0.5)*1.5,(rnd()-0.5)*0.5,0.12,(rnd()-0.5)*0.5,1.3+0.8*rnd(),0.45+0.25*rnd(),stadium?3.2+2.4*rnd():3.0+2.0*rnd(),(0.045+0.03*rnd())*(stadium?1:2.3*HZK),HCOL,gR);   /* (outdoors low over the pack, 3 to 5 s, a little thinner: never over a rider's number) */
   };
 
   /* ---------------- a crash begins at f ({x, z, th}, the centre line) where the rider r was, the ground gy: a burst of dirt and a cloud of dust ---------------- */

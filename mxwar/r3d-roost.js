@@ -186,7 +186,7 @@ export function createRoost(K){
   const aP=new THREE.BufferAttribute(lP,4).setUsage(THREE.DynamicDrawUsage), aV=new THREE.BufferAttribute(lV,4).setUsage(THREE.DynamicDrawUsage),
     aS=new THREE.BufferAttribute(lS,4).setUsage(THREE.DynamicDrawUsage), aK=new THREE.BufferAttribute(lK,4).setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute("position",aP); geo.setAttribute("aP",aP); geo.setAttribute("aV",aV); geo.setAttribute("aS",aS); geo.setAttribute("aK",aK);   /* (position: the draw's count; the shader reads aP) */
-  const mat=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.lights,THREE.UniformsLib.fog,{uTime:{value:0},uH:{value:720},uMinPx:{value:F.minPx},uMaxPx:{value:F.maxPx},uCap:{value:0.045},uGain:{value:(T.cGain||1)*(stadium?1.55:1.2)*tune("gain")}}]),
+  const mat=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.lights,THREE.UniformsLib.fog,{uTime:{value:0},uH:{value:720},uMinPx:{value:F.minPx},uMaxPx:{value:F.maxPx},uCap:{value:0.045},uGain:{value:(T.cGain||1)*(stadium?1.55:1.45)*tune("gain")}}]),
     vertexShader:LUMP_VS,fragmentShader:LUMP_FS,lights:true,fog:true,transparent:true,depthWrite:!!T.depth,depthTest:true,defines:T.depth?{LUMP_DEPTH:1}:{},
     /* (the crumb mask of r3d-spray.js: the colour blends, a render target's alpha becomes 1 - the lump's coverage, so the post chain's motion blur leaves the lumps alone) */
     blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor});
@@ -243,7 +243,7 @@ export function createRoost(K){
   const lumpD=k=>Math.min(0.05,Math.max(0.008,0.019*Math.exp(0.42*gauss())*SF.sz*(k||1)*(1+0.25*WETK)));
   const dropD=()=>0.003+0.006*rnd()*rnd();
   /* the colour of a lump: the moist soil under the crust (r3d-fx.js CRC: the ground's own albedo), darker than the dry top; a wet day darker still */
-  const WD=1-0.3*WETK;
+  const WD=1-0.15*WETK;
   const lumpC=soilk=>{ const r=rnd(), c=soilk<1?K.CRW:K.CRC, s=r<0.55?c.wet:r<0.9?c.mid:c.dry; LC[0]=s[0]*WD; LC[1]=s[1]*WD; LC[2]=s[2]*WD; return LC; }, LC=[0,0,0];
   const WATC=[K.CRC.wet[0]*1.35+0.03,K.CRC.wet[1]*1.3+0.03,K.CRC.wet[2]*1.2+0.035];   /* the brown water of a track's pool: the soil in it, a little of the sky */
 
@@ -360,7 +360,7 @@ export function createRoost(K){
     pts.visible=!quiet&&liveL>0; if(rg) rg.visible=!quiet&&liveR>0;   /* (no draw call while nothing flies) */
   };
   R.quiet=function(on){ quiet=!!on; if(on){ pts.visible=false; if(rg) rg.visible=false; } };
-  R.stats=function(){ return {fan:liveL,fanPool:NL,rings:liveR,ringPool:NR,fanReg:+PSF.toFixed(2)}; };
+  R.stats=function(){ return {fan:liveL,fanPool:NL,rings:liveR,ringPool:NR,fanReg:+PSF.toFixed(2),soil:soil,pud:PUD}; };
   R.hash=function(){ let a=0; for(let k=0;k<NL*4;k++) a+=(lP[k]>-1e5?lP[k]:0)*(1+(k%5))+lV[k]*(1+(k%3))+lS[k]; return {fan:+a.toFixed(3),live:liveL,rings:liveR}; };
   /* tests: the pool field and whether a point is in the water */
   R.pool=function(x,z,s,l){ return PUD>0?poolF(x,z,s,l,levelAt(s,l)):-9; };
