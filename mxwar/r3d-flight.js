@@ -13,6 +13,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,sstep,rngf} from "./r3d-util.js";
 import {pitchFire} from "./r3d-camp.js";
+import {markShot} from "./r3d-marks.js";   /* (2026-12-27) a look at what the place has that no other place has: its hill's board, its food, its state's flag */
 const PI=Math.PI, STILL=4, OVER=5.6;
 let COUNT=0;
 const ease=k=>k*k*(3-2*k), lerp=(a,b,k)=>a+(b-a)*k;
@@ -74,9 +75,9 @@ export function createFlight(o){
     const e=V.cam.position.clone(), t=o.target().clone(), n=++COUNT, rnd=rngf(hashS((W.year||0)+"|"+W.site+"|"+(W.key||"")+"|"+n)), R=W.lane, camp=!!(R&&W.plan&&W.plan.list.length>=10&&R.L>=30);
     const c={W,g,e,t,R,plan:W.plan,cul,side:((e.x-W.cx)*-Math.sin(g.th||0)+(e.z-W.cz)*Math.cos(g.th||0))>0?-1:1}, shots=[];
     if(!camp){ /* no camp road: what the place has: its land, its fans, then over the track to the gate */
-      const L=shotLand(c,rnd), Fa=shotFans(c,rnd); if(L) shots.push(L); if(Fa) shots.push(Fa); shots.push(shotGate(c,true)); }
+      const L=shotLand(c,rnd), Fa=shotFans(c,rnd), Mk=markShot(c,rnd), A=[L,Mk,Fa].filter(Boolean); if(A.length>2) A.shift(); for(const s of A) shots.push(s); shots.push(shotGate(c,true)); }   /* (the place's mark takes the land's turn: never more cuts than before) */
     else {
-      const first=rnd()<0.5?shotWalk(c,rnd,false):shotWalk(c,rnd,true); shots.push(first);
+      const first=rnd()<0.5?shotWalk(c,rnd,false):shotWalk(c,rnd,true); shots.push(first); { const m=markShot(c,rnd); if(m) shots.push(m); }
       const pool=[()=>shotFire(c,rnd),()=>shotKids(c,rnd),()=>shotFans(c,rnd),()=>shotLand(c,rnd),()=>shotWalk(c,rnd,rnd()<0.5),()=>shotFire(c,rnd),()=>shotKids(c,rnd)];
       for(let i=pool.length-1;i>0;i--){ const j=(rnd()*(i+1))|0, q=pool[i]; pool[i]=pool[j]; pool[j]=q; }   /* (shuffled: the order is the year's and the count's) */
       const want=3+(rnd()<0.45?1:0), kinds={}; kinds[first.k]=1; for(const f of pool){ if(shots.length>=want+1) break; const s=f(); if(!s||(kinds[s.k]&&s.k!=="walk"&&s.k!=="fly")) continue; kinds[s.k]=(kinds[s.k]||0)+1; if(kinds[s.k]>1&&shots.length>1&&shots[shots.length-1].k===s.k) continue; shots.push(s); }
@@ -84,7 +85,7 @@ export function createFlight(o){
     if(still){ const s=shots[Math.min(shots.length-2,0)]||shots[0]; shots.length=0; if(s&&!s.fin) shots.push(s); else shots.push(shotGate(c,true)); }
     let ms=0; shots.forEach(s=>{ s.t0=ms; ms+=(still?STILL:s.dur)*1000; if(still) s.dur=STILL; });
     /* the path the culling must keep clear: every shot's eye, a few points each */
-    const path=[]; shots.forEach(s=>{ if(s.init) s.init(); for(let i=0;i<=8;i++){ s.eye(i/8,S1); path.push(S1.x,S1.y,S1.z); } });
+    const path=[]; shots.forEach(s=>{ if(s.init) s.init(); for(let i=0;i<=8;i++){ s.eye(i/8,S1); path.push(S1.x,S1.y,S1.z); } if(s.clear) s.clear(path); });
     if(W.life&&W.life.list&&shots.some(s=>s.k==="kids")){ const R2=W.lane; for(let q=0;q<R2.L;q+=10){ const r=R2.at(q); path.push(r[0],W.hf(r[0],r[1])+1.4,r[1]); } }
     W.open(e,t,path);
     F={W,w,shots,si:-1,ms,t:0,still,done:p&&p.done||null,e,g,cul,kind:camp?"camp":"over",site:W.site,n:0,pick:n,hid:false,cap:"",base:null,date:p&&p.date||""}; if(W.life) W.life.tick(W.uT.value);
@@ -96,7 +97,7 @@ export function createFlight(o){
     if(!F) return; if(V.world!==F.w||V.mode!=="gate"){ stop("race"); return; } F.t+=F.n++<3?Math.min(dt,0.035):dt; const W=F.W; if(F.t*1000>=F.ms){ stop("end"); return; }   /* (the director's own gate picture is in cam and tgt already; the first frames send the camp to the GPU: their time does not count) */
     const tm=F.t*1000; let i=F.shots.length-1; while(i>0&&F.shots[i].t0>tm) i--; const sh=F.shots[i], u=F.still?0.5:clamp((tm-sh.t0)/(sh.dur*1000),0,1), asp=V.W/Math.max(1,V.H);
     if(i!==F.si){ F.si=i; if(sh.init) sh.init(); F.capK=sh.k; F.capOK=false; }
-    if(!F.capOK) F.capOK=caption(F.capK,CAPKEY[F.capK]||"camp");   /* (the page puts its line up just after the first frame: asked again until it is there) */
+    if(!F.capOK) F.capOK=caption(F.capK,sh.cap||CAPKEY[F.capK]||"camp");   /* (the page puts its line up just after the first frame: asked again until it is there) */
     if(W.life) W.life.tick(W.uT.value);
     let w=0, fv=sh.fov; const fE=cam.fov;
     if(sh.fin){ const P=sh.P, S=run(u,sh.dur,sh.v,P.L); at(P,S,a); w=sstep(P.L*0.3,P.L*0.92,S); const k=sstep(0.7,1,S/P.L); a.x+=(cam.position.x-F.e.x)*k; a.y+=(cam.position.y-F.e.y)*k; a.z+=(cam.position.z-F.e.z)*k;

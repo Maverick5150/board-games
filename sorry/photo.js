@@ -17,10 +17,7 @@ function css() {
     H + "#srArt>:not(text):not(.ph-i){display:none}",
     H + "#boardWrap{background:none!important;border-radius:6.667%;box-shadow:0 .3rem .7rem rgba(0,0,0,.5),0 .9rem 2.2rem rgba(0,0,0,.5)}",
     H + "#srArt text.sr-lbl{stroke:#0a0c1e;stroke-width:3.4px;paint-order:stroke}",
-    /* the drawn pawn is hidden (its ring, the hop and the number stay); the photograph stands in its place */
-    H + ".peg .sr-hopw>:not(.ring):not(.ph-i):not(.sr-pn){display:none}",
-    H + ".peg .sr-pn{font-size:10px;fill:#fffaf0;stroke:rgba(8,6,16,.85);stroke-width:2.4px;stroke-linejoin:round;paint-order:stroke}",
-    H + ".peg[data-c='yellow'] .sr-pn{fill:#2a1700;stroke:rgba(255,236,170,.9)}",
+    /* the drawn pawn is hidden (its ring, the hop and the number badge stay); the photograph stands in its place */
     /* the cards on paper stock; the back is navy lacquer with gilt */
     H + ".cardFace{background:url(" + STOCK + ") center/100% 100% no-repeat,#f4efe2!important}",
     H + ".deck{background:linear-gradient(45deg,transparent 47%,rgba(230,201,143,.22) 48.5%,rgba(230,201,143,.22) 51.5%,transparent 53%) 0 0/1.1rem 1.1rem,linear-gradient(-45deg,transparent 47%,rgba(230,201,143,.22) 48.5%,rgba(230,201,143,.22) 51.5%,transparent 53%) 0 0/1.1rem 1.1rem,radial-gradient(85% 60% at 50% 22%,#1f2c63 0%,#101a42 58%,#070b20 100%)!important}",
@@ -39,8 +36,9 @@ var A = {
     if (!A._pre) { A._pre = [u("board")]; ["red", "blue", "green", "yellow"].forEach(function (c) { A._pre.push(u("pawn-" + c)); }); PH.preload(A._pre); }
   },
   /* what the page's markup of a pawn gets: the photograph, its foot where the drawn pawn's foot was */
-  pawn: function (c) {
+  pawn: function (c, b) {
     if (!PH.on() || !CO[c]) return ""; css();
+    if (b) return img("ph-i ph-pawn", "pawn-" + c, b.x, b.y, b.w, b.h);   /* the real Sorry! pawn (ui/sorrypawn.js): its own box, the foot at the origin */
     return img("ph-i ph-pawn", "pawn-" + c, -PX / 256 * S, FOOT - PY / 256 * S, S, S);
   },
   /* after the page has put its board into the svg */
