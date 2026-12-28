@@ -1773,7 +1773,7 @@
     }
     function dayBig() { try { return MX.Day.nick(homeG()).many || "main class"; } catch (e) { return "main class"; } }
     function dayLine(d) { return (dayW() === "today" ? "Today" : "Tonight") + ": the " + d.cls + " " + d.label + ", then the " + dayBig() + "."; }
-    function dayFlight() { try { if (!dayOn()) return true; var ev = MX.Day.eve(G); return !ev || ev.first !== false; } catch (e) { return true; } }   /* the flight and the pre-game are the first race of the day's: the small class's */
+    function firstDay() { try { return MX.Show && MX.Show.firstOfDay ? !!MX.Show.firstOfDay(G) : (G.round ? (G.round.cur | 0) === 0 : true); } catch (e) { return G.round ? (G.round.cur | 0) === 0 : true; } }   /* the flight and the pre-game belong to the first race of the day (show.js firstOfDay: the small class's, or the big class's when the small one was skipped quietly) */
     /* the companions of this home season (a new season, a continued one, the next year): none when the engine is not there or anything fails */
     async function dayAttach(saved) {
       DAY.att = false;
@@ -1814,7 +1814,7 @@
       try {
         useG(Dy.open(d)); where = { k: "" };
         var fresh = !G.race;
-        if (fresh) { var ev0 = S.startRace(G); annFeed(ev0); FLY.arm = G.race && G.round && G.round.cur === 0 && !G.round.done && dayFlight() ? G.race : null; }
+        if (fresh) { var ev0 = S.startRace(G); annFeed(ev0); FLY.arm = G.race && G.round && !G.round.done && firstDay() ? G.race : null; }
         ui.preShowDue = !!(fresh && G.race); save();
         var done = await raceShow(); if (!H.live()) return;
         if (done) {
@@ -2788,7 +2788,7 @@
         where = { k: "results", sim: 1 }; save(); return { done: done, simmed: true };
       }
       var fresh0 = !G.race;
-      if (!G.race) { var ev0 = S.startRace(G); annFeed(ev0); save(); FLY.arm = G.race && G.round && G.round.cur === 0 && !G.round.done && dayFlight() ? G.race : null; }
+      if (!G.race) { var ev0 = S.startRace(G); annFeed(ev0); save(); FLY.arm = G.race && G.round && !G.round.done && firstDay() ? G.race : null; }
       ui.preShowDue = !!(fresh0 && G.race);   /* number 14: the show before the gate runs in raceShow, once the race screen and the 3D gate are up (the pictures of the show are the live 3D gate) */
       /* number 14: the show before the gate (a race picked up again has none): the race event opens the show; brief 118: the flight once a round, before its first gate */
       var d2 = await raceShow(); return { done: d2, simmed: false };
