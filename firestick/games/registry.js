@@ -51,12 +51,16 @@
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/rivals.js") < 0) t.splice(j + 1, 0, "../mxwar/rivals.js"); } })();
   /* number 15: the rider interviews (mxwar/words-15.js, interviews.js, interview-ui.js; the phones never load them), as above */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/interviews.js") < 0) t.splice(j + 1, 0, "../mxwar/words-15.js", "../mxwar/voices28.js", "../mxwar/interviews.js", "../mxwar/interview-ui.js"); } })();
+  /* every round's own track photograph (mxwar/trackshot.js: the chooser's sharp pictures the TV draws for itself and keeps), right after trackpick.js; the phones never load it */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/trackpick.js"); if (j >= 0 && t.indexOf("../mxwar/trackshot.js") < 0) t.splice(j + 1, 0, "../mxwar/trackshot.js"); } })();
   /* the programme's look (mxwar/show-look.js: one family of TV graphics for the shows and the interviews), right after show-ui.js */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/show-ui.js"); if (j >= 0 && t.indexOf("../mxwar/show-look.js") < 0) t.splice(j + 1, 0, "../mxwar/show-look.js"); } })();
   /* N4: the clock of men who are not racing (mxwar/fightclock.js): FIGHT in the timing, after time.js; the phones never load it (the TV prints the words) */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/time.js"); if (j >= 0 && t.indexOf("../mxwar/fightclock.js") < 0) t.splice(j + 1, 0, "../mxwar/fightclock.js"); } })();
   /* number 11: a fight after the flag (mxwar/fights.js, the words in words-11.js) */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/rivals.js"); if (j >= 0 && t.indexOf("../mxwar/fights.js") < 0) t.splice(j + 1, 0, "../mxwar/fights.js", "../mxwar/words-11.js"); } })();
+  /* 2026-12-27: what a fall costs the men behind it (mxwar/pileup.js, the model), after rivals.js; the phones never load it (a phone that draws the race for the TV loads the TV's list) */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/rivals.js"); if (j >= 0 && t.indexOf("../mxwar/pileup.js") < 0) t.splice(j + 1, 0, "../mxwar/pileup.js"); } })();
   /* number 10: rough stuff and the officials (mxwar/rough.js), after rivals.js; the phones never load it */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/rivals.js"); if (j >= 0 && t.indexOf("../mxwar/rough.js") < 0) t.splice(j + 1, 0, "../mxwar/rough.js", "../mxwar/rough-ui.js"); var a = t.indexOf("../mxwar/announce.js"); if (a >= 0 && t.indexOf("../mxwar/words-10.js") < 0) t.splice(a, 0, "../mxwar/words-10.js"); } })();
   /* number 9 in Party too: injuries (mxwar/injury.js), after rough-ui.js as on the solo page; only a season made from now on carries the mark (G.o.injuries), a saved one rides as before; the phones never load it */
@@ -64,8 +68,8 @@
   /* the long pre-game and post-game of a round (mxwar/race-show.js), right after the talk of the shows (show-talk.js); the phones never load it */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/show-talk.js"); if (j >= 0 && t.indexOf("../mxwar/race-show.js") < 0) t.splice(j + 1, 0, "../mxwar/race-show.js"); } })();
 (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/race-show.js"); if (j >= 0 && t.indexOf("../mxwar/show-formats.js") < 0) t.splice(j + 1, 0, "../mxwar/show-formats.js"); } })();
-  /* Adam and Eric together (mxwar/exchanges-28.js the texts, mxwar/exchanges.js the player, mxwar/callflow.js the flow of the call): after the recorded booth's player, as on the solo page */
-  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/boothclips.js"); if (j >= 0 && t.indexOf("../mxwar/exchanges.js") < 0) t.splice(j + 1, 0, "../mxwar/exchanges-28.js", "../mxwar/exchanges.js", "../mxwar/callflow.js"); } })();
+  /* Adam and Eric together (mxwar/exchanges-28.js the texts, mxwar/exchanges.js the player, mxwar/callflow.js the flow of the call, mxwar/joins.js the joins inside a sentence): after the recorded booth's player, as on the solo page */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/boothclips.js"); if (j >= 0 && t.indexOf("../mxwar/exchanges.js") < 0) t.splice(j + 1, 0, "../mxwar/exchanges-28.js", "../mxwar/exchanges.js", "../mxwar/callflow.js", "../mxwar/joins.js"); } })();
   var tvDefs = {}, phoneDefs = {}, loaded = {}, loading = {};
   function get(id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; }
   function loadOne(src) {

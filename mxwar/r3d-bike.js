@@ -19,7 +19,7 @@ import {BIKE,KICK,CTL,kickTip,buildBike,buildFarBike,buildWheel,buildBlurDisc,tr
 export {BIKE,KICK,kickTip};
 
 import {PLATE} from "./r3d-bike-model.js";
-import {rimFS as KEY_RIM} from "./r3d-key.js";
+import {rimFS as KEY_RIM,edgeOf,GEAR} from "./r3d-key.js";
 import {liveryTexture,hash,BREG,BL} from "./r3d-gear.js";   /* number 30: the printed graphics */
 import {period,PAL,packLook,plateOf} from "./r3d-era.js";   /* the older seasons: the makers' colours by year, the frame, seat, rims, engine and fenders of each bike, the plates of the class */
 import {sideOf} from "./r3d-era-bike.js";
@@ -71,6 +71,7 @@ function mudTexture(S){
    curve and the key light are not changed */
 const BK_KNEE='{ vec3 bkDf=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse; float bkDm=max(bkDf.r,max(bkDf.g,bkDf.b)); if(bkDm>0.45){ float bkDn=0.45+(bkDm-0.45)/(1.0+(bkDm-0.45)/0.55); float bkDs=mix(1.0,bkDn/bkDm,bkPl*(1.0-mudK)); reflectedLight.directDiffuse*=bkDs; reflectedLight.indirectDiffuse*=bkDs; } }';
 function tex(lo){ const k=lo?"lo":"hi"; if(!TEX[k]) TEX[k]={env:lo?null:envTexture(256),mud:mudTexture(lo?256:512),mudS:lo?256:512}; return TEX[k]; }
+export const mudOf=()=>tex(false).mud;   /* (L9: the riders wear the same mud: r3d-rider-apparel.js) */
 /* [live] the bike's once-a-page textures made ahead (race3d.js V.prepareWorld calls it in a task of its own, so the first race's riders take less time to build) */
 export function warmBike(lo){ tex(!!lo); }
 
@@ -154,13 +155,13 @@ function bikeMaterial(lo,D,U,year,outdoor){
   /* the plastics' clear coat comes from the lead's material kit on the high tier (MeshPhysicalMaterial, gloss preset); the shader keeps the coat on the plastics only, off the mud.
      (milestone 2 merge, the lead's request: the coated bike reflects scene.environment, the stadium the look captured (r3d-look.js), at the lead's 1.25, not the bike's own painted map;
      the look's run-time "bikeCoat" stand-in is retired: the bike carries its coat itself) */
-  const m=lo?new THREE.MeshLambertMaterial({vertexColors:true}):(phys?KIT.gloss(null,Object.assign(o,{envMap:null,envMapIntensity:1.25,clearcoat:1,clearcoatRoughness:0.07})):new THREE.MeshStandardMaterial(o));
+  const m=lo?new THREE.MeshLambertMaterial({vertexColors:true}):(phys?KIT.gloss(null,Object.assign(o,{envMap:null,envMapIntensity:0.80,clearcoat:1,clearcoatRoughness:0.07})):new THREE.MeshStandardMaterial(o));
   m.userData.keepMaps=true;
   const cl=plateOv||plateOf(year,outdoor)||PLATE_CLASS[plateClass]||PLATE_CLASS["450"], bg=new THREE.Color(cl.bg), fg=new THREE.Color(cl.fg), SD=sideOf(year);
   m.onBeforeCompile=sh=>{
     const liv=eraLivery(year,lo?1:2)||liveryTexture(year,lo?1:2); sh.uniforms.uDecB={value:new THREE.Vector4().fromArray(SD.dec)}; sh.uniforms.uDecK={value:SD.k}; sh.uniforms.uDecZ={value:new THREE.Vector3().fromArray(SD.z)}; sh.uniforms.uBlm={value:new THREE.Vector4().fromArray(SD.bl)}; sh.uniforms.uLiv={value:liv}; sh.uniforms.uLivL={value:Math.log2(liv.image.width/BL.W)}; sh.uniforms.uDec={value:D.t}; sh.uniforms.uDecG={value:new THREE.Vector4(D.cols,D.rows,0,0)}; sh.uniforms.uBkC={value:U.c}; sh.uniforms.uBkA={value:U.a};
     sh.uniforms.uMxKeep=MX_KEEP;   /* (milestone 2 merge: the chase subject's own bike is never dissolved near the lens: r3d-util.js MX_KEEP, CAMS.keep) */
-    sh.uniforms.uMudCol={value:new THREE.Vector3(0.072,0.044,0.024)}; sh.uniforms.uMudT={value:T.mud}; sh.uniforms.uPlBg={value:new THREE.Vector3(bg.r,bg.g,bg.b)}; sh.uniforms.uPlFg={value:new THREE.Vector3(fg.r,fg.g,fg.b)};
+    sh.uniforms.uMudCol=std?GEAR.dirtC:{value:new THREE.Vector3(0.072,0.044,0.024)}; if(std) sh.uniforms.uMxDirt=GEAR.dirt; sh.uniforms.uMudT={value:T.mud}; sh.uniforms.uPlBg={value:new THREE.Vector3(bg.r,bg.g,bg.b)}; sh.uniforms.uPlFg={value:new THREE.Vector3(fg.r,fg.g,fg.b)};
     sh.vertexShader=sh.vertexShader
       .replace("#include <project_vertex>","#include <project_vertex>"+KEEP_VS_SET)
       .replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nif(bkLev>0.5) objectNormal=bkKick(objectNormal,bkKs,bkKf,bkFt,0.0); else if(bkCt>0.5&&bkCt<5.5) objectNormal=bkCtlR(objectNormal,bkCt,bkWk,0.0);\nif(abs(bkRr-13.0)<0.5&&position.y>0.76) objectNormal=normalize(objectNormal+vec3(0.0,0.0,position.z*5.0)); else if(abs(bkRr-1.0)<0.5&&bkCt<0.5&&abs(normal.z)>0.4) objectNormal=normalize(objectNormal+vec3(0.0,(position.y-(position.x>-0.09?0.86:0.88))*4.2,0.0));   /* (number 30: pressed plastic is round) */")
@@ -170,7 +171,7 @@ function bikeMaterial(lo,D,U,year,outdoor){
         /* (package 3) tint 3 = THE FRAME: satin aluminium (a metal: its tint is taken off, so the fragment shader treats it as metal), or the make's painted steel (no metal: it shades as glossy paint) */
         "  vec3 fc=fk<0.5?"+C3(FRAME_COL[0])+":(fk<1.5?"+C3(FRAME_COL[1])+":(fk<2.5?"+C3(FRAME_COL[2])+":"+C3(FRAME_COL[3])+")); if(tn>2.5){ if(fk<0.5) bkMzF-=3.0; else bkMt=0.0; }\n"+
         "  vec3 tint=tn<0.5?vec3(1.0):(tn<1.5?kc.rgb:(tn<2.5?ka.rgb:fc)); if(bkCt>7.5&&bkCt<12.5){ float ix=bkCt<8.5?fk:(bkCt<9.5?mod(bkEq,16.0):(bkCt<10.5?mod(floor(bkEq/16.0),16.0):(bkCt<11.5?mod(floor(bkEq/256.0),8.0):floor(bkEq/2048.0)))); tint=bkCt>11.5&&ix<0.5?kc.rgb:(bkCt>11.5&&ix>3.5&&ix<4.5?ka.rgb:bkPAL[int(ix+0.5)]); if(bkCt<8.5&&abs(ix-3.0)<0.5) bkMt=0.90; }   /* (the older seasons: frame, seat, rims, engine, fenders by the maker and the year) */\n  vColor.rgb=color.rgb*tint;\n  vAcc=ka.rgb; vMud=vec4(instanceColor.b-2.0*bkKc,sty+8.0*nd,instanceColor.g-2.0*bkWk,float(bi)+0.5*red); if(abs(bkCt-7.0)<0.5) vMud.x*=0.12; }\n"+"vMat=vec4(bkMt,aMat.y,bkMzF,aMat.w); vLoc=position; vNl=normal;");
-    let fs=sh.fragmentShader.replace("#include <common>","#include <common>\n"+KEEP_FS_DECL+"uniform sampler2D uLiv;\nuniform float uLivL;\nuniform sampler2D uDec;\nuniform vec4 uDecG;\nuniform vec3 uMudCol;\nuniform sampler2D uMudT;\nuniform vec3 uPlBg;\nuniform vec3 uPlFg;\nuniform vec4 uDecB;\nuniform float uDecK;\nuniform vec3 uDecZ;\nuniform vec4 uBlm;\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;\n"+GLSL_LIB);
+    let fs=sh.fragmentShader.replace("#include <common>","#include <common>\n"+KEEP_FS_DECL+(std?"uniform vec4 uMxDirt;\n":"")+"uniform sampler2D uLiv;\nuniform float uLivL;\nuniform sampler2D uDec;\nuniform vec4 uDecG;\nuniform vec3 uMudCol;\nuniform sampler2D uMudT;\nuniform vec3 uPlBg;\nuniform vec3 uPlFg;\nuniform vec4 uDecB;\nuniform float uDecK;\nuniform vec3 uDecZ;\nuniform vec4 uBlm;\nvarying vec4 vMat;\nvarying vec3 vAcc;\nvarying vec4 vMud;\nvarying vec3 vLoc;\nvarying vec3 vNl;\n"+GLSL_LIB);
     const f=n=>n.toFixed(4), rv=r=>"vec4("+r.map(f).join(",")+")";
     fs=fs.replace("#include <color_fragment>",[
       "#include <color_fragment>",
@@ -218,23 +219,24 @@ function bikeMaterial(lo,D,U,year,outdoor){
          the skid plate and the tyres as st.mud grows; wet (dark, glossy) and dry (light, rough) patches */
       /* rubber that has touched the dirt: the knobs' tops and the crown are brown from the first metre on (number 30) */
       "float mudK=0.0, bkWet=0.5;",
-      "if(vMud.x>0.002){ float mud=vMud.x; float low=1.0-smoothstep(0.28,0.86,vLoc.y), rear=smoothstep(0.15,-0.95,vLoc.x)*0.35, under=smoothstep(0.15,-0.7,bkN.y)*0.55;",
+      "if(vMud.x>0.002){ float mud="+(std?"min(1.0,vMud.x*uMxDirt.x)":"vMud.x")+"; float low=1.0-smoothstep(0.28,0.86,vLoc.y), rear=smoothstep(0.15,-0.95,vLoc.x)*0.35, under=smoothstep(0.15,-0.7,bkN.y)*0.55;",
       "  float w=mix(clamp(low*0.85+rear+under,0.0,1.4),0.80,bkW); if(bkK>3.5&&bkK<4.5) w=max(w,1.15); float bkTy=step(1.5,bkK)*(1.0-step(2.5,bkK)), bkSw=bkTy*(1.0-smoothstep(0.300,0.322,bkRt)), bkKt=bkTy*smoothstep(0.327,0.335,bkRt); if(bkTy>0.5) w=mix(mix(0.95,0.20,bkSw),0.16,bkKt);",
-      "  float bkSc=mix(2.5,6.5,bkPl); if(bkPl>0.5&&bkK>2.5&&bkK<3.5&&vLoc.x<-0.42) w=0.12+0.85*smoothstep(-1.02,-0.52,vLoc.x)+under;",
+      "  float bkSc="+(std?"mix(1.25,1.9,bkPl)":"mix(2.5,6.5,bkPl)")+"; if(bkPl>0.5&&bkK>2.5&&bkK<3.5&&vLoc.x<-0.42) w=0.12+0.85*smoothstep(-1.02,-0.52,vLoc.x)+under;",
       "  vec2 sp=bkPP*vec2(mix(bkAN.y>0.8?1.0:0.55,0.24,bkPl),1.0); float d1=clamp(mud*(0.28+1.25*w),0.0,0.94), d2=clamp(mud*(0.36+1.4*w),0.0,0.97);",
       "  vec4 bkM1=texture2D(uMudT,sp*bkSc); float nz=bkM1.g;",   /* a 0.40 m tile: the big splats, the coat's noise */
       std?"  vec4 bkM2=texture2D(uMudT,sp*7.7+0.37); nz=nz*0.62+bkM2.b*0.38;":"",   /* a 0.13 m tile: the drops, the finer noise */
       "  float thr=1.0-mud*w*1.30; float coat=smoothstep(thr-0.13,thr+0.13,nz);",
-      "  float c1=mix(smoothstep(0.965-d1,1.035-d1,bkM1.r),d1*0.30,smoothstep(1.0,3.0,bkFW*bkSc*"+(lo?"256.0":"512.0")+"));",
+      "  float c1=mix(smoothstep(0.965-d1,1.035-d1,bkM1.r),d1*0.30,smoothstep("+(std?"3.0,8.0":"1.0,3.0")+",bkFW*bkSc*"+(lo?"256.0":"512.0")+"));",
       std?"  float c2=mix(smoothstep(0.965-d2,1.035-d2,bkM2.r),d2*0.30,smoothstep(1.0,3.0,bkFW*7.7*512.0));\n  mudK=max(coat,max(c1,c2*0.9)); bkWet=bkM1.b;"
          :"  mudK=max(coat,c1);",
-      "  mudK*=mix(1.0,0.45,bkSw); mudK=min(mudK,bkTy>0.5?mix(mix(1.0,0.25,bkSw),0.10,bkKt):0.60);   /* (the sidewall: a quarter dirty at most; package 3: the knobs' tops wear dark rubber, the mud packs between them; the other parts keep their own colour under the mud: 60 % cover at most) */",
-      "  diffuseColor.rgb=mix(diffuseColor.rgb,uMudCol*(0.58+0.85*nz)*mix(1.25,0.75,bkWet),mudK); }",
+      "  mudK*=mix(1.0,0.45,bkSw); mudK=min(mudK,bkTy>0.5?mix(mix(1.0,0.25,bkSw),0.10,bkKt):"+(std?"0.60+0.22*vMud.x":"0.60")+");   /* (the sidewall: a quarter dirty at most; package 3: the knobs' tops wear dark rubber, the mud packs between them; the other parts keep their own colour under the mud: 60 % cover at most) */",
+      std?"  mudK*=1.0-0.80*max(bkDin,bkFin); { float df=mud*clamp(0.15+w,0.0,1.0)*(0.35+0.75*bkM2.g)*(1.0-0.80*max(bkDin,bkFin))*(1.0-0.75*bkTy)*(1.0-0.7*uMxDirt.y); diffuseColor.rgb=mix(diffuseColor.rgb,uMudCol*2.0,df*0.34); }":"",   /* (L9: a film of dust under the splats, the numbers kept clean) */
+      "  diffuseColor.rgb=mix(diffuseColor.rgb,uMudCol*(0.58+0.85*nz)*mix(1.25,0.75,bkWet)"+(std?"*(1.0-0.35*uMxDirt.y)":"")+",mudK); }",
       "float bkRm=(1.0-0.88*smoothstep(0.25,0.75,vMat.y))*(1.0-mudK);",   /* (package 3: how much white an edge of this material may show) */
       ""].join("\n"));
     /* number 30f: EDGES THAT CATCH THE LIGHT: where the surface turns sharply (a plastic's rolled edge, a bolt, a fork cap) the normal changes fast from pixel to pixel: a thin bright line on the plastics, worn bare metal on the metal; no extra pass */
     fs=fs.replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n{ float bkFn=length(fwidth(normal)), bkEd=smoothstep(0.20,0.65,bkFn*2.2)*(1.0-mudK), bkCv=bkFn/max(length(fwidth(vViewPosition)),1e-6), bkNr=1.0-smoothstep(7.0,14.0,length(vViewPosition)), bkUe=clamp(dot(normal,(viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz)*0.5+0.6,0.0,1.0);"+
-      " totalEmissiveRadiance+=(diffuseColor.rgb*0.42+vec3(0.030,0.032,0.036))*bkEd*bkPl*0.5*(1.0-bkNr)+(diffuseColor.rgb*0.12+vec3(0.200,0.200,0.210))*bkEd*bkPl*bkNr*bkUe+vec3(0.055,0.055,0.058)*bkEd*smoothstep(70.0,160.0,bkCv)*step(0.5,vMat.x); }   /* (bare metal: a thin line of light on a true edge, no glow on every round tube; package 3: judged by the bend per metre (the normal's change over the surface's own change), not per pixel: a 57 mm fork tube 3 or 13 pixels wide is the same tube and stays dark, a bend under about 1 cm radius catches the line; package 3: on the near bikes the plastic's clear coat draws ONE sharp white line along each rolled edge and crease, brightest where the edge faces the lights above) */");
+      " totalEmissiveRadiance+=(diffuseColor.rgb*0.42+vec3(0.030,0.032,0.036))*bkEd*bkPl*0.5*(1.0-bkNr)+(diffuseColor.rgb*0.12+vec3(0.200,0.200,0.210)"+(std?"*uMxEdge.w":"")+")*bkEd*bkPl*bkNr*bkUe+vec3(0.055,0.055,0.058)*bkEd*smoothstep(70.0,160.0,bkCv)*step(0.5,vMat.x); }   /* (bare metal: a thin line of light on a true edge, no glow on every round tube; package 3: judged by the bend per metre (the normal's change over the surface's own change), not per pixel: a 57 mm fork tube 3 or 13 pixels wide is the same tube and stays dark, a bend under about 1 cm radius catches the line; package 3: on the near bikes the plastic's clear coat draws ONE sharp white line along each rolled edge and crease, brightest where the edge faces the lights above) */");
     if(std){
       /* (package 3) THE METAL IN THE BIKE'S OWN SHADE: the captured stadium the metals mirror has its lit floor dimmed (r3d-look.js, for the light banks), so a satin frame, swing arm or silencer in shade mirrored
          a dark bowl and turned black. A bright metal also sees the floodlit floor, the lit stands and the roof round it, in its own colour, by where its mirror points; dark anodised parts do not */
@@ -247,7 +249,8 @@ function bikeMaterial(lo,D,U,year,outdoor){
       fs=fs.replace("#include <lights_fragment_maps>",THREE.ShaderChunk.lights_fragment_maps.replace("iblIrradiance += getIBLIrradiance( geometryNormal );",""));
       /* (package 3, measured with single light terms switched off: the key is about 9 in a stadium, and on a rough surface its highlight is as wide as the part: black rubber turned grey and satin aluminium white. The rougher the surface,
          the less of that broad highlight it keeps: a third on rubber, half to three quarters on satin metal, all of it on polished metal and on the plastics; a dark anodised metal half of that again: one line of light down the fork tube, not a white tube) */
-      fs=fs.replace("#include <aomap_fragment>","reflectedLight.directSpecular*=(1.0-0.66*clamp((vMat.y-0.25)/0.35,0.0,1.0))*(1.0-0.60*vMat.x*(1.0-smoothstep(0.08,0.22,dot(vColor.rgb,vec3(0.2126,0.7152,0.0722)))));\nreflectedLight.indirectDiffuse*=vMat.w;\n"+BK_KNEE+"\n#ifdef USE_ENVMAP\nreflectedLight.indirectSpecular*=mix(vMat.w,1.0,0.35);\n#endif\n"+
+      fs=fs.replace("#include <aomap_fragment>","reflectedLight.directSpecular*=(1.0-0.66*clamp((vMat.y-0.25)/0.35,0.0,1.0))*(1.0-0.60*vMat.x*(1.0-smoothstep(0.08,0.22,dot(vColor.rgb,vec3(0.2126,0.7152,0.0722)))));\nreflectedLight.indirectDiffuse*=vMat.w;\n"+BK_KNEE+"\n#ifdef USE_ENVMAP\nreflectedLight.indirectSpecular*=mix(vMat.w,1.0,0.35);\n#endif\n"+(std?"reflectedLight.indirectSpecular*=mix(1.0,uMxDirt.z,bkPl);\n#ifdef USE_CLEARCOAT\nclearcoatSpecularIndirect*=mix(1.0,uMxDirt.z,bkPl);\n#endif\n":"")+   /* (L9: a fender under the open sky was mint, not green: its coat mirrored a sky three times brighter than the one in the picture) */
+
         /* milestone 2 polish (director note D3): a soft knee on the bike's specular. The captured stadium's HDR bulbs spread over a satin lobe and the rim light's broad
            highlight made the muffler, the pipes and the white plastics glow like neon tubes under the bloom (polish p0 H1, H4); below 0.8 (1.2 direct) nothing changes,
            above it a highlight rolls off towards about 2.5 (it still blooms a little: the cover's hot speculars) */
@@ -274,9 +277,10 @@ function bikeMaterial(lo,D,U,year,outdoor){
     fs=fs.replace("#include <opaque_fragment>","#include <opaque_fragment>\n if(uMxMask>1.5||uMxMask>0.5&&mxKept()) gl_FragColor.a=0.0;"); sh.uniforms.uMxMask=MX_MASK;   /* (polish: the chase subject's own bike is never smeared by the camera motion blur: the crumb mask, as the rider; 2 = every bike) */
     /* (light and shadow team: the bright edge toward the key light, r3d-key.js. Package 3: on the bike its white part goes by the surface: all of it on glossy rounded plastic, an eighth on rough rubber and matt black, none on a
        flat wall, which has no edge to catch the light: seen from behind, the tyres' sides, the airbox, the sprocket and the swing arm all stood at a slant to the lens and turned one pale grey plastic) */
-    sh.fragmentShader=KEY_RIM(fs).replace(/mix\(diffuseColor\.rgb,vec3\(1\.0\),0\.55\)(\+diffuseColor\.rgb\*\()?/,(m,a)=>"mix(diffuseColor.rgb,vec3(1.0),0.55*bkRm*smoothstep(0.012,0.05,length(fwidth(normal))))"+(a?(std?"+diffuseColor.rgb*(1.0-0.80*vMat.x*(1.0-mudK))*(":a):""));   /* (its light on the shaded face is for paint and rubber: a bare metal takes a fifth of it, or spokes, silencer and swing arm turn white on the physically based tiers; the TV's metals are dark already) */
+    sh.fragmentShader=KEY_RIM(fs).replace(/mix\(diffuseColor\.rgb,vec3\(1\.0\),0\.55\)(\+diffuseColor\.rgb\*\()?/,(m,a)=>"mix(diffuseColor.rgb,vec3(1.0),0.55*bkRm*smoothstep(0.012,0.05,length(fwidth(normal))))"+(a?(std?"+diffuseColor.rgb*(1.0-0.80*vMat.x*(1.0-mudK))*(":a):""));   /* (its light on the shaded face is for paint and rubber: (L9) a bare metal takes a fifth of it, or spokes, silencer and swing arm turn white on the physically based tiers; the TV's metals are dark already) */
+    if(std) sh.fragmentShader=edgeOf(sh.fragmentShader,sh);   /* (L9: the phone's picture: a thinner, less white edge) */
   };
-  m.customProgramCacheKey=()=>"mxbike6-"+(phys?"phys":std?"std":"lam");
+  m.customProgramCacheKey=()=>"mxbike7-"+(phys?"phys":std?"std":"lam");
   m.addEventListener("dispose",()=>{ D.t.dispose(); });
   return m;
 }
@@ -329,7 +333,7 @@ export function createBike(n,lo,mk,q){
     if(s0&&s1){ PARTS.forEach(k=>{ const src=s0.parts[k]; M["bk0_shadow_"+k]=prox(s0,d1[k],src); src.castShadow=false; }); }
     if(s1){ M.bk1_shadow=prox(s1,far,s1.parts.body); PARTS.forEach(k=>{ s1.parts[k].castShadow=false; }); } }
   M.bk={n:n,lo:!!lo,sets:sets,cur:new Int8Array(n).fill(-1),lastI:1e9,hiMax:q.bikeHi!=null?q.bikeHi:(lo?0:4),nearMax:lo?11:0,   /* (number 30: 14 before; it pays for the gear: 40 riders outdoors are over the worst case the TV may draw) */
-    cutN:1e9,fdt:1/30,tl:0,dist:new Float32Array(n).fill(1e9),bl:new Float32Array(n),cutD:1e9,kc:new Int32Array(n),dm:new Int32Array(n),pc:new Float32Array(n*3).fill(1),ac:new Float32Array(n*3).fill(1),
+    cutN:1e9,fdt:1/30,tl:0,dist:new Float32Array(n).fill(1e9),bl:new Float32Array(n),cutD:1e9,kc:new Int32Array(n),dm:new Int32Array(n),gr:new Float32Array(n).fill(1),pc:new Float32Array(n*3).fill(1),ac:new Float32Array(n*3).fill(1),
     /* the distances at which a bike leaves one level for the next (m): hysteresis of 8% */
     th:lo?[q.bikeLod&&q.bikeLod[0]||8]:(q.bikeLod&&q.bikeLod.length>1?q.bikeLod:[9.5,36]),sp:new Float32Array(n*2),
     /* milestone 2: the side-panel number atlas, each team's graphic style */
@@ -427,7 +431,7 @@ export function poseBike(M,i,B,st,dm){
   for(const m of S0.meshes){ m.count=S0.cnt; m.visible=true; }
   /* this bike's colours and mud in its slot */
   const kc=(st.kc|0)>0?(st.kc|0):0; K.kc[i]=kc;   /* (brief 115: the low 9 bits are the kick lever's, the rest the controls') */
-  S0.col.setXYZ(slot,Math.min(i,NBK-1)+0.5,blur+2*(kc>>9),Math.min(Math.max(mud,0.05),0.999)+2*(kc&511)); S0.col.needsUpdate=true;   /* (number 30: nearly clean on the gate, then the race makes it dirty) */
+  S0.col.setXYZ(slot,Math.min(i,NBK-1)+0.5,blur+2*(kc>>9),Math.min(Math.max(mud*K.gr[i],0.05),0.999)+2*(kc&511)); S0.col.needsUpdate=true;   /* (number 30: nearly clean on the gate, then the race makes it dirty) */
   if(i<NBK){ K.U.c[i*4+3]=K.style[i]+(st.red&&!K.noRed?8:0)+16*K.nd[i]+K.fk[i]; K.U.a[i*4+3]=D; }   /* the red plate follows st.red (V.setRed) */
   let delta=0;
   if(S0.far){ S0.far.setMatrixAt(slot,B); } else {

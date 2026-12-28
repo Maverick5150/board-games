@@ -22,6 +22,9 @@ function sunDir(M,stadium){
 }
 /* the rain's clock, one for every wet material: x = seconds, y = 1 once the rain is drawn (makeRain's mesh sets it before it draws: nothing allocated) */
 const WXR={value:new THREE.Vector2(0,0)};
+/* the phone's tiers: the sky's gain follows the view's exposure (r3d-look.js skyU.uK), so its picture in the water does too: every water's uWxF, set by skyGain() (r3d-track.js, each frame, only when it has changed) */
+const GAINS=[]; let GAINE=1.42; const gainOf=e=>Math.pow(Math.max(0.5,e),-0.55);
+export function skyGain(){ const L=typeof window!=="undefined"&&window.__mxLook, e=L&&L.flags&&L.flags.exposure; if(!(e>0)||e===GAINE) return; GAINE=e; for(const v of GAINS) v.x=gainOf(e); }
 /* a wet day's soil, of a dry day's light: rain 0.84, after a shower 0.91, a grey day 0.95; deeper as it darkens (wet earth is #6c4222, not grey: its blue goes, its red stays). The red is lifted only under a cold
    light (the rain's grey sky): an evening's gold sun is warm enough, and lifted it made terracotta (#693b26 for #62442c). A stadium's watered clay: 0.87 and a little browner (it was the dry grey-taupe).
    (the art director asked 0.65: measured on the start straight of Washougal it put the soil at 0.17 and the whole picture at 0.21, under his own goals of 0.20 - 0.28 and 0.24 - 0.41) */
@@ -37,10 +40,11 @@ export function trackU(U,look,hi){
   /* uWxK: it rains, night, a stadium, how much of the sun the clouds let through (the mood's disc: none in the rain, so no sun in the water and no glitter); uWxS: the wet soil's gain; uWxF: the sky's own gain on this tier (r3d-look.js: the film's exposure 1.42 on the phone's tiers, 1 on the TV's), the height of a stadium's lamp
      banks (sine of their angle up); uWxL: the lamps' light; uWxSt: what stands at the foot of the sky (outdoors the far land, in the haze; a stadium's stands) */
   const V={uWxP:{value:EMPTY},uWxPo:{value:0},uWxSun:{value:sunDir(M,stadium)},uWxTop:{value:new THREE.Vector3(top.r,top.g,top.b)},uWxHor:{value:new THREE.Vector3(hor.r,hor.g,hor.b)},uWxSc:{value:new THREE.Vector3(sc.r,sc.g,sc.b)},uWxT:{value:new THREE.Vector3(tint[0],tint[1],tint[2])},
-    uWxK:{value:new THREE.Vector4(M.rain?1:0,dark?1:0,stadium?1:0,stadium||dark?0:(M.disc==null?1:M.disc))},uWxS:{value:new THREE.Vector3(S[0],S[1],S[2])},uWxF:{value:new THREE.Vector4(Math.pow(hi?1.42:1.0,-0.55),M.dome?0.62:0.50,0,0)},
+    uWxK:{value:new THREE.Vector4(M.rain?1:0,dark?1:0,stadium?1:0,stadium||dark?0:(M.disc==null?1:M.disc))},uWxS:{value:new THREE.Vector3(S[0],S[1],S[2])},uWxF:{value:new THREE.Vector4(hi?gainOf(GAINE):1.0,M.dome?0.62:0.50,hi?1:0,0)},
     uWxL:{value:stadium?(dark?new THREE.Vector4(2.4,2.25,1.95,0):new THREE.Vector4(1.1,1.05,0.95,0)):new THREE.Vector4(0,0,0,0)},
     uWxSt:{value:stadium?(dark?new THREE.Vector3(0.042,0.038,0.035):new THREE.Vector3(hor.r*0.35,hor.g*0.35,hor.b*0.35)):new THREE.Vector3(hor.r*0.36,hor.g*0.42,hor.b*0.38)},uWxR:WXR};
   if(M.pano&&(!stadium||M.dusk)){ const T=panoTex(M.pano,!!hi,()=>{}), set=()=>{ V.uWxP.value=T; V.uWxPo.value=1; }; if(T.userData.ok) set(); else T.userData.cb.push(set); }
+  if(hi){ GAINS.push(V.uWxF.value); if(GAINS.length>12) GAINS.shift(); }
   Object.assign(U,V); U.uWxOn={value:1};
 }
 const PARS=`uniform sampler2D uWxP; uniform float uWxPo; uniform vec3 uWxSun; uniform vec3 uWxTop; uniform vec3 uWxHor; uniform vec3 uWxSc; uniform vec3 uWxT; uniform vec4 uWxK; uniform vec3 uWxS; uniform vec4 uWxF; uniform vec4 uWxL; uniform vec3 uWxSt; uniform vec2 uWxR;
@@ -89,10 +93,10 @@ vec2 wxRing(vec2 p,float m){ if(uWxR.y<0.5||uWxK.x<0.5||m>0.012) return vec2(0.0
 /* the water's light. lit = the mud under it as the light left it, V = to the eye, N = up (view space), t = the tilt of its face (world x, z), w = how deep (0 at the edge), bk = metres to its far edge along the look */
 vec3 wxWater(vec3 lit,vec3 V,vec3 N,vec2 t,float w,float bk){
   vec3 N2=normalize(N+(viewMatrix*vec4(t.x,0.0,t.y,0.0)).xyz), D=(vec4(reflect(-V,N2),0.0)*viewMatrix).xyz; D.y=max(D.y,0.004); D=normalize(D);
-  float c=clamp(dot(N2,V),0.0,1.0), q=1.0-smoothstep(0.05,0.75,c), F=(0.18+0.82*q*q)*(0.55+0.45*w);   /* (a third of the sky looking down, still two fifths at 60 degrees from the zenith (the least the art director allows:
+  float c=clamp(dot(N2,V),0.0,1.0), q=1.0-smoothstep(0.05,0.75,c), F=mix(0.07+0.93*q*q,0.05+0.75*q*q*q,uWxF.z)*(0.55+0.45*w);   /* (uWxF.z = 1 on the phone's tiers: nearer to real water, dark until the look is flat: a bright sky made its pools white paper) */   /* (a third of the sky looking down, still two fifths at 60 degrees from the zenith (the least the art director allows:
      from above a puddle is dark glass, mud with the sky on it; at three quarters there it was snow), two thirds at 17 degrees over the ground, all of it at a flat look; at its very edge a film over the mud) */
   vec3 sk=mix(lit*0.45,wxMirror(D),smoothstep(0.05,0.11,bk*D.y/max(length(D.xz),1e-3)));   /* (a ray that leaves at a flat angle meets the bank, 8 cm high, before the sky: its face, in its own shade (lit it drew a pale ring)) */
-  return mix(lit*0.22+uWxHor*vec3(0.20,0.14,0.08),sk,F); }   /* (under it the mud, brown and thick: a track's water is not clear, and the prints of the tyres do not show through it) */
+  return mix(lit*0.17+uWxHor*vec3(0.15,0.10,0.055),sk,F); }   /* (under it the mud, brown and thick: a track's water is not clear, and the prints of the tyres do not show through it) */
 `;
 /* the water on the dirt: coverage by the lowness of the ground (hollows of the relief, the crumbs' cavity, the floor of a rut, the foot of a face) and long pools in the ruts and wider ones laid by the riding
    line's own coordinates; its edge in metres (each field over its own slope: wxNd), a pixel soft; the rim outside it, 15 cm */
@@ -132,6 +136,11 @@ float mxPup=abs(dot(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),no
 float mxPup=abs(dot(normalize(vNormal),normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz)));
 #endif
 float mxLev=smoothstep(0.958,0.991,mxPup);   /* (water lies on the level: all of it under 8 degrees, none past 17) */
+#ifndef FLAT_SHADED
+{ vec3 mxNw=normalize((vec4(vNormal,0.0)*viewMatrix).xyz); vec2 mxNa=dFdx(mxNw.xz), mxNb=dFdy(mxNw.xz); float mxDt=mxJx.x*mxJy.y-mxJx.y*mxJy.x;
+  float mxDv=(mxNa.x*mxJy.y-mxNb.x*mxJx.y-mxNa.y*mxJy.x+mxNb.y*mxJx.x)/(abs(mxDt)>1e-9?mxDt:1e-9);   /* (L8: the divergence of the ground's tilt: over 0 where it is domed (a jump's crest, a berm's top), under 0 in a hollow) */
+  mxLev*=1.0-smoothstep(0.012,0.045,mxDv); }   /* (a crest sheds its water: it runs off both ways) */
+#endif
 /* (it gathers in the hollows; the crumbs show through its edge at a fifth of what they did: no zebra in it; the slope lowers the field, so the edge it makes wanders with the rest) */
 float mxVe=(0.88-mxT.b)*0.18-mxPc0*0.25-(1.0-mxLev)*1.6, mxVew=fwidth(mxVe)*0.6, mxVFc=mxVc+mxVk+mxVe, mxVFb=mxVb+mxVk+mxVe;
 vec2 mxVsc=vec2(dot(mxVtx,mxVgc)+dot(mxJx,mxVgr),dot(mxVty,mxVgc)+dot(mxJy,mxVgr)), mxVsb=vec2(dot(mxJx,mxVgb),dot(mxJy,mxVgb));   /* (the fields' slopes on the screen, per pixel) */
@@ -153,8 +162,13 @@ if(uWetK.x>0.2&&mxPud<0.99){ float wh=(mxC.g-0.5)*1.2+(mxC.b-0.5)*0.8+(mxM.g-0.5
 #ifdef MX_RUT
   wlow=max(wlow,clamp(mxDp*2.0,0.0,1.0));
 #endif
-  float wf=(0.10+0.66*pow(1.0-wc,3.0))*(0.35+0.65*max(wlow,mxPrim))*smoothstep(0.2,0.5,uWetK.x)*(1.0-mxPud);
-  outgoingLight=mix(outgoingLight,wxSkyC(reflect(wG,vec3(0.0,1.0,0.0))),wf);   /* (the sheen of a wet ground: a film of water that holds the sky, dull from above, bright toward a flat look, most in the bottoms of the ruts and the hollows) */
+  float wf=(0.35+0.65*max(wlow,mxPrim))*smoothstep(0.2,0.5,uWetK.x)*(1.0-mxPud); vec3 wfS=wxSkyC(reflect(wG,vec3(0.0,1.0,0.0)));
+#ifdef MX_HI
+  wf*=0.05+0.27*pow(1.0-wc,3.0); wfS*=vec3(1.0,0.92,0.83);   /* (the PS5 look: mud stays mud: half the sky it held, seen through its own brown; it was pale violet from the side) */
+#else
+  wf*=0.10+0.66*pow(1.0-wc,3.0);
+#endif
+  outgoingLight=mix(outgoingLight,wfS,wf);   /* (the sheen of a wet ground: a film of water that holds the sky, dull from above, bright toward a flat look, most in the bottoms of the ruts and the hollows) */
   if(uWxK.x>0.5&&uWxK.z<0.5) outgoingLight+=(vec3(0.016,0.017,0.019)*(0.25+1.1*wGl)+uWxSc*uWxK.w*0.12*wGb*smoothstep(0.20,0.55,wh))*smoothstep(0.10,0.50,wh)*(0.35+0.65*(1.0-wc))*(1.0-mxPud)*(0.25+0.75*wFar); }   /* (the shine on the flanks of the wet crumbs and ruts that look to the light) */
 if(mxPud>0.01||mxPrim>0.01){
   float wr=sin(vWxz.x*2.9+1.7*sin(vWxz.y*1.9))*sin(vWxz.y*4.3+1.3*sin(vWxz.x*2.3))+0.6*sin(vWxz.y*11.0+vWxz.x*0.7+2.0*sin(vWxz.x*3.1));

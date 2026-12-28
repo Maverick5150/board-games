@@ -35,7 +35,8 @@ const LMIS=0.10;     /* rad: a good landing's bike meets the slope where it runs
    top (the bike came down flat there, the rear tyre first: Anaheim's 400 m double, 14 of 20): the slope under the REAR tyre, the one that meets it first, is what counts; a long one comes down deep, both tyres still on the slope, never on the flat beyond it (8 m/s
    across it); a short one is short: the rear tyre on the top's edge, and that shows */
 export function leapAim(A,H,v,to,g){
-  const L=A.jl; if(!H||!(v>4)||!(to>2)) return to; if(!L||to<L.edge-0.6) return Math.max(1.2,to-HW);
+  const L=A.jl; if(!H||!(v>4)||!(to>2)) return to; if(A.ct&&GOOD[H.k]) return clamp(A.ct.x+(H.k==="good"?(H.u-0.5)*0.6:0),A.ct.lo,Math.max(A.ct.lo,A.ct.hi-2*HW));   /* (a landing ramp built for this flight, r3d-catch.js: his rear tyre where it was built to meet him) */
+  if(!L||to<L.edge-0.6) return Math.max(1.2,to-HW);
   const lo=L.edge+HW+0.3, hi=Math.max(lo,L.foot-HW-0.15); let m=to;
   if(H.k==="short") m=to+0.25;
   else if(H.k==="long") m=clamp(to,lo,hi);
@@ -81,8 +82,10 @@ function plan(P,r,C,Co,J,dt){
   const run=()=>{ xt=hit(null); if(xt<0) return false; P.w0=w0;
   for(let it=0;it<3;it++){ const L=Math.max(0.3,xt-x0), T=L/vx, thT=thOn(gw(J.a+xt+HW),gw(J.a+xt-HW))+e, mx=AMAX*T*T/5.77;
     /* a lip that kicks the back up harder than he can answer in the air: he answered it on the lip (the gas as the rear leaves it), up to the rate a smooth lip gives (wn); only what is
-       left after that shows (a landing the race calls good is never a nose-first slap from a kick) */
-    let w=w0; const nd=thT-(th0+w0*T); if(Math.abs(nd)>mx) w=clamp(w0+(nd-mx*Math.sign(nd))/T,Math.min(w0,wn),Math.max(w0,wn));
+       left after that shows (a landing the race calls good is never a nose-first slap from a kick). (The physicist of jumps, 2026-12-28: and a good one that leaves a rounded top turning
+       down with it, faster than he can stop in a short hop, he holds flatter on the lip, down to no turn at all: a slow man who soaked a rhythm top came down in the dip behind it 7 degrees nose
+       down on a face rising 3 to 7, the rear tyre 20 to 40 cm up when the front one met it, Glendale 435 m and 451 m, 21 of their 45 good landings) */
+    let w=w0; const nd=thT-(th0+w0*T); if(Math.abs(nd)>mx) w=clamp(w0+(nd-mx*Math.sign(nd))/T,Math.min(w0,wn),Math.max(w0,wn,GOOD[H.k]?0:wn));
     P.w0=w; P.xt=xt; P.L=L; P.thT=thT; P.dl=clamp(thT-(th0+w*T),-mx,mx); P.hh=(H.h||0)*Math.min(1,T*T/0.25); P.wd=(GOOD[H.k]?-WD*w:0)*T; ends(P);   /* (a good landing: he also takes half the turn out of it, so the front does not slap the slope) */
     if(it===2) break; const x1=hit(x=>thAt(P,x)); if(!(x1>=0&&x1<xt-0.1)) break; xt=x1; }
     /* (second team) WHAT LIES UNDER THE FLIGHT IS CLEARED: the arc clears it by 10 cm, but the hanging tyres of a bike turned as planned can sink lower (the front one onto the next mound's face in a
@@ -99,8 +102,10 @@ function plan(P,r,C,Co,J,dt){
      over its whole slope and came down at its foot, the front wheel on the flat and the next face (lap 2, 25 of 40). Now the least pop that clears it is found (halving the range
      between the pop that does not and the most he has, four times), by CLR over a mound under the flight and by CLRE over the landing's own top, so he comes down on the slope just
      behind it. (A measured lip is rounded and its ground falls away under the rear tyre: no more push there, it only flew them past the slope; the lip's own flat top under him is not
-     popped over when that would carry him more than a metre past where he was to come down: the tyres brush it instead, as before) */
-  if(mc<CLR&&cr<cMax&&!(J.A&&J.A.real)){
+     popped over when that would carry him more than a metre past where he was to come down: the tyres brush it instead, as before. (The physicist of jumps, 2026-12-28: a measured
+     jump that r3d-catch.js gave a landing ramp is cleared like this too: the flight passes over the ramp's rounded top, and the front tyre, hanging lowest with the bike turned down to
+     the ramp, clipped it a metre short: High Point's triple at 383.5 m, perfect jumps front wheel first, 3 of 20 good landings, 1 now) */
+  if(mc<CLR&&cr<cMax&&!(J.A&&J.A.real&&!J.A.ct)){
     const need=J.A&&J.A.edge>1&&xc>=J.A.edge-1?CLRE:CLR, cr0=cr, xt0=xt, lim0=lim; let a=cr, b=cMax;
     cr=b; if(run()&&mc>=need){ for(let k=0;k<4;k++){ cr=(a+b)/2; if(run()&&mc>=need) b=cr; else a=cr; } cr=b; }
     if(!run()||lim0&&xt>xt0+1.2){ cr=cr0; if(!run()) return; } }
@@ -172,7 +177,7 @@ export function leapStep(r,C,Co,aF,aR,gF,gR,vgF,vgR,dt,v,kg,axle,free){
     const lz=x>=P.xm-0.25, tF=P.cF&&(lz&&kF<0||lF<0.05), tR=P.cR&&(lz&&kR<0||lR<0.05);   /* (before the landing a tyre that brushes a top is taken by its spring as it is drawn: wheelExt; the flight goes on) */
     if(!tF&&!tR&&!stuck&&x<P.xt+6){ F.y=yF; F.v=vF; B.y=yR; B.v=vR; F.fly=B.fly=1; F.lo=B.lo=null; return true; }
     /* a tyre is on the dirt: from the state of the last frame both ends go on as springs (the one still up falls free till it touches) */
-    P.on=3; P.now=1; P.imp=Math.max(tF?vgF-F.v:0,tR?vgR-B.v:0,0); }
+    P.on=3; P.now=1; P.imp=Math.max(tF?vgF-F.v:0,tR?vgR-B.v:0,0); if(GOOD[P.J&&P.J.H&&P.J.H.k]) P.hq=clamp(P.imp,0.7,9); }   /* (the physicist of jumps, 2026-12-28: a good landing tells the dust and the knees how hard the tyre REALLY came down: soft on a slope throws little dirt; a mistake keeps what the race says) */
   const sub=Math.max(1,Math.ceil(dt/(1/120))), h=dt/sub;
   for(let k=0;k<sub;k++){ axle(F,null,gF,vgF,h,v,kg); axle(B,null,gR,vgR,h,v,kg); }
   return true;
@@ -181,11 +186,14 @@ export function leapStep(r,C,Co,aF,aR,gF,gR,vgF,vgR,dt,v,kg,axle,free){
    used to be chosen by the arc that would end there, but the flight he really flies must clear the lip's own rounded top first and then ends further on: at Anaheim it ended in the flat a metre and a
    half before the next mound and the front wheel went into that mound's face (6 to 10 m/s across the dirt, one landing in ten of the slow ones). Now every place is tried with the flight he would
    really fly (fl: race3d.js flightOf), and the one whose landing runs most with the dirt, under the rear tyre and under the whole bike, is his. g: the dirt, metres from the lip */
+/* (the physicist of jumps, 2026-12-28: dirt that rises into his flight counts twice what falls away under it: in a rhythm lane the slow ones came down on the next mound's face, the rear tyre
+   30 to 40 cm up when the front one met it (Glendale 435 m and 451 m, 22 of the 23 good landings there that came down front first); now they single it, on the back of the mound they can reach) */
+const FACE=x=>x>0?2*x:-x;
 export function leapNear(A,v,to,g,fl){
   const ya=g(0); if(!(to>5)||!(v>3)||(g(to)-ya)/to+G*to/(2*v*v)<A.tan+0.13) return to;
   let best=to, bc=1e9;
   for(let u=to;u>=2;u-=0.5){ const p=fl(u); if(!p||!(p.d>1)) continue;
-    const d=p.d, dn=Math.atan(p.tan-G*d/(p.v*p.v)), aR=Math.atan((g(d+0.3)-g(d-0.3))/0.6), aC=Math.atan((g(d+WB)-g(d))/WB), c=Math.max(Math.abs(aR-dn),Math.abs(aC-dn))+0.012*Math.abs(to-d);
+    const d=p.d, dn=Math.atan(p.tan-G*d/(p.v*p.v)), aR=Math.atan((g(d+0.3)-g(d-0.3))/0.6), aC=Math.atan((g(d+WB)-g(d))/WB), c=Math.max(FACE(aR-dn),FACE(aC-dn))+0.012*Math.abs(to-d);
     if(c<bc-0.002){ bc=c; best=u; } }
   return best; }
 /* THE WHOOPS' WAY IN AND OUT (second team; race3d.js ride(): rs = the skim line under this wheel as it was, g = its dirt, s = its place, off = where it sits on the bike, v = his speed).

@@ -1125,6 +1125,7 @@ function renderSeason(){
     return '<li class="'+(done?"is-done":"")+(nxt?" is-next":"")+'"><span class="mx-cal__n">'+(i+1)+'</span><span class="mx-cal__c"><b>'+esc(c.city||c.venue)+"</b><span>"+realTag(i)+(c.venue&&c.city?'<em class="mx-cal__v">'+esc(c.venue)+(c.date?" · ":"")+"</em>":"")+esc(c.date?fmtDate(c.date):"")+"</span></span>"+
       '<span class="mx-cal__w">'+(w?esc(A.shortName?A.shortName(w.name):w.name):nxt?"Next":c.title?"":"exhibition")+"</span></li>";
   }).join("");
+  if(onTV()) [].forEach.call($("calList").querySelectorAll("li.is-done"),function(li){ var c=li.querySelector(".mx-cal__c"); if(c&&c.scrollWidth>c.clientWidth+1) li.classList.add("is-short"); });   /* (a round that is over: its date gives way to its winner, else "Rancho Cordova May 22" ran under "Carmichael") */
   var none=!G.results.length;
   $("standHead").textContent=none?"Real "+G.year+" top riders":"Championship standings";
   $("standList").innerHTML=none?realOrder(onTV()?9:10):standRows(L,onTV()?(fanAny()?9:20):10);
@@ -1369,8 +1370,10 @@ document.addEventListener("keydown",function(e){ if(!flyOn()||e.repeat||sheetUp(
 var v3relT=0, GATE3D=1500;
 function gateWait3D(){ return race3D()?Math.max(0,v3relT+GATE3D-Date.now()):0; }
 /* the card over the 3D picture while it gets ready (index.html .mx-v3hold: its light bar is moved by the compositor, so it keeps moving while the page builds) */
+var lostCard=false;   /* (L8: the browser took the 3D window away: the game's own "getting ready" card stands over the race window until the picture is back, never the browser's white box with a sad face) */
 function holdUI(){
-  var fr=!!(!hold3D()&&race3D()&&V3.fresh&&V3.fresh()), on=!!(G&&ui.rc&&ui.view==="race"&&!setupShown()&&(hold3D()||fr)); if(fr){ clearTimeout(holdUI.t); holdUI.t=setTimeout(holdUI,90); }   /* (fr: the first pictures are still being drawn) */
+  if(lostCard&&(v3state==="failed"||v3state==="slow"||(v3state==="on"&&race3D()&&!hold3D()&&!(V3.fresh&&V3.fresh())))) lostCard=false; if(lostCard){ clearTimeout(holdUI.t2); holdUI.t2=setTimeout(holdUI,400); }
+  var fr=!!(!hold3D()&&race3D()&&V3.fresh&&V3.fresh()), on=!!(G&&ui.rc&&ui.view==="race"&&!setupShown()&&(hold3D()||fr||lostCard)); if(fr){ clearTimeout(holdUI.t); holdUI.t=setTimeout(holdUI,90); }   /* (fr: the first pictures are still being drawn) */
   if(on!==document.body.classList.contains("mx-3dhold")) document.body.classList.toggle("mx-3dhold",on);
   if(on){ var t=$("v3holdT"), w=ui.rc.phase==="gate"?"The riders roll up to the gate":"The 3D race is getting ready"; if(t&&t.textContent!==w) t.textContent=w; if(window.MXWar&&MXWar.GateHold){ var cl=G.cal&&G.cal[Math.min(G.ri,G.cal.length-1)]||{}; MXWar.GateHold.cal($("v3hold"),cl,G.series==="mx",{series:G.series,year:G.year,round:cl.n||(G.ri+1)}); } }
 }
@@ -1380,6 +1383,7 @@ function to2D(){ if(V3) try{ V3.show(false); }catch(e){} mode3D(); drawGfx(); if
 var lostN=0;
 /* 2026-12-27 (the Fire Stick): a lost graphics context no longer ends the 3D for the visit. The view is let go and made again once or twice at FIRE TV LITE (the smaller picture, fewer spectators: mxwar/r3d-guard.js); the race rides on in 2D meanwhile and comes back to 3D by itself (load3D) */
 function lost3D(){
+  lostCard=true; try{ holdUI(); }catch(e){}   /* (at once, before the page does anything else) */
   if(lostN++>=2||!want3D()||!window.__mxwar){ var d=V3; v3state="failed"; to2D(); if(d){ V3=null; if(window.__mxv3===d) window.__mxv3=null; try{ if(d.dispose) d.dispose(); }catch(e){} } return; }   /* (the dead view goes too: its canvas, world and textures) */
   var v=V3; V3=null; v3state="off"; if(window.__mxv3===v) window.__mxv3=null; try{ if(v&&v.dispose) v.dispose(); }catch(e){}
   try{ document.documentElement.setAttribute("data-quality","lite"); }catch(e){}
@@ -1966,7 +1970,9 @@ function drawTower(){
   drawYou(rows);
   beatTower(rows); beatYou(rows); youFinal(rows);
   { var th=$("towerHead"), tt=pre?"Gate picks":"Timing"; if(th&&th.textContent!==tt) th.textContent=tt; }   /* (on the gate the list is the gate picks, in the order they stand on the gate) */
-  if(tv&&race3D()) $("towerSub").textContent=(dayCls()?dayCls().trim()+" · ":"")+(hud&&!pre&&ui.hudHead?ui.hudHead:n+" riders"+(pre?" · "+lenWords():""));   /* (a race of the smaller class says its class over the timing: "125 West · Lap 3 of 8") */
+  if(tv&&race3D()){ var tsE=$("towerSub"), tsT=(dayCls()?dayCls().trim()+" · ":"")+(hud&&!pre&&ui.hudHead?ui.hudHead:n+" riders"+(pre?" · "+lenWords():""));   /* (a race of the smaller class says its class over the timing: "125 West · Lap 3 of 8") */
+    if(tsE.getAttribute("data-t")!==tsT){ tsE.textContent=tsT; var tsW=tsE.clientWidth; tsE.setAttribute("data-v",pre&&dayCls()&&tsW&&tsE.scrollWidth>tsW+1?dayCls().trim()+" · "+lenWords():tsT); if(tsW) tsE.setAttribute("data-t",tsT); }
+    tsE.textContent=tsE.getAttribute("data-v"); }   /* (on the gate the race's length outranks the count: "125 · 40 riders · 15 min + 2 ..." was cut; measured only when the words change) */
   hudRows(rows,hud);   /* (the clock is the chip over the picture: not twice) */   /* mxbeat: the clock head, the chase, the beat line, the AUTO chip */
 }
 /* mxfix1: a tower that shows the whole name (one column on a phone: a Supercross race; the TV's standings) shows the short name on a row where the whole name
@@ -3067,7 +3073,7 @@ function resultWords(e,order,me){
   return r;
 }
 function resultWords0(e,order,me){
-  var win=G.riders[order[0]], fin=e.kind==="main"||e.kind==="moto", L=e.label, mine=[];
+  var win=G.riders[order[0]], fin=e.kind==="main"||e.kind==="moto", L=!e.label||/\d$/.test(e.label)?e.label||"":"the "+e.label, mine=[];   /* ("You win the Main Event!", "You win Heat 1!": the article was missing) */
   order.forEach(function(id,i){ if(me.indexOf(id)>=0) mine.push({R:G.riders[id],p:i+1}); });
   if(!mine.length) return {t:win.name+" wins",hot:false};
   if(me.length===1){
@@ -3087,7 +3093,7 @@ function iniText(full){ var k=full.indexOf(" ("), head=k>=0?full.slice(0,k):full
 /* the TV's sheets are one screen: when a long list (22 riders, two injuries) is taller than it, the rows get tighter, then the chips (never a title scrolled out of sight) */
 function fitTV(box){
   if(!box||!onTV()) return;
-  function go(){ box.classList.remove("is-t1","is-t2"); var k=0; while(box.scrollHeight>box.clientHeight+1&&k<2){ k++; box.classList.add("is-t"+k); } }
+  function go(){ box.classList.remove("is-t1","is-t2","is-t3"); var k=0; while(box.scrollHeight>box.clientHeight+1&&k<3){ k++; box.classList.add("is-t"+k); } }   /* (is-t3: the whole TV, index.html) */
   go(); if(window.requestAnimationFrame) requestAnimationFrame(go);
 }
 function fitCond(root){
@@ -3346,9 +3352,9 @@ function openLineup(go,label){
   else { var t={}; (RG.fin||[]).forEach(function(id){ var m=G.riders[id].bike||"Privateer"; t[m]=(t[m]||0)+1; }); cols.push({label:(RG.races[0]||{}).label||"The gate",ids:RG.fin||[],teams:t,rule:F.finals.kind==="moto"?"the motos, the overall by points":""}); }
   var me=G.humans;
   var html=cols.map(function(col){
-    var sn=lastNames(col.ids.map(function(id){ return {id:id}; }));
+    var sn=lastNames(col.ids.map(function(id){ return {id:id}; })), four=onTV()&&cols.length===1&&col.ids.length>24;   /* (40 riders outdoors: four columns on the TV, else the sheet ran off the screen with its title, where the remote cannot reach) */
     return '<section class="mx-lu__col"><h3 class="mx-lu__h">'+esc(col.label)+' <span>'+plural(col.ids.length,"rider")+(col.rule?" · "+esc(col.rule):"")+"</span></h3>"+
-      '<ol class="mx-lu__l'+(col.ids.length>(onTV()?10:20)?" is-wide":"")+'" style="--lu-rows:'+Math.ceil(col.ids.length/2)+'">'+col.ids.map(function(id,k){ var R=G.riders[id]; return '<li class="'+(me.indexOf(id)>=0?"is-me":"")+'"><span class="mx-lu__g">'+(k+1)+"</span>"+plateHTML(R)+'<span class="mx-lu__n">'+(onTV()&&R.kind!=="human"?esc(sn[id]):nameHTML(R))+'</span><span class="mx-mk mx-lu__mk" style="'+A.mkStyle(R.bike)+'">'+esc(R.bike||"")+"</span></li>"; }).join("")+"</ol></section>";
+      '<ol class="mx-lu__l'+(col.ids.length>(onTV()?10:20)?" is-wide":"")+(four?" is-four":"")+'" style="--lu-rows:'+Math.ceil(col.ids.length/(four?4:2))+'">'+col.ids.map(function(id,k){ var R=G.riders[id]; return '<li class="'+(me.indexOf(id)>=0?"is-me":"")+'"><span class="mx-lu__g">'+(k+1)+"</span>"+plateHTML(R)+'<span class="mx-lu__n">'+(onTV()&&R.kind!=="human"?esc(sn[id]):nameHTML(R))+'</span><span class="mx-mk mx-lu__mk" style="'+A.mkStyle(R.bike)+'">'+esc(R.bike||"")+"</span></li>"; }).join("")+"</ol></section>";
   }).join("");
   var mine=me.map(function(h){ var col=cols.filter(function(x){ return x.ids.indexOf(h)>=0; })[0]; return col?(me.length>1?G.riders[h].name+": ":"You ride ")+col.label:null; }).filter(Boolean);
   var rvs=rivStrip(cols), rvt=!!rvs&&onTV(); $("lineSheet").classList.toggle("has-rv",rvt);   /* brief 95 B: the rivals on this gate; on the TV they take the line that explains the heats */

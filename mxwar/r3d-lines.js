@@ -11,7 +11,7 @@
    Seeded by race, rider, lap and turn. Decided once a turn, on the way in; no allocation in a normal frame. The follower in race3d.js (its limits on speed and force across the track) rides the line, the passing solver keeps the bikes apart. */
 import {clamp,sstep} from "./r3d-util.js";
 import {styleOf,digit} from "./r3d-riding.js";
-import {shiftOf} from "./r3d-lean.js";
+import {shiftOf} from "./r3d-lean.js"; import {ahead as moundAhead,far as moundFar} from "./r3d-mound.js";
 const LOOK=2.7, LEAD=0.36, RATE=2.15, RATE_S=1.45;   /* how long before a turn the way through it is picked (s: the race knows its next 4 s); the follower's lag (s); how fast a planned line may cross the track (m/s): in a turn, on a straight */
 /*            way in  turn1  at   turn2  at    out */
 const WAY={ M:[-0.32,-0.38,0.35,-0.36,0.70,-0.30], R:[-0.05, 0.08,0.35, 0.06,0.70,-0.10], B:[-0.55,-0.88,0.38,-0.90,0.72,-0.72], I:[0.20,0.86,0.40,0.84,0.66,0.25],
@@ -48,6 +48,8 @@ export function turnsOf(C,Co){
    r.yd = {on, by: whose, sd: the side he goes to (-1 left, 1 right), y: where to (m), blue: 0..2, late ..}; r.yl = how far behind his schedule he lets himself fall for it (m; race3d.js's speed plan): the other one is by in two or three seconds and he stays behind him */
 const FARB=34, YSEP=1.95;
 /* how far a man still drifts across the track before his sideways speed is gone (m): where a new line starts, where a landing leaves him (N1: no hook at the start of a line) */
+/* from the place where the tyres meet the dirt to the one where the middle of the bike comes down (r3d-leap.js: half a wheelbase; on the long measured landings outdoors less; on a ramp built there, r3d-catch.js, the half again) */
+export const tail=A=>A.real&&!A.ct?0.3:0.74;
 export const carry=v=>clamp((v||0)*Math.abs(v||0)/5.2,-1,1);
 const fA={}, fB={};
 
@@ -72,19 +74,25 @@ export function createLines(o){
   /* where he wants to come down (m beside the middle at s) when he leaves the lip l0 beside it: on his own line there (a man who gives way, or who goes by one: in the lane he is sent to), short of it by what he still drifts on after the touch, clear of the men beside him
      (o.room, r3d-lanes.js); right before a hairpin where there is room, never at the marker */
   function goal(C,r,s,l0,X,v){ const hw=C.hw[Math.round(s/C.ds)%C.N]-0.7, Y=r.yd&&r.yd.on?r.yd:null, T0=Y?Y.sd*Math.min(Y.mx,hw-0.2):r.lz>1?r.lzy:at(C,r,s)+(r.le||0); let l=T0;
-    for(let q=0;q<2;q++) l=T0-carry(Math.tan(clamp(Math.atan2(X.W+X.c*l-l0,X.U-X.s*l)-X.D,-0.2,0.2))*v);
+    for(let q=0;q<4;q++){ const u=out(X,l0,l,v); l=(l+T0-clamp(u*Math.abs(u)/5.2,-1.8,1.8))/2; }   /* (what he drifts on is as much as it is: capped at one metre and at eleven degrees it brought the hard ones down half a metre from the edge at 3 m/s) */
     if(!Y&&!(r.lz>0)&&o.room) l=o.room(C,r,s,l);
     if(T.length){ const K=T[near(C,s)]; if(Co.wrap(C,K.a-s)<=9){ const w=clamp(K.R-3.95,0.1,9); l=K.sg>0?Math.min(l,w):Math.max(l,-w); } }
+    for(let q=0;q<3;q++){ const u=out(X,l0,l,v), a=u>0?l:-l, m=a+u*u/14+0.05*Math.abs(u)-hw-0.2; if(m>0) l-=(u>0?m:-m)/1.5; }   /* (N1, step 14: whatever sends him there, he comes down where he can still stop drifting before the edge) */
     return clamp(l,-hw,hw); }
+  /* how fast across the road there he comes down at l when he leaves the lip at l0 (m/s, + = to the right) */
+  function out(X,l0,l,v){ return Math.tan(clamp(Math.atan2(X.W+X.c*l-l0,X.U-X.s*l)-X.D,-0.45,0.45))*v; }
   /* on the way to the ramp, once a picture: true = steer (r.av: how fast across the track he has to go at the lip, r.at: how long until then, s) */
   function aim(C,r,wb){ const v=r.v||0, as=C.arcs; if(API.off||!as||!(v>6)||!r.init||r.rem||r.air||r.roll){ r.aA=null; return false; }
-    const s=r.s+wb/2; let A=null, dl=1e9; for(let i=0;i<as.length;i++){ const u=Co.wrap(C,as[i].a-s); if(u<dl){ dl=u; A=as[i]; } } if(!A||dl>1.3*v){ r.aA=null; return false; }
-    turns(C); const tl=Math.max(0.05,dl/v), vl=r.vl||0, t=o.ct(), X=A.xc||(A.xc=chord(C,Co.wrap(C,A.a-wb/2),A.b,{e:shiftOf(C,Co,A)})); if(r.aA!==A) r.aG=false;   /* (X.e, r.eS: a man who leaves the ground leaning comes down that much further to that side: r3d-lean.js) */
-    if(r.aA!==A||!(Math.abs(t-r.aU)<120)&&!(r.aG&&tl<0.35)){ r.aA=A; r.aU=t; r.aT=goal(C,r,Co.wrap(C,A.b),r.lat+vl*tl+X.e,X,v); }
+    const s=r.s+wb/2; let A=null, dl=1e9; for(let i=0;i<as.length;i++){ const u=Co.wrap(C,as[i].a-s); if(u<dl){ dl=u; A=as[i]; } } const M=moundAhead(r,C,Co); if(M&&M.c-M.u<dl){ dl=Math.max(0,M.c-M.u); A=M; }   /* (N1, step 14: he did not clear this jump and will hop off its last mound: that is a flight too, and behind Columbus' whoops and at Anaheim it ends in a bend) */
+    if(!A||dl>1.3*v){ r.aA=null; return false; }
+    turns(C); const tl=Math.max(0.05,dl/v), vl=r.vl||0, t=o.ct(), X=r.aX||(r.aX={U:1,W:0,D:0,c:1,s:0,e:0}); if(r.aA!==A) r.aG=false;   /* (X.e, r.eS: a man who leaves the ground leaning comes down that much further to that side: r3d-lean.js) */
+    if(r.aA!==A||!(Math.abs(t-r.aU)<120)&&!(r.aG&&tl<0.35)){ r.aA=A; r.aU=t; let s0,s1; if(A===M){ s0=Co.wrap(C,M.a+M.c); SH.a=s0; SH.b=s1=Co.wrap(C,s0+moundFar(C,Co,M,v)); SH.vx=v/(C.rate||1); chord(C,s0,s1,X); X.e=shiftOf(C,Co,SH); }
+      else { const N=r.jN; s0=Co.wrap(C,A.a-wb/2); s1=Co.wrap(C,A.a+(N&&N.A===A&&N.lap===r.lapN&&N.dF>2?N.dF:A.b-A.a)+tail(A)); chord(C,s0,s1,X); if(A.xe==null) A.xe=shiftOf(C,Co,A); X.e=A.xe; }   /* (N.dF: where this jump of his ends, race3d.js) */
+      r.aT=goal(C,r,s1,r.lat+vl*tl+X.e,X,v); }
     const w=Math.max(0.5,(r.fr?r.fr.hw:4)-0.7), vw=clamp(v*(X.W+X.c*r.aT-r.lat-X.e-vl*tl/2)/(X.U-X.s*r.aT+v*tl/2),2*(-w-r.lat)/tl-vl,2*(w-r.lat)/tl-vl);   /* (he moves over on the run-up too: that counts; never off the track) */
     if(!r.aG&&Math.abs(vw-vl)<1.8*tl&&tl>0.22) return false; r.aG=true; r.av=vw; r.at=tl; r.aZ=t; return true; }
   /* at the lip: where he comes down, straight on (but for the little that was left to steer) */
-  const XL={}; function land(C,s,d,r,l){ if(API.off||!r.init) return l; turns(C); const v=Math.max(5,r.v||0), X=chord(C,r.s,s,XL), k=clamp((r.vl||0)/v,-0.25,0.25), on=(k*X.U-X.W+r.lat+(r.eS||0))/(X.c+k*X.s), e=Math.abs(o.ct()-(r.aZ==null?-1e9:r.aZ))<200?0.02:0.05, hw=C.hw[Math.round(s/C.ds)%C.N]-0.7;
+  const XL={}, SH={a:0,b:0,vx:1}; function land(C,s,d,r,l){ if(API.off||!r.init) return l; turns(C); const v=Math.max(5,r.v||0), X=chord(C,r.s,s,XL), k=clamp((r.vl||0)/v,-0.25,0.25), on=(k*X.U-X.W+r.lat+(r.eS||0))/(X.c+k*X.s), e=Math.abs(o.ct()-(r.aZ==null?-1e9:r.aZ))<200?0.02:0.05, hw=C.hw[Math.round(s/C.ds)%C.N]-0.7;
     return clamp(on+clamp(goal(C,r,s,r.lat,X,v)-on,-e*d,e*d),-hw,hw); }
   /* which side he leaves the line for */
   function side(C,r,B,ord,hw){
