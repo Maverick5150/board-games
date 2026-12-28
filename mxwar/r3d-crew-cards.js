@@ -35,7 +35,7 @@ export const cardCell=(i,j,v)=>i*6+j*3+v;
 /* ---------------- the mesh: one quad a man, turned to the lens about the upright (leaning back a little when the lens looks down); r3d-crew.js picks the cell: his front, his side (mirrored for the other side) or his back ---------------- */
 let TEX=null;
 function cardTex(){ if(TEX) return TEX; const t=TEX=new THREE.Texture(); t.flipY=false; t.colorSpace=THREE.SRGBColorSpace; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.userData={ok:false,n:0};
-  const get=()=>{ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; t.userData.ok=true; }; im.onerror=()=>{ if(t.userData.n<4) setTimeout(get,[1000,3000,8000,20000][t.userData.n++]); }; im.src=new URL("./art/crew-cards.webp",import.meta.url).href; };
+  const get=()=>{ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; t.userData.ok=true; }; im.onerror=()=>{ if(t.userData.n<4) setTimeout(get,[1000,3000,8000,20000][t.userData.n++]); }; im.src=new URL("./art/crew-cards.webp?g=143",import.meta.url).href; };
   try{ get(); }catch(e){} return t; }
 const GX=CARD_GRID[0].toFixed(1), GY=CARD_GRID[1].toFixed(1);
 /* a far card of a flag marshal (beyond 25 m) carries his flag itself: r3d-crew.js gives the two ends of the pole (worked out from his arm as the figure's shader does), here the pole is a thin strip and the

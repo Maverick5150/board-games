@@ -22,6 +22,8 @@
 <link rel="preload" href="../ui/fonts/manrope-var-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../ui/fonts/dmserifdisplay-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../ui/art/hero-sorry.jpg" as="image" type="image/jpeg">
+<script src="../ui/tokens.js"></script>
+<script src="../ui/sorrypawn.js"></script>
 <script src="../ui/icons.js" defer></script>
 <script src="../ui/ui.js" defer></script>
 <style>
@@ -108,8 +110,13 @@
   .sr-stage.is-glide{transition:transform .25s ease-out}
   #boardWrap.is-gesture .sr-stage{will-change:transform}
   #board{display:block; width:100%; height:100%}
-  #board .sr-lbl{font:800 15px/1 var(--font-ui); letter-spacing:.1em; paint-order:stroke; stroke:#05060d; stroke-width:3.4px; stroke-linejoin:round; pointer-events:none}
-  #board .sr-pn{font:800 8.5px/1 var(--font-ui); fill:#0b0a12; pointer-events:none}
+  /* the words and numbers on the board, in board units (600 to a side): 21 = 16 px on the TV, 13 px on a phone */
+  #board .sr-lbl{font:800 21px/1 var(--font-ui); letter-spacing:.04em; paint-order:stroke; stroke:#05060d; stroke-width:3.4px; stroke-linejoin:round; pointer-events:none}
+  /* the numbered pawns (ui/tokens.js: a bold white figure on a round badge in the seat's darker colour, a dark figure on white for yellow). On the track the
+     pawn is 1.45 times as large as it was and the badge sits on its head; in Start and Home it is a flat numbered disc in its well (four standing pawns covered each other) */
+  /* the real Sorry! pawn (ui/sorrypawn.js): a wide low dome, a thin neck, a small knob; no ring: a soft glow round the base shows the pawn that can move */
+  .peg .ring{stroke-opacity:0!important}
+  .peg.is-pick .sr-sc{filter:drop-shadow(0 0 4px #ffc94a) drop-shadow(0 0 9px #ffc94a)}
   #board .sr-title{font:400 42px/1 var(--font-display); letter-spacing:.03em; pointer-events:none}
   #srHint{pointer-events:none}
   /* a pawn glides to its new place (transform only); it stays put under Reduce effects / reduced motion */
@@ -211,7 +218,7 @@
     grid-template-areas:"board strip" "board status" "board table" "board hints" "board ."; column-gap:3rem; justify-content:center; align-items:start; padding:1.25rem var(--gutter)}
   html[data-tv] #legend{grid-area:strip; width:auto; grid-template-columns:1fr 1fr; padding:1rem 0 .25rem}
   html[data-tv] .sr-status{grid-area:status; width:auto; margin:.5rem 0 0}
-  html[data-tv] #boardWrap{grid-area:board; width:min(calc(100vh - 8rem),46vw); margin:0}
+  html[data-tv] #boardWrap{grid-area:board; width:min(calc(100vh - 5.6rem),47vw); margin:0}
   html[data-tv] .sr-table{grid-area:table; width:auto; margin-top:1.5rem; gap:1.5rem}
   html[data-tv] #deckSlot{width:7.5rem; height:10rem}
   html[data-tv] .sr-hints{grid-area:hints; justify-content:flex-start; margin-top:1.75rem}
@@ -803,8 +810,8 @@ const SEATC={ // the Luxe seat colours (ui/theme.css --seat-N, -hi, -lo, -tint)
   red:{m:"#ff5d73",hi:"#ffa1ae",lo:"#802f3a",tint:"#44273d"}, blue:{m:"#5f95ff",hi:"#a2c2ff",lo:"#304b80",tint:"#243259"},
   green:{m:"#3fd391",hi:"#90e5bf",lo:"#206a49",tint:"#1d3e43"}, yellow:{m:"#ffcb4f",hi:"#ffe199",lo:"#806628",tint:"#443d36"}};
 const SAFE_DIR=c=>{ const a=SAFE_CELLS[c][0], b=SAFE_CELLS[c][4]; return [Math.sign(b[0]-a[0]),Math.sign(b[1]-a[1])]; };   // the way a safety lane runs, toward Home
-const LBL_START={red:[210,146],blue:[498,254],yellow:[426,542],green:[102,470]};   // START under its circle
-const LBL_HOME={red:[136,260,"start"],blue:[340,148,"middle"],yellow:[462,340,"end"],green:[260,452,"middle"]};   // HOME on the inner side of its circle
+const LBL_START={red:[210,152,"middle"],blue:[448,210,"end"],yellow:[376,498,"end"],green:[152,426,"start"]};   // START beside its circle (never on a square or the gold line), like HOME
+const LBL_HOME={red:[144,260,"start"],blue:[340,158,"middle"],yellow:[454,340,"end"],green:[260,442,"middle"]};   // HOME on the inner side of its circle
 const LBL_SAFE={red:[134,138,-90],blue:[462,132,0],yellow:[470,428,-90],green:[138,533,0]};   // SAFETY beside its lane
 let lastMv=[], inspectAt=null, pickHint=[];
 function cellBox(x,y,fill,stroke,sw,extra){ return `<rect x="${f1(x-16)}" y="${f1(y-16)}" width="32" height="32" rx="6.5" fill="${fill}"${stroke?` stroke="${stroke}" stroke-width="${sw||1.2}"`:""}${extra||""}/>`; }
@@ -852,8 +859,8 @@ function buildBoard(){
     s+=`<circle cx="${f1(tx)}" cy="${f1(ty)}" r="35" fill="#02030a" opacity=".5"/><circle cx="${f1(tx)}" cy="${f1(ty)}" r="33" fill="${K.tint}" stroke="${K.m}" stroke-width="3"/>`+
        `<circle cx="${f1(tx)}" cy="${f1(ty)}" r="29" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="1"/>`;
     for(let k=0;k<4;k++) s+=wellAt(tx-12+(k%2)*24,ty-12+(k<2?0:24),c,10);
-    const [lx,ly]=LBL_START[c], [mx,my,ma]=LBL_HOME[c], [qx,qy,qr]=LBL_SAFE[c];
-    s+=`<text x="${lx}" y="${ly+5}" text-anchor="middle" class="sr-lbl" fill="${K.hi}">START</text>`+
+    const [lx,ly,la]=LBL_START[c], [mx,my,ma]=LBL_HOME[c], [qx,qy,qr]=LBL_SAFE[c];
+    s+=`<text x="${lx}" y="${ly+5}" text-anchor="${la}" class="sr-lbl" fill="${K.hi}">START</text>`+
        `<text x="${mx}" y="${my+5}" text-anchor="${ma}" class="sr-lbl" fill="${K.hi}">HOME</text>`+
        `<text x="${qx}" y="${qy+5}" text-anchor="middle" class="sr-lbl" fill="${K.hi}"${qr?` transform="rotate(${qr} ${qx} ${qy})"`:""}>SAFETY</text>`;
   }
@@ -876,21 +883,13 @@ function pawnXY(p,loc){
   if(l.t==='ring') return ringPx(l.i);
   if(l.t==='safe'){ const [c,r]=SAFE_CELLS[p.color][l.j]; return px(c,r); }
   const [hc,hr]=(l.t==='home'?HOME_CELL:START_CELL)[p.color], [bx,by]=px(hc,hr);
-  return [bx-12+(p.id%2)*24, by-12+(p.id<2?0:24)];
+  const sl=SorryPawn.slot(p.id); return [bx+sl[0], by+sl[1]];   // each of the four stands in its own hole of the tray
 }
-let pegEls={}, highlightPawns=new Set();
+let pegEls={}, highlightPawns=new Set(), zT=0;
 function pawnMarkup(c,id){
-  const K=SEATC[c];
-  return `<circle class="ring" r="21" cy="-2" fill="none" stroke="#fff3d1" stroke-width="3.2"/>`+   // circle[0]: the ring (the harnesses read circle[1] as the colour)
-    `<ellipse class="ring ring-back" rx="21" ry="21" cy="-2" fill="none" stroke="#06070f" stroke-opacity=".7" stroke-width="6.4"/>`+
-    `<ellipse cx="1.5" cy="10" rx="10" ry="3.4" fill="#000" opacity=".45"/>`+
-    `<ellipse cy="8.6" rx="9.2" ry="3.7" fill="${K.lo}"/>`+
-    `<path d="M-8 8.6C-6.2 8 -4.8 2.5 -3.3 -2.4L3.3 -2.4C4.8 2.5 6.2 8 8 8.6Z" fill="${K.m}" stroke="${K.lo}" stroke-width="1.1" stroke-linejoin="round"/>`+
-    `<circle cy="-8.6" r="5.9" fill="${CSS[c]}" stroke="${K.lo}" stroke-width="1.1"/>`+
-    `<path d="M-8 8.6C-6.2 8 -4.8 2.5 -3.3 -2.4L3.3 -2.4C4.8 2.5 6.2 8 8 8.6Z" fill="url(#srGloss)"/><circle cy="-8.6" r="5.9" fill="url(#srGloss)"/>`+
-    `<ellipse cx="-2" cy="-10.6" rx="2.3" ry="1.4" transform="rotate(-30 -2 -10.6)" fill="#fff" opacity=".6"/>`+
-    (window.SorryPhoto?SorryPhoto.pawn(c):"")+   // the photograph of the pawn (photo.js); the drawn pawn stays, hidden while the look is on
-    `<text y="6" text-anchor="middle" class="sr-pn">${id+1}</text>`;
+  return `<circle class="ring" r="27" cy="-4" fill="none" stroke="#fff3d1" stroke-width="3.6"/>`+   // circle[0]: the ring (the harnesses read circle[1] as the colour); it is not drawn (the glow shows the movable pawn), it is the tap target
+    `<ellipse class="ring ring-back" rx="27" ry="27" cy="-4" fill="none" stroke="#06070f" stroke-opacity=".7" stroke-width="7"/>`+
+    SorryPawn.markup(c,id+1);   // the real Sorry! pawn (ui/sorrypawn.js), its number big on the dome
 }
 function hintRing(x,y,r,color,dash){ return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="none" stroke="#06070f" stroke-opacity=".6" stroke-width="6"/><circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="none" stroke="${color}" stroke-width="3"${dash?' stroke-dasharray="5 4"':""}/>`; }
 function renderHints(){
@@ -910,12 +909,15 @@ function renderPawns(){
     if(!g){ g=document.createElementNS(svgns,"g"); g.setAttribute("data-c",c); g.setAttribute("data-id",p.id); g.setAttribute("data-pawn",key); g.innerHTML='<g class="sr-hopw">'+pawnMarkup(c,p.id)+'</g>'; pegEls[key]=g; layer.appendChild(g); g.style.transition="none"; fresh=true; }   // data-pawn: which pawn (the move sheet marks the focused option's pawns, a tap through its scrim finds it)
     const [x,y]=pawnXY(p);
     g.classList.add("peg"); g.classList.toggle("movable",highlightPawns.has(p));
-    const sc=(p.loc.t==='ring'||p.loc.t==='safe')?1.2:1;   // a pawn is a little larger on the track, and fits its well in Start and Home
-    g.setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${sc})`);
-    g.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${sc})`;
+    const out=(p.loc.t==='ring'||p.loc.t==='safe'), sc=g.querySelector(".sr-sc"), fy=y+(out?10:0);   // on the track the foot stands a little below the field's middle
+    g.classList.toggle("is-in",!out);   // the same pawn everywhere; in Start and Home it is a little smaller (the circle is 66 wide)
+    if(sc) sc.style.transform="scale("+(out?SorryPawn.TRK:SorryPawn.IN)+")";
+    g.setAttribute("transform",`translate(${x.toFixed(1)},${fy.toFixed(1)})`);
+    g.style.transform=`translate(${x.toFixed(1)}px,${fy.toFixed(1)}px)`;
     if(fresh) requestAnimationFrame(()=>{ g.style.transition=""; });
   }
   for(const key of Object.keys(pegEls)) if(!keep.has(key)){ pegEls[key].remove(); delete pegEls[key]; }
+  clearTimeout(zT); zT=setTimeout(()=>SorryPawn.sortZ(layer),620);   // paint the pawns from the back of the board to the front (after the slides: moving a node would stop its slide)
   renderHints();
   uiSync();
 }
@@ -1383,7 +1385,7 @@ function fillMoveSheet(c,v,acts){
   document.getElementById("moveSub").textContent=CARD_TEXT[v]+"."+(best>=0?" The best move is marked.":"");
   const order=acts.map((a,i)=>i); if(best>0){ order.splice(best,1); order.unshift(best); }   // the marked best move leads the list (data-i keeps the pick)
   actionsEl.innerHTML=order.map(i=>{ const a=acts[i], t=moveText(c,a);
-    const lead=a.k==='pass'?`<span class="sr-optico" aria-hidden="true">${icon("close")}</span>`:`<span class="bg-token" data-seat="${SEAT[c]}" aria-hidden="true">${t.token}</span>`;
+    const lead=a.k==='pass'?`<span class="sr-optico" aria-hidden="true">${icon("close")}</span>`:`${BGTokens.chip(c,t.token)}`;
     return `<button type="button" class="bg-sheet__option${i===best?" is-best":""}" data-i="${i}">${lead}<span class="bg-sheet__text"><span class="bg-sheet__label">${t.label}</span>`+
       `<span class="bg-sheet__desc">${t.desc}</span><span class="bg-sheet__detail">${t.detail}</span></span>${chev}</button>`; }).join("");
   moveSheet.scrollTop=0;

@@ -26,7 +26,7 @@ export function clothSheet(G,small){
   if(S.tex) return G;
   S.wait.push(G);
   if(!S.busy&&typeof fetch==="function"&&typeof createImageBitmap==="function"){ S.busy=true;
-    const url=new URL("./art/rider-cloth.webp",import.meta.url).href, w=small?CLOTH_W/2:CLOTH_W, h=small?CLOTH_H/2:CLOTH_H;
+    const url=new URL("./art/rider-cloth.webp?g=143",import.meta.url).href, w=small?CLOTH_W/2:CLOTH_W, h=small?CLOTH_H/2:CLOTH_H;
     fetch(url).then(r=>{ if(!r.ok) throw new Error("cloth "+r.status); return r.blob(); })
       .then(b=>createImageBitmap(b,{colorSpaceConversion:"none",premultiplyAlpha:"none",resizeWidth:w,resizeHeight:h,resizeQuality:"high"}))
       .then(bm=>{ let img=bm;

@@ -109,7 +109,7 @@ export function dress(k,R,near){ const w=WEAR[k]||WEAR.post, pick=a=>a[(R()*a.le
 const SHEET={};
 export function crewSheet(lo){ const k=lo?"lo":"hi"; let t=SHEET[k]; if(t) return t;
   t=SHEET[k]=new THREE.Texture(); t.flipY=false; t.colorSpace=THREE.NoColorSpace; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.anisotropy=lo?1:4; t.userData={ok:false,n:0};
-  const get=()=>{ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; t.userData.ok=true; }; im.onerror=()=>{ if(t.userData.n<4) setTimeout(get,[1000,3000,8000,20000][t.userData.n++]); }; im.src=new URL("./art/crew-"+k+".webp",import.meta.url).href; };
+  const get=()=>{ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; t.userData.ok=true; }; im.onerror=()=>{ if(t.userData.n<4) setTimeout(get,[1000,3000,8000,20000][t.userData.n++]); }; im.src=new URL("./art/crew-"+k+".webp?g=143",import.meta.url).href; };
   try{ get(); }catch(e){} return t; }
 
 /* ---------------- the shader: the joints bend in the vertex shader (as before), the clothes take their colour and their place on the sheet ---------------- */

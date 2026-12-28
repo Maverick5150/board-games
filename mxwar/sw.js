@@ -1,5 +1,5 @@
 // Offline cache for Motocross War (the season files data/<series>-<year>.js are cached on first use: every .js the page fetches is stored) (bump VERSION to force update)
-const VERSION = "mxwar-v140";
+const VERSION = "mxwar-v143";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 // [bcast] the music (mxshow S0): mxwar/audio/<pkg>/ (pkg.json + the content-hashed .m4a files) lives in its own cache, filled on first use and KEPT across
 // versions (a new VERSION never re-downloads audio: a changed file has a new name), cache-first; Range requests (the streamed menu tracks) are answered
@@ -139,7 +139,7 @@ async function slice(res, range) {
 // [/bcast]
 async function art(req) {
   const c = await caches.open(ART), hit = await c.match(req);
-  if (!hit) { const res = await fetch(req); if (res && res.status === 200) { try { await c.put(req, res.clone()); } catch (x) {} } return res; }
+  if (!hit) { const res = await fetch(req); if (res && res.status === 200) { try { await c.put(req, res.clone()); const u = new URL(req.url); if (u.search) { u.search = ""; await c.delete(u.href); } } catch (x) {} } return res; }   // (a changed picture has a new ?g= in its address: the copy of its old address is let go)
   const tag = hit.headers.get("ETag");
   if (tag) fetch(new Request(req.url, { headers: { "If-None-Match": tag }, credentials: "same-origin" })).then(res => { if (res && res.status === 200) return c.put(req, res); }).catch(() => {});
   return hit;
@@ -149,7 +149,7 @@ self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
   if (url.origin === self.location.origin && url.pathname.indexOf("/mxwar/audio/") >= 0) { e.respondWith(audio(e.request)); return; }   // [bcast] the music [/bcast]
-  if (url.origin === self.location.origin && /\/mxwar\/art\/.+\.webp$/.test(url.pathname)) { e.respondWith(art(e.request).catch(() => caches.match(e.request).then(h => h || Response.error()))); return; }
+  if (url.origin === self.location.origin && /\/mxwar\/art\/.+\.webp$/.test(url.pathname)) { e.respondWith(art(e.request).catch(() => caches.match(e.request, { ignoreSearch: true }).then(h => h || Response.error()))); return; }
   const isDoc = e.request.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith(".html") || url.pathname.endsWith(".js") || url.pathname.endsWith(".json");   // [bcast] .json too: a new manifest always loads [/bcast]
   if (isDoc) {
     e.respondWith(

@@ -625,7 +625,7 @@ function showInput() {
       if (P.length > 1) gh = head();
     }
   }
-  board.mark("is-mov", mv); board.mark("is-sel", sel); board.mark("is-nx", nx); board.mark("is-pt", pt); board.markPieces("is-jp", jp);
+  board.mark("is-mov", mv); board.mark("is-sel", sel); board.mark("is-nx", nx); board.mark("is-pt", pt); board.markPieces("is-jp", jp); board.markPieces("is-mvp", mv);   // the men that can move glow
   if (sel.length) { board.lift(sel[0], true); if (gh >= 0 && G.b[sel[0]]) board.setGhost(gh, G.b[sel[0]]); }
   var hv = (act && ui.hv >= 0 && targets().indexOf(ui.hv) >= 0) ? [ui.hv] : [];
   board.mark("is-hv", hv);
@@ -822,7 +822,7 @@ async function play(m) {
   if (!G || busy || G.over) return false;
   var my = gen;
   busy = true; clearTimeout(timer); ui.cpuPick = null; ui.thinking = -1; ui.hint = null; ui.via = []; lc = { k: "" };
-  board.mark("is-sel", []); board.mark("is-nx", []); board.mark("is-pt", []); board.mark("is-mov", []); board.mark("is-hv", []); board.mark("is-cur", []); board.markPieces("is-jp", []); board.clearGhost();
+  board.mark("is-sel", []); board.mark("is-nx", []); board.mark("is-pt", []); board.mark("is-mov", []); board.mark("is-hv", []); board.mark("is-cur", []); board.markPieces("is-jp", []); board.markPieces("is-mvp", []); board.clearGhost();
   if (!sameBoard(disp.b, G.b)) { disp.b = G.b.slice(); board.paintAll(disp.b); }
   renderGo(false);   /* the Move / Undo / Cancel buttons rest while the move is played */
   var info = null; try { info = E.moveInfo(G, m); } catch (e) { info = null; }
