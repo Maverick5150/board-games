@@ -1058,6 +1058,7 @@ function standRows(L,max){
 function fitStand(L,n){
   var el=$("standList"), box=el&&el.closest?el.closest("section,.bg-card,.bg-panel"):null; if(!box||box.id==="seasonView") return;
   var k=0; while(n>3&&k++<16&&box.scrollHeight>box.clientHeight+1){ n--; el.innerHTML=standRows(L,n); }
+  return n;
 }
 function teamTable(){
   var t={}, rows=[];
@@ -1127,15 +1128,17 @@ function renderSeason(){
   var none=!G.results.length;
   $("standHead").textContent=none?"Real "+G.year+" top riders":"Championship standings";
   $("standList").innerHTML=none?realOrder(onTV()?9:10):standRows(L,onTV()?(fanAny()?9:20):10);
-  if(!none&&onTV()) fitStand(L,fanAny()?9:20);
   $("fullBtn").hidden=none||L.length<=(onTV()&&!fanAny()?20:10);
+  if(!none&&onTV()&&fitStand(L,fanAny()?9:20)<L.length&&$("fullBtn").hidden){ $("fullBtn").hidden=false; fitStand(L,fanAny()?9:20); }   /* (the button stands in the panel: it is shown before the rows are fitted, else it came after and was cut by the TV's bottom edge) */
   var T=teamTable();
   $("teamList").innerHTML=T.length?T.slice(0,onTV()?10:8).map(function(r){ return '<li><span class="mx-st__p">'+r.place+'</span><span class="mx-mk" style="'+A.mkStyle(r.make)+'">'+esc(r.make)+'</span><span class="mx-st__n"></span><span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.wins?plural(r.wins,"win"):"")+"</span></li>"; }).join(""):
     '';
   var tp=$("teamList").closest("section"); if(tp) tp.hidden=!T.length||!!one;   /* (before round 1 there is no table: no empty box) */
   rivCal();   /* (brief 95 B: on the TV the calendar rolls to the next round) */
   barTitle();
+  fitNext(); setTimeout(fitNext,150); setTimeout(fitNext,1200);
 }
+function fitNext(){ try{ var pic=$("nextPic"), nc=pic.parentNode; if(!nc.offsetParent) return; if(!pic._fit){ pic._fit=1; pic.addEventListener("load",function(){ fitNext(); }); } nc.classList.remove("is-tight","is-tighter"); if(onTV()&&nc.scrollHeight>nc.clientHeight+2){ nc.classList.add("is-tight"); if(nc.scrollHeight>nc.clientHeight+2) nc.classList.add("is-tighter"); } }catch(e){} }   /* (more words than room on the TV card, e.g. "Los Angeles · 125 West Main Event" on two lines: the picture gets smaller, or goes, and the buttons stay inside) */
 /* number 36: the one race's name and its winner */
 function oneRound(){ return G.cal[Math.max(0,Math.min(G.cal.length-1,G.ri-(G.over?1:0)))]; }
 function oneName(){ var c=oneRound(); return MX.OneRace?MX.OneRace.name({series:G.series,rounds:G.cal},c):(c.city||c.venue||""); }
@@ -2649,9 +2652,11 @@ function later(my,fn,ms){
     fn();
   },Math.max(0,ms));
 }
+/* (2026-12-28) a race picked up again in the middle (Continue): the booth gets an empty batch once, as soon as the picture shows the race, and goes on calling it at once (before: silence until the next lap, up to a minute) */
+function annPick(){ var rc=ui.rc, k=G.sid+"|"+G.ri+"|"+G.rkey; if(!rc||rc.over||rc.phase==="gate"||ui.annKey===k||hold3D()) return; ui.annKey=k; annFeed([]); }
 function drive(){
   clearTimeout(timer);
-  if(G&&ui.view==="race"&&beatRace()&&ui.rc.phase!=="gate"&&!ui.rc.over){ if(!paused()) beatDrive(); else syncControls(); return; }   /* mxbeat: a beat race after the drop: the beat scheduler (it never waits for a show) */
+  if(G&&ui.view==="race"&&beatRace()&&ui.rc.phase!=="gate"&&!ui.rc.over){ if(!paused()){ annPick(); beatDrive(); } else syncControls(); return; }   /* mxbeat: a beat race after the drop: the beat scheduler (it never waits for a show) */
   if(!G||busy) return;
   if(paused()){ return; }
   if(G.over&&ui.finished!==gen&&!G.race){ if(ui.view==="season") renderSeason(); return; }
@@ -3245,7 +3250,7 @@ function openWin(){
   if(NW.note) $("winSub").textContent+=" "+NW.note;
   var dcl=dayChampLine(); if(dcl) $("winSub").textContent+=" "+dcl; else if(DAY&&DAY.syncing){ var gW=G; DAY.syncing.then(function(){ var t=dayChampLine(); if(t&&G===gW&&gW.over&&!ui.home) $("winSub").textContent+=" "+t; }); }   /* the smaller class's champions, one line */
   if(G.one){ var w1=G.riders[oneWinner()], on1=oneName();   /* number 36: one race: the winner, then the same race again or another one */
-    $("winEyebrow").textContent="One race · "+G.year+" "+LONG[G.series]; $("winTitle").textContent=me.indexOf(w1.id)>=0?"You win "+on1+"!":w1.name+" wins"; $("winSub").textContent=on1+", "+G.year+": "+w1.name+" (#"+w1.plate+(w1.bike?", "+w1.bike:"")+")"+(isYou(w1.name)?" win.":" wins.")+(mine.length?" "+mine.join(" · ")+".":"")+(fw?" Fantasy top five: "+fw.name+" with "+plural(fw.pts,"point")+".":"");
+    $("winEyebrow").textContent="One race · "+G.year+" "+LONG[G.series]; $("winTitle").textContent=me.indexOf(w1.id)>=0?"You win "+on1+"!":w1.name+" wins"; $("winSub").textContent=on1+", "+G.year+": "+w1.name+" (#"+w1.plate+(w1.bike?", "+w1.bike:"")+")"+(isYou(w1.name)?" win.":" wins.")+(mine.length?" "+mine.join(" · ")+".":"")+(fw?" Fantasy top five: "+fw.name+" with "+plural(fw.pts,"point")+".":"")+(dcl?" "+dcl:"");   /* (the smaller class's race of that day: "250 West winner: ...") */
     bN.hidden=false; setBtn(bN,"Race again","play"); bO.hidden=false; bO.textContent="Pick another race"; $("winAgain").hidden=true; } else $("winAgain").hidden=false;
   closeSheets();
   B.win.open($("winBox"),{focus:ch.next||G.one?"#winNext":"#winAgain"});
@@ -3471,8 +3476,9 @@ function openFan(go){
     return '<section class="mx-fn">'+head+'<ol class="mx-fn__l">'+s.p.concat(F.bonus?[s.b]:[]).map(function(id,j){ var R=id?G.riders[id]:null, w=by?by.rows[j]:null;
       return '<li class="'+(w&&w.how==="exact"?"is-exact":w&&!w.pts?"is-zero":"")+'"><span class="mx-fn__s">'+(j<5?FA.slotName(F,j):"Bonus "+FA.slotName(F,5))+"</span>"+(R?plateHTML(R):"<span></span>")+'<span class="mx-fn__n mx-res__n">'+esc(R?R.name:"Nobody")+'</span><span class="mx-fn__h">'+(w&&R?esc((w.place?"finished "+ord(w.place):miss)+(w.how?" · "+HOW[w.how]:"")):"")+'</span><span class="mx-fn__v">'+(w?(w.pts?"+"+w.pts:"0"):"")+"</span></li>"; }).join("")+"</ol></section>"; }).join("");
   var one=ppl.length===1&&res?res.byKey[ppl[0]]:null, bk=res&&res.best, b=bk?F.sheets[bk]:null, bp=b?res.byKey[bk].pts:0;
+  var bw=b?[bk].concat(Object.keys(res.byKey).filter(function(k){ return k!==bk&&F.sheets[k]&&res.byKey[k].pts===bp; })).map(function(k){ var nm=F.sheets[k].name; return isYou(nm)?"you":nm; }):[];   /* (a tie names them all, as on the Party TV: "you and Adam, with 48 points each") */
   $("fanSheet").innerHTML=sheetHead("Fantasy top five · round "+(F.ri+1)+" · "+(c.city||c.venue),"fanTitle",!res?"The picks are in":one?(one.pts>=127?"127 points: a perfect round!":plural(one.pts,"point")):"The points of the round",
-      !res?"The points come after "+finalWords(F.ri)+".":b&&bp>0?"Best of the round: "+(isYou(b.name)?"you":b.name)+", with "+plural(bp,"point")+".":"")+
+      !res?"The points come after "+finalWords(F.ri)+".":b&&bp>0?"Best of the round: "+listNames(bw)+", with "+plural(bp,"point")+(bw.length>1?" each.":"."):"")+
     '<div class="mx-fnw'+(nr?"":" is-one")+'"><div>'+blocks+"</div>"+(nr?'<section class="mx-fn"><h3><span>The season</span><span>'+plural(nr,"round")+'</span></h3><ol class="mx-st mx-ft">'+fanRows(F)+"</ol></section>":"")+"</div>"+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="fanGo" type="button">'+(go?(G.over?"The champion":"Season standings"):"Close")+"</button></div>";
   sheetOpen($("fanBox"),{focus:"#fanGo",onClose:function(reason){ if(reason==="go") return; if(go) go(); else setTimeout(function(){ if(onTV()&&!sheetUp()) focusTV($("goBtn")); },60); }});
