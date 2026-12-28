@@ -328,6 +328,7 @@ export function createLook(renderer,opts){
     lensD=subjD>0?subjD:cam.position.distanceTo(target)*0.8;
     /* depth of field and the foreground motion blur: only a close camera (the chase, the crash, the jump close-ups); the focus sits on the subject */
     cam.updateMatrixWorld(); curVP.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+    if(post&&L.post===post&&post.phone&&post.setAo) post.setAo(!L.face,!!L.face);   /* (also when the ladder has cut the lens below: else the reporter's face got the race's darker film and brown smudges) */
     if(post&&L.post===post&&F.post==="full"&&(F.dof||F.motionBlur>0||F.haze>0)){
       /* subjD = the distance to the rider the picture is about (0 = none in view: a wide shot, no blur) */
       const cut=cam.position.distanceTo(lastCam)>2.0||!(dt>0); lastCam.copy(cam.position);   /* a cut (a new shot, a seek): the focus is already there */
