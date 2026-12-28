@@ -199,6 +199,7 @@ function bikeMaterial(lo,D,U,year,outdoor){
       "float bkFin=step(5.5,bkK)*(1.0-step(6.5,bkK))*step(0.0,bkFu.x)*step(bkFu.x,1.0)*step(0.0,bkFu.y)*step(bkFu.y,1.0); bkDu=mix(bkDu,clamp(bkFu,0.0,1.0),step(5.5,bkK)); if(bkK>5.5) bkDu.x=0.5+(bkDu.x-0.5)*(bkNd<1.5?0.44:(bkNd<2.5?0.76:1.0));",
       "vec2 bkD=texture2D(uDec,vec2((bkCol+bkDu.x)/uDecG.x,1.0-(bkRow+1.0-bkDu.y)/uDecG.y),-0.7).rg*max(bkDin,bkFin);",
       "b0=mix(b0,mix(uPlBg,vec3(0.578,0.005,0.012),bkRed),bkD.r); b0=mix(b0,mix(uPlFg,vec3(0.86),bkRed),bkD.g);",
+      "{ float wmx=max(b0.r,max(b0.g,b0.b)), wL=dot(b0,vec3(0.30,0.60,0.10)), wS=1.0-smoothstep(0.18,0.50,(wmx-min(b0.r,min(b0.g,b0.b)))/max(wmx,1e-4)); if(wL>0.2) b0*=mix(1.0,(0.2+0.17*(wL-0.2))/wL,wS); }",   /* (verdict 6: white plastic as a camera takes it: 0.83 in the sun, its edges and highlights show) */
       "diffuseColor.rgb=b0;"+(std?" diffuseColor.rgb*=(1.0-bkSpk*(0.45+0.35*vMud.z))*(1.0-0.36*vMat.x);":" diffuseColor.rgb*=1.0-0.97*vMat.x;"),   /* (package 3: 0.45 before: under the TV's plain light the frame, the swing arm, the fork and the silencer were one light grey plastic: a metal shows little light of its own, its look is what it mirrors, below) */   /* (brief 116: the Fire TV's plain light knows no metal: bare aluminium came out as white plastic; the metals are darker there and keep their highlight, below) */
       "float bkPl=step(0.5,bkTn); float bkMk=0.0;",
       /* the seat cover: gripper ribs across it */

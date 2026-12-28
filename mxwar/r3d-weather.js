@@ -27,7 +27,7 @@ const WXR={value:new THREE.Vector2(0,0)};
    (the art director asked 0.65: measured on the start straight of Washougal it put the soil at 0.17 and the whole picture at 0.21, under his own goals of 0.20 - 0.28 and 0.24 - 0.41) */
 function soilK(M,stadium){ const w=Math.max(0,Math.min(1,(M.wet||0)/0.9));
   if(stadium){ const k=1-0.20*w; return [k*(1+0.10*w),k*(1-0.02*w),k*(1-0.30*w)]; }
-  const s=lin(M.sunC||"#fff0d8"), cold=Math.max(0,Math.min(1,(1.25-s.r/Math.max(s.b,1e-3))/0.4)), k=1-0.16*w; return [k*(1+0.30*w*cold),k*(1-0.03*w),k*(1-0.46*w)]; }
+  const s=lin(M.sunC||"#fff0d8"), cold=Math.max(0,Math.min(1,(1.25-s.r/Math.max(s.b,1e-3))/0.4)), k=1-0.16*w; return [k*(1+0.05*w*cold),k*(1-0.03*w),k*(1-(0.46-0.31*cold)*w)]; }   /* (verdict 6: under the grey sky of the rain grey-brown, as in the owner's pictures (colour 0.24, it was 0.50 to 0.65: orange); a warm evening after it keeps its red earth) */
 
 /* the uniforms of the dirt's material: the sky as the water sees it */
 export function trackU(U,look,hi){
@@ -89,7 +89,7 @@ vec2 wxRing(vec2 p,float m){ if(uWxR.y<0.5||uWxK.x<0.5||m>0.012) return vec2(0.0
 /* the water's light. lit = the mud under it as the light left it, V = to the eye, N = up (view space), t = the tilt of its face (world x, z), w = how deep (0 at the edge), bk = metres to its far edge along the look */
 vec3 wxWater(vec3 lit,vec3 V,vec3 N,vec2 t,float w,float bk){
   vec3 N2=normalize(N+(viewMatrix*vec4(t.x,0.0,t.y,0.0)).xyz), D=(vec4(reflect(-V,N2),0.0)*viewMatrix).xyz; D.y=max(D.y,0.004); D=normalize(D);
-  float c=clamp(dot(N2,V),0.0,1.0), q=1.0-smoothstep(0.05,0.75,c), F=(0.35+0.65*q*q)*(0.55+0.45*w);   /* (a third of the sky looking down, still two fifths at 60 degrees from the zenith (the least the art director allows:
+  float c=clamp(dot(N2,V),0.0,1.0), q=1.0-smoothstep(0.05,0.75,c), F=(0.18+0.82*q*q)*(0.55+0.45*w);   /* (a third of the sky looking down, still two fifths at 60 degrees from the zenith (the least the art director allows:
      from above a puddle is dark glass, mud with the sky on it; at three quarters there it was snow), two thirds at 17 degrees over the ground, all of it at a flat look; at its very edge a film over the mud) */
   vec3 sk=mix(lit*0.45,wxMirror(D),smoothstep(0.05,0.11,bk*D.y/max(length(D.xz),1e-3)));   /* (a ray that leaves at a flat angle meets the bank, 8 cm high, before the sky: its face, in its own shade (lit it drew a pale ring)) */
   return mix(lit*0.22+uWxHor*vec3(0.20,0.14,0.08),sk,F); }   /* (under it the mud, brown and thick: a track's water is not clear, and the prints of the tyres do not show through it) */
@@ -153,7 +153,7 @@ if(uWetK.x>0.2&&mxPud<0.99){ float wh=(mxC.g-0.5)*1.2+(mxC.b-0.5)*0.8+(mxM.g-0.5
 #ifdef MX_RUT
   wlow=max(wlow,clamp(mxDp*2.0,0.0,1.0));
 #endif
-  float wf=(0.05+0.30*pow(1.0-wc,4.0))*(0.35+0.65*max(wlow,mxPrim))*smoothstep(0.2,0.5,uWetK.x)*(1.0-mxPud);
+  float wf=(0.10+0.66*pow(1.0-wc,3.0))*(0.35+0.65*max(wlow,mxPrim))*smoothstep(0.2,0.5,uWetK.x)*(1.0-mxPud);
   outgoingLight=mix(outgoingLight,wxSkyC(reflect(wG,vec3(0.0,1.0,0.0))),wf);   /* (the sheen of a wet ground: a film of water that holds the sky, dull from above, bright toward a flat look, most in the bottoms of the ruts and the hollows) */
   if(uWxK.x>0.5&&uWxK.z<0.5) outgoingLight+=(vec3(0.016,0.017,0.019)*(0.25+1.1*wGl)+uWxSc*uWxK.w*0.12*wGb*smoothstep(0.20,0.55,wh))*smoothstep(0.10,0.50,wh)*(0.35+0.65*(1.0-wc))*(1.0-mxPud)*(0.25+0.75*wFar); }   /* (the shine on the flanks of the wet crumbs and ruts that look to the light) */
 if(mxPud>0.01||mxPrim>0.01){
@@ -161,7 +161,7 @@ if(mxPud>0.01||mxPrim>0.01){
   vec2 wt=(mxC.gb-0.5)*0.01*smoothstep(0.03,0.012,mxPm)+vec2(0.004,-0.003)*wr+wxRing(vWxz,mxPm);   /* (the water is never quite still; the crumbs under it tilt it a fifth of what they did) */
   if(uWxK.z>0.5){ vec2 wsd=normalize(wG.xz+vec2(1e-5)), wsp=vec2(dot(vWxz,vec2(-wsd.y,wsd.x))*16.0,dot(vWxz,wsd)*3.5); wt+=wsd*(wxN(wsp)-0.5)*0.045+vec2(-wsd.y,wsd.x)*(wxN(wsp+vec2(5.2,1.3))-0.5)*0.015; }   /* (a stadium: the rain on the pools draws the lamps out in streaks toward the eye, broken; still water held them as white or grey plates) */
   float wq=-dot(mxPn,normalize(wG.xz+vec2(1e-5)));
-  vec3 ww=wxWater(outgoingLight,wV,wN,wt,smoothstep(0.0,0.06,mxPd),mxPd>0.0&&wq>0.02&&mxPu1>=mxPu2?mxPd/wq:1e3);   /* (the far bank: only for the pools of the field, whose edge is in metres; the hollows' tread grooves drew their prints in the water) */
+  vec3 ww=wxWater(outgoingLight,wV,wN,wt,smoothstep(0.0,0.06,mxPd),1e3);   /* (no far bank: reckoned from the edge's own field it tore a pool into brown stripes and drew a dark rim round every one: art director, verdict 6) */
   ww+=uWxSc*uWxK.w*(1.0-uWxK.y)*wGb*smoothstep(0.15,1.05,wr+(mxC.r-0.5)*0.32)*(0.55+0.9*(1.0-wc))*0.5;
   outgoingLight=mix(outgoingLight,ww,clamp(mxPud+mxPrim*0.10*(1.0-wc),0.0,1.0)); }
 `;
@@ -183,7 +183,7 @@ wxLp=clamp(0.5+wxF/max((abs(wxSs.x)+abs(wxSs.y))*1.2+fwidth(wxR)*0.6,1e-4),0.0,1
 float wxRm=clamp(1.0+wxLd/0.15,0.0,1.0); wxRm*=wxRm*(1.0-wxLp);
 c=mix(c,c*vec3(0.62,0.55,0.48),0.70*wxRm); c=mix(c,c*0.40,wxLp);`;
 const LMIR=`if(wxLp>0.01){ vec3 wV=normalize(vViewPosition), wN=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz), wG=(vec4(-wV,0.0)*viewMatrix).xyz; float wq=-dot(wxLn,normalize(wG.xz+vec2(1e-5)));
-  outgoingLight=mix(outgoingLight,wxWater(outgoingLight,wV,wN,wxRing(vGx,wxLm),smoothstep(0.0,0.06,wxLd),wq>0.02?wxLd/wq:1e3),wxLp); }
+  outgoingLight=mix(outgoingLight,wxWater(outgoingLight,wV,wN,wxRing(vGx,wxLm),smoothstep(0.0,0.06,wxLd),1e3),wxLp); }
 `;
 export function landU(U,look,hi){ if(!look||!look.mood||!((look.mood.wet||0)>0.3)) return; trackU(U,look,hi); }
 export function landFs(f,U){
