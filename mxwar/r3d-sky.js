@@ -20,11 +20,12 @@ const ANTI={eve:[0.30,0.38,0.56,0.70,1.32,1.06,0.82,0.75,0.65,1.0],dusk:[0.20,0.
    art/sky-<kind>-lo.webp 2048x512 (the TV), -hi.webp 4096x1024 (a phone drawing for the TV); columns = the turn from the sun (the sun in the middle), rows = (the sine of the height)^0.6, the zenith on top.
    A mood names its picture in .deck (r3d-mood.js); its .pano stays the old picture's name, which the puddles and the meadow still read. The picture carries its own gain: the mood's tint and cov are for the old ones.
    Per picture: [fine tearing of the edges at the screen's scale, the horizon's veil, the sun's glow in the clear air (0 under a shut sky), the deck's height in km, the wind in m/s (the drift), the gain r, g, b, a veil over all] */
-export const DECK={cumulus:[0.22,0.55,1.00,2.6,4, 0.93,0.93,0.945,0], towers:[0.20,0.55,1.00,3.2,5, 1.02,1.02,1.03,0], golden:[0.20,0.50,0.50,2.8,4, 0.95,0.95,0.95,0], humid:[0.15,0.80,0.90,1.9,3, 1,1,1,0.12],
-  deck:[0.15,0.60,0.15,1.4,6, 0.92,0.92,0.93,0], nimbus:[0.12,0.70,0.00,1.6,9, 0.88,0.88,0.90,0], break:[0.20,0.50,0.50,3.0,7, 0.88,0.88,0.89,0], afterglow:[0.18,0.45,0.30,3.5,3, 1,1,1,0], citynight:[0.24,0.45,0.00,1.6,3, 0.104,0.104,0.116,0]};
+export const DECK={cumulus:[0.22,0.55,1.00,2.6,4, 0.93,0.93,0.945,0], towers:[0.20,0.55,1.00,3.2,5, 1.02,1.02,1.03,0], golden:[0.20,0.50,0.50,2.8,4, 1,1,1,0], humid:[0.15,0.80,0.90,1.9,3, 1,1,1,0.12],
+  deck:[0.15,0.60,0.15,1.4,6, 0.92,0.92,0.93,0], nimbus:[0.12,0.70,0.00,1.6,9, 0.82,0.82,0.84,0], break:[0.20,0.50,0.50,3.0,7, 0.95,0.95,0.96,0], afterglow:[0.18,0.45,0.30,3.5,3, 1,1,1,0], citynight:[0.24,0.45,0.00,1.6,3, 0.104,0.104,0.116,0]};
 /* (sky team, third round: no two places under the same sky: each place sees its picture mirrored or not (the light stays right: it is the same either side of the sun) and turned by up to this many degrees; not at all where the sun stands in a gap of its own) */
-const DECK_TURN={cumulus:25,towers:25,golden:0,humid:30,deck:180,nimbus:180,break:0,afterglow:12,citynight:180};
-function deckTurn(kind,seed){ let h=Math.imul((seed|0)^0x5bd1e995,0x9E3779B1); h^=h>>>15; h=Math.imul(h,0x85ebca6b); h^=h>>>13; const r=(h>>>8)/16777216; return [(h&1)?-1:1,(DECK_TURN[kind]||0)/360*(2*r-1)]; }
+/* [the most degrees it turns, 1: only away from the sun (the light near the sun stays where the picture has it: the gap round a low sun stays on the sun), the most the drift starts ahead (radians of its slow swing; 0 where the sun must start in its gap)] */
+const DECK_TURN={cumulus:[45,1,0.3],towers:[45,1,0.3],golden:[45,1,0],humid:[45,1,0.3],deck:[180,0,0.3],nimbus:[180,0,0.25],break:[45,1,0],afterglow:[45,1,0.3],citynight:[180,0,0.3]};
+function deckTurn(kind,seed){ let h=Math.imul((seed|0)^0x5bd1e995,0x9E3779B1); h^=h>>>15; h=Math.imul(h,0x85ebca6b); h^=h>>>13; const T=DECK_TURN[kind]||[0,0,0], r=(h>>>8)/16777216, r2=((h>>>3)&1023)/1023; return [(h&1)?-1:1,T[0]/360*(2*r-1),T[1],T[2]*(2*r2-1)]; }
 ANTI.golden=ANTI.break=ANTI.eve; ANTI.afterglow=ANTI.dusk;   /* (the evening's sky away from the sun, as for the old pictures) */
 export function panoTex(kind,hi,onLoad){
   const f="art/sky-"+kind+(hi?"-hi":"-lo")+".webp"; let t=PANOS[f];
@@ -39,19 +40,20 @@ float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix
 float fb4(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.03+vec2(1.7,9.2); a*=0.5; } return s; }`;
 
 /* the view through the drifting deck: where a view meets the deck (uDrift.y km up), moved back by the wind (uDrift.xz km); unchanged at the horizon, so the far clouds hardly move and nothing tears there */
-const DECK_FS=`vec3 deckDir(vec3 d){ if(uDrift.y<=0.0||d.y<0.02) return d; float k=smoothstep(0.02,0.10,d.y); vec2 p=d.xz*(uDrift.y/d.y)-uDrift.xz*k; return normalize(vec3(p.x,uDrift.y,p.y)); }`;
+const DECK_FS=`float deckU(vec3 d,vec3 sn){ float a=atan(d.x,d.z)-atan(sn.x,sn.z); a=mod(a+3.14159265,6.2831853)-3.14159265; return fract(uMir.x*a*0.15915494+0.5+uMir.y*(uMir.z>0.5?clamp((abs(a)-0.52)/2.09,0.0,1.0):1.0)); }
+vec3 deckDir(vec3 d){ if(uDrift.y<=0.0||d.y<0.02) return d; float k=smoothstep(0.02,0.10,d.y); vec2 p=d.xz*(uDrift.y/d.y)-uDrift.xz*k; return normalize(vec3(p.x,uDrift.y,p.y)); }`;
 /* sky: the dome mesh (MeshBasicMaterial with vertex colours); o: {sun: [x,y,z] (any length), cloud: 0..3 (the venue's clouds), haze: 0..1, hor: [r,g,b] linear (the horizon's colour), seed, still} */
 export function skyShade(sky,o){
   const m=sky.material, s=o.sun, l=Math.hypot(s[0],s[1],s[2])||1, c=o.cloud|0, hz=o.haze==null?0.4:o.haze, hor=o.hor||[0.7,0.78,0.85];
   const PA=o.pano||null, EMPTY=new THREE.DataTexture(new Uint8Array([0,0,0,0]),1,1); EMPTY.needsUpdate=true;
   const LIN=PA&&LINEAR[PA.kind], DK=PA&&DECK[PA.kind]||null;   /* (sky team: a picture whose alpha is already the cloud's real opacity, made by a ray march: no hard edge laid on it) */
   const U={uPano:{value:EMPTY},uPanoOn:{value:0},uPanoCov:{value:DK?1:PA?PA.cov:1},uPanoTint:{value:new THREE.Vector3().fromArray(DK?DK.slice(5,8):PA&&PA.tint||[1,1,1])},uPanoDet:{value:PA&&PA.tint&&PA.tint[4]!=null?PA.tint[4]:PA&&(PA.kind==="grey"||PA.kind==="storm")?0.12:LIN?LIN[0]:0.32},uPanoLin:{value:LIN?1:0},uPanoQ:{value:LIN&&LIN[1]||9.0},uK:{value:1},uFilm:{value:new THREE.Vector3(1,1,1)},uHorA:{value:new THREE.Vector4().fromArray(ANTI[PA&&PA.kind]||[0,0,0,0])},uPanoVeil:{value:DK?DK[8]:PA&&PA.tint&&PA.tint[3]||0},uCloF:{value:(ANTI[PA&&PA.kind]||[])[8]||0},uSkyA:{value:(ANTI[PA&&PA.kind]||[])[9]||0},uPanoBel:{value:LIN&&LIN[2]!=null?LIN[2]:1},uPanoWisp:{value:LIN&&LIN[3]||0},uCloA:{value:new THREE.Vector4().fromArray((ANTI[PA&&PA.kind]||[0,0,0,0,1,1,1,0]).slice(4))},uSun:{value:new THREE.Vector3(s[0]/l,s[1]/l,s[2]/l)},uT:{value:0},uCu:{value:[0.30,0.42,0.58,0.78][Math.max(0,Math.min(3,c))]},uCi:{value:0.62},uHz:{value:hz},uHor:{value:new THREE.Vector3(hor[0],hor[1],hor[2])},uSd:{value:(o.seed||1)*7.31%53.0},
-    uDeck:{value:new THREE.Vector4(DK?1:0,DK?DK[0]:0,DK?DK[1]:0,DK?DK[2]:1)},uDrift:{value:new THREE.Vector3(0,DK?DK[3]:0,0)},uMir:{value:new THREE.Vector2().fromArray(DK?deckTurn(PA.kind,o.seed||1):[1,0])}};
+    uDeck:{value:new THREE.Vector4(DK?1:0,DK?DK[0]:0,DK?DK[1]:0,DK?DK[2]:1)},uDrift:{value:new THREE.Vector3(0,DK?DK[3]:0,0)},uMir:{value:new THREE.Vector3().fromArray(DK?deckTurn(PA.kind,o.seed||1):[1,0,0])}};
   if(PA){ let T=null; const on=()=>{ if(T&&T.userData.ok){ U.uPano.value=T; U.uPanoOn.value=1; } }; T=panoTex(PA.kind,!!PA.hi,on); on(); }   /* (audit: a picture already loaded called back before T existed: "Cannot access T before initialization" threw the second race on the same sky into the flat view) */
   m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vSd;").replace("#include <begin_vertex>","#include <begin_vertex>\nvSd=position;");
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>",`#include <common>
-varying vec3 vSd; uniform vec3 uSun; uniform float uT; uniform float uCu; uniform float uCi; uniform float uHz; uniform vec3 uHor; uniform float uSd; uniform sampler2D uPano; uniform float uPanoOn; uniform float uPanoCov; uniform vec3 uPanoTint; uniform float uPanoDet; uniform float uPanoLin; uniform float uPanoQ; uniform float uK; uniform vec3 uFilm; uniform vec4 uHorA; uniform vec4 uCloA; uniform float uPanoVeil; uniform float uPanoBel; uniform float uPanoWisp; uniform float uCloF; uniform float uSkyA; uniform vec4 uDeck; uniform vec3 uDrift; uniform vec2 uMir;
+varying vec3 vSd; uniform vec3 uSun; uniform float uT; uniform float uCu; uniform float uCi; uniform float uHz; uniform vec3 uHor; uniform float uSd; uniform sampler2D uPano; uniform float uPanoOn; uniform float uPanoCov; uniform vec3 uPanoTint; uniform float uPanoDet; uniform float uPanoLin; uniform float uPanoQ; uniform float uK; uniform vec3 uFilm; uniform vec4 uHorA; uniform vec4 uCloA; uniform float uPanoVeil; uniform float uPanoBel; uniform float uPanoWisp; uniform float uCloF; uniform float uSkyA; uniform vec4 uDeck; uniform vec3 uDrift; uniform vec3 uMir;
 ${NOISE}
 ${DECK_FS}`).replace("#include <color_fragment>",`#include <color_fragment>
 { vec3 d=normalize(vSd); float el=max(d.y,0.0), sd=max(dot(d,uSun),0.0);
@@ -78,7 +80,7 @@ ${DECK_FS}`).replace("#include <color_fragment>",`#include <color_fragment>
     vec3 cc=mix(shade,sunl,clamp(lit*0.85+top*0.25,0.0,1.0)); cc=mix(cc,uHor*1.05,clamp(foot*0.9,0.0,0.85));
     base=mix(base,cc,cov*0.92); } }
   if(uPanoOn>0.5&&uDeck.x>0.5&&el>0.0){ vec3 dp=deckDir(d);
-    float u=fract(uMir.x*(atan(dp.x,dp.z)-atan(uSun.x,uSun.z))*0.15915494+0.5+uMir.y), v=pow(clamp(dp.y,0.0,1.0),0.6);
+    float u=deckU(dp,uSun), v=pow(clamp(dp.y,0.0,1.0),0.6);
     vec4 pc=texture2D(uPano,vec2(u,1.0-v));
     /* the picture is two to six times enlarged on a screen: its thin edges get crumbs and tears from a fast noise at the screen's own scale, moving with the deck; the thick bodies stay as drawn */
     vec2 q=dp.xz/(dp.y+0.12)*uPanoQ+uSd; float nz=fb4(q), ed=4.0*pc.a*(1.0-pc.a);
@@ -104,8 +106,8 @@ ${DECK_FS}`).replace("#include <color_fragment>",`#include <color_fragment>
   vec3 sk=base*uK; float L=max(dot(sk*uFilm.z,vec3(0.3,0.6,0.1)),1e-5); diffuseColor.rgb=sk*uFilm.x*pow(L,uFilm.y-1.0); }`);   /* (r3d-look.js SKY_FILM: the sky as the film before the lead's 133 showed it) */
   };
   m.customProgramCacheKey=()=>"mx-sky32"+(PA?"p":"")+"l"; m.needsUpdate=true; m.userData.skyU=U;   /* (uK: r3d-look.js keeps the sky as bright on a tier with a stronger exposure as on the TV's) */
-  if(!(o.still!=null?o.still:stillWorld())){ let t0=-1; const wa=((o.seed||1)*2.399)%(Math.PI*2), wd=DK?DK[4]*0.001*14400/(Math.PI*2):0;
-    sky.onBeforeRender=()=>{ const t=performance.now()*0.001; if(t0<0) t0=t; U.uT.value=(t-t0)%3000; if(wd){ const s=wd*Math.sin((t-t0)*Math.PI*2/14400); U.uDrift.value.x=Math.cos(wa)*s; U.uDrift.value.z=Math.sin(wa)*s; } }; }   /* (the deck drifts with the wind: its speed at the start, slowing over hours, never more than a few km: overhead it moves, at the horizon hardly) */
+  if(!(o.still!=null?o.still:stillWorld())){ let t0=-1; const wa=((o.seed||1)*2.399)%(Math.PI*2), wd=DK?DK[4]*0.001*14400/(Math.PI*2):0, ph0=DK?deckTurn(PA.kind,o.seed||1)[3]:0;
+    sky.onBeforeRender=()=>{ const t=performance.now()*0.001; if(t0<0) t0=t; U.uT.value=(t-t0)%3000; if(wd){ const s=wd*Math.sin(ph0+(t-t0)*Math.PI*2/14400); U.uDrift.value.x=Math.cos(wa)*s; U.uDrift.value.z=Math.sin(wa)*s; } }; }   /* (the deck drifts with the wind: its speed at the start, slowing over hours, never more than a few km: overhead it moves, at the horizon hardly) */
 }
 
 /* THE SKY OVER A STADIUM OR A SPEEDWAY (light and air team): at dusk the sky above the stands still glows (deep blue overhead, an afterglow low in the west) and carries real clouds, lit from below; at night it stays
@@ -118,7 +120,7 @@ export function moodSky(ctx,M,hi){
   const horB=new THREE.Color(0x2a3260), midB=top.clone().lerp(horB,0.30), cB=new THREE.Color();
   const gP=new THREE.Color(0xe0b47c), gW=new THREE.Color(0xa7b5b4), gS=new THREE.Color(0x3b78ae), dk=NT&&M.deck?0.62:1, SD=7+Math.round(((M.azDeg||0)+30)*997);   /* (sky team, second round: the twilight goes orange, pale gold, slate blue, night blue: orange mixed straight into night blue was rose all over the sun's side; third round: through a pale clear band to a clean blue: gold into blue straight was lilac; the blues lean to cyan, as the tone curve turns a deep blue violet) */
   for(let i=0;i<P.count;i++){ const y=P.getY(i)/R, t=y>Y1?Math.min(1,(y-Y1)/0.6):0;
-    if(NT){ if(y>Y1) col.copy(mid).lerp(top,t); else col.copy(hor).lerp(mid,Math.min(1,Math.max(0,y/Y1+0.15))); col.multiplyScalar(dk); }   /* (under its clouds the night's gaps a little deeper) */
+    if(NT){ if(y>Y1) col.copy(mid).lerp(top,t); else col.copy(hor).lerp(mid,Math.min(1,Math.max(0,y/Y1+0.15))); col.multiplyScalar(1-(1-dk)*Math.min(1,Math.max(0,(y-0.12)/0.3))); }   /* (under its clouds the night's gaps a little deeper) */
     else { const f=Math.min(1,Math.max(0,y/Y1+0.15)); if(y>Y1) col.copy(gS).lerp(top,t); else if(f<0.35) col.copy(hor).lerp(gP,f/0.35); else if(f<0.62) col.copy(gP).lerp(gW,(f-0.35)/0.27); else col.copy(gW).lerp(gS,(f-0.62)/0.38); }
     if(!NT){ const hx=P.getX(i), hz=P.getZ(i), hn=Math.hypot(hx,hz)||1, mu=(hx*sx+hz*sz)/hn, w=Math.min(1,Math.max(0,(0.35-mu)/1.15)), ws=w*w*(3-2*w);
       if(y>Y1) cB.copy(midB).lerp(top,t); else cB.copy(horB).lerp(midB,Math.min(1,Math.max(0,y/Y1+0.15))); col.lerp(cB,0.85*ws); }
@@ -138,17 +140,17 @@ export function sunRays(ctx,M){
   const su=ctx.skyMesh&&ctx.skyMesh.material&&ctx.skyMesh.material.userData.skyU;
   const U={uC:{value:new THREE.Color(0xfff3d0)},uRay:{value:M.rays||0},uT:{value:0},uSd:{value:(M.azDeg||0)*0.1+3.0},
     uPano:su?su.uPano:{value:null},uPanoOn:su?su.uPanoOn:{value:0},uPanoCov:su?su.uPanoCov:{value:1},uPanoLin:su?su.uPanoLin:{value:0},uSunD:su?su.uSun:{value:new THREE.Vector3(0,1,0)},
-    uDeck:su&&su.uDeck?su.uDeck:{value:new THREE.Vector4(0,0,0,1)},uDrift:su&&su.uDrift?su.uDrift:{value:new THREE.Vector3(0,0,0)},uMir:su&&su.uMir?su.uMir:{value:new THREE.Vector2(1,0)}};
+    uDeck:su&&su.uDeck?su.uDeck:{value:new THREE.Vector4(0,0,0,1)},uDrift:su&&su.uDrift?su.uDrift:{value:new THREE.Vector3(0,0,0)},uMir:su&&su.uMir?su.uMir:{value:new THREE.Vector3(1,0,0)}};
   const m=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,
     vertexShader:"varying vec2 vUv; varying vec3 vD; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.0); vD=w.xyz-cameraPosition; gl_Position=projectionMatrix*viewMatrix*w; }",
-    fragmentShader:`varying vec2 vUv; varying vec3 vD; uniform vec3 uC; uniform float uRay; uniform float uT; uniform float uSd; uniform sampler2D uPano; uniform float uPanoOn; uniform float uPanoCov; uniform float uPanoLin; uniform vec3 uSunD; uniform vec4 uDeck; uniform vec3 uDrift; uniform vec2 uMir;
+    fragmentShader:`varying vec2 vUv; varying vec3 vD; uniform vec3 uC; uniform float uRay; uniform float uT; uniform float uSd; uniform sampler2D uPano; uniform float uPanoOn; uniform float uPanoCov; uniform float uPanoLin; uniform vec3 uSunD; uniform vec4 uDeck; uniform vec3 uDrift; uniform vec3 uMir;
 ${NOISE}
 ${DECK_FS}
 void main(){ vec2 p=vUv-0.5; float r=length(p)*2.0, a=atan(p.y,p.x);
   float disc=smoothstep(0.020,0.011,r)*2.2, cor=0.55*exp(-r*30.0)+0.16*exp(-r*7.0);
   float s=0.62*vn(vec2(a*6.0+uSd,uT*0.008))+0.38*vn(vec2(a*17.0+uSd*2.0,uT*0.011+5.0));
   float ray=uRay*pow(clamp(s*1.35-0.18,0.0,1.0),2.6)*exp(-r*2.9)*smoothstep(0.012,0.12,r)*0.75;
-  float see=1.0; if(uPanoOn>0.5&&uDeck.x>0.5){ vec3 d=deckDir(normalize(vD)); float u=fract(uMir.x*(atan(d.x,d.z)-atan(uSunD.x,uSunD.z))*0.15915494+0.5+uMir.y), v=pow(clamp(d.y,0.0,1.0),0.6); see=1.0-clamp(texture2D(uPano,vec2(u,1.0-v)).a*uPanoCov*1.15,0.0,1.0); }
+  float see=1.0; if(uPanoOn>0.5&&uDeck.x>0.5){ vec3 d=deckDir(normalize(vD)); float u=deckU(d,uSunD), v=pow(clamp(d.y,0.0,1.0),0.6); see=1.0-clamp(texture2D(uPano,vec2(u,1.0-v)).a*uPanoCov*1.15,0.0,1.0); }
   else if(uPanoOn>0.5){ vec3 d=normalize(vD); float el=max(d.y,0.0), u=fract((atan(d.x,d.z)-atan(uSunD.x,uSunD.z))*0.15915494+0.5), v=pow(min(el*0.63661977,1.0),0.6);
     float ae=texture2D(uPano,vec2(u,1.0-v)).a; see=1.0-mix(smoothstep(0.16+0.34*(1.0-uPanoCov),0.74+0.2*(1.0-uPanoCov),ae),smoothstep(0.0,1.0,clamp(ae*1.06-0.02,0.0,1.0))*uPanoCov,uPanoLin); }
   vec3 c=uC*(disc*see*see*see+cor*mix(0.22+0.78*see*see,see*see,uDeck.x)+ray*mix(0.45+0.55*see,see*see,uDeck.x));   /* (second round: the shafts are the light in the air where the sun gets through, not spikes drawn over a thick cloud) */
