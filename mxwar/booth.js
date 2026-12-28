@@ -267,6 +267,7 @@ function create(o){
   B.warmAhead=function(Gs){ warmAheadFor(Gs||null); };
   B.feed=function(Gs,evs){
     if(!ann||!on()||!Gs) return;
+    if(MX.Day&&MX.Day.quiet) return;   /* (a race simulated quietly for the other class of the day is neither announced nor remembered) */
     sync(); syncNames(); warmAheadFor(Gs);
     evs=evs||[];
     for(var i=0;i<evs.length;i++) if(evs[i]&&evs[i].e==="race") fed[Gs.sid+"|"+evs[i].ri+"|"+evs[i].key]=true;
