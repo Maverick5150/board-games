@@ -213,7 +213,7 @@ export function createCrew(C,look,q,opt){
     if(cv===0&&lx>0.629||cv===2&&lx<-0.629||cv===1&&Math.abs(lx)<0.777) v=cv; p.cv=v; p.card=near?1:2; if(near) ST.near++; if(CD.add(p.x,p.y,p.z,p.th,cardCell(p.cd,p.cj,v),v===1&&lz<0?1:0)&&!near&&p.item>0&&p.item<10){ pole(p,-0.50,0); pole(p,0.96,3); CD.flag(PL[0],PL[1],PL[2],PL[3],PL[4],PL[5],p.item); } }
   /* where the pole in his right hand is (its point at height y of the arm hanging at rest, x 0, z SHZ): the figure's shader (r3d-crew-body.js bendArm and bendTop, joint 11) worked out here for the far card's flag */
   const PL=new Float32Array(6);
-  function pole(p,y,o){ const tw=Math.round(Math.min(PI,Math.max(0,p.aT||0))*40)/40, E=Math.min(2.95,Math.max(0,p.aE)); let [x,yR,z]=poleRest(p.item,p.aE,y), c=Math.cos(tw), s=Math.sin(tw), t; y=yR-ELB;
+  function pole(p,y,o){ const tw=Math.round(Math.min(PI,Math.max(0,p.aT||0))*40)/40, E=Math.min(2.95,Math.max(0,p.aE)); const R0=poleRest(p.item,p.aE,y); let x=R0[0], z=R0[2], c=Math.cos(tw), s=Math.sin(tw), t; y=R0[1]-ELB;
     t=c*x-s*z; z=s*x+c*z; x=t; c=Math.cos(E); s=Math.sin(E); t=c*x-s*y; y=s*x+c*y; x=t; c=Math.cos(tw); s=-Math.sin(tw); t=c*x-s*z; z=s*x+c*z; x=t; y+=ELB-SHO;   /* (the elbow) */
     c=Math.cos(p.aA); s=-Math.sin(p.aA); t=c*y-s*z; z=s*y+c*z; y=t; c=Math.cos(p.aP); s=Math.sin(p.aP); t=c*x-s*y; y=s*x+c*y+SHO-0.95; x=t;   /* (out from the side, then forward and up, about the shoulder) */
     c=Math.cos(p.tw); s=Math.sin(p.tw); t=c*x-s*z; z=s*x+c*z+SHZ*c; x=t-s*SHZ; c=Math.cos(p.lean); s=-Math.sin(p.lean); t=c*x-s*y; y=s*x+c*y+0.95; x=t;   /* (his twist and his lean) */

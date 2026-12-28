@@ -114,8 +114,9 @@ export function kin(lk,i,near){ near=near||[]; const f=lk[0]&15, K=KIN[f]; if(!K
 /* (2026-12-28) for the processor (r3d-crew.js): his height for his face (the crouch that keeps his feet on the ground), and the point at height y of the pole in his
    right hand before the arm moves it (x, y, z from x 0, z SHZ), tilted as the figure's shader tilts it (fTilt), so that a far card's flag leaves the fist as the figure's does */
 export function tallLk(lk){ return lk?HT[lk[0]&15]:1; }
-export function poleRest(item,aE,y){ const e=Math.min(2.95,Math.max(0,aE)), u=Math.min(1,Math.max(0,(e-1.6)/0.7)), w=item>0.5&&item<9.5?u*u*(3-2*u):0; if(!w) return [0,y,0];
-  const d=y-0.80, a=0.72*w, b=-0.34*w, yy=Math.cos(a)*d; return [-Math.sin(a)*d,0.80+Math.cos(b)*yy,Math.sin(b)*yy]; }
+const PRS=[0,0,0];   /* (one array, written each call: nothing is made anew each frame) */
+export function poleRest(item,aE,y){ const e=Math.min(2.95,Math.max(0,aE)), u=Math.min(1,Math.max(0,(e-1.6)/0.7)), w=item>0.5&&item<9.5?u*u*(3-2*u):0; if(!w){ PRS[0]=0; PRS[1]=y; PRS[2]=0; return PRS; }
+  const d=y-0.80, a=0.72*w, b=-0.34*w, yy=Math.cos(a)*d; PRS[0]=-Math.sin(a)*d; PRS[1]=0.80+Math.cos(b)*yy; PRS[2]=Math.sin(b)*yy; return PRS; }
 
 /* ---------------- the sheet: loaded once a tier, shared by every world (never freed); a 1 x 1 grey stands in until it has come ---------------- */
 const SHEET={};
