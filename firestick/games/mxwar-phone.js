@@ -246,15 +246,19 @@
   function sayLine(p, bike, long) { var S = SN(), c = S && S.clean(p); if (!c) return long ? "The announcers use last names, and now and then first and last." : "Tell the announcers"; if (long) return S.note(c, bike); var v = S.voice(c); return "They call you " + (v.last ? S.spoken(c) : v.first ? c.f : "the " + bike + " rider"); }
   function sayHTML(esc, p, bike, open) { var inp = function (k, lab, ph) { return "<label>" + lab + '<input class="bg-input" type="text" maxlength="60" autocomplete="off" autocapitalize="words" spellcheck="false" data-sy="' + k + '" value="' + esc(p[k] || "") + '" placeholder="' + ph + '"></label>'; };
     return '<details class="mxph-say" id="mxSay"' + (open ? " open" : "") + '><summary><b>How do you say your name?</b><small id="mxSayS">' + esc(sayLine(p, bike)) + "</small></summary>" +
-      '<div class="mxph-say2">' + inp("f", "First name", "First") + inp("l", "Last name", "Last") + inp("sf", "First sounds like", "MAV-er-ick") + inp("sl", "Last sounds like", "COO-per") + '</div><p class="mxph-nst" id="mxSayN" aria-live="polite">' + esc(sayLine(p, bike, true)) + "</p>" + (window.MXWar && MXWar.SayClose ? MXWar.SayClose.html("ph", 0) : "") + "</details>"; }
+      '<div class="mxph-say2">' + inp("f", "First name", "First") + inp("l", "Last name", "Last") + inp("sf", "First sounds like", "MAV-er-ick") + inp("sl", "Last sounds like", "COO-per") + '</div><p class="mxph-nst" id="mxSayN" aria-live="polite">' + esc(sayLine(p, bike, true)) + "</p>" + (window.MXWar && MXWar.SayClose ? MXWar.SayClose.html("ph", 0).replace('data-sayo role="status" aria-live="polite"></p>', 'data-sayo role="status" aria-live="polite">' + esc(sayMsg && Date.now() - sayMsg.at < 20000 ? sayMsg.t : "") + "</p>") : "") + "</details>"; }
   /* Save (the CEO, 2026-12-26: "there should be a save button, and it will literally save your name into the game right there and then"): kept on this phone and sent to the TV at once; the TV answers and says the name out loud */
-  var sayCb = null, sayT = 0; if (window.MXWar && MXWar.SayClose) MXWar.SayClose.host("ph", { save: function (p, cb) { keepSay(p); su.say = null; try { localStorage.setItem("bg_mxwar_riderset", String(Date.now())); } catch (e) { } clearTimeout(sayT); sayCb = cb; cb("Saving\u2026");
+  var sayCb = null, sayT = 0, sayMsg = null; if (window.MXWar && MXWar.SayClose) MXWar.SayClose.host("ph", { save: function (p, cb0) { keepSay(p); su.say = null; try { localStorage.setItem("bg_mxwar_riderset", String(Date.now())); } catch (e) { } clearTimeout(sayT);
+    var cb = function (t) { sayMsg = { t: t, at: Date.now() }; cb0(t); var o = document.querySelector('[data-sayroot="ph"] [data-sayo]'); if (o && o.textContent !== t) o.textContent = t; };   /* (Save's answer outlives a new screen: the phone's screen is made again at every message from the TV, and the answer went with it, mostly within half a second) */
+    sayCb = cb; cb("Saving\u2026");
     if (window.MXSaySend && MXSaySend(p)) sayT = setTimeout(function () { sayCb = null; cb("Saved on this phone. The TV takes it when the race starts."); }, 3500); else { sayCb = null; cb("Saved on this phone. The TV takes it when the race starts."); } } });
+  document.addEventListener("input", function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute("data-sy")) sayMsg = null; }, true);   /* (typing again: the old answer is over) */
   window.MXSayAck = function (d) { if (!sayCb) return; clearTimeout(sayT); var cb = sayCb; sayCb = null; cb(d && d.call ? "Saved in the game. The TV says it now: " + d.call + "." : "Saved in the game."); };
   function keepPick(num, bike) { try { localStorage.setItem(LKEY, JSON.stringify({ num: num, bike: bike })); } catch (e) { } }
   function cleanNum(v) { return String(v == null ? "" : v).replace(/\D/g, "").slice(0, 3); }
 
-  P.definePhone(ID, {
+  var held = null, PH = null; document.addEventListener("focusout", function (e) { if (!held || !(e.target && e.target.getAttribute && e.target.getAttribute("data-sy"))) return; setTimeout(function () { var a = document.activeElement; if (!held || a && a.getAttribute && a.getAttribute("data-sy")) return; var h = held; held = null; PH.show(h[0], h[1], h[2]); }, 300); });   /* (the box is left: the screen the TV sent meanwhile; after a tap's click) */
+  P.definePhone(ID, PH = {
     show: function (st, ask, api) {
       css(); if (window.MXWar && MXWar.RCard) MXWar.RCard.state = { yr: st.yr, fm: st.fm };   /* number 19: what a rider card needs from the TV */
       if (fanShow(st, api)) return;   /* fix49: qualifying, the picks and the fantasy points have screens of their own (below) */
@@ -291,7 +295,7 @@
         else if (pn.kind === "podium" || pn.kind === "final") { title = pn.title; sub = (pn.pod || []).map(function (x, i) { return (i + 1) + ". " + x; }).join(" · "); }
         else { title = pn.title || "Season standings"; sub = (pn.next ? "Next: " + pn.next : pn.rows && pn.rows.length ? "" : "Watch the TV.") + (pn.out ? " " + pn.out : "") + (pn.sus ? " · " + pn.sus : ""); }
       }
-      if (st.show) { title = st.show.k === "pre" ? "Coming up" : "Highlights"; sub = (st.show.cap ? st.show.cap + " \u00b7 " : "") + "On the TV."; }   /* number 14: a show is on the TV */
+      if (st.show) { title = (st.show.k === "pre" ? "Coming up" : "Highlights") + (st.race && st.race.label ? ": " + st.race.label : ""); sub = (st.show.cap ? st.show.cap + " \u00b7 " : "") + "On the TV."; }   /* number 14: a show is on the TV */
       var who = '<div class="mxph-who' + (asking ? " is-turn" : "") + '" style="--seat:' + esc(me.hex || "#e7ca90") + '">' + (me.plate != null ? plate(me.plate, me.mk, me.red) : '<span class="mxph-tok" aria-hidden="true">' + esc(((me.name || "?").trim().charAt(0) || "?").toUpperCase()) + "</span>") +
         "<div><h1>" + esc(title) + "</h1><p>" + esc(sub) + "</p></div></div>";
       try { document.documentElement.setAttribute("data-mxw", "1"); } catch (e) { }
@@ -340,7 +344,8 @@
       if (se) html += '<p class="mxph-foot">' + esc(se.year + " " + se.name + (se.one ? (se.over ? " · one race" : " · one race · " + se.city) : (tiled ? "" : " · round " + se.ri + " of " + se.nr) + " · " + se.city)) + "</p>";
       html += "</div>";
       var act = document.activeElement, numFocus = act && act.id === "mxNum";
-      api.put(html);
+      if (act && act.getAttribute && act.getAttribute("data-sy") && st.ph === "signup" && asking && kind === "signup" && document.getElementById("mxReady")) { held = [st, ask, api]; return; }   /* (a name being typed: this screen stays until the box is left; a new screen at every message from the TV took the box, its letters and the keyboard away) */
+      held = null; api.put(html);
       /* fast hands (the CEO, 2026-12-20: "card flips very fast"): the YOU vs TOP CARD panel's cards flip in 0.32 s whenever a new hand arrives (a push that lands mid-flip carries the flip on) */
       if (R && R.beat && R.fast && R.hand && !R.hand.none && !R.gate) {
         var hb = String(R.hand.b); if (flipB !== hb) { flipB = hb; flipAt = Date.now(); }
@@ -418,7 +423,7 @@
   }
   function liveHTML(st, api) {
     var R = st.race, y = R.you, esc = api.esc, pre = R.gate || !y, cell = function (v, l, c) { return '<div class="mxph-stat' + (c ? " " + c : "") + '"><b>' + esc(v) + "</b><span>" + l + "</span></div>"; };
-    var h = '<div class="mxph-stats">' + cell(R.out ? "Out" : pre ? "-" : ord(y.place), "of " + R.n) + cell(R.out || pre ? "-" : y.place === 1 ? "Lead" : y.gap || "-", "to the leader") + cell(R.out || pre || y.place === 1 || y.int == null ? "-" : "+" + gapFmt(y.int), "to the man ahead") +
+    var h = '<div class="mxph-stats">' + cell(R.out ? "Out" : pre ? "-" : ord(y.place), "of " + R.n) + cell(R.out || pre ? "-" : y.place === 1 ? "Lead" : y.gap || "-", "to the leader") + cell(R.out || pre || y.place === 1 || y.int == null ? "-" : "+" + gapFmt(y.int), "to the rider ahead") +
       cell(pre ? "-" : y.last || "-", "last lap", "is-t") + cell(pre ? "-" : y.best || "-", y && y.fl ? "best · race's fastest" : "best lap", "is-t" + (y && y.fl ? " is-fl" : "")) + cell(R.gate ? "-" : String(R.lap), "lap of " + R.len) + "</div>";
     var dl = doingLine(R); if (dl && !R.out) h += '<p class="mxph-doing" role="status">' + esc(dl) + "</p>";
     if (!R.gate && (R.out || R.yellow || (y && y.tag === "down"))) h += '<div class="mxph-flagl' + (R.yellow && !R.out ? " is-yellow" : "") + '" role="status">' + (R.out ? (R.dnf === "crash" ? "You crashed out of the race" + (R.dw ? ": " + esc(R.dw) : "") + "." : "You're out of the race.") : y && y.tag === "down" ? "You are down" + (R.dw ? ": " + esc(R.dw) : "") + ". Getting back on..." : "Yellow flag: no passing there.") + "</div>";
