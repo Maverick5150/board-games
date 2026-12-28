@@ -1224,17 +1224,17 @@
   html[data-tv] .mx-cal__c span{margin-left:.4rem} html[data-tv] .mx-cal__c, html[data-tv] .mx-cal__w{overflow:visible} html[data-tv] .mx-cal li{line-height:1.3}
   html[data-tv] .mx-next{gap:.5rem} html[data-tv] .mx-next__t{line-height:1.2}
   html[data-tv] .mx-next .bg-btn{min-height:2.75rem}
-  html[data-tv] body.mx-v-season, html[data-tv] body.mx-v-race{overflow:hidden}   /* (one screen: no scroll bar) */
+  html[data-tv] body.mx-v-season:not(.mx-in-setup), html[data-tv] body.mx-v-race:not(.mx-in-setup){overflow:hidden}   /* (one screen: no scroll bar; the Menu opened from a race scrolls like the start page) */
   /* the TV race fills the screen: the top bar floats over the picture, and the bars fade after a few seconds (game.js HUD); the timing list, the clock and the caption stay */
   html[data-tv] body.mx-3d.mx-v-race{--hudtop:4.5rem}
   html[data-tv] body.mx-3d.mx-v-race.mx-hud-off{--hudtop:0rem}
-  html[data-tv] body.mx-3d.mx-v-race .bg-topbar{position:fixed; left:0; right:0; top:0; background:linear-gradient(180deg,rgba(7,9,18,.94),rgba(7,9,18,.7) 70%,rgba(7,9,18,0)); box-shadow:none; transition:opacity .45s ease, transform .45s ease}
+  html[data-tv] body.mx-3d.mx-v-race:not(.mx-in-setup) .bg-topbar{position:fixed; left:0; right:0; top:0; background:linear-gradient(180deg,rgba(7,9,18,.94),rgba(7,9,18,.7) 70%,rgba(7,9,18,0)); box-shadow:none; transition:opacity .45s ease, transform .45s ease}
   html[data-tv] body.mx-3d.mx-v-race .mx-race{height:100vh; padding-top:0}
   html[data-tv] body.mx-3d .mx-rhead{margin-top:calc(.75rem + var(--hudtop,0rem)); transition:margin-top .45s ease}
   html[data-tv] body.mx-3d .mx-tower{padding-top:calc(.75rem + var(--hudtop,0rem)); transition:padding-top .45s ease}
   html[data-tv] body.mx-3d .mx-capband, html[data-tv] body.mx-3d .mx-table, html[data-tv] body.mx-3d .mx-cambtn{transition:bottom .45s ease, opacity .45s ease}
   html[data-tv] body.mx-3d .mx-acts, html[data-tv] body.mx-3d .mx-stat, html[data-tv] body.mx-3d .mx-logw, html[data-tv] body.mx-3d .mx-race::before{transition:opacity .45s ease}
-  html[data-tv] body.mx-hud-off .bg-topbar{opacity:0; pointer-events:none; transform:translateY(-100%)}
+  html[data-tv] body.mx-hud-off:not(.mx-in-setup) .bg-topbar{opacity:0; pointer-events:none; transform:translateY(-100%)}   /* (the Menu over a race keeps its bar: it used to float, see-through, over the page's own words) */
   html[data-tv] body.mx-hud-off .mx-race{--tvbar:0rem}
   html[data-tv] body.mx-hud-off .mx-acts, html[data-tv] body.mx-hud-off .mx-stat, html[data-tv] body.mx-hud-off .mx-logw, html[data-tv] body.mx-hud-off .mx-cambtn, html[data-tv] body.mx-hud-off .mx-race::before{opacity:0; pointer-events:none}
   html[data-tv] body.mx-3d.mx-atgate #lapChip, html[data-tv] body.mx-3d.mx-atgate .mx-yc{visibility:hidden}   /* (at the gate the clock lay over the START banner: the length of the race stands in the timing list instead) */
