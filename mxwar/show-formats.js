@@ -225,7 +225,9 @@ function homePlays(G,Kp,PL,f,taken){
 }
 function post(G,P,info){
   if(!P||!P.Kp||!P.Kp.R) return null; words(); info=info||{};
-  var Kp=P.Kp, PL=pool(G,Kp,P.ms), f=postFacts(G,Kp,PL), key=(Kp.key||"")+"|"+(Kp.ri|0)+"|post", ch=choose("post",postCands(f,PL),key,key); if(!ch) return null;
+  var Kp=P.Kp, PL=pool(G,Kp,P.ms), f=postFacts(G,Kp,PL), key=(Kp.key||"")+"|"+(Kp.ri|0)+"|post", pc=postCands(f,PL), pr=(mem().pre||[]).slice(-1)[0];
+  if(pr&&pr.f==="home"&&String(pr.k).split("|")[2]===String(Kp.ri|0)) pc.forEach(function(c){ if(c.id==="home") c.s-=3; });   /* (the round began with "your rider": its post-game opens another way; the home block is in every post-game all the same) */
+  var ch=choose("post",pc,key,key); if(!ch) return null;
   var id=ch.id, R=Kp.R, out=[], taken=[], label=info.label||Kp.label||"The race", where=info.where||"";
   var fm=null; PL.forEach(function(m){ if(!fm&&(m.k==="finish"||m.first)) fm=m; });
   var nears=PL.filter(function(m){ return m.k==="near"&&m.gap!=null&&m.gap<0.5&&(m.place|0)<=9; }).sort(function(a,b){ return a.gap-b.gap; }).slice(0,2);
