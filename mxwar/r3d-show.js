@@ -108,7 +108,7 @@ export function createShow(o){
       E.set(p.x-CH.hx*P.back-CH.hz*P.side,p.y+P.up-0.4,p.z-CH.hz*P.back+CH.hx*P.side); try{ CAMS.safeCam(E,0.35); }catch(e){} return; }
     const c=P.eye; E.set(c.x,c.y,c.z); }
   function rigFrame(dt,snap,E,T,RG,sh){
-    const P=CL&&CL.P[CL.pi]; if(!P) return;
+    const P=CL&&CL.P&&CL.P[CL.pi]; if(!P) return;   /* (a clip whose lens is still being searched, or has none, holds the last picture: a throw here would stop the 3D picture's frames) */
     const ra=V.rs[P.subj[0]], pa=ra&&ra.pos&&(!ra.gone||ra.crash)?ra.pos:null, as=asp(); let az, ep, dh, size=0;
     eyeOf(P,dt,snap,E,pa);
     if(pa){ const dx=pa.x-E.x, dz=pa.z-E.z; dh=Math.max(1.5,Math.hypot(dx,dz)); az=Math.atan2(dz,dx); const d3=Math.hypot(dh,pa.y-0.05-E.y), hA=1.75/d3;

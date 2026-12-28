@@ -51,6 +51,7 @@ export function createDirector(o){
     if(!may()){ if(H.on) off(t,"camera",told); return false; }
     if(t<0.45||!H.on&&api.hold&&api.hold(t)) return false;   /* (the winner's trick and his landing first: the lens is the same one, and it goes on to the next man by itself: r3d-linecam.js) */
     if(Math.abs(t-H.nT)>=0.2){ H.nT=t; H.F=fights(S,t); }
+    if(!H.on&&api.line&&api.line()) return false;   /* (the finish lens has the whole wave: it shows every man who comes, two side by side together, and no cut is made to take it over: r3d-finish.js) */
     const show=S.on&&!S.done, inLine=show&&S.shot==="finish";   /* (the lens at the line is on already: it simply stays) */
     let g=null, w=0, end=-1e9, wants=[]; for(const f of H.F){ if(f.b+TAIL<t) continue; if(show&&(f.w<5||f.w<8&&S.shot==="trick"&&S.go&&S.tl==null)&&!(inLine&&f.a<2.2)) continue; const lead=H.on||inLine?LEAD+2.4:f.w>=8?LEAD+0.3:LEAD; if(f.a-lead<=t){ wants.push(f); if(f.w>w){ w=f.w; g=f; } if(f.b+TAIL>end) end=f.b+TAIL; } }
     if(!H.on){ if(!g) return false; const held=show?(S.ct-S.t0)/1000:CAMS.shot?+CAMS.shot.t||0:9; if(!inLine&&held<(w>=8?0.5:1.2)&&g.a>t+0.5) return false;
