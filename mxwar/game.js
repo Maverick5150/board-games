@@ -837,7 +837,7 @@ function seasonWords(g){ return g.year+" "+SHORTS[g.series]+(g.tier?" "+g.cls:""
 function resumeText(){
   if(ui.result) return;
   var s="Back to the season";
-  if(G&&!G.over){ var c=G.cal[G.ri]; s=seasonWords(G)+" · round "+(G.ri+1)+" of "+G.cal.length+(G.race?" · "+(c.city||c.venue):""); }
+  if(G&&!G.over){ var c=G.cal[G.ri]; s=G.year+" "+SHORTS[G.series]+(G.tier?" · "+G.cls:"")+" · round "+(G.ri+1)+" of "+G.cal.length+(G.race?" · "+(c.city||c.venue):""); }   /* (the class its own part: "2025 Supercross 250SX West" in one piece ran out of the button on both sides) */
   $("resumeLabel").textContent="Resume"; $("resumeSub").innerHTML=subParts(s.split(" · "));
 }
 function resultDue(){ var B=BG(); return !!(G&&G.over&&ui.finished===gen&&B&&B.win&&luxe()); }   /* (brief 107: also after the screen has been seen: a finished season that is not continued stays one press away in the Menu) */
