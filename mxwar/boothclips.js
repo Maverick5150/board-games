@@ -148,13 +148,14 @@ function pump(){
       pr.then(function(v){ D.active--; x.res(v); pump(); },function(e){ D.active--; x.rej(e); pump(); }); })(x);
   }
 }
-function decodeCtx(){
-  var OAC=g.OfflineAudioContext||g.webkitOfflineAudioContext, rate=(D.idx&&D.idx.rate)||22050;
+function decodeCtx(rate){   /* (rate: the riders' own answers are 44.1 kHz packs, everything else 22.05) */
+  var OAC=g.OfflineAudioContext||g.webkitOfflineAudioContext; rate=rate||(D.idx&&D.idx.rate)||22050;
   if(OAC){ try{ return new OAC(1,1,rate); }catch(e){} }
   return ctx();
 }
-function decode(ab){
-  var c=decodeCtx(); if(!c) return Promise.reject(new Error("no audio"));
+function rateOf(i){ var m=D.idx&&D.idx.packs&&D.idx.packs[i]; return (m&&m.r)||0; }   /* "r":44100 in the index: a full-range pack (the riders' answers recorded since 2026-12-28) */
+function decode(ab,rate){
+  var c=decodeCtx(rate); if(!c) return Promise.reject(new Error("no audio"));
   return new Promise(function(res,rej){ var p; try{ p=c.decodeAudioData(ab,res,rej); }catch(e){ rej(e); return; } if(p&&p.then) p.then(res,rej); });
 }
 function toPCM(buf){
@@ -172,13 +173,13 @@ function toPCM(buf){
 var FR=576/22050;
 function sliced(){ return D.slice===true; }
 function pieceOf(e){ return sliced()?e[0]+":"+e[1]+":"+e[2]:String(e[0]); }
-function framesOf(u){   /* where the audio frames of the MP3 start (MPEG-2 Layer III, mono; the Info frame in front carries no sound); the last entry is the end */
-  var BR=[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160], SR=[22050,24000,16000], n=u.length, o=0, out=[];
+function framesOf(u){   /* where the audio frames of the MP3 start (MPEG-2 Layer III at 22.05 kHz, or MPEG-1 Layer III at 44.1: a frame is the same 26 ms and has the same length for its bit rate; mono; the Info frame in front carries no sound); the last entry is the end */
+  var BR=[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160], B1=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320], SR=[22050,24000,16000], n=u.length, o=0, out=[];
   if(n>10&&u[0]===73&&u[1]===68&&u[2]===51) o=10+((u[6]&127)<<21|(u[7]&127)<<14|(u[8]&127)<<7|(u[9]&127));
   while(o+4<=n){
-    var br=BR[u[o+2]>>4], sr=SR[(u[o+2]>>2)&3];
-    if(u[o]!==255||(u[o+1]&254)!==242||!br||sr!==22050){ if(out.length) break; o++; continue; }
-    if(!(u[o+13]===73&&u[o+14]===110&&u[o+15]===102&&u[o+16]===111)&&!(u[o+13]===88&&u[o+14]===105&&u[o+15]===110&&u[o+16]===103)) out.push(o);
+    var v1=(u[o+1]&254)===250, br=(v1?B1:BR)[u[o+2]>>4], sr=SR[(u[o+2]>>2)&3], q=o+(v1?21:13);
+    if(u[o]!==255||!(v1||(u[o+1]&254)===242)||!br||sr!==22050){ if(out.length) break; o++; continue; }
+    if(!(u[q]===73&&u[q+1]===110&&u[q+2]===102&&u[q+3]===111)&&!(u[q]===88&&u[q+1]===105&&u[q+2]===110&&u[q+3]===103)) out.push(o);
     o+=Math.floor(72000*br/sr)+((u[o+2]>>1)&1);
   }
   out.push(Math.min(o,n)); return out;
@@ -214,12 +215,18 @@ function calib(){
   });
   return D.cal;
 }
+function delayOf(i){   /* the delay of the decoder for this pack's kind: a 44.1 kHz pack has one of its own, measured once on the first that is wanted (its marker, two slices one frame apart, as in calib). -1: this device does not cut such packs cleanly, they are decoded whole */
+  if(!rateOf(i)) return Promise.resolve(D.delay); if(D.delay2!=null) return Promise.resolve(D.delay2);
+  if(!D.cal2) D.cal2=loadRaw(i).then(function(r){ var h=rateOf(i), mk=(D.idx.mark&&D.idx.mark.at||60)/1000, a0;
+    return decode(cutFrames(r,0,10),h).then(function(b){ a0=markIn(b); return decode(cutFrames(r,1,11),h); }).then(function(b){ var a1=markIn(b); D.delay2=a0<0||a1<0||Math.abs(a0-a1-FR)>0.0003?-1:a0-mk; return D.delay2; },function(){ return D.delay2=-1; }); }).catch(function(e){ D.cal2=null; throw e; });
+  return D.cal2;
+}
 function loadPiece(k){
   var p=D.packs[k]; if(p&&p.state==="ready"){ p.used=now(); return Promise.resolve(p); } if(p&&p.state==="loading") return p.p; if(p&&p.state==="fail"&&now()-p.failAt<250) return Promise.reject(new Error("pack failed"));
-  var q=k.split(":"), i=+q[0], s=q[1]/1000+D.delay, x=Math.max(0,Math.floor(s/FR)-4), y=Math.ceil((s+q[2]/1000)/FR)+3;   /* four frames before the clip: the decoder's own start, and what a frame needs of the one before it */
+  var q=k.split(":"), i=+q[0], hi=rateOf(i), dl=0, s=0, x=0, y=0;   /* four frames before the clip: the decoder's own start, and what a frame needs of the one before it */
   p=D.packs[k]={state:"loading"};
-  p.p=loadRaw(i).then(function(r){ return enqueue(function(){ return decode(cutFrames(r,x,y)); }); }).then(function(buf){
-    var r=toPCM(buf); p.pcm=r.pcm; p.rate=r.rate; p.shift=Math.round((D.delay-x*FR)*r.rate); p.bytes=r.bytes; p.used=now(); p.state="ready"; p.p=null; D.st.decoded++; D.st.decodedMs=(D.st.decodedMs||0)+r.pcm.length/r.rate*1000;
+  p.p=loadRaw(i).then(function(r){ return delayOf(i).then(function(d){ dl=d; if(d<0){ x=0; y=r.f.length-1; } else { s=q[1]/1000+d; x=Math.max(0,Math.floor(s/FR)-4); y=Math.ceil((s+q[2]/1000)/FR)+3; } return enqueue(function(){ return decode(cutFrames(r,x,y),hi); }); }); }).then(function(buf){
+    var r=toPCM(buf); p.pcm=r.pcm; p.rate=r.rate; p.shift=dl<0?r.shift:Math.round((dl-x*FR)*r.rate); p.bytes=r.bytes; p.used=now(); p.state="ready"; p.p=null; D.st.decoded++; D.st.decodedMs=(D.st.decodedMs||0)+r.pcm.length/r.rate*1000;
     var pin={}; pin[k]=1; if(D.cur&&D.cur.packs) for(var c in D.cur.packs) pin[c]=1; evict(pin); return p;
   }).catch(function(e){ if(D.packs[k]===p){ p.state="fail"; p.failAt=now(); p.p=null; } throw e; });
   return p.p;
@@ -245,7 +252,7 @@ function loadPack(i){
   var url=D.base+meta.f, f=fetchOf();
   p.p=enqueue(function(){
     return Promise.resolve().then(function(){ return f(url); }).then(function(r){ if(!r||!r.ok) throw new Error("http"); return r.arrayBuffer(); }).then(function(ab){
-      D.st.fetches++; D.st.fetchedBytes+=ab.byteLength; return decode(ab);
+      D.st.fetches++; D.st.fetchedBytes+=ab.byteLength; return decode(ab,rateOf(i));
     }).then(function(buf){
       var r=toPCM(buf); p.pcm=r.pcm; p.rate=r.rate; p.shift=r.shift; p.bytes=r.bytes; p.used=now(); p.state="ready"; D.st.decoded++; D.st.decodedMs=(D.st.decodedMs||0)+r.pcm.length/r.rate*1000;
       var pin={}; pin[i]=1; if(D.cur&&D.cur.packs) for(var k in D.cur.packs) pin[k]=1; evict(pin);
