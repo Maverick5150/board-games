@@ -26,7 +26,7 @@ export const CALM={
 };
 
 /* the riders a shot is about: its subject and the one it is with */
-export function shotRiders(s){ const o=[]; if(!s) return o; if(s.subj!=null&&s.subj>=0) o.push(s.subj); if(s.victim!=null&&s.victim>=0&&o.indexOf(s.victim)<0) o.push(s.victim); return o; }
+export function shotRiders(s,o){ o=o||[]; o.length=0; if(!s) return o; if(s.subj!=null&&s.subj>=0) o.push(s.subj); if(s.victim!=null&&s.victim>=0&&o.indexOf(s.victim)<0) o.push(s.victim); return o; }
 const meet=(a,b)=>{ for(let i=0;i<a.length;i++) if(b.indexOf(a[i])>=0) return true; return false; };
 /* a wide picture: the high shot of the pack, the crane, the stadium's wide, the helicopter */
 export const isWide=s=>!!s&&(s.type==="wide"||s.type==="heli"||s.type==="bcast"||s.style==="blimp");
@@ -35,13 +35,13 @@ export const isWide=s=>!!s&&(s.type==="wide"||s.type==="heli"||s.type==="bcast"|
 /* a short look: a lens planted beside the track (the rider rides into its picture and out again) or the goggles close-up; the moving cameras and the wide picture hold */
 export function isShort(s){ return !!s&&(s.type==="act"&&s.style!=="behind"||s.type==="show"&&s.style==="tear"); }
 export function createMemory(){
-  const H=[];   /* {r: riders, T0, T1, wide, fall} newest last */
+  const H=[], CR=[];   /* {r: riders, T0, T1, wide, fall} newest last (CR: the asked shot's riders, filled again at each question: nothing new per frame) */
   return {
     push(s,T){ const n=H.length; if(n) H[n-1].T1=T; H.push({r:shotRiders(s),T0:T,T1:T,wide:isWide(s),short:isShort(s),fall:s.type==="crash"||s.why==="crash",live:true}); if(H.length>12) H.shift(); },
     clear(){ H.length=0; },
     /* would cutting to c be A, B, A? The shots that show a story (a wide picture is everybody's and is passed over; a fall is one cut to it and one back): the latest of them is B, and it is not c's;
        one before it that ended less than ABA s ago is c's */
-    aba(c,T){ const cr=shotRiders(c); if(!cr.length||isWide(c)) return false; let k=H.length-1; while(k>=0&&H[k].wide) k--; if(k<0) return false; const B=H[k];
+    aba(c,T){ const cr=shotRiders(c,CR); if(!cr.length||isWide(c)) return false; let k=H.length-1; while(k>=0&&H[k].wide) k--; if(k<0) return false; const B=H[k];
       if(B.fall||meet(cr,B.r)) return false;
       for(let q=k-1;q>=0;q--){ const X=H[q]; if(X.wide||X.fall) continue; if(T-X.T1>=CALM.ABA) break; if(meet(cr,X.r)) return true; }
       return false; },

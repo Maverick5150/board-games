@@ -320,8 +320,9 @@ export function createCams(VIEW){
     if(a&&b&&a.pos&&b.pos&&!a.crash&&!b.crash&&!a.gone&&!b.gone){ if(Math.abs((a.D||0)-(b.D||0))<1.6) return true; const p=ACT.pairs.get(pairKey(shot.subj,shot.victim)); if(p&&(+VIEW.T||0)-p.swap<1.0) return true; }
     return false; }
   /* a new leader, a pass for the first three, the fight for the lead (the story's riders): the news that may cut a shot before its stay is up (after 5 s) */
-  function evtCut(c){ const k=c.story&&c.story.kind||c.why||"", rr=shotRiders(c); if(k==="lead-change") return true; if(k==="pass"&&rr.some(i=>rankOf(i)<=2)) return true;
-    const M=BIG.kind?BIG:null; return !!M&&M.hot&&(M.kind==="lead-change"||M.kind==="battle-lead"||M.kind==="pass")&&rr.some(i=>i===M.a||i===M.b)&&!(isWide(shot)?[M.a,M.b].some(i=>i!=null&&i>=0&&seeIdx(i,false)===1):calmIn(M.a)||calmIn(M.b)); }   /* (a wide picture that already shows the fight keeps it) */
+  const SRA=[], SRB=[], seeOn=i=>i!=null&&i>=0&&seeIdx(i,false)===1;   /* (the asked shot's riders, filled again at each question: these checks run every frame and make nothing new) */
+  function evtCut(c){ const k=c.story&&c.story.kind||c.why||"", rr=shotRiders(c,SRA); if(k==="lead-change") return true; if(k==="pass"){ for(let q=0;q<rr.length;q++) if(rankOf(rr[q])<=2) return true; }
+    const M=BIG.kind?BIG:null; return !!M&&M.hot&&(M.kind==="lead-change"||M.kind==="battle-lead"||M.kind==="pass")&&(rr.indexOf(M.a)>=0||rr.indexOf(M.b)>=0)&&!(isWide(shot)?seeOn(M.a)||seeOn(M.b):calmIn(M.a)||calmIn(M.b)); }   /* (a wide picture that already shows the fight keeps it) */
   function calmOK(c){
     if(!shot||!calmAuto()||RP) return true;
     if(c.type==="crash"&&shot.type==="crash"&&c.subj===shot.subj) return false;   /* (his fall's lens moves itself: no cut from him to him) */
@@ -335,7 +336,7 @@ export function createCams(VIEW){
     return evtCut(c); }
   const calmComfort=()=>Math.min(shot.max,Math.max(shot.min,CALM.COMFORT)), calmWeak=()=>!!shot&&(!!shot.bad||(shot.small||0)>0.4||(shot.out||0)>0.25||(shot.hid||0)>0.25);
   const calmPast=()=>!calmAuto()||!shot||shot.t>=calmComfort();   /* (the corner, the jump, the lens behind him: the calm cameraman pans after him until a comfortable length) */
-  function calmLead(c){ const k=c.story&&c.story.kind||c.why||""; if(k==="lead-change"||k==="story:lead-change") return !(shot.subj>=0&&rankOf(shot.subj)===0||shot.victim!=null&&shot.victim>=0&&rankOf(shot.victim)===0&&calmIn(shot.victim)); const M=BIG.kind?BIG:null; return !!M&&M.hot&&(M.kind==="lead-change"||M.kind==="battle-lead")&&shotRiders(c).some(i=>i===M.a||i===M.b)&&!(calmIn(M.a)||calmIn(M.b)); }
+  function calmLead(c){ const k=c.story&&c.story.kind||c.why||""; if(k==="lead-change"||k==="story:lead-change") return !(shot.subj>=0&&rankOf(shot.subj)===0||shot.victim!=null&&shot.victim>=0&&rankOf(shot.victim)===0&&calmIn(shot.victim)); const M=BIG.kind?BIG:null; return !!M&&M.hot&&(M.kind==="lead-change"||M.kind==="battle-lead")&&(shotRiders(c,SRB).indexOf(M.a)>=0||SRB.indexOf(M.b)>=0)&&!(calmIn(M.a)||calmIn(M.b)); }
   /* a fight on the screen (the shot's two riders close, or a pass between them in the last 2 s) is held until it is decided and 2 s more */
   const calmFight=()=>!!shot&&shot.fightT!=null&&(+VIEW.T||0)-shot.fightT<CALM.TAIL;
   function calmFightStep(){ if(!calmAuto()||!shot||shot.victim==null||shot.victim<0||shot.subj<0) return; const T0=+VIEW.T||0, p=ACT.pairs.get(pairKey(shot.subj,shot.victim)); if(!p) return;
@@ -355,8 +356,9 @@ export function createCams(VIEW){
   function calmTake(i){ if(!shot||!calmAuto()) return true; if(RP) return false; if(calmIn(i)) return true; const r=VIEW.rs[i]; if(!r) return false;
     if(r.crash){ if((+VIEW.T||0)-(+r.crash.T||0)>5) return false; const M=bigNow();   /* (an old fall is told over the race's picture: the picture does not go back to a man on the ground) */ if(HELD.some(h=>h.i===i)||M&&!inBig(i,M)&&MINE.get(i)!==ckey(r.crash)) return false; return !(shot.type==="crash"&&shot.seq&&shot.seq.active)&&shot.type!=="line"&&shot.type!=="gate"; }
     if(shot.why==="tear"||shot.type==="line"||shot.type==="gate"||shot.why==="start"||(shot.type==="crash"&&shot.seq&&!shot.seq.over)) return false;
-    const c={type:"chase",subj:i,pri:8.8,why:"story:line",story:{kind:"line"}}; if(young(c)||protectedNow(c.pri)||startKeeps(c)) return false;
-    return calmOK(c); }   /* (the same rules as the cut itself (applyStory): "may go" is a promise the picture keeps) */
+    const c=TKC; c.subj=i; if(young(c)||protectedNow(c.pri)||startKeeps(c)) return false;
+    return calmOK(c); }
+  const TKC={type:"chase",subj:-1,pri:8.8,why:"story:line",story:{kind:"line"}};   /* (the asked look, one object for every question: the booth asks it for a handful of riders a second) */   /* (the same rules as the cut itself (applyStory): "may go" is a promise the picture keeps) */
   function nextFeat(s){
     let best=null, bd=1e9; VIEW.C.feats.forEach(f=>{ if(f.k!=="whoops"&&f.k!=="jump"&&f.k!=="rhythm"&&f.k!=="sand"&&f.k!=="step") return; const d=MX.Course.wrap(VIEW.C,f.from-s); if(d<bd){ bd=d; best=f; } }); return best?{f:best,d:bd}:null;
   }
@@ -2146,8 +2148,9 @@ export function createCams(VIEW){
   function nobody(){ const m=cam.matrixWorldInverse.elements, tn=Math.tan(cam.fov*PI/360), as=cam.aspect||1.78, rs=VIEW.rs, hm=calmAuto()?0.05:0.03; for(let i=0;i<rs.length;i++){ const r=rs[i]; if(!r||!r.pos||(r.gone&&!r.crash)) continue; const p=r.pos, z=-(m[2]*p.x+m[6]*p.y+m[10]*p.z+m[14]); if(z<0.8||1.85/(2*z*tn)<hm) continue; const x=(m[0]*p.x+m[4]*p.y+m[8]*p.z+m[12])/(z*tn*as), y=(m[1]*p.x+m[5]*p.y+m[9]*p.z+m[13])/(z*tn); if(Math.abs(x)<0.96&&Math.abs(y)<0.96) return false; } return true; }
   const seeSeat=(seat,hide)=>{ const i=VIEW.rs.findIndex(x=>x.seat===seat); if(i<0) return 0; const v=seeIdx(i,hide); return v===1&&calmAuto()&&shot&&!RP&&!calmOwn(i)?0:v; };
   /* (the calm cameraman: the booth talks about a rider the picture is about: the shot's own riders, a wide picture, or one riding with them; not a man crossing the background of another's shot) */
-  function calmOwn(i){ if(isWide(shot)) return true; const sr=shotRiders(shot), r=VIEW.rs[i]; if(sr.indexOf(i)>=0) return true; if(shot.type==="chase"&&r){ const q=VIEW.rs[shot.subj]; if(q&&(+r.D||0)<(+q.D||0)-1.5) return false; }   /* (behind the chased man he is behind the camera bike in a moment) */
-    return !!r&&sr.some(j=>{ const q=VIEW.rs[j]; return !!q&&Math.abs((+q.D||0)-(+r.D||0))<12; }); }
+  function calmOwn(i){ if(isWide(shot)) return true; const a=shot.subj, b=shot.victim!=null&&shot.victim>=0?shot.victim:-1, r=VIEW.rs[i]; if(i===a&&a>=0||i===b&&b>=0) return true; if(shot.type==="chase"&&r){ const q=VIEW.rs[a]; if(q&&(+r.D||0)<(+q.D||0)-1.5) return false; }   /* (behind the chased man he is behind the camera bike in a moment) */
+    return !!r&&(nearD(a,r)||nearD(b,r)); }
+  const nearD=(j,r)=>{ if(j==null||j<0) return false; const q=VIEW.rs[j]; return !!q&&Math.abs((+q.D||0)-(+r.D||0))<12; };   /* (rider j rides within 12 m of r; no new object per question) */
   /* E1: can the picture go to this rider at once (he is on the track, not gone)? -1 = an instant replay is on */
   const canSeat=seat=>{ if(RP) return -1; const i=VIEW.rs.findIndex(x=>x.seat===seat); if(i<0) return 0; const r=VIEW.rs[i]; if(!(r&&r.pos&&(!r.gone||r.crash))) return 0; return !calmAuto()||seeIdx(i,false)===1||calmTake(i)?1:0; };   /* (the calm cameraman: only when the director would go to him now) */
   function seeAll(out,hide){ const n=VIEW.rs.length; for(let i=0;i<n;i++) out[i]=seeIdx(i,hide); return n; }
