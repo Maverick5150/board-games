@@ -238,7 +238,7 @@ export function createInterview(env){
      as the man beside him; they look at the rider and now and then at each other; when he comes, and when he has finished an answer, some of them clap for a moment and one or two put a fist up */
   /* where the two who walk by go (metres behind him): past what stands there, never through the fans, a pole or a box */
   const PATHS={finish:[-5.9,-7.3],podium:[-4.75,-8.8],truck:[-3.70,-8.6],fence:[-6.9,-8.2],tent:[-3.30,-7.2],bike:[-4.15,-5.6],start:[-7.0,-9.9]};
-  const STAND=[[-0.18,0.90,1.68,1.40,-0.10,0.14,1.42,2.20],[-0.18,0.90,1.68,1.40,-0.18,0.90,1.68,1.40],[0.06,0.05,0.32,0,-0.18,0.90,1.68,1.40],[-0.10,0.14,1.40,2.20,-0.10,0.14,1.42,2.20],[-0.10,0.14,1.40,2.20,-0.18,0.90,1.68,1.40],[0.06,0.05,0.32,0,-0.10,0.14,1.42,2.20]], CAMR=[0.05,0.10,0.25,0,0.06,0.12,0.40,0], CAMS=[0.95,0.28,2.0,0.5,1.12,0.18,1.72,0.7], ARMS=["aP","aA","aE","aT","bP","bA","bE","bT"], AIM=new Float64Array(8);
+  const STAND=[[-0.18,0.90,1.68,1.40,-0.10,0.14,1.42,2.20],[-0.18,0.90,1.68,1.40,-0.18,0.90,1.68,1.40],[0.06,0.05,0.32,0,-0.18,0.90,1.68,1.40],[-0.10,0.14,1.40,2.20,-0.10,0.14,1.42,2.20],[-0.10,0.14,1.40,2.20,-0.18,0.90,1.68,1.40],[0.06,0.05,0.32,0,-0.10,0.14,1.42,2.20]], CAMR=[0.05,0.10,0.25,0,0.06,0.12,0.40,0], CAMS=[1.55,0.07,2.16,0.58,1.45,-0.11,1.51,0.85], ARMS=["aP","aA","aE","aT","bP","bA","bE","bT"], AIM=new Float64Array(8);
   let joy=0, joyT=0, spoke=false;
   function fans(dt){ if(t<0.12){ joy=0; joyT=0.1; spoke=false; } if(I.talk>0.6) spoke=true; else if(spoke&&I.ask>0.5){ spoke=false; joy++; joyT=t; }
     for(const f of FANS){ const q=f.p, ph=t+f.ph, S=STAND[f.kind], r=((f.no*73+joy*151+29)%97)/97, u=((f.no*31+joy*17+7)%23)/23, d=t-joyT-0.7*u, on=d>0&&d<1.5+1.9*(1-u), clap=on&&r<(joy?0.34:0.60), fist=on&&!clap&&r<(joy?0.46:0.80);
@@ -248,7 +248,7 @@ export function createInterview(env){
       else if(fist){ const w=Math.sin(t*7.5+f.ph); AIM[0]=1.95+0.22*w; AIM[1]=0.34; AIM[2]=1.50-0.30*w; AIM[3]=0.2; }   /* (a fist pumped with the elbow bent, at the height of the head: not a straight arm up, as if he hailed a taxi) */
       const k=t<0.12?1:Math.min(1,dt*(clap||fist?16:5)); for(let i=0;i<8;i++) q[ARMS[i]]+=(AIM[i]-q[ARMS[i]])*k;
       let see=Math.atan2(M.z-q.z,M.x-q.x)-q.th; see-=Math.round(see/(2*PI))*2*PI; const aside=sst(0.90,0.97,Math.sin(ph*0.43*q.w+f.no)), k3=t<0.12?1:Math.min(1,dt*3.2);
-      q.hy+=(clamp(see,-1.05,1.05)*0.86+0.08*Math.sin(ph*0.9)+aside*(f.no&1?0.7:-0.7)-q.hy)*k3; q.lean=0.02+0.02*Math.sin(ph*0.6)+(f.cam?0.16*q.fl:0); } }
+      q.hy+=((clamp(see,-1.05,1.05)*0.86+0.08*Math.sin(ph*0.9)+aside*(f.no&1?0.7:-0.7))*(f.cam?1-q.fl:1)-q.hy)*k3; q.lean=0.02+0.02*Math.sin(ph*0.6)+(f.cam?0.16*q.fl:0); } }
   /* ---------------- the cameras ---------------- */
   I.isWide=false;
   /* the stage's own frame: a along the lens' axis (toward the camera), b to the screen's right (mirrored by camSide). A: over the reporter's shoulder, shoulder high, he stands in the right third; B: the reaction, closer, from his other side; C: the set */
