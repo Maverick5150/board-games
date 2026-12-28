@@ -297,7 +297,7 @@ export function createBrawl(o){
       const bk=sst(0.30,0.95,t), dn=sst(0.45,0.98,t), buck=D.tOff-D.t0, bu=sst(buck,buck+0.25,t)*(1-sst(buck+0.35,buck+0.75,t)), roll=sst(buck+0.15,buck+0.75,t);
       L(lerp(-0.95,0.0,bk)+0.03*dn,0,TK); const py=TK[1]+lerp(HIP-0.03,0.135,dn)+0.14*bu, px=TK[0], pz=TK[2];
       m.x=px; m.z=pz; m.f=yawB; m.h=yawB;
-      const ln=-lerp(0.12,1.48,sst(0.30,0.98,t))*(1-0.25*roll), twist=roll*sg*0.85;
+      const ln=-lerp(0.12,1.48,sst(0.30,0.98,t))*(1-0.25*roll), twist=-roll*sg*0.45;   /* (he bucks and turns away from the side the other man falls to: out from under him, never into him) */
       C[0]=px; C[1]=py; C[2]=pz; C[3]=yawB+PI; C[4]=-ln; C[5]=PI+twist; C[6]=yawB+PI; C[7]=-ln*0.92; C[8]=PI+twist*1.3;   /* (leaning back: tilted toward behind him, turned round so he still faces the other man) */
       /* the head: lifted a little off the dirt (he looks at the man on him), snapped aside by the punches that land */
       let hs=0; for(const b of PL.blows){ if(b.kind!=="down"||b.land!==1) continue; const u=T-b.t; hs+=(b.hand?1:-1)*0.86*(u<0?0:u<0.05?u/0.05:u<0.13?1:Math.exp(-(u-0.13)/0.28)); }
@@ -308,25 +308,27 @@ export function createBrawl(o){
       /* the arms: flung out as he goes down, then up in front of his face against the punches, then pushing the man off */
       shoulders(); headOf(m.J,BH); const A=M[manOf(D.top)];
       for(let h=0;h<2;h++){ const hs=h?1:-1; let x,y,z;
-        if(t<0.95){ const g=sst(0.3,0.8,t); cPt(lerp(0.25,0.10,g),lerp(0.12,0.45,g),hs*lerp(0.12,0.40,g),TG); x=TG[0]; y=TG[1]; z=TG[2]; }
-        else if(t<buck){ /* covering: the forearms over the face, up at the man on top */ x=BH[0]-ux*0.02+vx*hs*0.06; y=BH[1]+0.17; z=BH[2]-uz*0.02+vz*hs*0.06; const blk=PL.blows.some(b=>b.kind==="down"&&T>b.t-0.3&&T<b.t+0.2)?1:0; y+=0.06*blk; }
+        if(t<0.95){ /* driven back: first both hands on the other man's shoulders and back (he tries to hold him off), then flung out wide and back, down for the dirt, to break the fall */
+          const g1=sst(0.0,0.30,t), g2=sst(0.42,0.85,t); chestPt(A.J,-0.10,0.12,hs*0.18,TG); const gx=TG[0], gy2=TG[1], gz=TG[2]; cPt(-0.18,-0.08,hs*0.52,TG);
+          x=lerp(lerp(m.W[h][0],gx,g1),TG[0],g2); y=lerp(lerp(m.W[h][1],gy2,g1),TG[1],g2); z=lerp(lerp(m.W[h][2],gz,g1),TG[2],g2); }
+        else if(t<buck){ /* covering: both forearms over his face, the fists at his brow, the elbows up in front of his chin */ x=BH[0]+ux*0.03+vx*hs*0.07; y=BH[1]+0.11; z=BH[2]+uz*0.03+vz*hs*0.07; const blk=PL.blows.some(b=>b.kind==="down"&&T>b.t-0.3&&T<b.t+0.2)?1:0; y+=0.04*blk; }
         else { /* both hands on his hip and chest: push him over */ chestPt(A.J,0.0,-0.15+0.1*h,0,TG); x=TG[0]+vx*sg*-0.12; y=TG[1]; z=TG[2]+vz*sg*-0.12; }
-        const ww=sst(0,0.2,t); mixArm(m,h,1,lerp(m.W[h][0],x,ww),lerp(m.W[h][1],y,ww),lerp(m.W[h][2],z,ww),ux*0.2+vx*hs*0.6,-0.6,uz*0.2+vz*hs*0.6,0,1,0); }
+        const ww=sst(0,0.2,t), cv=t>=0.95&&t<buck?1:0; mixArm(m,h,1,lerp(m.W[h][0],x,ww),lerp(m.W[h][1],y,ww),lerp(m.W[h][2],z,ww),cv?-ux*0.5+vx*hs*0.45:ux*0.2+vx*hs*0.6,cv?0.5:-0.6,cv?-uz*0.5+vz*hs*0.45:uz*0.2+vz*hs*0.6,0,1,0); }
       for(let h=0;h<2;h++){ const o=12+h*3; C[o]=m.W[h][0]; C[o+1]=m.W[h][1]; C[o+2]=m.W[h][2]; C[18+h*3]=m.E[h][0]; C[19+h*3]=m.E[h][1]; C[20+h*3]=m.E[h][2]; C[24+h*3]=m.H[h][0]; C[25+h*3]=m.H[h][1]; C[26+h*3]=m.H[h][2]; }
       body(m.P,m.J,T+100); return; }
     /* ---- the man on top ---- */
     const lvl=sst(0.0,0.25,t), shoot=sst(0.2,0.95,t), knees=sst(0.85,1.25,t), mount=sst(1.25,D.tMount-D.t0,t), off=D.tOff-D.t0, thrown=sst(off+0.1,off+0.75,t), land=sst(off+0.45,off+0.80,t);
-    let a=lerp(-1.95,-0.95,shoot), b=0; a=lerp(a,-0.30,knees); a=lerp(a,0.30,mount); a=lerp(a,0.0,thrown); b=lerp(0,sg*0.85,thrown);
-    L(a,b,TK); let py=TK[1]+lerp(HIP-0.02,0.66,lvl*0.6+0.4*shoot*lvl); py=lerp(py,TK[1]+0.50,knees); py=lerp(py,TK[1]+0.365,mount); py=lerp(py,TK[1]+0.16,land);
+    let a=lerp(-1.95,-0.95,shoot), b=0; a=lerp(a,-0.30,knees); a=lerp(a,0.17,mount); a=lerp(a,0.0,thrown); b=lerp(0,sg*0.85,thrown);
+    L(a,b,TK); let py=TK[1]+lerp(HIP-0.02,0.66,lvl*0.6+0.4*shoot*lvl); py=lerp(py,TK[1]+0.50,knees); py=lerp(py,TK[1]+0.365,mount); py+=0.10*sst(off-0.05,off+0.20,t)*(1-sst(off+0.25,off+0.55,t)); py=lerp(py,TK[1]+0.16,land);
     m.x=TK[0]; m.z=TK[2]; m.f=yawA; m.h=yawA;
-    let fl=lerp(0.08,0.95,lvl); fl=lerp(fl,0.55,knees); fl=lerp(fl,0.80,mount); fl=lerp(fl,0.05,thrown); const sl=sg*1.25*land;
+    let fl=lerp(0.08,0.95,lvl); fl=lerp(fl,0.55,knees); fl=lerp(fl,0.80,mount); fl=lerp(fl,0.05,sst(off-0.05,off+0.30,t)); const sl=sg*1.25*land;   /* (bucked: up first, then over to the side, not through the man below) */
     /* the punches down: the shoulders turn into each */
     let dY=0; for(const bl of PL.blows){ if(bl.who!==r||bl.kind!=="down") continue; const d=drive(bl,T-bl.t); dY+=-0.50*d*(bl.hand?1:-1); fl+=0.12*Math.max(0,d); }
     C[0]=TK[0]; C[1]=py; C[2]=TK[2]; tilt(C,3,yawA,fl*0.7,sl*0.8); tilt(C,6,yawA+dY,fl,sl);
-    headOf(M[manOf(D.bot)].J,BH); tilt(C,9,yawA+0.4*(1-knees)*sg+dY*0.3,0.3+0.6*(1-knees)*lvl+0.25*mount,sl*0.5);
+    headOf(M[manOf(D.bot)].J,BH); tilt(C,9,yawA+0.4*(1-knees)*sg+dY*0.3,0.3+0.6*(1-knees)*lvl+0.62*mount*(1-thrown),sl*0.5);   /* (astride: he looks down at the face he hits) */
     /* the legs: steps as he drives, then down on his knees astride, the shins flat behind; thrown: on his side */
     for(let f=0;f<2;f++){ const s2=f?1:-1, o=30+f*3, stp=Math.sin(t*9+(f?PI:0)); let fa=lerp(-2.0,-1.2,shoot)+0.18*stp*shoot*(1-knees), fb=s2*0.13;
-      fa=lerp(fa,-0.72,knees); fb=lerp(fb,s2*0.32,knees); fa=lerp(fa,-0.03,mount); fb=lerp(fb,s2*0.31,mount); fa=lerp(fa,-0.25+0.2*s2*sg,land); fb=lerp(fb,sg*0.85+s2*0.25,land);
+      fa=lerp(fa,-0.72,knees); fb=lerp(fb,s2*0.32,knees); fa=lerp(fa,0.02,mount); fb=lerp(fb,s2*0.31,mount); fa=lerp(fa,-0.25+0.2*s2*sg,land); fb=lerp(fb,sg*0.85+s2*0.25,land);
       L(fa,fb,AW); C[o]=AW[0]; C[o+1]=AW[1]+0.09+0.05*Math.max(0,stp)*shoot*(1-knees); C[o+2]=AW[2];
       C[36+f*3]=ux*lerp(lerp(1,0.55,knees),0.95,mount)+vx*s2*lerp(0.35*knees,0.50,mount); C[37+f*3]=lerp(lerp(0.1,-0.75,knees),-0.40,mount)*(1-land)+0.3*land; C[38+f*3]=uz*lerp(lerp(1,0.55,knees),0.95,mount)+vz*s2*lerp(0.35*knees,0.50,mount); C[42+f*2]=yawA+s2*0.15*knees; C[43+f*2]=lerp(0,1.1,knees)*(1-land); }
     /* the arms: wrapped round his hips, then on his chest; astride: the lead hand has his jersey, the other punches down */

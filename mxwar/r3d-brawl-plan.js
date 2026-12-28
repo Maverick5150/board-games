@@ -25,9 +25,11 @@ export function makePlan(seed,opts){
   const K=P.keys, key=(t,gap,shift,phi)=>K.push([+t.toFixed(3),gap,shift,phi]);
   let phi=0, shift=0; const turn=()=>{ phi+=(0.25+0.35*r())*(r()<0.5?-1:1); return phi; };
   /* 1: off the bikes (0 .. 1.3), they walk up to each other (gap 2.4 -> 1.3), point and shout */
-  P.ta=2.1+0.5*r(); let t=P.ta;
-  key(0,2.4,0,0); key(1.3,2.4,0,0); key(P.ta,1.25,0,0);
-  P.point.push({who:0,t0:1.2,t1:P.ta+0.2}); if(r()<0.7) P.point.push({who:1,t0:1.6+0.4*r(),t1:P.ta+0.1});
+  /* (where they strode over from their bikes (the walk-in before 0, r3d-brawl.js), they keep coming: no stop 2.4 m apart; in the pits they still get off first) */
+  const wi=P.place!=="pits"&&P.place!=="infield", t0=wi?0.15:1.15;
+  P.ta=(wi?1.0:1.85)+0.4*r(); let t=P.ta;
+  key(0,2.4,0,0); key(t0,2.4,0,0); key(P.ta,1.25,0,0);
+  P.point.push({who:0,t0:wi?0.2:1.1,t1:P.ta+0.2}); if(r()<0.7) P.point.push({who:1,t0:(wi?0.4:1.5)+0.4*r(),t1:P.ta+0.1});
   const course=P.course;
   /* 2: the first contact */
   const shoveFirst=course===0||course===4||(course===5&&r()<0.5), bump=course===2;
@@ -47,7 +49,7 @@ export function makePlan(seed,opts){
   P.helmT=[9e9,9e9]; for(const h of H) P.helmT[h.who]=Math.min(P.helmT[h.who],h.t0+(h.k==="yank"?0.62:0.52)*(h.t1-h.t0));   /* (the moment it leaves his head) */
   t=tH+0.35;
   /* 4: square up: fists up, a step round */
-  P.tGuard=t-0.2; key(t+0.5,1.05,0,turn()); t+=0.7+0.5*r();
+  P.tGuard=t-0.2; key(t+0.4,1.05,0,turn()); t+=0.45+0.35*r();
   /* 5: the fight itself: bursts, a takedown, a clinch, a trade, in the course's order */
   /* (the lead, 2026-12-28: a wild swing that lands, quick ones to the ribs in the clinch with a fistful of jersey, a headlock, both go down, the man on top punches down, the one below bucks him off, both get up, one more exchange) */
   const lose=1-P.win, segs=course===5?["B:w","H","D","C","T"]:course===1?["B:w","B:l","C","H","D"]:r()<0.4?["B:w","B:l","C","H","D","T"]:["B:w","C","H","D","T"];

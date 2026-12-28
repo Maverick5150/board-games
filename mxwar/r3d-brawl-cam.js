@@ -17,7 +17,7 @@ function segSeg(a,b,c,d,e,f,g,h){ if(crs(a,b,c,d,e,f)*crs(a,b,c,d,g,h)<0&&crs(e,
 const FOV=31, EYE=1.4, NEAR=4.5, WALK=1.5, TURN=0.32, DF=4.8;   /* (the lead, 2026-12-28: in the blows the men fill 60 to 75% of the picture's height, the lens at shoulder height, never a head cut off) */
 
 export function createBrawlCam(F){
-  const O={ok:false,S:null,x:0,z:0,vx:0,vz:0,y:0,tx:0,ty:0,tz:0,ux:1,uz:0,az:0,want:0,d:NEAR,dw:NEAR,chk:0,bad:0,hid:0,hold:-1,t:0,n:0,cut:-9, fk:-1,fs:-1,fsd:1,fra:0,frT:-9,fd:DF,fbad:0,ft0:0,la:0,lok:false};
+  const O={base:0,gp:0,ok:false,S:null,x:0,z:0,vx:0,vz:0,y:0,tx:0,ty:0,tz:0,ux:1,uz:0,az:0,want:0,d:NEAR,dw:NEAR,chk:0,bad:0,hid:0,hold:-1,t:0,n:0,cut:-9, fk:-1,fs:-1,fsd:1,fra:0,frT:-9,fd:DF,fbad:0,ft0:0,la:0,lok:false};
   const HA=new Float64Array(3), HB=new Float64Array(3), HF=new Float64Array(3), PA={x:0,y:0,z:0}, PB={x:0,y:0,z:0}, QA={x:0,y:0,z:0}, QB={x:0,y:0,z:0}, PF={x:0,y:0,z:0}, QF={x:0,y:0,z:0}, PE={x:0,y:0,z:0}, BEST={a:0,d:0,s:0};
   let HH=0.55, GD=0, GH=0;   /* (the picture's half width over its depth; how far they are on the ground, 0 .. 1) */
   /* the ground he stands on (a hole: no lower than half a metre under the men) and whether it is a place for him: inside a stadium's wall, not up on a jump */
@@ -48,7 +48,7 @@ export function createBrawlCam(F){
     PE.x=x; PE.z=z; PE.y=eyeY(X,x,z,gy); return X.sees(PE,PA,0.12)&&X.sees(PE,PB,0.12)&&X.sees(PE,QA,0.2)&&X.sees(PE,QB,0.2); }
   /* the best place round them: as near the angle he wants and the 4 m as can be, on the ground of the men */
   function search(X,cx,cz,gy,goal,d0,far,way){ let ok=false; BEST.s=1e9;
-    for(let i=0;i<3;i++){ const d=d0+i*1.1; for(let q=0;q<(far?16:7);q++){ const da=(q&1?1:-1)*Math.ceil(q/2)*0.39, a=goal+da, x=cx+Math.cos(a)*d, z=cz+Math.sin(a)*d, sc=Math.abs(da)+0.55*(d-d0)+1.2*Math.abs(F.gy(x,z)-gy);
+    for(let i=0;i<3;i++){ const d=d0+i*1.1; for(let q=0;q<(far?16:7);q++){ const da=(q&1?1:-1)*Math.ceil(q/2)*0.39, a=goal+da, x=cx+Math.cos(a)*d, z=cz+Math.sin(a)*d, sc=Math.abs(da)+0.55*(d-d0)+1.2*Math.abs(F.gy(x,z)-gy)+(O.gp>0.6?2.0*Math.max(0,0.6-Math.abs(Math.sin(a-O.base))):0);   /* (never along their line when they are apart: one man hides the other) */
       if(sc>=BEST.s||way&&!wayOK(x,z)||!clear(X,x,z,gy)) continue; BEST.s=sc; BEST.a=a; BEST.d=d; ok=true; } } return ok; }
   /* his feet: a damped walk to the spot (never faster than a man walks); what he looks at: a short lag behind the point */
   function step(dt,px,pz,X,gy,wl){ const w=1.8, e=Math.exp(-w*dt), W=wl||WALK;
@@ -147,18 +147,18 @@ export function createBrawlCam(F){
     const cx=(ax+bx)/2, cz=(az+bz)/2, gy=F.gy(cx,cz);
     /* how far he stands: 4 m, more when they are far apart (both in, with room either side); the picture's width from its height and the screen */
     const asp=clamp(X.asp(),0.4,3), hv=Math.tan(FOV*PI/360), hh=hv*asp; HH=hh;
-    if(t>P.tWalk+0.6&&F.walk) cutNow=walkOff(dt,snap,X,t,M,P,cx,cz,gy);   /* (led off, from their first step: he goes with one of them) */
+    if(t>P.tWalk+0.6&&F.walk){ O.gp=0; cutNow=walkOff(dt,snap,X,t,M,P,cx,cz,gy); }   /* (led off, from their first step: he goes with one of them) */
     else { const side=Math.abs(Math.sin(O.az-Math.atan2(uz,ux)));
     let gF=gap; { const K=P.keys, tf=t+1.4; if(K&&K.length){ let i=0; while(i<K.length-1&&K[i+1][0]<tf) i++; const k0=K[i], k1=K[Math.min(K.length-1,i+1)], u=k1[0]>k0[0]?clamp((tf-k0[0])/(k1[0]-k0[0]),0,1):1; gF=Math.max(gap,k0[1]+(k1[1]-k0[1])*u); } }   /* (where the plan has them 1.4 s on: he steps back before they are dragged apart) */
-    const span=gF*Math.max(0.35,side)+0.9; O.dw=Math.max(O.dw,NEAR); const dw=O.dw-(O.dw-3.2)*GD; let need=Math.max(dw,(span/2+0.35)/hh,(1.24-0.40*GD)/hv);
+    const span=gF*Math.max(0.35,side)+0.9; O.dw=Math.max(O.dw,NEAR); const dw=O.dw-(O.dw-2.5)*GD; let need=Math.max(dw,(span/2+0.35)/hh,(1.24-0.55*GD)/hv);   /* (on the ground: 2.5 m, the two fill half the picture and more) */
     /* a man who comes at him (dragged, staggering): he gives way, 3.3 m from a fighter, 2.6 m from a security man */
-    { const ca=Math.cos(O.az), sa=Math.sin(O.az); for(let k=0;k<2;k++){ const up=(k?HB:HA)[1]-F.gy(M[k].x,M[k].z)>1.0; need=away(need,M[k].x-cx,M[k].z-cz,ca,sa,up?3.3:3.3-1.0*GD); }   /* (a man on his feet: 3.3 m always) */
+    { const ca=Math.cos(O.az), sa=Math.sin(O.az); for(let k=0;k<2;k++){ const up=(k?HB:HA)[1]-F.gy(M[k].x,M[k].z)>1.0; need=away(need,M[k].x-cx,M[k].z-cz,ca,sa,up?3.3:3.3-1.3*GD); }   /* (a man on his feet: 3.3 m always) */
       if(F.secJ) for(let j=0;j<3;j++){ const J=F.secJ(j); if(J) need=away(need,J[0]-cx,J[2]-cz,ca,sa,2.6); } need=Math.min(need,10); }
     O.d+=(need-O.d)*Math.min(1,dt*(need>O.d?1.6:0.5));
     /* where he wants to be: off the line, a third of the way round behind one man's shoulder, on the side he is on now */
     const base=Math.atan2(uz,ux), sd=O.ok?(wrap(O.az-base)>0?1:-1):((P.seed*13.7)%1<0.5?1:-1), back=(Math.floor(P.seed*977)%2?1:-1);
     const s0=P.sec&&P.sec.length?P.sec[0].t:P.tSep;   /* (when the security comes, side on: the men who pull stand behind each fighter, on the line, left and right in the picture) */
-    let goal=base+sd*PI/2+sd*((1-GH)*back*0.42*(1-sst(s0-2.5,s0-0.5,t))-GH*(O.hsg||1)*0.75); if(O.hold>t) goal=O.want;   /* (on the ground: 43 degrees round toward the head of the man below: his face, the fists coming down; thrown off, they get up at an angle to the lens, not in a line with it) */
+    const g0=base+sd*PI/2+sd*((1-GH)*back*0.42*(1-sst(s0-2.5,s0-0.5,t))-GH*(O.hsg||1)*0.75); let goal=O.hold>t?O.want:g0; O.base=base; O.gp=gap;   /* (on the ground: 43 degrees round toward the head of the man below: his face, the fists coming down; thrown off, they get up at an angle to the lens, not in a line with it) */
     if(!O.ok||snap&&!clear(X,O.x,O.z,gy)){
       /* the first frame of the fight (or a cut that finds him blocked): the best place round them */
       let a=goal, d=O.d; if(search(X,cx,cz,gy,goal,O.d,true)){ a=BEST.a; d=BEST.d; }
@@ -168,7 +168,7 @@ export function createBrawlCam(F){
       O.az+=clamp(wrap(goal-O.az),-turn*dt,turn*dt);
       /* one man stands in front of the other (he looks along the line between them, as after they got up facing a new way): more than half a second of it and a long way round: a cut to the side */
       const pa=Math.atan2(O.z-cz,O.x-cx); O.hid=gap>0.5&&Math.abs(Math.sin(pa-base))<0.42?O.hid+dt:0;
-      if(O.hid>0.6&&t-O.cut>2.5&&Math.abs(wrap(goal-pa))>0.8&&search(X,cx,cz,gy,goal,NEAR,false)){ O.az=O.want=BEST.a; O.dw=BEST.d; O.d=Math.max(NEAR,BEST.d); O.x=cx+Math.cos(O.az)*O.d; O.z=cz+Math.sin(O.az)*O.d; O.y=eyeY(X,O.x,O.z,gy); O.vx=O.vz=0;
+      if(O.hid>0.6&&t-O.cut>2.5&&Math.abs(wrap(g0-pa))>0.8&&search(X,cx,cz,gy,g0,NEAR,false)){   /* (against where he would be, not where a hold keeps him) */ O.az=O.want=BEST.a; O.dw=BEST.d; O.d=Math.max(NEAR,BEST.d); O.x=cx+Math.cos(O.az)*O.d; O.z=cz+Math.sin(O.az)*O.d; O.y=eyeY(X,O.x,O.z,gy); O.vx=O.vz=0;
         O.hid=0; O.hold=t+2; O.cut=t; O.n++; snap=true; cutNow=true; }
       /* four times a second: is something between him and them? half a second blocked: the best place round them from here (walk there; a cut if it is far) */
       O.chk-=dt; if(O.chk<=0){ O.chk=0.25; if(clear(X,O.x,O.z,gy)&&(Math.hypot(O.x-cx-Math.cos(O.az)*O.d,O.z-cz-Math.sin(O.az)*O.d)<1.0||clear(X,cx+Math.cos(O.az)*O.d,cz+Math.sin(O.az)*O.d,gy))){ O.bad=0; if(O.dw>NEAR&&clear(X,cx+Math.cos(O.az)*NEAR,cz+Math.sin(O.az)*NEAR,gy)) O.dw=NEAR; } else O.bad+=0.25;
@@ -191,5 +191,5 @@ export function createBrawlCam(F){
     const wk=clamp(Math.hypot(O.vx,O.vz)/1.2,0,1), hx=0.030*Math.sin(t*0.73+O.n)+0.013*Math.sin(t*1.9)+0.005*Math.sin(t*4.7+1.1), hy=0.022*Math.sin(t*0.61+1.3)+0.010*Math.sin(t*2.3)+0.005*Math.sin(t*5.3)+0.014*wk*Math.sin(t*11.0)+0.012*jo, hz=0.030*Math.sin(t*0.67+2.1)+0.013*Math.sin(t*1.7)+0.005*Math.sin(t*4.1+0.4);
     E.set(O.x+hx,O.y+hy,O.z+hz); T.set(O.tx+0.6*hz+0.020*Math.sin(t*0.9)+0.006*Math.sin(t*3.1),O.ty+0.6*hy+0.010*Math.sin(t*1.3+0.7),O.tz-0.6*hx+0.020*Math.cos(t*0.8)+0.006*Math.cos(t*2.9));
     RG.fov=FOV; RG.roll=0.020*Math.sin(t*0.53)+0.010*Math.sin(t*1.4+0.5)+0.004*Math.sin(t*3.9)+0.006*wk*Math.sin(t*5.5)+0.010*jo; RG.near=0.25; RG.clr=0.5; RG.follow=false; return cutNow; }
-  return { rig, state:()=>({x:O.x,y:O.y,z:O.z,tx:O.tx,ty:O.ty,tz:O.tz,d:O.d,n:O.n,fk:O.fk}), pos:()=>O.ok&&O.S===F.scene?O:null };   /* (pos: where the operator stands now, for r3d-brawl.js; no copy) */
+  return { rig, state:()=>({x:O.x,y:O.y,z:O.z,tx:O.tx,ty:O.ty,tz:O.tz,d:O.d,n:O.n,fk:O.fk,az:O.az,want:O.want,hid:O.hid,hold:O.hold,cut:O.cut,ux:O.ux,uz:O.uz,bad:O.bad}), pos:()=>O.ok&&O.S===F.scene?O:null };   /* (pos: where the operator stands now, for r3d-brawl.js; no copy) */
 }

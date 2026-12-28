@@ -70,8 +70,8 @@ function headGeo(o,lo,capT){
       /* the hair: full on top, thinner on the clipped sides and the nape (skin shows through), a little uneven */
       const ho=hm*o.hO*lerp(0.88,1,sst(0.02,0.07,y))*(0.90+0.10*Math.sin(th*23.0+y*310)*Math.sin(th*7.0-y*170)); r=lerp(r,hc[0],ho); gg=lerp(gg,hc[1],ho); b=lerp(b,hc[2],ho);
       const ao=0.15*G(at-0.37,0.13)*G(y-0.001,0.013)+0.25*G(th,0.22)*G(y+0.052,0.0045)+0.30*G(th,0.30)*G(y+0.066,0.0028)+0.30*sst(-0.100,-0.116,y)+0.22*sst(2.0,2.6,at)*sst(-0.05,-0.08,y)+0.10*sst(0.6,1.2,at)*sst(-0.09,-0.112,y);
-      const k=1-clamp(ao,0,0.6); if(cm>0){ const sh=1+0.08*G(y-cl,0.004); r=lerp(r*k,cpc[0]*sh,cm); gg=lerp(gg*k,cpc[1]*sh,cm); b=lerp(b*k,cpc[2]*sh,cm); vtx(g,X,y,Z,[r,gg,b,lerp(0.55,0.82,cm)],th,y); } else vtx(g,X,y,Z,[r*k,gg*k,b*k],th,y); } }
-  const bot=vtx(g,0.040,-0.120,0,[sk[0]*0.6,sk[1]*0.6,sk[2]*0.6],0,-0.12); stitch(g,i0,RR.length,top,bot,NT);
+      const k=1-clamp(ao,0,0.6); if(cm>0){ const sh=1+0.08*G(y-cl,0.004); r=lerp(r*k,cpc[0]*sh,cm); gg=lerp(gg*k,cpc[1]*sh,cm); b=lerp(b*k,cpc[2]*sh,cm); vtx(g,X,y,Z,[r,gg,b,lerp(0.72,0.86,cm)],th,y); } else vtx(g,X,y,Z,[r*k,gg*k,b*k,0.72-0.10*ho-0.14*lip],th,y); } }   /* (skin matte, hair and lips a little less) */
+  const bot=vtx(g,0.040,-0.120,0,[sk[0]*0.6,sk[1]*0.6,sk[2]*0.6,0.75],0,-0.12); stitch(g,i0,RR.length,top,bot,NT);
   if(capT){ /* the bill: from the cap's front edge, out and a little down (no cap: folded flat into the head, its triangles have no size) */
     let jr=0; for(let j=1;j<RR.length;j++) if(Math.abs(RR[j]-0.052)<Math.abs(RR[jr]-0.052)) jr=j;
     const fr=[]; for(let i=0;i<NT;i++) if(Math.abs(TT[i])<0.98) fr.push(i); fr.sort((p,q)=>TT[p]-TT[q]);
@@ -91,7 +91,7 @@ function neckGeo(o){ const g=geo(), sk=o.skin; g.v=[]; g.bl=[]; g.tl=[];
   for(const v of NRV){ for(let i=0;i<NN;i++){ const a=i/NN*TAU, c=Math.cos(a), s=Math.sin(a), rb=lerp(0.080*nb,0.068*Math.sqrt(nb),sst(0,0.6,v)), rt=0.064*(o.nb?0.96:1), ft=c>0?1:0;
       /* base (chest frame, from the neck bone) and top (head frame, from the eye-level middle) */
       const bx=-0.016+c*rb*1.0, by=-0.012+0.014*Math.max(0,-c), bz=s*rb*lerp(nz,1.10,v), tx=-0.028+c*rt, ty=-0.058-0.020*ft, tz=s*rt*1.06, w=v*v*(3-2*v); g.bl.push(bx,by,bz); g.tl.push(tx,ty,tz);
-      const ao=0.30*(1-sst(0,0.3,v))+0.25*ft*sst(0.55,0.95,v); vtx(g,lerp(bx,tx+0.012,w),lerp(by,ty+0.22,w),lerp(bz,tz,w),[sk[0]*(1-ao),sk[1]*(1-ao),sk[2]*(1-ao)]); g.v.push(v); } }
+      const ao=0.30*(1-sst(0,0.3,v))+0.25*ft*sst(0.55,0.95,v); vtx(g,lerp(bx,tx+0.012,w),lerp(by,ty+0.22,w),lerp(bz,tz,w),[sk[0]*(1-ao),sk[1]*(1-ao),sk[2]*(1-ao),0.78]); g.v.push(v); } }
   for(let j=0;j<NRV.length-1;j++) for(let i=0;i<NN;i++){ const a=j*NN+i, b=j*NN+(i+1)%NN, c=a+NN, d=b+NN; g.ix.push(a,b,c, b,d,c); }
   return g; }
 
@@ -222,7 +222,7 @@ export function createBrawlLook(THREE,o){
   mat.onBeforeCompile=sh=>{ /* (each vertex says how rough it is: the same one draw) */
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float rgh;\nvarying float vRgh;").replace("#include <begin_vertex>","#include <begin_vertex>\n\tvRgh=rgh;");
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying float vRgh;").replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n\troughnessFactor=vRgh;")
-      .replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n\treflectedLight.indirectDiffuse+=diffuseColor.rgb*0.14;"); };   /* (a soft fill: under the stadium's lights faces and skin went near black, 25-50 of 255) */
+      .replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n\treflectedLight.indirectDiffuse+=diffuseColor.rgb*0.14;\n\tfloat mSk=mix(1.0,0.30,smoothstep(0.50,0.72,vRgh)); reflectedLight.directSpecular*=mSk; reflectedLight.indirectSpecular*=mSk;"); };   /* (a soft fill: under the stadium's lights faces and skin went near black, 25-50 of 255. Skin, cloth and dirt shine little: a lit neck went white as plastic, 255/230/191, where its colour gives 150/97/68; helmets and wet blood keep their gloss) */
   const mesh=new THREE.Mesh(dgeo,mat); mesh.name="mx-brawl-look"; mesh.frustumCulled=false; mesh.castShadow=false; mesh.receiveShadow=false; mesh.visible=false;
   /* a part's base shape (local) and colours from a built geometry */
   function setBase(P,g){ P.bp=Float32Array.from(g.p); P.bn=normals(g); P.c0=Float32Array.from(g.c); P.r0=g.r&&g.r.length===P.n?Float32Array.from(g.r):null; P.th=Float32Array.from(g.th); P.y=Float32Array.from(g.y); colr.set(P.c0,P.s*3); aC.needsUpdate=true; if(g.r&&g.r.length===P.n){ rgh.set(g.r,P.s); aR.needsUpdate=true; } }
@@ -338,9 +338,9 @@ export function createBrawlLook(THREE,o){
     let j=P.s*3; for(let i=0;i<P.n;i++,j+=3){ const t=th[i], y=yy[i]; if(t>9){ continue; } let m=0;
       for(let q=0;q<n;q++){ const lv=L[q]; if(lv<=0) continue; const b=S[q], sd=b.side;
         /* (from the nostrils over the lip and the chin; from a split at the corner of the mouth down the chin; from a cut in the eyebrow down beside the eye and over the cheek; wider and longer as it goes on) */
-        if(b.src==="nose"){ const y0=-0.044, len=0.040+0.100*lv, tc=sd*0.05+sd*0.45*Math.max(0,y0-y), wv=0.15+0.14*lv; m=Math.max(m,G(t-tc,wv)*(y<y0+0.006?1:0)*sst(y0-len-0.008,y0-len+0.008,y),0.9*G(t,0.16)*G(y-y0,0.008)); if(lv>0.45) m=Math.max(m,0.85*G(t+sd*0.06,0.07+0.05*lv)*(y<y0?1:0)*sst(y0-0.05-0.006,y0-0.05+0.006,y)); m=Math.max(m,0.80*lv*G(t,0.34)*G(y+0.060,0.013)); }
-        else if(b.src==="lip"){ const y0=-0.072, len=0.020+0.060*lv, tc=sd*0.12+sd*0.25*Math.max(0,y0-y); m=Math.max(m,G(t-tc,0.10+0.09*lv)*(y<y0+0.006?1:0)*sst(y0-len-0.007,y0-len+0.007,y),0.95*G(t-sd*0.12,0.09)*G(y-y0,0.009)); }
-        else { const y0=0.024, len=0.030+0.10*lv, tc=sd*(0.50+0.40*Math.max(0,y0-y)/0.1); m=Math.max(m,G(t-tc,0.08+0.06*lv)*(y<y0+0.006?1:0)*sst(y0-len-0.008,y0-len+0.008,y),0.95*G(t-sd*0.50,0.13)*G(y-y0,0.010)); }
+        if(b.src==="nose"){ const y0=-0.044, len=0.045+0.105*lv, tc=sd*0.05+sd*0.45*Math.max(0,y0-y), wv=0.20+0.24*lv; m=Math.max(m,G(t-tc,wv)*(y<y0+0.006?1:0)*sst(y0-len-0.008,y0-len+0.008,y),0.9*G(t,0.16)*G(y-y0,0.008)); if(lv>0.45) m=Math.max(m,0.85*G(t+sd*0.06,0.07+0.05*lv)*(y<y0?1:0)*sst(y0-0.05-0.006,y0-0.05+0.006,y)); m=Math.max(m,0.85*lv*G(t,0.40)*G(y+0.062,0.016)); }
+        else if(b.src==="lip"){ const y0=-0.072, len=0.025+0.065*lv, tc=sd*0.12+sd*0.25*Math.max(0,y0-y); m=Math.max(m,G(t-tc,0.12+0.12*lv)*(y<y0+0.006?1:0)*sst(y0-len-0.007,y0-len+0.007,y),0.95*G(t-sd*0.12,0.09)*G(y-y0,0.009)); }
+        else { const y0=0.024, len=0.035+0.11*lv, tc=sd*(0.50+0.40*Math.max(0,y0-y)/0.1); m=Math.max(m,G(t-tc,0.10+0.08*lv)*(y<y0+0.006?1:0)*sst(y0-len-0.008,y0-len+0.008,y),0.95*G(t-sd*0.50,0.13)*G(y-y0,0.010)); }
         m=Math.max(m,0.45*lv*G(t-sd*0.8,0.35)*G(y+0.03,0.035));
         if(b.src!=="brow"&&lv>0.4) m=Math.max(m,0.75*sst(0.4,0.8,lv)*G(t-sd*0.42,0.24)*G(y+0.050+0.04*Math.max(0,sd*t-0.2),0.010));   /* (wiped with the back of a glove: a smear from the nose out over the cheek) */ }
       m=clamp(m,0,0.97); colr[j]=lerp(c0[i*3],BLD[0],m); colr[j+1]=lerp(c0[i*3+1],BLD[1],m); colr[j+2]=lerp(c0[i*3+2],BLD[2],m); if(P.r0) rgh[P.s+i]=lerp(P.r0[i],0.18,m); }
@@ -349,7 +349,7 @@ export function createBrawlLook(THREE,o){
   function spot(kind,man,t,x,y,z,rw,rt,ex){ if(SPOTS.length>=NSP) return; const s={kind,man,t,x,y,z,rw,rt,hand:0,wx:0,wz:0,set:false,dk:0}; if(ex) Object.assign(s,ex); SPOTS.push(s); }
   function makeSpots(F){ SPOTS=[]; const PL=F.plan(), r=rng(PL.seed*7.31+3.7);
     for(const b of BL){ const man=F.role(0)===b.who?0:1, other=1-man, ro=b.who;
-      let t=b.t+0.7; for(let i=0;i<14;i++){ const sm=i===3||i===9; spot(1,man,t,0.158,0.05+0.17*r(),(r()-0.5)*0.17,sm?0.048:0.016+0.018*r(),sm?0.016:0.012+0.008*r(),{dk:r()}); t+=0.5+0.9*r(); }
+      let t=b.t+0.7; for(let i=0;i<14;i++){ const sm=i===2||i===6||i===10; spot(1,man,t,0.158,0.05+0.17*r(),(r()-0.5)*0.17,sm?0.064:0.018+0.020*r(),sm?0.016:0.012+0.008*r(),{dk:r()}); t+=0.5+0.9*r(); }
       let ng=0; for(const w of PL.blows){ if(w.who===ro||w.land!==1||w.t<b.t||ng>=3) continue; spot(2,other,w.t+0.04,0,0,0,0.028,0.014,{hand:w.hand}); ng++; }
       t=b.t+1.4; for(let i=0;i<6;i++){ spot(3,man,t,0,0,0,0.011+0.012*r(),0.004,{ox:(r()-0.5)*0.16,oz:(r()-0.5)*0.16}); t+=1.3+1.8*r(); } }
     /* the dirt they pick up on the ground: smears on the back and the shoulders of both when they go down */
@@ -470,5 +470,5 @@ export function createBrawlLook(THREE,o){
       let nx=d.nx, ny=d.ny, nz=d.nz; const nl=Math.hypot(nx,ny,nz)||1; nx/=nl; ny/=nl; nz/=nl; let tx=-nz, ty=0, tz=nx; if(Math.abs(ny)>0.9){ tx=1; tz=0; } const tl=Math.hypot(tx,ty,tz)||1; tx/=tl; tz/=tl; const bx=ny*tz, by=nz*tx-nx*tz, bz=-ny*tx;
       EW[0]=tx*sz; EW[1]=ty*sz; EW[2]=tz*sz; EW[3]=nx*sz*0.3; EW[4]=ny*sz*0.3; EW[5]=nz*sz*0.3; EW[6]=bx*sz*1.6; EW[7]=by*sz*1.6; EW[8]=bz*sz*1.6; put(SR[pi],EW,x,y,z); }
     for(let q=0;q<3;q++) for(let i=SRU[q];i<lim[q];i++) if(SR[i].on) hide(SR[i]); }
-  const API={mesh,update,reset,begin,stats:()=>({spots:nSp,verts:NV,tris:idx.length/3,trisNoSec:I_SEC/3,drawn:Math.min(dgeo.drawRange.count,idx.length)/3}),dbg:()=>HL}; return API;
+  const API={mesh,update,reset,begin,stats:()=>({spots:nSp,verts:NV,tris:idx.length/3,trisNoSec:I_SEC/3,drawn:Math.min(dgeo.drawRange.count,idx.length)/3}),dbg:()=>HL,dbgH:()=>HD,dbgN:()=>NK}; return API;
 }
