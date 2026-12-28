@@ -334,7 +334,16 @@ export function createShow(o){
     if(n){ NX=null; CL=n; n.phase="play"; if(!n.pr) n.pr=new Promise(res=>{ n.res=res; }); CAMS.replayCancel("clip"); cut(0); } else if(ok&&V.mode==="race") CAMS.pickShot(true);
     try{ c.res&&c.res(!!ok); }catch(e){} }
   function logPass(){ const c=CL; if(!c||!c.P||!c.P[c.pi]||c.lg===c.pi||c.phase!=="play") return; c.lg=c.pi; const P=c.P[c.pi], sp=c.sp, e=P.eye||{}; LOG.push({show:c.sp.sh||0,vis:P.vis,k:sp.k,tm:sp.tm|0,a:sp.a,d:sp.d,pass:c.pi,of:c.P.length,cam:P.cam,bucket:P.bucket,mode:P.mode,from:P.from|0,to:P.to|0,slow:P.slow,wall:+c.wall.toFixed(2),pix:ST.szN?+(ST.sz/ST.szN).toFixed(3):0,smin:ST.s0<9?+ST.s0.toFixed(3):0,n:ST.n,small:ST.small,x:e.x!=null?+e.x.toFixed(1):null,z:e.z!=null?+e.z.toFixed(1):null,h:e.y!=null?+e.y.toFixed(1):null}); if(LOG.length>400) LOG.shift(); }
-  function cut(i){ const P=CL.P[i]; if(i>0) logPass(); resetPass(); if(i===0) resetSt(); try{ const S=SHOWMEM(); if(S&&S.memUse) S.memUse(P.cam,P.bucket,CL.sp.k); }catch(e){} CL.pi=i; CL.ct=P.from; CL.soon=-1; CL.log.push([i,P.name]); o.seek(true,CL.sp.G,CL.sp); CL.seeked=true; FR.on=false;
+  const downOf=k=>{ const r=V.rs[k]; return !!(r&&(r.crash||r.crashPlan||r.livePlan)); };
+  /* a fall is timed from where the picture's own fall begins (the race view starts it 3 to 42 m before the model's point, as it did live): the wide shot to the moment he goes down, the close one
+     slow from there and back to real time before its cut, the high one after it */
+  function retime(c){ const L=c.P, f=c.fallT, A=L[0], B=L[1]; if(!B) return; A.to=Math.max(f+650,A.from+2000); let t=A.to;
+    { const d=Math.max(2200,Math.min(B.to-B.from,3500)); B.from=t; if(B.slow<1){ B.sa=(t+300)/1000; B.sb=B.sa+1.2; B.to=Math.round((B.sb+0.45)*1000)+500; } else B.to=t+d; t=B.to; }
+    for(let j=2;j<L.length;j++){ const Q=L[j], d=Math.max(2200,Math.min(Q.to-Q.from,3500)); Q.from=t; Q.to=t+d; t=Q.to; } }
+  function cut(i){ const P=CL.P[i]; if(i>0) logPass(); resetPass(); if(i===0) resetSt(); try{ const S=SHOWMEM(); if(S&&S.memUse) S.memUse(P.cam,P.bucket,CL.sp.k); }catch(e){} CL.pi=i;
+    const on=i>0&&P.from>=CL.ct-1200&&P.from<=CL.ct+2500&&(CL.sp.k==="fall"||P.subj.some(downOf));   /* (a man of the play is down, or about to go down: the race runs on across the cut, never back. A seek takes his fall away and draws another one, later and elsewhere, with his bike alone on the road until then: the phone, 2026-12-28) */
+    if(on) P.from=CL.ct; else CL.ct=P.from;
+    CL.soon=-1; CL.log.push([i,P.name]); if(!on){ o.seek(true,CL.sp.G,CL.sp); CL.seeked=true; } FR.on=false;
     CAMS.setShot({type:"show",subj:P.subj[0],pri:99,min:1e9,max:1e9,own:()=>!!CL&&CL.phase==="play",why:"clip",reason:"the show",free:true,rig:rigFrame,cam:null}); }
   /* where the first man really is in the picture the camera drew last (what a test reads: info().fr.ny / nx / pix = the share of the picture's height he stands in) */
   function seenThrough(){ const P=CL.P[CL.pi], ra=P&&V.rs[P.subj[0]], cam=V.cam; if(!ra||!ra.pos||!cam||(ra.gone&&!ra.crash)) return; const m=cam.matrixWorldInverse.elements, Pm=cam.projectionMatrix.elements, p=ra.pos, y0=p.y-0.05;
@@ -351,6 +360,7 @@ export function createShow(o){
     if(CL.phase!=="play"||!(dt>0)) return;
     seenThrough();
     const P=CL.P[CL.pi]; CL.rate=rateOf(P,CL.ct); if(CL.over>0) CL.rate=Math.min(CL.rate,Math.max(0.3,1-CL.over*1.4)); CL.ct+=dt*1000*CL.rate; CL.wall+=dt;
+    if(CL.sp.k==="fall"&&CL.fallT==null){ const r0=V.rs[P.subj[0]]; if(r0&&r0.crash){ CL.fallT=CL.ct; if(CL.pi===0) retime(CL); } }
     if(NX&&!NX.done&&CL.pi+1>=CL.P.length&&CL.soon!==CL.pi&&CL.ct>=P.to-420*CL.rate&&(CL.over||0)<5&&NX.tm===tm0()&&modeOK(NX.sp)&&!CL.sp.hold&&!NX.sp.wait){   /* (the next play's lens is not found yet: this picture runs on, into slow motion, 5 s at most: never a look at the gate between two plays) */
       search(NX,share(dt,12,0.45,60)); if(!NX.done){ CL.over=(CL.over||0)+dt; P.to=Math.max(P.to,CL.ct+430*CL.rate); } }
     if(CL.ct>=P.to-160*CL.rate&&CL.soon!==CL.pi){ CL.soon=CL.pi; try{ GL.document&&GL.document.dispatchEvent(new GL.CustomEvent("mxclipcut",{detail:{pass:CL.pi,of:CL.P.length}})); }catch(e){} }   /* (the page's wipe starts a moment before the cut) */
