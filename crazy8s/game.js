@@ -503,19 +503,23 @@ function subText(s){
   }
   return s===G.dealer&&G.turns===0?"Dealer":"";
 }
-function paintFan(s){
+function paintFan(s,raw){
   var el=seatEls[s]; if(!el) return;
   var fan=el.querySelector(".cz-fan"), cnt=DB.cnt[s], kmax=GEO?GEO.kmax:4, k=Math.max(1,Math.min(cnt,kmax,el._kfit||99));
   if(fan._c===cnt&&fan._k===k) return; fan._c=cnt; fan._k=k;
   var h="", i; for(i=0;i<k;i++) h+=C.backHTML({attrs:'style="--i:'+i+'"'});
   fan.style.setProperty("--k",k); fan.classList.toggle("is-empty",cnt===0); fan.classList.toggle("is-pre",cnt===0&&(dealing||fpShow));
   fan.innerHTML=h+'<b class="cz-n" data-n="'+cnt+'">'+cnt+"</b>";
+  if(!raw) fitSeat(s);   // also while the cards are dealt: the name stays whole
 }
 /* the whole name on a seat plate (never "Sa..."): fewer backs in its fan until the name and the line under it fit (the badge still counts the cards) */
 function fitSeat(s){
   var el=seatEls[s], fan=el&&el.querySelector(".cz-fan"); if(!fan) return;
-  var over=function(){ return [].some.call(el.querySelectorAll(".cz-name,.cz-sub"),function(t){ return t.textContent&&t.scrollWidth>t.clientWidth+1; }); };
-  while(fan._k>1&&over()){ el._kfit=fan._k-1; fan._c=-1; paintFan(s); }
+  var over=function(){ return [].some.call(el.querySelectorAll(".cz-name,.cz-sub"),function(t){ return t.textContent&&t.clientWidth>0&&t.scrollWidth>t.clientWidth+1; }); };
+  if(!el.clientWidth) return;   // not laid out yet (the deal can start before the table is drawn)
+  el.classList.remove("is-long");
+  while(fan._k>1&&over()){ el._kfit=fan._k-1; fan._c=-1; paintFan(s,1); }
+  var nm=el.querySelector(".cz-name"); if(nm.clientWidth>0&&nm.scrollWidth>nm.clientWidth+1) el.classList.add("is-long");   // a long name ("Elizabeth"): the robot mark makes room (the scores beside the table still show it)
 }
 function bumpCount(s){ var el=seatEls[s]&&seatEls[s].querySelector(".cz-n"); if(!el||calm()||!el.animate) return; try{ el.animate([{transform:"scale(1)"},{transform:"scale(1.35)",offset:.4},{transform:"scale(1)"}],{duration:sp(300),easing:"ease-out"}); }catch(e){} }
 function renderSeats(){
