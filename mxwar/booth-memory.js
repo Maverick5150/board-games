@@ -49,19 +49,23 @@ function unitsOf(role,text){
 function age(k){ var r=st.u[h5(k)]; return r==null?99:st.n-r; }
 /* tier of one line (the templates' units): 0 free, 1 heard 6 to 7 races ago, 3 heard in the last 5 races, 4 heard in this race. score: bigger is worse */
 function rate(ev,role,text){
-  var us=unitsOf(role,text), tier=0, sum=0, n=0, exev=!!EXEV[ev];
+  var us=unitsOf(role,text), tier=0, sum=0, n=0, mn=99, rc=0, exev=!!EXEV[ev];
   for(var i=0;i<us.length;i++){ var u=us[i], a=age(u.k), t=0;
+    if(!u.ex&&!exev){ var a0=cur.units[u.k]?0:a; if(a0<mn) mn=a0; if(a0<=RECENT) rc++; }
     if(cur.units[u.k]&&!u.ex&&!exev) t=4;
     else if(a<=0) t=u.ex||exev?0:3;           /* heard in this very race (counted above unless exempt) */
     else if(a<=RECENT) t=u.ex||exev?0:3;
-    else if(a<FREE) t=1;
+    else if(a<FREE) t=u.ex||exev?0:1;   /* (2026-12-28) a place or a call that must be made is never held back, so one heard 6 races ago is not put behind one heard last race */
     if(t>tier) tier=t; sum+=Math.min(a,99); n++; }
-  return {tier:tier,age:n?sum/n:60};
+  return {tier:tier,age:n?sum/n:60,mn:mn,rc:rc};
 }
+/* (2026-12-28) how many races ago the line's freshest-heard phrase was heard (0 this race, 99 never): of two lines heard lately the one heard longest ago is said first */
+function ageOf(ev,role,text){ return rate(ev,role,text).mn; }
+function recentOf(ev,role,text){ return rate(ev,role,text).rc; }   /* how many of its phrases were heard in this race and the last 5 */
 /* the candidates (templates, as render() has them) in the order the memory wants: free first, the longest ago first; a stable order inside equal ones */
 function order(ev,role,tries){
-  var arr=tries.map(function(tp,i){ var r=rate(ev,role,tp.text); return {tp:tp,i:i,t:r.tier,a:r.age}; });
-  arr.sort(function(x,y){ return x.t-y.t||Math.min(y.a,99)-Math.min(x.a,99)||x.i-y.i; });   /* free first; the longest ago first; the booth's own order (least recently used, a little chance) inside equal ones */
+  var arr=tries.map(function(tp,i){ var r=rate(ev,role,tp.text); return {tp:tp,i:i,t:r.tier,a:r.age,c:r.rc}; });
+  arr.sort(function(x,y){ return x.t-y.t||x.c-y.c||Math.min(y.a,99)-Math.min(x.a,99)||x.i-y.i; });   /* (2026-12-28) of two lines heard lately, the one with fewer phrases heard lately */   /* free first; the longest ago first; the booth's own order (least recently used, a little chance) inside equal ones */
   return arr.map(function(x){ return x.tp; });
 }
 function tierOf(ev,role,text){ return rate(ev,role,text).tier; }
@@ -112,7 +116,7 @@ function topicW(k){
   return w;
 }
 function reset(){ UC={}; cur={key:null,units:{},opens:{},last:{C:[],A:[]},shape:null,lines:0}; st={n:0,u:{},sh:[]}; dirty=0; }
-MX.BoothMemory={ on:true, begin:begin, shape:shape, order:order, tierOf:tierOf, openBad:openBad, said:said, topicW:topicW, save:save, load:load, reset:reset, races:function(){ return st.n; }, noStore:function(b){ store=!b; }, state:function(){ return st; }, cur:function(){ return cur; } };
+MX.BoothMemory={ on:true, begin:begin, shape:shape, order:order, tierOf:tierOf, ageOf:ageOf, recentOf:recentOf, openBad:openBad, said:said, topicW:topicW, save:save, load:load, reset:reset, races:function(){ return st.n; }, noStore:function(b){ store=!b; }, state:function(){ return st; }, cur:function(){ return cur; } };
 load();
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.BoothMemory;
 })(typeof window!=="undefined"?window:globalThis);
