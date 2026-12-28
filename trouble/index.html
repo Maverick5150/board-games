@@ -93,7 +93,7 @@
     background:linear-gradient(180deg,rgba(8,10,21,0),var(--ink-1) 32%)}
   .tb-dock #startBtn{flex:1 1 0; min-width:0}
   .tb-dock.has-resume #startBtn{padding-inline:.75rem}
-  .tb-resume{flex:1 1 0; min-width:0; padding:.5rem .75rem; border-radius:var(--r-lg)}
+  .tb-resume{flex:1 1 0; min-width:0; padding:.5rem .75rem; border-radius:var(--r-lg); white-space:normal}   /* "Turn 28 · 2 players · Dec 28, 5:04 AM" wraps inside the button */
   .tb-resume > span{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; min-height:2.75rem}
   .tb-resume.bg-btn--secondary .bg-btn__sub, .tb-dock #startBtn.bg-btn--secondary .bg-btn__sub{color:var(--text-2)}
 
@@ -513,7 +513,7 @@ const startBtn=document.getElementById("startBtn");
 const resumeBtn=document.getElementById("resumeBtn");
 const dockEl=document.getElementById("startDock");
 // winGen: the game whose end was handled; winShown: the game whose Victory screen opened; result: the Menu offers "See the result"
-const ui={strip:"", turnKey:"", meta:{}, sheetKey:"", winGen:-1, winShown:-1, result:false, die:-1};
+const ui={strip:"", turnKey:"", meta:{}, sheetKey:"", winGen:-1, winShown:-1, result:false, die:-1, cont:false};   // cont: a fresh page offers Continue for the saved game
 function BG(){ return window.BGUI||null; }
 function onTV(){ return document.documentElement.hasAttribute("data-tv"); }
 
@@ -812,6 +812,14 @@ function inspectSpot(ux,uy){   // the thing at board point (ux, uy), as {x, y, r
     return {x,y,r:21,title:sc?NAME[sc]+" start space":"Track space",text:(sc?"A 6 brings a "+NAME[sc]+" peg here from home. ":"")+(occ.length?occ.join(" and ")+(occ.length>1?" are":" is")+" here. ":"Empty. ")+trackNote(i)+"."}; } }
   return null;
 }
+// your move: a tap that just misses a glowing peg (a finger is 44 px, a peg at home 30) still moves it: the nearest one within 34 units, at its foot or its head
+function nearMovable(ux,uy){
+  const c=players[turn]; if(!awaitingMove||busy||!c||!isHuman[c]) return null;
+  const photo=document.documentElement.getAttribute("data-photo")==="trouble"; let k=null, bd=34;
+  for(const m of legalMovesFor(c,die)){ const d=pegs[c][m.peg], [x,y]=d===null?homeSlotXY(c,m.peg):pegXY(c,d);
+    const r=Math.min(Math.hypot(ux-x,uy-y),photo&&d!==null?Math.hypot(ux-x,uy-y+30):1e9); if(r<=bd){ bd=r; k=m.peg; } }
+  return k;
+}
 function closeInspect(){ clearTimeout(inspTimer); inspEl.hidden=true; if(inspectAt){ inspectAt=null; if(players.length) renderPegs(); } }
 function showInspect(f){
   const sp=inspectSpot(f[0]*600,f[1]*600);
@@ -824,7 +832,7 @@ document.getElementById("inspX").addEventListener("click",closeInspect);
 const BZ=BoardZoom(wrapEl,stageEl,{
   start:()=>{ const c=players[turn]; if(!c) return [.5,.5]; const [x,y]=trackXY(START[c]); return [x/600,y/600]; },
   skip:e=>!!(e.target.closest&&e.target.closest(".peg.movable, .dome")),
-  onTap:(fx,fy)=>{ if(players.length&&fx>=0&&fx<=1&&fy>=0&&fy<=1) showInspect([fx,fy]); }});
+  onTap:(fx,fy)=>{ if(!(players.length&&fx>=0&&fx<=1&&fy>=0&&fy<=1)) return; const k=nearMovable(fx*600,fy*600); if(k!==null){ closeInspect(); humanMove(k); return; } showInspect([fx,fy]); }});
 BZ.enable(!onTV());
 document.addEventListener("bgui:tv",()=>{ BZ.enable(!onTV()); closeInspect(); });
 
@@ -977,7 +985,7 @@ function afterRollResolve(color){
   awaitingMove=true;
   if(isHuman[color]){
     busy=false;
-    setStatus(`<span class="dot" style="background:${CSSCOL[color]}"></span> Rolled <b>${die}</b> — tap a highlighted peg`);
+    setStatus(`<span class="dot" style="background:${CSSCOL[color]}"></span> Rolled <b>${die}</b> — ${onTV()?"pick a move":"tap a highlighted peg"}`);   // a TV has no taps: the move sheet is open there
     renderPegs();
   }else{
     setStatus(`<span class="dot" style="background:${CSSCOL[color]}"></span> ${esc(pn(color))} rolled <b>${die}</b>…`);
@@ -1036,6 +1044,7 @@ function finishMove(color){
 // same player pops again (after a 6)
 function rollAgain(color){
   die=0; awaitingMove=false;
+  { const t=stats.turns; stats.turns=Math.max(0,t-1); takeSnap(); stats.turns=t; }   // the save is this player's next pop, so closing the page now keeps what the 6 moved (loading it counts the turn again: one less here)
   showTurnRollAgain(color);
   if(isHuman[color]){ busy=false; popBtn.disabled=false; }
   renderPegs();                                // re-draw: the dome shows POP again (and is tappable for a human)
@@ -1296,7 +1305,7 @@ function showSetup(on){
 // page it goes on to the hub
 function backStep(){
   if(!setupShown()){ menuBtn.click(); return "menu"; }
-  if(resumeBtn.style.display!=="none"){ resumeBtn.click(); return "resume"; }
+  if(resumeBtn.style.display!=="none"&&!ui.cont){ resumeBtn.click(); return "resume"; }   // on a fresh page Back still goes to all games
   return false;
 }
 // the game ended while the Menu was up (a computer won behind it): Resume becomes "See the result" (the board, then the Victory
@@ -1332,7 +1341,7 @@ function humanList(){ const B=BG(); return (nameUI&&B&&B.names)?nameUI.names():n
 function syncStart(){
   skEach(); { const nc=document.getElementById("nameCard"), ns=nc&&nc.closest("section"); if(ns) ns.hidden=!humanCount; }   // brief 124: 0 people = watch the computers play: no name or colour to pick
   const total=Math.min(4,Math.max(2,humanCount+cpuCount)), cols=seatsFor(total), tv=onTV();
-  const resumable=armed&&players.length>0&&!gameOver;
+  const resumable=(armed&&players.length>0&&!gameOver)||ui.cont;
   // mid-game the dock leads with Resume (gold) and keeps "New game" beside it as the secondary
   startLabel.textContent=resumable?"New game":"Start Trouble";
   dockEl.classList.toggle("is-resumable",resumable);
@@ -1444,7 +1453,7 @@ function loadGame(d){
   cpuList=skClean(d.skills); setSkill(d.skill); aiBrains={};   // optional field: saves from before the brain are Normal; a loaded game starts its brains fresh
   gameVer=versionOf(d.ver).id; rules=rulesFor(gameVer,(d.rules&&typeof d.rules==="object")?d.rules:{});   // saves from before the Versions are Classic
   { const b=versionOf(gameVer).base; setup={version:gameVer,over:{}}; Object.keys(b).forEach(k=>{ if(rules[k]!==b[k]) setup.over[k]=rules[k]; }); drawVersions(); }
-  die=0; gameOver=false; busy=false; awaitingMove=false; armed=true;
+  die=0; gameOver=false; busy=false; awaitingMove=false; armed=true; ui.cont=false;
   gen++;                          // the previous game's pending timers must not act on the loaded one
   ui.rid=recId();   // a loaded game is a new game for the record book (a fresh id)
   stats=readStats(d.stats); clockOn(); ui.result=false;   // saves from before the stats field start fresh counters
@@ -1453,19 +1462,33 @@ function loadGame(d){
   buildBoard(); beginTurn();
 }
 document.getElementById("startBtn").addEventListener("click",()=>{
-  Sound.skip(); armed=true;
+  Sound.skip(); ui.cont=false; armed=true;
   startGame(humanCount, cpuCount, true);
   showSetup(false);
 });
 document.getElementById("resumeBtn").addEventListener("click",()=>{
+  if(ui.cont&&!armed){   // a fresh page: Continue the last game (the same path as "Continue last game" under Save and load)
+    const au=document.querySelector('#svbar button[data-a="au"]'); if(au&&!au.disabled) au.click();
+    if(!armed){ ui.cont=false; resumeBtn.style.display="none"; syncStart(); }
+    return;
+  }
   showSetup(false);
   if(players.length) renderPegs();   // re-draw pegs + dome for the current turn
 });
+/* a fresh page with an unfinished game saved: the dock offers Continue (gold) next to New game, so it is on screen without scrolling down to Save and load (as in Snakes and the newer games) */
+function contOffer(){
+  ui.cont=false; if(armed) return false;
+  let a=null; try{ a=Saves.get?Saves.get("trouble","auto"):null; }catch(e){ a=null; }
+  const d=a&&a.data; if(!d||!Array.isArray(d.players)||!d.players.length||!d.pegs) return false;
+  ui.cont=true; resumeBtn.style.display="block"; document.getElementById("resumeLabel").textContent="Continue";
+  document.getElementById("resumeSub").textContent="Turn "+Math.max(1,readStats(d.stats).turns)+" · "+d.players.length+" players"+(Saves.when&&a.ts?" · "+Saves.when(a.ts):"");
+  syncStart(); return true;
+}
 menuBtn.addEventListener("click",()=>{
   // offer Resume only when a game is actually in progress
   const resume=document.getElementById("resumeBtn");
   resume.style.display = (players.length>0 && !gameOver) ? "block" : "none";
-  ui.result=false; document.getElementById("resumeLabel").textContent="Resume";
+  ui.result=false; ui.cont=false; document.getElementById("resumeLabel").textContent="Resume";
   document.getElementById("resumeSub").textContent=gameOver?"":"Turn "+Math.max(1,stats.turns)+" · "+(players[turn]?pn(players[turn]):"");
   saveBar.refresh();
   showSetup(true);
@@ -1608,6 +1631,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.documentElement.classList.add("tb-luxe");
   if(B.icon) document.querySelectorAll("[data-icon]").forEach(el=>{ if(!el.querySelector("svg")) el.insertAdjacentHTML("afterbegin",B.icon(el.getAttribute("data-icon"))); });
   saveBar.refresh();
+  if(ui.cont&&!armed) focusTV(resumeBtn);   // TV: a saved game waits on Continue
   ui.strip=""; ui.die=-1; uiSync();
   document.addEventListener("bgui:effects",pulseRefresh);
   document.addEventListener("bgui:win",pulseRefresh);
@@ -1620,7 +1644,7 @@ deviceCopy();
 buildBoard();
 startGame(1,1);
 saveBar.refresh();
-showSetup(true);
+showSetup(true); contOffer();
 
 // register service worker for offline / installable
 if("serviceWorker" in navigator){

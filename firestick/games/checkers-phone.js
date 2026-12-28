@@ -97,7 +97,7 @@
       ".ckph-me{flex:none;position:relative;width:2.9rem;height:2.9rem;border-radius:50%;padding:.2rem;box-sizing:border-box;box-shadow:0 0 0 .2rem var(--mine,#888)}",
       ".ckph-who.is-turn .ckph-me{box-shadow:0 0 0 .2rem var(--mine,#888),0 0 0 .4rem #fff3d1}",
       ".ckph-who > div:nth-child(2){flex:1;min-width:0}",
-      ".ckph-who h1{margin:0;font:400 var(--fs-xl)/1.1 var(--font-display);color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".ckph-who h1{margin:0;font:400 var(--fs-xl)/1.1 var(--font-display);color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:.16em;margin-bottom:-.16em}",   /* room for the tails of g p y inside the clip */
       ".ckph-who p{margin:.15rem 0 0;font:var(--fw-body) var(--fs-sm)/1.3 var(--font-ui);color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
       ".ckph-cnt{flex:none;display:grid;gap:.05rem;padding:.3rem .55rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);text-align:left;min-width:5.4rem;font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui);color:var(--text-2)}",
       ".ckph-cnt b{font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui);color:var(--gold-100);font-variant-numeric:tabular-nums}",

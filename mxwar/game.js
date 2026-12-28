@@ -139,7 +139,7 @@ function annFeed(ev){ if(BOOTH&&G) try{ BOOTH.feed(G,ev); }catch(e){} }
 function annShown(kind,info){ if(BOOTH) try{ BOOTH.shown(kind,info); }catch(e){} }
 /* the camera goes where the announcers talk: the booth tells the 3D director what each line is about (the story: kind, the riders' seats, how long) the moment the line starts (r3d-cams.js focus) */
 /* E1: what the picture can show (the announcer begins no filler about a rider the camera cannot show, and is quiet in an instant replay) */
-var annPicture={ reach:function(seats){ if(!(V3&&V3.canSeat&&race3D())) return 1; var all=2; for(var i=0;i<seats.length;i++){ var c=V3.canSeat(seats[i]); if(c<0) return 0; if(!c) return 0; if(!V3.see(seats[i])) all=1; } return all; }, replaying:function(){ try{ return !!(V3&&V3.replaying&&race3D()&&V3.replaying()); }catch(e){ return false; } }, age:function(){ try{ return V3&&V3.shotAge&&race3D()?V3.shotAge():99; }catch(e){ return 99; } }, crash:function(){ try{ return !!(V3&&V3.crashOn&&race3D()&&V3.crashOn()); }catch(e){ return false; } } };
+var annPicture={ reach:function(seats){ if(!(V3&&V3.canSeat&&race3D())) return 1; var all=2; for(var i=0;i<seats.length;i++){ var c=V3.canSeat(seats[i]); if(c<0) return 0; if(!c) return 0; if(!V3.see(seats[i])) all=1; } return all; }, replaying:function(){ try{ return !!(V3&&V3.replaying&&race3D()&&V3.replaying()); }catch(e){ return false; } }, age:function(){ try{ return V3&&V3.shotAge&&race3D()?V3.shotAge():99; }catch(e){ return 99; } }, crash:function(){ try{ return !!(V3&&V3.crashOn&&race3D()&&V3.crashOn()); }catch(e){ return false; } }, tear:function(){ try{ return V3&&V3.tearNow&&race3D()?V3.tearNow():null; }catch(e){ return null; } } };
 function annCut(id){ if(!(V3&&V3.storyReady&&race3D())) return true; try{ return V3.storyReady(id); }catch(e){ return true; } }
 function annVoice(id){ if(V3&&V3.voiceStart&&race3D()) try{ V3.voiceStart(id); }catch(e){} }
 function annStory(st){ if(V3&&V3.focus&&race3D()) try{ V3.focus(st); }catch(e){} }
@@ -837,7 +837,7 @@ function seasonWords(g){ return g.year+" "+SHORTS[g.series]+(g.tier?" "+g.cls:""
 function resumeText(){
   if(ui.result) return;
   var s="Back to the season";
-  if(G&&!G.over){ var c=G.cal[G.ri]; s=seasonWords(G)+" · round "+(G.ri+1)+" of "+G.cal.length+(G.race?" · "+(c.city||c.venue):""); }
+  if(G&&!G.over){ var c=G.cal[G.ri]; s=G.year+" "+SHORTS[G.series]+(G.tier?" · "+G.cls:"")+" · round "+(G.ri+1)+" of "+G.cal.length+(G.race?" · "+(c.city||c.venue):""); }   /* (the class its own part: "2025 Supercross 250SX West" in one piece ran out of the button on both sides) */
   $("resumeLabel").textContent="Resume"; $("resumeSub").innerHTML=subParts(s.split(" · "));
 }
 function resultDue(){ var B=BG(); return !!(G&&G.over&&ui.finished===gen&&B&&B.win&&luxe()); }   /* (brief 107: also after the screen has been seen: a finished season that is not continued stays one press away in the Menu) */
@@ -2184,7 +2184,7 @@ $("skipBtn").addEventListener("click",function(){ if(!G||!ui.rc||ui.rc.over) ret
 /* what is left of the race, in the words of the clock on the screen (not a lap count that disagrees with it) */
 function skipWords(rc,left){
   if(rc.phase==="gate") return "The whole race: "+lenWords()+".";
-  if(beatRace()){ var h=""; try{ h=MX.Beat.clockHead(rc,bClock()); }catch(e){ h=""; } if(h) return /^Last lap/.test(h)?"The last lap to go.":/^Time's up/.test(h)?h+".":h+" to go."; }
+  if(beatRace()){ var h=""; try{ h=MX.Beat.clockHead(rc,bClock()); }catch(e){ h=""; } if(h) return /^Last lap/.test(h)?"The last lap to go.":/^Time's up/.test(h)?h+".":/^Lap \d+ of \d+$/.test(h)?h+": "+plural(left,"lap")+" to go.":h+" to go."; }   /* ("Lap 2 of 8 to go." is no sentence: "Lap 2 of 8: 7 laps to go.") */
   return plural(left,"lap")+" to go.";
 }
 function confirmSkip(){

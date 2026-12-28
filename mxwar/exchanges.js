@@ -99,20 +99,24 @@ function cutAt(line,t0,now){
 }
 
 /* ---------------- the caption: speaker and words at every turn ---------------- */
-var hooked=null, tTimers=[];
+var hooked=null, TJ={tm:0,raf:0,go:null};
 function hookVoice(){
   var V=g.BGVoice; if(!V||hooked===V||typeof V.onStart!=="function"||typeof V.onEnd!=="function") return;
   hooked=V;
   V.onStart(function(it){ var L=it&&it.line; if(!L||!L.xch) return; turnsGo(V,L); });
-  V.onEnd(function(it){ var L=it&&it.line; if(!L||!L.xch) return; tTimers.forEach(clearTimeout); tTimers=[]; });
+  V.onEnd(function(it){ var L=it&&it.line; if(!L||!L.xch) return; turnsStop(); });
 }
+function turnsStop(){ if(TJ.tm) clearTimeout(TJ.tm); if(TJ.raf&&g.cancelAnimationFrame) g.cancelAnimationFrame(TJ.raf); TJ.tm=0; TJ.raf=0; TJ.go=null; }
+/* each turn's words go up when the AUDIO clock reaches the turn: checked by a timer and on every frame the page draws (a busy page runs its timers late; one frame late at most, never early) */
 function turnsGo(V,L){
-  tTimers.forEach(clearTimeout); tTimers=[];
-  var T=L.xch.turns, base=nowMs(), b=BC();
-  try{ var la=b&&b.last&&b.last(), cx=b&&b._ctx&&b._ctx(); if(la&&cx&&la.units&&la.units[0]===L.units[0]&&la.t0>=0) base=nowMs()+(la.t0-cx.currentTime)*1000; }catch(e){}
+  turnsStop();
+  var T=L.xch.turns, b=BC(), cx=null, t0=0, base=nowMs(), i=1;
+  try{ var la=b&&b.last&&b.last(), c=b&&b._ctx&&b._ctx(); if(la&&c&&la.units&&la.units[0]===L.units[0]&&la.t0>=0){ cx=c; t0=la.t0; base=nowMs()+(la.t0-c.currentTime)*1000; } }catch(e){}
+  function el(){ return cx?(cx.currentTime-t0)*1000:nowMs()-base; }
   function say(u){ try{ if(V.turn) V.turn(u.w==="A"?"b":"a",u.t); }catch(e){} }
-  say(T[0]);
-  for(var i=1;i<T.length;i++) (function(u){ tTimers.push(setTimeout(function(){ say(u); },Math.max(0,base+u.at-nowMs()))); })(T[i]);
+  function step(){ if(TJ.go!==step) return; if(TJ.tm) clearTimeout(TJ.tm); if(TJ.raf&&g.cancelAnimationFrame) g.cancelAnimationFrame(TJ.raf); TJ.tm=0; TJ.raf=0; var e=el(); while(i<T.length&&e>=T[i].at){ say(T[i]); i++; } if(i>=T.length){ TJ.go=null; return; } arm(); }
+  function arm(){ var w=Math.max(0,T[i].at-el()); TJ.tm=setTimeout(step,w+1); if(g.requestAnimationFrame) TJ.raf=g.requestAnimationFrame(step); }
+  TJ.go=step; say(T[0]); if(T.length>1) arm(); else TJ.go=null;
 }
 
 /* ---------------- the commentator's side ---------------- */
