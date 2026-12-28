@@ -66,7 +66,7 @@ export function crewShape(lv){
     for(let q=0;q<m-1;q++) for(let i=0;i<n;i++){ const a=b+q*st+i, p0=path[q], p1=path[q+1]; quad(a,a+1,a+st+1,a+st,[(p0[0]+p1[0])/2,(p0[1]+p1[1])/2,(p0[2]+p1[2])/2]); }
     const e=path[m-1], jw=o.jw(e[1],0,e[0],e[2],m-1), k=vert(e[0]+(e[0]-path[m-2][0])*0.3,e[1]+(e[1]-path[m-2][1])*0.3,e[2]+(e[2]-path[m-2][2])*0.3,jw[0],o.zone,jw[1],jw[2],0.5,1,o.reg,o.u||0,1); for(let i=0;i<n;i++) tri(k,b+(m-1)*st+i,b+(m-1)*st+i+1,[e[0],e[1],e[2]]); }
 
-  const NB=card?24:lo?8:18, NL=card?20:lo?6:14, NA=card?18:lo?6:12, NH=card?12:lo?5:8;
+  const NB=card?24:lo?8:18, NL=card?20:lo?6:14, NA=card?18:lo?6:12, NH=card?12:lo?6:8;
   const keep=(R,need)=>R.filter(r=>!(lo&&r.k===1)&&!(need&&r.k===2&&!card));   /* (k 1: only on the better screens) */
   const sAround=(a,mir)=>{ const s=0.5+a/TAU; return mir?1-s:s; };
 
@@ -158,19 +158,19 @@ export function crewShape(lv){
       jw:(y)=>{ const w=sst(1.18,1.12,y); return w<0.004?[jU,jU,0]:w>0.996?[jF,jF,0]:[jU,jF,w]; },
       st:(a,y)=>[sAround(a,sd<0),cl(y>1.15?(1.47-y)*0.78/0.68*0.73:0.50+(1.15-y)*0.50/0.26,0,1)]});
     end();
-    /* the hand: the palm turned to the thigh, the fingers bent in toward it, a thumb in front */
+    /* the hand: the palm turned to the thigh, the fingers bent in toward it, a thumb in front (2026-12-28: on the Fire TV too: it was a five-sided block there, no thumb, no curl; now six sides, the curl and a thumb, 188 triangles for both hands, was 70) */
     begin();
     { const ii=-sd; const H=keep([
         {y:0.912,x:0.006,z:0,F:0.022,B:0.020,Wo:0.017,Wi:0.017},
         {y:0.886,x:0.007,z:0,F:0.028,B:0.025,Wo:0.0165,Wi:0.0165,k:1},
         {y:0.856,x:0.010,z:0.001*ii,F:0.038,B:0.031,Wo:0.0175,Wi:0.0170,k:1},
         {y:0.826,x:0.012,z:0.003*ii,F:0.042,B:0.034,Wo:0.0190,Wi:0.0175},
-        {y:0.804,x:0.012,z:0.009*ii,F:0.041,B:0.033,Wo:0.0165,Wi:0.0160,k:1},
+        {y:0.804,x:0.012,z:0.009*ii,F:0.041,B:0.033,Wo:0.0165,Wi:0.0160},
         {y:0.781,x:0.010,z:0.018*ii,F:0.038,B:0.031,Wo:0.0150,Wi:0.0145},
-        {y:0.760,x:0.007,z:0.028*ii,F:0.034,B:0.028,Wo:0.0132,Wi:0.0128,k:1},
+        {y:0.760,x:0.007,z:0.028*ii,F:0.034,B:0.028,Wo:0.0132,Wi:0.0128},
         {y:0.742,x:0.004,z:0.036*ii,F:0.027,B:0.022,Wo:0.0108,Wi:0.0105}]).map(r=>Object.assign({},r,{z:zc+r.z,p:2.3}));   /* (2026-12-28, "everybody's hands ... look like pieces of paper": it was a straight blade 19.4 cm long and 3.2 cm thick; now a relaxed hand, 17 cm, the knuckles 3.6 cm thick, the fingers curling 3.6 cm in toward the palm) */
       loft(H,NH,sd,{zone:16,reg:R_HAND,capLo:true,jw:()=>[jF,jF,0],st:(a,y)=>[sAround(a,sd<0),cl((0.907-y)/0.165,0,1)]});
-      if(!lo) tube([[0.026,0.868,zc+ii*0.004,0.0125],[0.040,0.848,zc+ii*0.011,0.0118],[0.050,0.826,zc+ii*0.017,0.0102],[0.054,0.808,zc+ii*0.021,0.0088]],lo?3:6,{zone:16,reg:R_HAND,jw:()=>[jF,jF,0],s:u=>u,t:v=>0.3+0.4*v});
+      tube([[0.026,0.868,zc+ii*0.004,0.0125],[0.040,0.848,zc+ii*0.011,0.0118],[0.050,0.826,zc+ii*0.017,0.0102],[0.054,0.808,zc+ii*0.021,0.0088]],lo?4:6,{zone:16,reg:R_HAND,jw:()=>[jF,jF,0],s:u=>u,t:v=>0.3+0.4*v});
       /* (a hand that hangs at rest is turned: the palm to the back of the thigh, the back of the hand half to the front, as people stand) */
       const ro=sd*0.50, c=Math.cos(ro), s=Math.sin(ro); for(let v=part.v0;v<P.length/3;v++){ const x=P[v*3]-0.006, z=P[v*3+2]-zc; P[v*3]=0.006+x*c+z*s; P[v*3+2]=zc-x*s+z*c; } }
     end(); }
