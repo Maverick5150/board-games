@@ -1684,7 +1684,8 @@
       var t = rv.clock(), sig = ""; ui.rc.r.forEach(function (p, s) { if (p.human) { var a = MX.Rough.ask(ui.rc, s, t); if (a) sig += s + ":" + a.id + ","; } });
       if (sig !== rgSig) { rgSig = sig; pushNow(); }
     }
-    twTimer = setInterval(function () { try { roughPush(); } catch (e) { }  if (ui.rc && (ui.ph === "race" || ui.ph === "gate") && !document.hidden && ui.rc.tm) { try { renderTower(null); } catch (e) { } try { placePush(); } catch (e) { } } }, 250);
+    twTimer = setInterval(function () { try { roughPush(); } catch (e) { }  if (ui.rc && (ui.ph === "race" || ui.ph === "gate") && !document.hidden && ui.rc.tm) { try { renderTower(null); } catch (e) { } try { placePush(); } catch (e) { } try { clockChip(); } catch (e) { } } }, 250);
+    function clockChip() { var rc = ui.rc; if (!beatOn() || ui.ph !== "race" || rc.phase === "gate") return; if ($("mxpLapC").getAttribute("data-h") !== (rc.over && !ui.flagged ? "Checkered flag" : MX.Beat.clockHead(rc, rv.clock()))) chips(); }   /* (the chip was only redrawn at the end of a hand: the first hand after the drop is several seconds long, so the TV said 3:00 while the phones said 2:55) */
     /* ONE TRUTH (brief 70): a person's place on the track changed: the phones hear it within about a second (the 5 s push alone left a phone's place up to 5 s behind the TV tower) */
     var placeSig = "", placeAt = 0;
     function placePush() {
