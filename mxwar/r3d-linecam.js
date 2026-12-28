@@ -83,7 +83,7 @@ function pick(V,c,E,b,hh,fov,w,snap){
     if(i===K.i&&!snap) kc=cl; const s=cl*10+Math.min(h,0.5)*6-sw*1.6-(cl>=3?Math.min(30,t)*0.12:0); if(s>bs){ bs=s; bi=i; bc=cl; } }
   return kc>=0&&kc>=bc?K.i:bi; }
 /* can the lens have him in its picture from where it stands (it sees him, and he is within its reach: at Anaheim they come in from the side where they roll out) */
-export function canSee(V,c,i){ const r=V.rs[i]; if(!c||!r||!r.pos||c.vs&&!c.vs[i]) return false; const asp=V.W/Math.max(1,V.H), hh=Math.atan(Math.tan(fovOf(c,asp)/R2D/2)*asp), b=Math.atan2(c.lz-c.z,c.lx-c.x), ya=wr(Math.atan2(r.pos.z-c.z,r.pos.x-c.x)-b), m=hh*0.8;
+export function canSee(V,c,i){ const r=V.rs[i]; if(!c||!r||!r.pos||c.vs&&!c.vs[i]) return false; const asp=V.W/Math.max(1,V.H), hh=Math.atan(Math.tan(fovOf(c,asp)/R2D/2)*asp), b=Math.atan2(c.lz-c.z,c.lx-c.x), ya=wr(Math.atan2(r.pos.z-c.z,r.pos.x-c.x)-b), m=hh*0.4;   /* (well inside the reach the lens turns to (inR(): 0.6): at Millville it came back with the next man at the very edge of it, and waited at the empty line for him for 1.1 s) */
   return past(V,r)<Math.min(c.lip==null?-6:c.lip,0)-1?Math.abs(ya)<=PK+m:c.as>0?ya>=-PK-m&&ya<=(c.ah||0)+m:ya>=-(c.ah||0)-m&&ya<=PK+m; }
 /* the same limits for the turn itself, and for where he is */
 function fit(o,c){ if(c.as>0) o.a=Math.max(o.a,-PK); else o.a=Math.min(o.a,PK); }
