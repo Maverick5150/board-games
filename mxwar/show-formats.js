@@ -311,7 +311,13 @@ function short(G,segs,kind,info){
   if(!segs||!segs.length) return segs; info=info||{};
   var M=mem(), list=kind==="pre"?"spre":"spost", L=M[list]||[], key=(G.year||"")+"|"+(G.ri|0)+"|"+(G.round?G.round.cur|0:0)+"|"+(info.label||"")+"|"+kind, lastE=L.length?L[L.length-1]:null;
   segs.len={ min:60000, max:120000 };
-  if(kind!=="post") { LAST.spre={ key:key }; return segs; }
+  if(kind!=="post"){ LAST.spre={ key:key };
+    /* a show before a race that comes out short gets more plays of the races of today on this track (the latest race first; never a play it shows already) */
+    try{ var DY=MX.Show.day?MX.Show.day(G):[], sp=[], seen0=[]; segs.forEach(function(s){ if(s.k==="clip"&&s.m) seen0.push(s.m); });
+      DY.slice().reverse().forEach(function(Kd){ if(sp.length>=3||!Kd||!Kd.R) return; var P0=pool(G,Kd), tk=P0.filter(function(m){ return seen0.some(function(x){ return x.k===m.k&&Math.abs(x.tm-m.tm)<50&&x.a===m.a; }); });
+        choosePlays(P0,3-sp.length,tk,{ fall:1, pass:2, lead:1, battle:1, holeshot:0, lastlap:0, near:1, finish:0, win:0 }).sort(byTime).forEach(function(m){ sp.push(clipOf(G,Kd,m,{ opt:1, spare:1, tag:Kd.label||TAG[m.k]||"" })); }); });
+      if(sp.length){ segs.spare=sp; segs.spareAt=segs[segs.length-1]; } }catch(e){}
+    return segs; }
   var clips=[], i; for(i=0;i<segs.length;i++){ if(segs[i].k==="clip") clips.push(segs[i]); }
   /* the spare plays of this race (a show that comes out short gets more of its own race before the result, never one twice) */
   var Kp=null; try{ Kp=MX.Show.last(); }catch(e){ Kp=null; }
