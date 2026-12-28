@@ -1946,7 +1946,7 @@ function create0(host,hooks){
   /* Sarah, the woman reporter (r3d-lady-b.js: her figure is made in a worker, or on the page in short pieces): made once when an interview with her is due and kept for the page; V.interviewWoman(true) lends her to the stage (the stage waits for her the first time), false takes her away */
   let ladyObj=null, ladyP=null, ladyWant=false, ladyLite=false;
   const ladySrc=()=>"./r3d-lady-b.js";
-  const ladyMake=()=>{ const lite=QUAL.tierName==="firetv"||LO; if(ladyObj&&ladyLite!==lite&&!(INTV&&INTV.on)){ if(reporterObj===ladyObj) V.interviewReporter(null); try{ ladyObj.dispose(); }catch(e){} ladyObj=null; ladyP=null; }   /* (the picture got cheaper or richer: she is made again) */
+  const ladyMake=()=>{ const tn=QUAL.tierName, lite=tn==="firetv"||tn==="lite"||!!(QUAL.tier&&QUAL.tier.rank===0)||LO; if(ladyObj&&ladyLite!==lite&&!(INTV&&INTV.on)){ if(reporterObj===ladyObj) V.interviewReporter(null); try{ ladyObj.dispose(); }catch(e){} ladyObj=null; ladyP=null; }   /* (the picture got cheaper or richer: she is made again) */
     if(!ladyP){ ladyLite=lite; ladyP=import(ladySrc()).then(m=>m.createLady({THREE:THREE,lite:lite})).then(o=>{ ladyObj=o; if(ladyWant&&!(INTV&&INTV.on)) V.interviewReporter(o); return o; },e=>{ try{ console.warn("mxwar: the reporter",e); }catch(x){} return null; }); } return ladyP; };
   V.interview=function(sp){ const k=rs.findIndex(r=>r.seat===sp.seat); if(k<0||!C||!R) return false;
     if(!!sp.lady!==ladyWant) V.interviewWoman(!!sp.lady);

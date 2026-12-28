@@ -107,7 +107,7 @@ const BONES=[ // name, parent, joint
   ["thighL",1,[0.0,0.872,-0.086]], ["shinL",20,[0.006,0.468,-0.0715]], ["footL",21,[-0.006,0.078,-0.069]],
   ["thighR",1,[0.0,0.872,0.086]], ["shinR",23,[0.006,0.468,0.0715]], ["footR",24,[-0.006,0.078,0.069]],
   ["smL",5,[0.080,1.4775,-0.0255]], ["smR",5,[0.080,1.4775,0.0255]], ["ckL",5,[0.068,1.515,-0.037]], ["ckR",5,[0.068,1.515,0.037]], ["lipU",5,[0.095,1.482,0]],
-  ["hairF",3,[0.030,1.352,0.090]], ["hairK",3,[-0.095,1.362,0]], ["pass",3,[0.150,1.165,0]] ];
+  ["hairF",3,[0.030,1.352,0.090]], ["hairK",3,[-0.095,1.362,0]], ["pass",3,[0.186,1.172,0]] ];
 const B={}; BONES.forEach((b,i)=>{ B[b[0]]=i; });
 
 /* ---------------- the head (design frame round H0: x = her right, y up, z forward) ---------------- */
@@ -182,6 +182,8 @@ const hipD=(x,y,f)=>{ let d=smax(TL(x,y,f), 0.850-y, 0.040); d=smin(d, sdE(x,y,f
   d=smin(d, sdE(x,y,f, 0,0.872,-0.0660, 0.0480,0.0660,0.0560), 0.034); d=smin(d, sdE(x,y,f, 0,0.842,0.0200, 0.066,0.070,0.066), 0.034); return d; };   // (between the two sides the cloth spans)
 /* the pants: the seat above, the two legs below, one skin */
 const pantsD=(a,y,f)=>{ const x=a<0?-a:a; if(y>=0.868) return hipD(x,y,f)-0.0010; const s=smin(sideD(x,y,f),sideD(-x,y,f),0.022); if(y<=0.790) return s-0.0010; return lerp(s,hipD(x,y,f),sst(0.790,0.868,y))-0.0010; };
+/* the bust, twice the volume it first had: each breast's round (a little lower and fuller), the slope above it; the shirt spans between them and falls from them */
+const BU={ x:0.0720, y:1.171, f:0.0940, rx:0.0755, ry:0.0770, rf:0.1010, ux:0.0630, uy:1.222, uf:0.0710, urx:0.0615, ury:0.0645, urf:0.0610 };
 /* the trunk without the neck: skin (cloth 0) or under a tight shirt (cloth 1: it spans between and below the bust) */
 function trunkSDF(cloth){ return (a,y,f)=>{ const x=a<0?-a:a; let d=y<1.03?hipD(x,y,f):smax(TL(x,y,f),y-1.328,0.030);
     if(y>1.06){
@@ -191,8 +193,8 @@ function trunkSDF(cloth){ return (a,y,f)=>{ const x=a<0?-a:a; let d=y<1.03?hipD(
       d=smin(d, sdE(x,y,f, 0.0600,1.272,0.0200, 0.0600,0.0520,0.0440), 0.040);                      // the chest above the bust
       d=smin(d, sdC(x,y,f, 0.0130,1.3440,0.0270, 0.1330,1.3500,-0.0060, 0.0060,0.0060), 0.016);    // the collar bone
       d=smax(d, -sdE(x,y,f, 0,1.3530,0.0345, 0.0095,0.0110,0.0115), 0.014);                         // the pit of the neck
-      if(cloth){ d=smin(d, sdE(x,y,f, 0.0700,1.183,0.0940, 0.0640,0.0610,0.0680), 0.034); d=smin(d, sdE(x,y,f, 0.0620,1.226,0.0640, 0.0560,0.0590,0.0450), 0.034); d=smin(d, sdE(x,y,f, 0,1.190,0.0880, 0.0660,0.0460,0.0560), 0.040); d=smin(d, sdE(x,y,f, 0.0450,1.134,0.0740, 0.0780,0.0460,0.0450), 0.040); }
-      else { d=smin(d, sdE(x,y,f, 0.0690,1.183,0.0940, 0.0650,0.0610,0.0680), 0.020); d=smin(d, sdE(x,y,f, 0.0610,1.226,0.0640, 0.0570,0.0590,0.0450), 0.018); } }
+      if(cloth){ d=smin(d, sdE(x,y,f, BU.x+0.001,BU.y,BU.f, BU.rx-0.001,BU.ry,BU.rf), 0.034); d=smin(d, sdE(x,y,f, BU.ux+0.001,BU.uy,BU.uf, BU.urx-0.001,BU.ury,BU.urf), 0.034); d=smin(d, sdE(x,y,f, 0,BU.y+0.006,BU.f-0.004, 0.0680,0.0520,BU.rf*0.86), 0.040); d=smin(d, sdE(x,y,f, 0.0460,BU.y-0.048,0.0780, 0.0800,0.0500,0.0540), 0.040); }
+      else { d=smin(d, sdE(x,y,f, BU.x,BU.y,BU.f, BU.rx,BU.ry,BU.rf), 0.020); d=smin(d, sdE(x,y,f, BU.ux,BU.uy,BU.uf, BU.urx,BU.ury,BU.urf), 0.018); } }
     return cloth?d-0.0022:d; }; }
 /* ---------------- the jacket (the trunk's frame): over the shoulders it lies on the shape of the shirt, below the bust it hangs (a little in at the waist), over the hips; its hem, the break of the lapels (the one button) ---------------- */
 const JK={ YH:0.880, YT:1.215, BRK:1.088 };
@@ -371,7 +373,7 @@ async function buildLady(o){
   { const NT=LITE?36:60, tth=[]; for(let i=0;i<=NT;i++){ const s=i/NT*2-1; tth.push(PI*s*(0.58+0.42*s*s)); }
     const YH=JK.YH, YT=JK.YT, hem=YH;
     const UA1=[J(B.armL),J(B.armR)], UA2=[J(B.foreL),J(B.foreR)], SHA=(a,y,f)=>{ const d=JKT(a,y,f); if(y<1.14||(a<0?-a:a)<0.07) return d; const u=UA1[a<0?0:1], w=UA2[a<0?0:1]; return smin(d, sdC(a,y,f, u[2],u[1],u[0], w[2],w[1],w[0], 0.0458,0.0385), 0.028); }; clothD=SHA;   /* (the shoulder with the arm in it: for the light on the seam of the sleeve) */
-    const at=(th,t)=>{ if(t<=1){ const y=lerp(YH,YT,t), f0=-0.006, dx=Math.sin(th), dz=Math.cos(th), h=hitOut(JKT,0,y,f0,dx,0,dz,0.21); return [dx*h,y,f0+dz*h]; } const e=(t-1)*84*D2R, ce=Math.cos(e), dx=Math.sin(th)*ce, dz=Math.cos(th)*ce, dy=Math.sin(e), h=hitOut(JKT,0,YT,-0.006,dx,dy,dz,0.23); return [dx*h,YT+dy*h,-0.006+dz*h]; };
+    const at=(th,t)=>{ if(t<=1){ const y=lerp(YH,YT,t), f0=-0.006, dx=Math.sin(th), dz=Math.cos(th), h=hitOut(JKT,0,y,f0,dx,0,dz,0.27); return [dx*h,y,f0+dz*h]; } const e=(t-1)*84*D2R, ce=Math.cos(e), dx=Math.sin(th)*ce, dz=Math.cos(th)*ce, dy=Math.sin(e), h=hitOut(JKT,0,YT,-0.006,dx,dy,dz,0.28); return [dx*h,YT+dy*h,-0.006+dz*h]; };
     const over=p=>inHole(p[0],p[1],p[2])?1:-1;
     const rowsLow=spread(0,1,LITE?13:24,t=>{ const y=lerp(YH,YT,t); return 1+0.9*gs(y,1.16,0.05)+0.4*gs(y,0.89,0.02); }), NUp=LITE?9:16, ids=[], tE=[]; for(let j=0;j<=rowsLow.length-1+NUp;j++) ids.push([]);
     const i0=G.I.length, edge=[], mcols=[];
@@ -476,7 +478,7 @@ async function buildLady(o){
   await step("arms");
 
   /* ===== THE PASS on its cord: over the shoulders under the hair, down to a card that hangs free in front ===== */
-  { const TS=(a,y,f)=>Math.min(JKT(a,y,f),SKN(a,y,f)), i0=G.I.length, PB=1.128, PF=0.1675;
+  { const TS=(a,y,f)=>Math.min(JKT(a,y,f),SKN(a,y,f)), i0=G.I.length, PB=1.150, PF=(()=>{ let m=0.150; for(let a=-0.033;a<0.034;a+=0.011) for(let y=PB-0.092;y<PB+0.046;y+=0.005) m=Math.max(m,-0.006+hitOut(TS,a,y,-0.006,0,0,1,0.30)); return m+0.0035; })();   /* (plumb in front of the bust) */
     for(const side of [-1,1]){ /* its way: round the neck on the shirt, a finger's breadth outside the neckline, then down over the bust to the clip; even steps */
       const nk=[172,150,128,107,88,70,53].map(g=>{ const th=g*D2R, R=neckR(th)+0.0105; return [Math.sin(th)*R,topY(JKT,Math.sin(th)*R,-0.030+Math.cos(th)*R),-0.030+Math.cos(th)*R]; }), way=nk.concat([[0.0575,1.300,0.060],[0.0420,1.255,0.110],[0.0240,1.205,0.150],[0.0090,1.165,PF],[0.0020,PB+0.006,PF]]).map(p=>[p[0]*side,p[1],p[2]]), N=LITE?20:34, fine=[], ps=[], ids=[], cum=[0];
       for(let i=0;i+1<way.length;i++) for(let q=0;q<6;q++){ const u=q/6, a=way[Math.max(0,i-1)], b=way[i], c=way[i+1], d=way[Math.min(way.length-1,i+2)], p=[0,1,2].map(z=>0.5*(2*b[z]+(c[z]-a[z])*u+(2*a[z]-5*b[z]+4*c[z]-d[z])*u*u+(3*b[z]-a[z]-3*c[z]+d[z])*u*u*u)), free=p[1]<1.200;
@@ -663,7 +665,7 @@ function assemble(THREE,D,T0,how){
     if(tang) ge.setAttribute("aTan",BA(g.T,3)); ge.setIndex(BA(g.I,1)); ge.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1,0),2.5); return ge; };
   const bodyM=skinMaterial(THREE,tex,LITE), hairM=hairMaterial(THREE,tex,LITE,P);
   const body=new THREE.SkinnedMesh(mkGeo(G,false),bodyM), hair=new THREE.SkinnedMesh(mkGeo(HG,true),hairM);
-  for(const m of [body,hair]){ m.frustumCulled=false; self.add(m); m.bind(skel,new THREE.Matrix4()); m.castShadow=!LITE; m.receiveShadow=!LITE; }
+  for(const m of [body,hair]){ m.frustumCulled=true; m.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,0.88,0),1.3); self.add(m);   /* (a fixed sphere round her: she is not drawn when the lens looks away) */ m.bind(skel,new THREE.Matrix4()); m.castShadow=!LITE; m.receiveShadow=!LITE; }
   body.name="mx-lady-body"; hair.name="mx-lady-hair"; hair.renderOrder=1;
   /* the soft shadow under her (a painted blob on the ground, no light needed) */
   const sc=(typeof document!=="undefined")?document.createElement("canvas"):new OffscreenCanvas(128,128); sc.width=128; sc.height=128; { const s=sc.getContext("2d"); s.clearRect(0,0,128,128);
@@ -965,7 +967,7 @@ function paintAtlas(X,P,o){
   clip(R.mic,()=>{ const m=R.mic; rect(m,"#4a4c50"); X.strokeStyle="rgba(12,12,14,0.85)"; X.lineWidth=1; for(let k=0;k<64;k+=3){ X.beginPath(); X.moveTo(m[0]+k,m[1]); X.lineTo(m[0]+k,m[1]+m[3]); X.stroke(); X.beginPath(); X.moveTo(m[0],m[1]+k); X.lineTo(m[0]+64,m[1]+k); X.stroke(); } X.fillStyle="rgba(200,205,212,0.55)"; X.fillRect(m[0],m[1]+m[3]*0.46,64,m[3]*0.08);
     X.fillStyle=rgb(P.flag); X.fillRect(m[0]+64,m[1],64,m[3]); X.fillStyle=rgb(P.strap); X.fillRect(m[0]+64,m[1]+m[3]*0.30,64,m[3]*0.40); X.fillStyle="#e9b52c"; X.fillRect(m[0]+64,m[1]+m[3]*0.70,64,m[3]*0.08); X.fillStyle="#ffffff"; X.beginPath(); X.arc(m[0]+96,m[1]+m[3]*0.50,8,0,TAU); X.fill(); });
   /* ---- the cue cards: faint lines and a few notes ---- */
-  clip(R.cards,()=>{ const c=R.cards; rect(c,"#f6f5f1"); X.strokeStyle="rgba(120,150,200,0.45)"; X.lineWidth=0.7; for(let y=c[1]+10;y<c[1]+c[3];y+=8){ X.beginPath(); X.moveTo(c[0],y); X.lineTo(c[0]+c[2],y); X.stroke(); } X.strokeStyle="rgba(35,40,70,0.65)"; X.lineWidth=1.1; for(let k=0;k<9;k++){ const y=c[1]+15+k*8, w=20+r()*32; X.beginPath(); X.moveTo(c[0]+5,y); for(let x=5;x<w;x+=2.5) X.lineTo(c[0]+x,y-2+r()*3); X.stroke(); } });
+  clip(R.cards,()=>{ const c=R.cards; rect(c,"#d9d6cc"); X.strokeStyle="rgba(120,150,200,0.45)"; X.lineWidth=0.7; for(let y=c[1]+10;y<c[1]+c[3];y+=8){ X.beginPath(); X.moveTo(c[0],y); X.lineTo(c[0]+c[2],y); X.stroke(); } X.strokeStyle="rgba(35,40,70,0.65)"; X.lineWidth=1.1; for(let k=0;k<9;k++){ const y=c[1]+15+k*8, w=20+r()*32; X.beginPath(); X.moveTo(c[0]+5,y); for(let x=5;x<w;x+=2.5) X.lineTo(c[0]+x,y-2+r()*3); X.stroke(); } });
 }
 /* the canvas as plain numbers; round the see-through hairs the colour goes on (a clear pixel is black on a canvas and would darken every strand's edge from afar) */
 function atlasData(X,P){ const im=X.getImageData(0,0,AT,AT), d=im.data, fill=(rc,c)=>{ for(let y=rc[1];y<rc[1]+rc[3];y++) for(let x=rc[0];x<rc[0]+rc[2];x++){ const i=(y*AT+x)*4, a=d[i+3]/255; if(a>=0.98) continue; const k=Math.min(1,a*1.6); d[i]=c[0]*255*(1-k)+d[i]*k; d[i+1]=c[1]*255*(1-k)+d[i+1]*k; d[i+2]=c[2]*255*(1-k)+d[i+2]*k; } };
@@ -1046,7 +1048,7 @@ function createPose(THREE,self,bones,hf,P,shadow){
     if(T>S.tiltT){ S.tiltG=(S.talk>0.5?1:0.6)*(r()-0.40)*0.20; S.tiltT=T+3+r()*5; } S.tilt+=(S.tiltG-S.tilt)*Math.min(1,dt*1.3);
     /* THE HEAD: between him and the lens (the eyes do the rest); a soft spring, the eyes are there first */
     const hp=tv[3].copy(rest[B.head]).sub(rest[B.chest]).applyQuaternion(Qw[B.chest]).add(Pw[B.chest]); hp.y+=0.035;
-    { const dx=gaze.x-hp.x, dy=gaze.y-hp.y, dz=gaze.z-hp.z; let az=Math.atan2(-dz,dx), el=Math.atan2(dy,Math.hypot(dx,dz)); if(look===1) az=az-0.15; else if(look===2){ az=az+0.05; el*=0.55; } else az=az+0.44-0.08*S.ask;
+    { const dx=gaze.x-hp.x, dy=gaze.y-hp.y, dz=gaze.z-hp.z; let az=Math.atan2(-dz,dx), el=Math.atan2(dy,Math.hypot(dx,dz)); if(look===1) az=az-0.15; else if(look===2){ az=az+0.05; el*=0.55; } else az=az+0.22-0.06*S.ask;
       az=clamp(az,cy-0.90,cy+0.80); el=clamp(el,-0.45,0.42); const W=look===1||S.lk>0.3?7.2:6.4; if(first){ S.hy=az; S.hp=el; S.hyv=S.hpv=0; }
       S.hyv+=(W*W*wrapPi(az-S.hy)-2*W*S.hyv)*dt; S.hy+=S.hyv*dt; S.hpv+=(W*W*(el*0.62-S.hp)-2*W*S.hpv)*dt; S.hp+=S.hpv*dt; }
     const hY=S.hy+0.022*noise(T,8)+0.020*speak*Math.sin(T*3.1), hP=S.hp-nodP+0.016*noise(T,9)-0.030*speak*Math.sin(T*4.3+1)-0.015, hR=S.tilt+0.020*noise(T,10)-0.05*S.lk;
@@ -1061,7 +1063,7 @@ function createPose(THREE,self,bones,hf,P,shadow){
     for(let k=0;k<2;k++){ const ei=k?B.eyeR:B.eyeL, ep=tv[5].copy(off[ei]).applyQuaternion(Qw[B.head]).add(Pw[B.head]), dl=tv[6].set(S.ex,S.ey,S.ez).sub(ep).applyQuaternion(hinv); const ey=clamp(Math.atan2(-dl.z,dl.x),-0.52,0.52), e2=clamp(Math.atan2(dl.y,Math.hypot(dl.x,dl.z)),-0.45,0.35); eul(qb,ey,0,e2); qa.multiplyQuaternions(Qw[B.head],qb); put(ei,qa); S.ep=e2; }
     /* the blink: every 3 to 6 s (and with a big turn of the eyes), the upper lid follows the eye down */
     if(T>S.bT){ S.bD=0.0001; S.bT=T+3+r()*3; if(r()<0.14) S.bT=T+0.34; } let bl=0; if(S.bD>0){ S.bD+=dt; const q=S.bD; bl=q<0.075?q/0.075:q<0.115?1:q<0.25?1-(q-0.115)/0.135:0; if(q>=0.25) S.bD=0; }
-    { const lidA=-(bl*0.80)+Math.min(0,S.ep)*0.70+Math.max(0,S.ep)*0.30-0.035*S.smile-0.02; eul(qb,0,0,lidA); qa.multiplyQuaternions(Qw[B.head],qb); put(B.lidL,qa); put(B.lidR,qa); }
+    { const lidA=-(bl*0.80)+Math.min(0,S.ep)*0.70+Math.max(0,S.ep)*0.30-0.035*S.smile-0.045; eul(qb,0,0,lidA); qa.multiplyQuaternions(Qw[B.head],qb); put(B.lidL,qa); put(B.lidR,qa); }
     /* the hair on her back and the lock in front follow a turn of the head late, and sway; the pass hangs down */
     { const rel=hY-cy, yv=S.hyv; const ky=spring(0,-0.10*rel-0.018*yv,46,5.2,dt,0.22), kr=spring(2,0.014*Math.sin(T*0.7)+0.10*hR,40,5.0,dt,0.16), fr=spring(4,0.016*Math.sin(T*0.83+1)+0.012*yv,52,5.4,dt,0.16), fp=spring(6,0.016+0.010*Math.sin(T*0.61+2)-0.05*nodP,52,5.4,dt,0.12);
       eul(qb,ky,kr,0); qa.multiplyQuaternions(Qw[B.chest],qb); put(B.hairK,qa); eul(qb,0,fr,Math.max(0.006,fp)); qa.multiplyQuaternions(Qw[B.chest],qb); put(B.hairF,qa);
@@ -1081,7 +1083,7 @@ function createPose(THREE,self,bones,hf,P,shadow){
     { const dw=tv[4].subVectors(wrist,shR), L=dw.length(), Lm=LUA+LFA-0.012; if(L>Lm) wrist.copy(shR).addScaledVector(dw,Lm/L); }
     armIK(1,wrist,qc,tv[8].set(-0.30,-1,0.62-0.25*u).applyQuaternion(Qw[B.chest]),u);
     /* the left hand: the cards at the waist; small beats with her words */
-    { const w2=tv[8].set(0.205+0.010*speak+0.004*noise(T,11),1.040+0.018*speak*Math.sin(T*3.7)+0.003*br+(look===2?0.03:0),-0.088).sub(rest[B.chest]).applyQuaternion(Qw[B.chest]).add(Pw[B.chest]);
+    { const w2=tv[8].set(0.212+0.010*speak+0.004*noise(T,11),1.012+0.018*speak*Math.sin(T*3.7)+0.003*br+(look===2?0.03:0),-0.088).sub(rest[B.chest]).applyQuaternion(Qw[B.chest]).add(Pw[B.chest]);
       const l2=tv[9].set(0.60,0.30,0.70).applyQuaternion(Qw[B.chest]), t2=tv[10].set(-0.22,0.95,-0.24).applyQuaternion(Qw[B.chest]); frameQ(qd,HL[0],HT[0],l2,t2); armIK(0,w2,qd,tv[4].set(-0.55,-1,-0.42).applyQuaternion(Qw[B.chest]),0); }
     /* THE LEGS: the boots stay where they stand; the free knee gives */
     for(let k=0;k<2;k++){ const hi=k?B.thighR:B.thighL, ki=k?B.shinR:B.shinL, fi=k?B.footR:B.footL, fa=clamp(k?-wl:wl,0,1);
