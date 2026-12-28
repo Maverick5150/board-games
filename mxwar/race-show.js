@@ -104,7 +104,7 @@ function pre(G,segs,info){
   if(ti<0&&info.flown&&g0>=0) ti=g0-1;   /* (outdoors the flight over the place opened the day: no title card, the show starts with its first card) */
   else if(ti<0) return false;
   if(ie<=ti) return false;
-  PREF={ flown:!!info.flown };
+  PREF={ flown:!!info.flown }; if(ti>=0&&segs[ti].k==="title"&&segs[ti].ph==="game") segs[ti].ms=Math.min(+segs[ti].ms||6000,3500);   /* (the title is the opener: the welcome follows at once, never six quiet seconds when its own line was heard lately) */
   var head=segs.slice(0,ti+1), game=segs.slice(ti+1,ie+1), rest=segs.slice(ie+1), byTag={}, riders=[], shown={};
   game.forEach(function(s){ s.endGame=false; s.rs=1; byTag[s.tag]=s; if(s.cam==="rider"&&s.ids&&s.ids[0]){ riders.push(s); shown[s.ids[0]]=1; } });
   var race=info.race||G.race, inRace={}; if(race&&race.r) race.r.forEach(function(p){ inRace[p.id]=1; });
@@ -116,8 +116,8 @@ function pre(G,segs,info){
   /* L: a lap from the air: one stop at each hard spot, Eric on how it is ridden, Adam leading the way at every other one */
   var L=[], st=stops(8,hills.slice(0,1));
   st.forEach(function(x,j){ var tk=[]; if(x.fact){ tk.push({ sub:"pfact", id:x.fact, role:"C", key:1, alt:{ sub:"pfact", id:x.fact, role:"A" } }); tk.push({ sub:"pfact", id:x.fact, role:"A", fol:1, np:1 }); tk.push({ sub:"tech", sec:"hill" }); }
-    else { if(j%2===0) tk.push({sub:"bridge"}); tk.push({ sub:"tech", sec:x.type, key:1 }); tk.push({sub:"tech",sec:"any"}); }   /* (a stop whose hard spot has no line free is not flown: the card would name it in silence) */
-    L.push(act("THE TRACK",x.name,"A lap of "+(venue||city)+" \u00b7 "+(j+1)+" of "+st.length,"venue",tk,{ scene:"lap", sec:x, min:10500, ms:11000, max:24000 })); });
+    else { if(j%2===0) tk.push({sub:"bridge"}); tk.push({ sub:"tech", sec:x.type, key:1, alt:j%2===0?null:{sub:"bridge"} }); tk.push({sub:"tech",sec:"any"}); }   /* (no word left on how this spot is ridden: the picture of it with its name carries the stop, with one line) */   /* (a stop whose hard spot has no line free is not flown: the card would name it in silence) */
+    L.push(act("THE TRACK",x.name,"A lap of "+(venue||city)+" \u00b7 "+(j+1)+" of "+st.length,"venue",tk,{ scene:"lap", sec:x, min:6000, ms:11000, max:24000 })); });
   /* S: the season (the round-one card "opens the season" carries it) */
   var S=byTag["THE CROWD"]||act("THE SEASON","The story so far","What the season has been","venue",[]); S.cam=S.cam==="crowd"?"venue":S.cam; S.scene=S.scene||"air";
   S.talk=T([{sub:"gstory",role:"C"},{sub:"gstory",role:"A",fol:1},"story_lead","story_second","series_defending","career","series_defendingIn","series_mostTitles","series_nth","series_firstChamp","story_second#2"]); S.min=6000; S.act=1; S.rs=1;
@@ -127,7 +127,7 @@ function pre(G,segs,info){
   var Q=G.ql&&G.ql[ri]; if(Q&&Q.best&&!shown[Q.best]&&inRace[Q.best]&&G.riders[Q.best]){ var qb=act("FASTEST IN QUALIFYING",G.riders[Q.best].name,"Fastest of "+(Q.n||"the")+" riders","rider",[{sub:"pre_pole",aId:Q.best},{sub:"hist",id:Q.best}],{ ids:[Q.best], plate:G.riders[Q.best].plate, min:7000 }); W.push(qb); shown[Q.best]=1; }
   var more=[]; if(race&&race.r) race.r.forEach(function(p){ var R=G.riders[p.id]; if(R&&!shown[p.id]&&!p.human&&R.kind!=="human") more.push({ id:p.id, n:/^\d+$/.test(String(R.plate))?+R.plate:999 }); });
   more.sort(function(a,b){ return a.n-b.n; }); if(more.length>9){ var off=(ri*7)%more.length; more=more.slice(off).concat(more.slice(0,off)); }   /* (another part of the field every round: the history of the same nine men is told by round three) */
-  more.slice(0,9).forEach(function(x){ var R=G.riders[x.id]; W.push(act("ONE TO WATCH",R.name,R.bike&&R.bike!=="Privateer"?R.bike:"",'rider',[{ sub:"pre_lead", aId:x.id, lead:"form", alt:{ sub:"bridge" } },{ sub:"hist", id:x.id, key:1 }],{ ids:[x.id], plate:R.plate, min:7000 })); shown[x.id]=1; });
+  more.slice(0,9).forEach(function(x){ var R=G.riders[x.id]; W.push(act("ONE TO WATCH",R.name,R.bike&&R.bike!=="Privateer"?R.bike:"",'rider',[{ sub:"pre_lead", aId:x.id, lead:"form", key:1 },{ sub:"hist", id:x.id }],{ ids:[x.id], plate:R.plate, min:5000 })); shown[x.id]=1; });
   /* B: the bikes; F: the fans; Q: the qualifying; J: the picks; R: the rivals; K: the stakes */
   var B=[act("THE BIKES","The machines","Built for "+(city||"this track"),"crew",[{sub:"bridge"},{sub:"bike"},{sub:"bike"}],{ min:7000 })];
   var F=[act("THE FANS",city||"The crowd","In the stands today","crowd",[{sub:"crowd",role:"C"},{sub:"crowd",role:"A"},{sub:"crowd",role:"C"}],{ min:6500 })];

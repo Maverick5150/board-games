@@ -4265,6 +4265,7 @@ function create(o){
       plan.push({ tu:tu, d:d, dctx:dctx });
     });
     if(miss) return false;
+    if(seg.rs&&plan.length===1&&seg.min>5000) seg.min=5000;   /* (one sentence left for this picture: it carries the card, never a long quiet after it) */
     plan.forEach(function(pl){ var tu=pl.tu, d=pl.d, dctx=pl.dctx;
       var role=tu.role||d.role, fol=!!tu.fol, sub=tu.sub, ctxf=function(){ var c=dctx(); if(!c) return c; var nk=nightKeyOf(sub,c); if(nk){ if(A.night.set[nk]) return null; A.night.cur[nk]=1; } c.showT=1; if(fol&&c.tags) c.tags.fol=1; return c; };   /* (N5: a fact told earlier this night is not told again) */
       var it=q(d.ev,{role:role,ttl:ttl,pri:2,rank:40,stg:2,budget:false,followP:0,delay:prev?(tu.gap!=null?tu.gap:350):150,ctx:ctxf,after:prev?prev.id:null,showT:1});
