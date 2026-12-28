@@ -290,6 +290,7 @@
   /* ---------- TV (html[data-tv], 1rem = 24px at 1080p) ---------- */
   /* the words players read: 15 px and up in the 960x540 page (theme.css gave War the tighter 10.5 px scale), so the stand, the names, the rank labels and the stats are read from the couch */
   html[data-tv][data-game="war"]{--fs-micro:1.25rem; --fs-xs:1.25rem; --fs-sm:1.25rem; --fs-md:1.3125rem; --fs-lg:1.4375rem; --fs-xl:1.625rem}
+  html[data-tv][data-game="war"] body:not(.wr-in-setup){--fs-micro:1.3334rem; --fs-xs:1.3334rem; --fs-sm:1.3334rem; --fs-md:1.375rem; --fs-lg:1.5rem; --fs-xl:1.75rem}   /* the table: no word under 16 px on the TV */
   html[data-tv] .wr-tag, html[data-tv] .wr-game.is-big .wr-tag{top:-1.05rem}   /* the bigger tag text no longer touches the name under it */
   html[data-tv] .wr-setup{display:grid; grid-template-columns:minmax(0,32rem) minmax(0,34rem); column-gap:3.5rem; justify-content:center; align-items:start; width:auto; padding:0 var(--gutter) 2rem}
   html[data-tv] .wr-col{display:block; min-width:0}
