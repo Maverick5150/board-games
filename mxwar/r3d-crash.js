@@ -16,7 +16,7 @@
    Number 8 (the CEO: "Each crash must have real body physics"; "If its a small normal fall most of the time riders will get up using real life body physics and get back on the bike"): the rider is a falling body now (crashsim.js: eleven parts with a person's joints, from
    the pose and the speed he is drawn with; the kind says how he is thrown), and what follows starts from exactly how he lies: r3d-getup.js (rolls over, hands down, a knee under him, up through the legs, walks, lifts the bike). Both hand over the drawn joints J
    (crashsim.js) that r3d-rider-pose.js poseJoints() draws. Bike frame: +X forward, +Y up, +Z right, order YZX. */
-import {newSim,simStart,simRun,simAt,simBike,simBit,bikeTab,BPTS,NJ} from "./crashsim.js";
+import {newSim,simStart,simRun,simAt,simBike,simBit,bikeTab,BPTS,NJ,mixJ} from "./crashsim.js";
 import {planRise,riseAt,lieAt,planWalk,walkAt,endStance,planLift,liftOf,liftAt,keepAbove} from "./r3d-getup.js";
 const PI=Math.PI, TAU=2*PI, G=9.8;
 const clamp=(x,a,b)=>x<a?a:x>b?b:x, sst=(a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); }, lerp=(a,b,t)=>a+(b-a)*t;
@@ -258,7 +258,7 @@ export function build(c){
     let ph=d+e; if(ph<0) ph+=2*PI; { let p2=d-e; while(p2<0) p2+=2*PI; if(p2<ph) ph=p2; } const k=clamp(ph/(tilt*te*AM[2]),DIG[ck]?0.65:0.2,1.15);   /* (a front wheel that digs in throws him over the bars whatever his crouch: the turn in the air takes off what is too much) */ for(let e2=0;e2<3;e2++) dw[e2]*=k; P.aim=k; P.aimY=yT; }
   P.S=newSim(); simStart(P.S,{J:J,V:[vR,vy,0],r:r,dirt:P.dirt,bike:(t,o)=>bikeAt(P,t,o),posts:c.posts||null,muMin:mu*0.85,muMax:Math.min(0.95,mu*1.15),maxT:c.down?Math.max(1.7,Math.min(Math.max(3.8,ts+1.1,tA+vk/(G*mu)+0.6),c.down-4.4)):Math.max(3.8,ts+1.1,tA+vk/(G*mu)+0.6),vmax:vR*(1+Math.max(0,S.v[0])),umax:up*1.05,
     X:Xr,Z:rdir*Math.min(S.d[1]*w*j(4,0.6),Math.max(0.6,hw+1.0-rdir*lat0)),
-    kick:{t0:S.t[0],t1:S.t[1],dv:[vF,dv1,vz],dw:dw},aimY:P.aimY,rig:ck==="highside"||ck==="lowside"?0:0.5,   /* (2026-12-28: the bike carries the whole of a thrown man, crashsim.js; not where it goes from under him sideways) */
+    kick:{t0:S.t[0],t1:S.t[1],dv:[vF,dv1,vz],dw:dw},aimY:P.aimY,rig:ck==="highside"||ck==="lowside"||ck==="tip"?0:0.5,   /* (2026-12-28: the bike carries the whole of a thrown man, crashsim.js; not where it goes from under him sideways: a tip-over too (carried, he came to lie across his own bike, head and hands in the dirt, in 10 of 180 tip-overs)) */
     
     let:rdir<0?[S.let[0],S.let[1],S.let[2],S.let[2]]:[S.let[1],S.let[0],S.let[2],S.let[2]]});
   P.ex=Xr+1.2; P.ez=clamp(-side*(hw+4.5),-hw-6,hw+6)-lat0;   /* the way off the track: away from the bike's side (relative to where he went down) */
@@ -344,7 +344,8 @@ export function layout(P,down,out){
   P._lk=key; P._l=L; return L;
 }
 /* his place by the bike (t3 on): the bike's own frame, on its left */
-const _s={b:{},r:{},J:new Float64Array(NJ)}, _Jf=new Float64Array(NJ);
+const _s={b:{},r:{},J:new Float64Array(NJ)}, _Jf=new Float64Array(NJ), XB=0.25;   /* (XB: from the last picture of his rising into the walk, and of the walk into taking hold of the bike, in a quarter of a second: his hands went 20 to 58 cm in one picture there) */
+function keepJ(P,k,tb,t,J){ if(t>tb||tb-t>0.2) return; const H=P[k]||(P[k]={J:new Float64Array(NJ),tb:0}); H.J.set(J); H.tb=tb; }
 /* the kick-start (brief 100): fills r.ksw (the swing over the bike 0..1), r.ks (the lever's stroke 0..1), r.kf (its foot bar out 0..1), r.kh (the hips above / below their rest, m), r.kb (bent over the bars, catching his breath 0..1), r.kfoot (the right boot goes from the lever to its peg),
    r.kseat (sits down), r.kleft (the left foot leaves the dirt for its peg), r.kgl (a glance over his shoulder), r.kbl (the throttle blips 0..1, for the sound and the bike's rock), r.kn (the stroke now: 1..4, 0 none) and the bike's lean, dip, pitch and rock (b.klean, b.kdip, b.kpitch, b.kroll) */
 const KUP=0.015, KDN=0.025;
@@ -420,8 +421,9 @@ export function sample(P,L,t,m){
   if(t<=P.rest||!P.ready){ simAt(P.S,t,_Jf); W.map(_Jf[0],_Jf[2],_o); mapJ(_Jf,_o,_Jf[0],_Jf[2],P.gnd(_Jf[0],_Jf[2]),J); if(sp>0) for(let k=0;k<10;k++) J[P3J[k]+1]-=sp; if(W.gy){ bodyOut(J,W.gy); keepAbove(J,W.gy); } r.dd=_Jf[0]; r.lat=_Jf[2]; r.hy=J[1]-_o.py; return _s; }
   if(t<L.t1){ r.mode="lie"; lieAt(P,t,P.rest,L.t1,J); let st=false; if(!out&&L.t1-P.rest>2.4){ /* (a longer lie: he stirs, gets an elbow under him, sinks back once: 2026-12-26) */ const u=(t-P.rest-0.7)/Math.min(1.9,L.t1-P.rest-1.0); if(u>0&&u<1){ riseAt(P,Math.pow(Math.sin(PI*u),2)*0.5*P.G.uA,J,t); st=true; } } if(!st) look(P,t,P.rest,L.t1,J); }
   else if(t<L.t2){ r.mode="rise"; riseAt(P,(t-L.t1)/(L.t2-L.t1),J,t); }
-  else { if(!P.W||P.Wk!==P._lk) plan2(P,L,out); if(t<L.t3){ r.mode="walk"; walkAt(P,t,J,false); } else if(out){ r.mode="stand"; walkAt(P,t,J,true); } else { r.mode="lift"; liftAt(P,t,m,J); } }
-  keepAbove(J,W.gy);   /* (nothing of him in the dirt: r3d-getup.js) */
+  else { if(!P.W||P.Wk!==P._lk) plan2(P,L,out); if(t<L.t3){ r.mode="walk"; walkAt(P,t,J,false); } else if(out){ r.mode="stand"; walkAt(P,t,J,true); } else { r.mode="lift"; liftAt(P,t,m,J); }
+    const H=r.mode==="lift"?P.h3:P.h2, tb=r.mode==="lift"?L.t3:L.t2; if(H&&H.tb===tb&&t>=tb&&t<tb+XB) mixJ(H.J,0,J,0,sst(tb,tb+XB,t),J); }
+  keepAbove(J,W.gy); if(r.mode==="rise") keepJ(P,"h2",L.t2,t,J); else if(r.mode==="walk"&&!out) keepJ(P,"h3",L.t3,t,J);   /* (nothing of him in the dirt: r3d-getup.js) */
   { const dx=J[0]-P.wx, dz=J[2]-P.wz, c=Math.cos(P.wth), n=Math.sin(P.wth); r.dd=P.rdd+dx*c+dz*n; r.lat=P.rll-dx*n+dz*c; r.hy=J[1]-W.gy(J[0],J[2]); }
   return _s;
 }

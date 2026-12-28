@@ -2935,7 +2935,7 @@ function create(o){
   function talk(){
     if(!talkOK()) return false;
     if(REC&&A.q.some(function(x){ return x.ev==="gate_drop"; })) return false;   /* (number 28: the gate has just dropped and its call is a second away: nobody says "Look at them go!" before it) */
-    if(A.q.some(function(x){ return x.talk&&x.picW; })) return false;   /* (a talk line waits for its picture: the next talk after it) */
+    if(A.q.some(function(x){ return x.picW&&(x.talk||!/^(crash_|multi_crash)/.test(x.ev||""))&&A.now<x.exp-300&&A.now-x.picW<3000; })) return false;   /* (a line waits for its picture: for 3 s the talk comes after it; a fall that waits for its replay holds nothing back) */
     var t=A.now, tk=A.tk;
     if(t<tk.wait) return false;
     if(tk.gap==null) tk.gap=talkGapMs();
