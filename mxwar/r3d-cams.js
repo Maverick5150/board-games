@@ -234,6 +234,7 @@ export function createCams(VIEW){
       add(shot.subj>=0?shot.subj:VIEW.leaderIdx()); if(shot.victim!=null) add(shot.victim); if(shot.type==="crash"&&VIEW.marshal&&VIEW.marshal.grp.visible){ const m=VIEW.marshal.grp.position; if(Math.hypot(m.x-shot.cam.x,m.z-shot.cam.z)<40) put(m.x,m.y+1.2,m.z); }
       if(shot.type==="turn1"){ let q=0; for(let i=0;i<VIEW.rs.length&&q<4;i++) if(i!==shot.subj&&rankOf(i)<5){ add(i); q++; } }
       if(shot.type==="bcast"){ let q=0; const D=VIEW.rs[shot.subj]?VIEW.rs[shot.subj].D||0:0; for(let i=0;i<VIEW.rs.length&&q<4;i++) if(i!==shot.subj&&Math.abs((VIEW.rs[i].D||0)-D)<30){ add(i); q++; } } }
+    if(!RP&&shot&&shot.pts&&shot.cam&&VIEW.mode==="race") for(let q=0;q+2<shot.pts.length;q+=3) put(shot.pts[q],shot.pts[q+1],shot.pts[q+2]);   /* (N8 step 2: the road at the finish line: what stands between the planted lens and it is taken out of the picture too) */
     WAY.n=n; WAY.exit=!RP&&!!(shot&&shot.xw); return WAY; }   /* (exit, number 13: in a picture of the way out its own low fence stays) */
 
   /* the finish tower (the flagger's stand) and the finish arch's two steel legs (0.36 m boxes, 7.6 m tall, either side of the lane: r3d-world.js finishBuild) are solid things the dirt
@@ -674,7 +675,7 @@ export function createCams(VIEW){
     const st=story; if(!st||st.applied||!shot||mode!=="auto"||VIEW.mode!=="race") return;
     if(VIEW.T>st.until){ story=null; return; }
     if(VIEW.T<st.applyAt) return;
-    let c=storyShot(st); if(!c){ st.applied=true; return; }
+    let c=storyShot(st); if(!c||VIEW.lineKeep&&VIEW.lineKeep(c)){ st.applied=true; return; }   /* (the finish lens has the line and nobody rides along with the winner: r3d-finish.js) */
     const pk=x=>x.victim!=null&&x.subj>=0?pairKey(x.subj,x.victim):null, kk=pk(shot);
     const samePair=!shot.bad&&(shot.type==="act"||shot.type==="chase")&&(c.type==="act"||c.type==="chase")&&shot.t>=0.8&&(c.stage==null||c.stage<0)&&((kk&&kk===pk(c))||(!kk&&pk(c)==null&&shot.subj===c.subj));   /* the picture already shows this pair (a long lens or the chase): the line keeps it, no second cut of the same two riders */
     const same=!shot.bad&&((shot.story===st&&(c.stage==null||shot.stage===c.stage))||samePair||(shot.type===c.type&&shot.subj===c.subj&&(c.victim==null||shot.victim===c.victim)&&(shot.why===c.why||c.type==="crash")));   /* (bad: the director is leaving this shot because he cannot be seen in it, brief 84: without that the line kept the very picture that had lost him) */
@@ -834,7 +835,7 @@ export function createCams(VIEW){
     if(VIEW.yellow&&VIEW.yellow.lap===VIEW.lapNo&&!VIEW.yellow.shown){ const ys=VIEW.yellow.s; let yi=-1;
       rs.map((k,i)=>i).filter(i=>!rs[i].gone&&!rs[i].crash&&!rs[i].onStart).sort((a,b)=>rs[b].D-rs[a].D).some(i=>{ const k=rs[i], d=MX.Course.wrap(VIEW.C,ys-k.s); if(d>4&&d<Math.max(12,k.v*1.9)&&d<32){ yi=i; return true; } return false; });   /* (brief 84: from the flag itself, where the lens looks: the zone may begin 50 m before it, and the marshal waved at nobody) */   /* (milestone 2, QD motion #6: it cut in 4.5 s out and filmed an empty corner for up to 6 s: now about 1.8 s out, the first rider within 30 m) */
       if(yi>=0) L.push({type:"track",subj:yi,pri:6.5,min:4.5,max:7,cam:()=>yellowCam(ys),why:"yellow"}); }
-    if(urgent) return L;
+    if(urgent) return lineOK(L);
     /* THE ACTION (fix 7): what the field is doing decides, not who the person is. The best stories of the moment (battles, passes, a rider closing in, a pack), each with the looks that fit it */
     actScan(); ACT.list.slice(0,4).forEach((st,ix)=>actShots(st,ix,L)); { const q=VIEW.dir&&VIEW.dir.late(ACT); if(q) actShots(q,0,L); }   /* (number 38: the fight for the transfer spot, or with a person in it, once in the last lap and a half) */
     /* a card war on the table: the two riders at war are the story (their picture lasts while the cards wait) */
@@ -851,8 +852,9 @@ export function createCams(VIEW){
     /* never an empty track: a chase with nobody near it is the last choice; nor a chase with riders right behind the subject (the lens would sit among them) */
     L.forEach(c=>{ if(c.pri>=9||c.story||c.type==="wide"||c.type==="bcast"||c.type==="crash"||c.type==="act"||c.free) return; const n=packAround(c.subj,c.type==="chase"?34:22); if(n===0) c.pri-=2.2; else if(n===1) c.pri-=0.5;
       if(c.type==="chase"){ const q=rs[c.subj]; let f=0; if(q) rs.forEach((o,i)=>{ if(i===c.subj||o.gone||!o.pos) return; const dd=q.D-o.D; if(dd>0&&dd<5&&Math.abs(o.lat-q.lat)<2.4) f++; }); if(f>=1) c.pri-=(c.wide?1.2:0.45)+(c.wide?0.7:0.3)*Math.min(2,f-1); } });   /* (milestone 2: the hero chase lifts or swaps sides over a rider behind its subject) */
-    return L;
+    return lineOK(L);
   }
+  const lineOK=L=>{ if(VIEW.lineKeep) for(let q=L.length-1;q>=0;q--) if(VIEW.lineKeep(L[q])) L.splice(q,1); return L; };   /* (the finish lens has the line and nobody rides along with the winner: r3d-finish.js) */
   /* the shot a preset holds: the person's rider (or the leader), never cutting; the broadcast keeps cutting between trackside spots as the rider passes them */
   /* is a rival's body near the onboard lens (the bars, 0.6 m ahead of his hip)? when a part of him (rear wheel, middle, front) is in the middle of the picture (within about 50 degrees of the
      axis) and under 1.7 m away it is, and it stays so until none has been under 2.2 m for 1.5 s (the riders' near-lens fade turns a body within 1.7 m into a screen-door ghost) */
