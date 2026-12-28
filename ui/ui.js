@@ -44,8 +44,7 @@
    BGUI.mount.*                      seg, stepper, toggle, versions, players, emblem, orbs, effectsRow (the "Reduce effects" switch
                                      row), auto (declarative data-bg-mount)
    BGUI.icon(name)                   from ui/icons.js (optional)
-   BGUI.names                        player names: one device-wide name ("bg_player_name") + hot-seat names, the fields, the computers' names; .short / .fit: a name that has to fit
-   BGUI.wholeLines(list)             a log shows whole lines only: the oldest that do not fit are hidden
+   BGUI.names                        player names: one device-wide name ("bg_player_name") + hot-seat names, the fields, the computers' names
    BGUI.hop(el, {ms, lift})          one visible hop (a lift on a plain wrapper) per space a piece passes
    BGUI.firstPlayer(opts)            the who-goes-first show (dice, die on the map, card, cut, flip, spin); .resolve runs the rule */
 (function (w, d) {
@@ -1806,48 +1805,7 @@
     api.count(opts.count || 1);
     return api;
   }
-  /* a name that has to fit (the TV's 16 px words; never an ellipsis): the whole name, then "First L.", "First", "Firs." A number at the end ("Player 2") stays.
-     names.short(name, max): the longest form of at most max letters. names.fit(root): every [data-name] in root (or root itself) shows the longest form that
-     fits its own width: call it after drawing; the element needs a width of its own (a block, or a flex / grid item with min-width: 0). */
-  function nmForms(v) {
-    v = nmClean(v); var p = v.split(" "), out = [v], num = p.length > 1 && /^[0-9]+$/.test(p[p.length - 1]) ? " " + p.pop() : "", l = p[p.length - 1], n;
-    if (p.length > 2) out.push(p[0] + " " + l + num);
-    if (p.length > 1) { if (/^[^0-9(.]/.test(l) && l.length > 2) out.push(p[0] + " " + l.charAt(0).toUpperCase() + "." + num); out.push(p[0] + num); }
-    for (n = p[0].length - 2; n >= 3; n--) out.push(p[0].slice(0, n) + "." + num);
-    return out;
-  }
-  function nmShort(v, max) { var f = nmForms(v), i; for (i = 0; i < f.length - 1; i++) if (f[i].length <= max) break; return f[i]; }
-  function nmFit(target) {
-    var r = $(target) || d; (r.nodeType === 1 && r.hasAttribute("data-name") ? [r] : []).concat($$("[data-name]", r)).forEach(function (e) {
-      var v = nmClean(e.getAttribute("data-name")), wd = e.clientWidth, key = v + "|" + wd, f, i;
-      if (e._fit === key && e.textContent === e._fitT) return;
-      f = nmForms(v); e.textContent = f[0];
-      for (i = 1; wd > 0 && i < f.length && e.scrollWidth > e.clientWidth; i++) e.textContent = f[i];
-      e._fit = key; e._fitT = e.textContent;
-      if (e._fitT !== v) e.title = v; else e.removeAttribute("title");
-    });
-  }
-  var names = { key: NAME_KEY, listKey: NAMES_KEY, max: NAME_MAX, clean: nmClean, get: nmGet, set: nmSet, fallback: nmDefault, list: nmList, cpu: nmCpu, initial: nmInitial, mount: nmMount, short: nmShort, fit: nmFit };
-
-  /* ---------------- a log that shows whole lines only ----------------
-     BGUI.wholeLines(list): the oldest lines (the first children; the newest is the last) that do not fit into the list's height are hidden, so no line is ever
-     cut at the edge. Call it once per element: it looks again whenever the lines or the size change (and at every further call). */
-  function wholeLines(target) {
-    var box = $(target); if (!box) return;
-    if (box._whole) { box._whole(); return; }
-    box._whole = function () {
-      var k = box.children, i, b, z = k.length - 1; if (z < 0) return;
-      for (i = 0; i <= z; i++) if (k[i]._past) { k[i]._past = false; k[i].style.display = ""; }
-      b = box.getBoundingClientRect(); if (!b.height) return;
-      for (i = 0; i < z; i++) {
-        if (k[i].getClientRects().length && k[i].getBoundingClientRect().top >= b.top - 1 && k[z].getBoundingClientRect().bottom <= b.bottom + 1) break;
-        k[i]._past = true; k[i].style.display = "none";
-      }
-    };
-    box._whole();
-    if (w.MutationObserver) new MutationObserver(box._whole).observe(box, { childList: true, characterData: true, subtree: true });
-    if (w.ResizeObserver) new ResizeObserver(box._whole).observe(box);
-  }
+  var names = { key: NAME_KEY, listKey: NAMES_KEY, max: NAME_MAX, clean: nmClean, get: nmGet, set: nmSet, fallback: nmDefault, list: nmList, cpu: nmCpu, initial: nmInitial, mount: nmMount };
 
   /* ---------------- hop: one visible hop per space (step 10, the CEO's step-by-step rule) ----------------
      BGUI.hop(el, {ms, lift, unit}) lifts a PLAIN wrapper and sets it down again (Web Animations, transform only, one shot). The
@@ -2111,7 +2069,7 @@
   }
 
   /* ---------------- export ---------------- */
-  BGUI.version = "2.6.0";
+  BGUI.version = "2.5.3";
   BGUI.eachSkill = eachSkill;
   BGUI.skillOf = skillOf;
   BGUI.reducedMotion = reducedMotion;
@@ -2138,7 +2096,6 @@
   BGUI.isTV = isTV;
   BGUI.mount = mount;
   BGUI.names = names;
-  BGUI.wholeLines = wholeLines;
   BGUI.hop = hop;
   BGUI.firstPlayer = firstPlayer;
   BGUI.util = { $: $, $$: $$, esc: esc, isVisible: isVisible };

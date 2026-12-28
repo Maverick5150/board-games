@@ -11,6 +11,7 @@ import {OLD} from "./r3d-olddays.js";   /* the old seasons: open-face helmets be
 import {openJaw,openSkin,openGuard} from "./r3d-era-looks.js";   /* (the open-face helmet: the jaw and the cheeks bare, a mouth guard) */
 import {lin} from "./r3d-util.js";
 import {trousers,offSeat,overThigh} from "./r3d-rider-seat.js";
+import {addModernHelmet} from "./r3d-helmet.js";   /* team H1: the helmet and goggles of the owner's photographs */
 import {SKIN_META,SKIN_B64} from "./r3d-rider-skin.js";   /* team E7: the sculpted skin (jersey, sleeves, trousers, boots) as one baked mesh, three levels */
 import {elbowFit} from "./r3d-rider-elbow.js";   /* the elbow's rings and their share of the bend */
 const THREE=THREE_NS;
@@ -249,6 +250,7 @@ function band(g,A,B,closed,col,slot,sk,want){
     if(want([mx,my,mz],[nx,ny,nz])) g.I.push(a,b,c,b,d,c); else g.I.push(a,c,b,b,c,d); }
 }
 function addHelmet(g,hi){
+  if(!OLD.cur().open){ addModernHelmet(g,hi?(LITE?1:2):0,{PART,BN,COL,HC}); return; }   /* (team H1: the new helmet; the open-face helmet of the old seasons below stays until step 2) */
   const OPF=OLD.cur().open, SKJ=openSkin(SKIN);
   const H=BN.HEAD, sk=[H,H,1,0], nlon=hi?(LITE?24:30):12, nlat=hi?(LITE?8:14):6, th0=-1.0, th1=Math.PI/2;   /* (the faces package: one row of latitude fewer pays for the visor's 24-cornered edge) */
   /* the shell */
