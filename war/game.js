@@ -506,6 +506,7 @@ function bigLayout(Wd,H){
 function layoutSeats(){
   var t=$("wtable"), Wd=t.clientWidth, H=t.clientHeight; if(!G||!Wd||!H) return false;
   if(G.n>=BIG) return bigLayout(Wd,H);
+  if(G.n===2&&Wd>=H*1.08) return wideTwo(Wd,H);
   var n=G.n, tv=onTV(), rem=remPx(), pad=Math.round(rem*(tv?.9:.6)), gap=Math.round(rem*(tv?.8:.5));
   var ch=H*(n===2?.255:n===3?.23:.19), cw=Math.min(ch/1.42,Wd*(n===2?.24:n===3?.18:.14));
   cw=Math.round(Math.max(cw,tv?3.6*rem:44)); ch=Math.round(cw*1.42);
@@ -544,6 +545,32 @@ function layoutSeats(){
   GEO={W:Wd,H:H,cw:cw,ch:ch,pw:pw,ph:ph,pad:pad,gap:gap,seats:seats,mid:mid};
   var m=$("wtMid"); m.style.left=Math.round(mid.x)+"px"; m.style.top=Math.round(mid.y+ph/2+rem*.9)+"px"; m.style.maxWidth=""; m.style.width=""; m.classList.remove("is-tight");   // (a big table before may have set them)
   m.style.transform=n===2?"translate(-"+Math.round(pw/2+4)+"px,-50%)":"translate(-50%,-50%)"; m.style.justifyItems=n===2?"start":"center";
+  return true;
+}
+/* two players on a wide table (the TV, a computer window): the stacks and their plates in a column at the left, the two battle rows big
+   at the right, one over the other (the CEO, 2026-12-27: "They should be bigger": the battle cards are about 1.7 times the size they had
+   when the stacks stood above and below them) */
+function wideTwo(Wd,H){
+  var tv=onTV(), rem=remPx(), pad=Math.round(rem*(tv?.9:.6)), gap=Math.round(rem*(tv?.8:.5)), c0=Math.max(gap*1.3,rem*.9);
+  var pw=Math.round(Math.min(rem*(tv?5.2:4.4),H*.15)), ph=Math.round(pw*1.42), seats=[], colW=0;
+  seatEls.forEach(function(el){
+    var pk=el.querySelector(".wr-pk"), pl=el.querySelector(".wr-plate");
+    pk.style.width=pw+"px"; pk.style.height=ph+"px"; pk.style.setProperty("--cw",pw+"px");
+    pl.style.maxWidth=Math.round(rem*(tv?10:7.5))+"px"; el.style.left="0px"; el.style.top="0px";
+    colW=Math.max(colW,el.offsetWidth);
+  });
+  var x0=pad+colW+gap, room=Wd-pad-x0, ch=(H-2*pad-2*c0)/2;
+  var cw=Math.round(Math.max(Math.min(ch/1.42,room*.5),tv?3.6*rem:44)); ch=Math.round(cw*1.42);
+  $("wtable").style.setProperty("--cw",cw+"px");
+  seatEls.forEach(function(el,s){
+    var pos=POS[2][s], sw=el.offsetWidth, sh=el.offsetHeight, y=pos==="bottom"?H-pad-sh:pad;
+    el.style.left=pad+"px"; el.style.top=Math.round(y)+"px";
+    seats.push({pos:pos,x:pad,y:y,w:sw,h:sh,slot:{x:x0+room/2,y:pos==="bottom"?H/2+c0+ch/2:H/2-c0-ch/2,axis:"x",room:room}});
+  });
+  var mid={x:pad+pw/2+4,y:H/2};
+  GEO={W:Wd,H:H,cw:cw,ch:ch,pw:pw,ph:ph,pad:pad,gap:gap,seats:seats,mid:mid,wide:true};
+  var m=$("wtMid"); m.style.left=Math.round(mid.x)+"px"; m.style.top=Math.round(mid.y+ph/2+rem*.9)+"px"; m.style.maxWidth=""; m.style.width=""; m.classList.remove("is-tight");
+  m.style.transform="translate(-"+Math.round(pw/2+4)+"px,-50%)"; m.style.justifyItems="start";
   return true;
 }
 function T(p){ return "translate("+p.x.toFixed(1)+"px,"+p.y.toFixed(1)+"px) rotate("+(p.r||0)+"deg) scale("+(p.k==null?1:p.k)+")"; }
