@@ -61,9 +61,9 @@ function DYM(){ try{ return MX.Day&&MX.Day.cur?MX.Day:null; }catch(e){ return nu
 function eveOf(G){ var D=DYM(); try{ return D&&G&&D.eve?D.eve(G):null; }catch(e){ return null; } }
 function eveKey(G){ var e=eveOf(G); return e&&e.key?String(e.key):""; }
 function isSmall(G){ var D=DYM(); try{ return !!(D&&G&&D.small&&D.small(G)); }catch(e){ return false; } }
-function twoDay(){ var D=DYM(), p=null; try{ p=D&&D.program?D.program():null; }catch(e){ p=null; } return !!(p&&p.some(function(x){ return x&&x.small; })); }
-function gOf(Kp,G){ return Kp&&Kp.G&&G&&Kp.G!==G&&Kp.G.sid!==G.sid?Kp.G:G; }   /* the season a record belongs to */
-function otherCls(Kp,G){ return !!(Kp&&Kp.G&&G&&Kp.G!==G&&Kp.G.sid!==G.sid); }
+function twoDay(){ var D=DYM(), p=null; try{ p=D&&D.cur&&D.cur.program?D.cur.program():null; }catch(e){ p=null; } return !!(p&&p.some(function(x){ return x&&x.small; })); }
+function otherCls(Kp,G){ return !!(Kp&&Kp.G&&Kp.eve&&G&&Kp.G!==G&&Kp.G.sid!==G.sid&&DYM()&&Kp.eve===eveKey(G)); }   /* a record of the other class of THIS evening */
+function gOf(Kp,G){ return otherCls(Kp,G)?Kp.G:G; }   /* the season a record belongs to */
 function clsOf(G){ try{ var D=DYM(); return D&&D.nick?D.nick(G).cls:String(G&&G.cls||""); }catch(e){ return ""; } }
 /* the pre-game belongs to the first race of the evening whose pre-show is built (a small race that was skipped quietly has none: the big class then has it) */
 var PREG={ eve:"", rk:"" };
@@ -332,7 +332,7 @@ function post(G,ms,o){
   var shortDay=dayShort(G), segs=[], lr=G.last||{}, rows=Kp.rows||[];
   var winId=rows.length?R.r[rows[0].s].id:(lr.order&&lr.order[0])||null, label=Kp.label||lr.label||"The race"; if(brief) label=clsOf(G)+" "+label;
   var c=G.cal&&G.cal[Kp.ri]||{};
-  var S=story(ms||[],G,Kp,long,fast,shortDay||brief), fm=S.fin, endT=Kp.endT||(rows.length?rows[0].t:0);
+  var S=story(ms||[],G,Kp,long&&!brief,fast,shortDay||brief), fm=S.fin, endT=Kp.endT||(rows.length?rows[0].t:0);
   var cold=winId&&!brief?formMoment(R,rows,S.story,fm,endT):null;
   var ttl={ big:label, small:(c.city||c.venue||"")+(winId?" \u00b7 "+nm(G,winId)+" wins":"") };
   function clipSeg(m,extra){ var lt=lower(G,R,m), sg={ k:"clip", ms:K.clipMs[m.k]||8800, m:m, tag:TAG[m.k]||"", lt:lt, slow:true, seen:!!m.seen, title:null };
@@ -340,7 +340,7 @@ function post(G,ms,o){
     if(extra) for(var k in extra) sg[k]=extra[k]; return sg; }
   var list=[]; if(cold) list.push(clipSeg(cold,{ cold:1, one:1, slow:false, title:ttl }));
   S.story.forEach(function(m){ list.push(clipSeg(m)); });
-  S.nears.forEach(function(m){ list.push(clipSeg(m)); });
+  S.nears.slice(0,brief?1:9).forEach(function(m){ list.push(clipSeg(m)); });
   if(fm){ var fs=clipSeg(fm,{ last:1 }); if(winId&&fm.k==="win"||winId&&fm.k==="finish") fs.lt=lower(G,R,fm); list.push(fs); }
   if(brief&&fm&&list.length>1){ var fl=list.pop(); fl.last=0; fl.brief=1; fl.slow=false; list.unshift(fl); list.forEach(function(x,j){ x.brief=1; if(j>0){ x.slow=true; } }); }   /* (not the long show's order: the finish opens it, then the play that decided it) */
   if(list.length&&!list[0].title){ list[0].title=ttl; }
@@ -359,7 +359,7 @@ function post(G,ms,o){
   if(one&&long&&!brief) nxt="";
   if(brief){ var hm=null; try{ hm=MX.Day.nick(MX.Day.home()); }catch(e){ hm=null; } segs.push({ k:"next", ms:2800, tag:"NEXT", big:"Now the "+(hm&&hm.many||"big class"), small:"", names:null, m:null, nk:"", dayEv:"day_hand" }); }
   else if(nxt){ segs.push({ k:"next", ms:names?Math.max(3600,Math.min(5400,2200+names.length*300)):(long?2800:2200), tag:"NEXT", big:nxt, small:"", names:names, m:null, nk:(nx&&nx.label)||"" }); }   /* (nk: the next race's own label, which the booth reads to say what comes next: a place with "Motocross" in its name must not read as a moto) */
-  fit(segs,brief?44000:long?(fast?52000:((!G.round||G.round.done)&&!one?118000:70000)):(fast?36000:60000));
+  fit(segs,brief?40000:long?(fast?52000:((!G.round||G.round.done)&&!one?118000:70000)):(fast?36000:60000));
   /* N5: the conversation over the pictures (show-talk.js): the result, the interview, the round in the points, the wrap; a fast game (or a day the people skipped) keeps the old short show */
   if(MX.ShowTalk&&MX.ShowTalk.plan&&!fast&&!shortDay&&!one){ try{ var RG1=G.round, endRound=!RG1||!!RG1.done; MX.ShowTalk.plan("post",G,segs,{ brief:brief, endRound:endRound&&long&&!brief, kind:kind, ri:Kp.ri, label:label, where:c.city||c.venue||"", slot:long&&!!(MX.InterviewUI&&MX.Interviews&&MX.Interviews.wanted&&MX.Interviews.wanted(G)) }); }catch(e){} }
   return segs;
@@ -384,7 +384,7 @@ function lastBackBig(b){ return b&&b.length; }
 function lookBack(G,ri,long,fast){
   var P=KEPT; if(!P||!P.R) return null;   /* (the race that was kept last = the one just before this one) */
   if(otherCls(P,G)) return earlyBack(G,P);   /* (the other class of this evening: its own names, its own clips) */
-  if(P.G&&DYM()&&P.G!==G&&P.eve!==eveKey(G)) return null;
+  if(P.G&&DYM()&&P.G!==G&&P.G.sid!==G.sid&&P.eve!==eveKey(G)) return null;
   var c=G.cal&&G.cal[P.ri]||{}, where=c.city||c.venue||"", same=P.ri===ri&&P.year===G.year, out=[];
   var lr=G.last&&G.last.key===P.key?G.last:null, winId=P.rows&&P.rows.length?idOf(P.R,P.rows[0].s):(lr&&lr.order&&lr.order[0])||null;
   var plabel=P.label||(lr&&lr.label)||"The last race";

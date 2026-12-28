@@ -2675,7 +2675,7 @@ function create(o){
   function setG(Gs){ var og=A.G; A.G=Gs; if(A.sid!==Gs.sid){ if(A.sid&&og&&dayTwoPair(og,Gs)) bucketSwap(A.sid,Gs.sid); else A.names={}; A.sid=Gs.sid; } }
   function withG(Gx,fn){ var og=A.G; if(!Gx||!og||Gx===og||Gx.sid===og.sid) return fn(); setG(Gx); try{ return fn(); } finally{ setG(og); } }
   function eveKeyOf(Gs){ try{ var D=MX.Day, e=D&&D.cur&&Gs?D.eve(Gs):null; return e&&e.key?String(e.key):""; }catch(x){ return ""; } }
-  function dayProg(){ try{ var D=MX.Day, p=D&&D.cur?D.program():null; return p&&p.some(function(x){ return x&&x.small; })?p:null; }catch(x){ return null; } }
+  function dayProg(){ try{ var D=MX.Day, p=D&&D.cur?D.cur.program():null; return p&&p.some(function(x){ return x&&x.small; })?p:null; }catch(x){ return null; } }
 
   /* ---- the two screens before the round (game.js, firestick/games/mxwar.js: booth.phase("quali" | "picks" | "showend", {G})) ----  /* ---- the two screens before the round (game.js, firestick/games/mxwar.js: booth.phase("quali" | "picks" | "showend", {G})) ----
      The last race is over: nothing of it is in these lines. Chatter Less: the headline, the person's own time and the two picks; More: one story more. */
@@ -3199,7 +3199,7 @@ function create(o){
     if(simmed) return;
     if(prog){   /* the hand-over to the big class, the return of the small one, the last race of the day (words-class.js, day_*) */
       if(isSm){ if(A.eveBig&&A.eveBig.key===eveK&&r.kind==="moto"){ chain("day_back",{role:"C",ctx:introCtx("day_back"),delay:600}); chain("day_back",{role:"A",ctx:introCtx("day_back"),delay:500}); } A.eveSmall={ key:eveK }; }
-      else { if(A.eveSmall&&A.eveSmall.key===eveK&&!(A.dayHand&&A.dayHand===eveK+"|"+r.key)){ A.dayHand=eveK+"|"+r.key; chain("day_hand",{role:"C",ctx:introCtx("day_hand"),delay:600}); chain("day_hand",{role:"A",ctx:introCtx("day_hand"),delay:500}); }
+      else { if(A.eveSmall&&A.eveSmall.key===eveK&&A.dayHand!==eveK){ A.dayHand=eveK; chain("day_hand",{role:"C",ctx:introCtx("day_hand"),delay:600}); chain("day_hand",{role:"A",ctx:introCtx("day_hand"),delay:500}); }
         if(r.kind==="moto"&&(r.motos|0)>1&&(r.i|0)===(r.motos|0)-1){ chain("day_last",{role:"C",ctx:introCtx("day_last"),delay:600}); chain("day_last",{role:"A",ctx:introCtx("day_last"),delay:500}); }
         A.eveBig={ key:eveK }; } }
     if(RG&&RG.tc&&r.kind==="main"&&r.i>0) chain("triple_crown",{role:"C",ctx:introCtx("triple_crown")});
@@ -4349,8 +4349,8 @@ function create(o){
     if(seg.talk&&seg.talk.length) return showTurns(seg,seg.ph==="pre"?"pre":"post");
     if(seg.dayEv&&EV[seg.dayEv]){   /* a day of two classes: the hand-over and the look back at the other class have lines of their own (words-class.js); with none recorded the usual line is said */
       var dph=seg.ph==="pre"?"pre":"post", ci=null, ai=null, dmk=function(){ var f=introCtx(seg.dayEv); return seg.sg?function(){ return withG(seg.sg,f); }:f; };
-      ci=q(seg.dayEv,{role:"C",ttl:Math.max(6,Math.min(40,Math.round((+seg.ms||6000)/1000)+2)),pri:2,rank:40,stg:2,post:dph==="post",build:dph==="pre",followP:1,delay:150,budget:false,ctx:dmk(),showT:1});
-      if(ci){ ci.showT=1; ai=q(seg.dayEv,{role:"A",ttl:6,pri:2,rank:40,stg:2,post:dph==="post",followP:0,delay:400,budget:false,after:ci.id,ctx:dmk(),showT:1}); if(ai) ai.showT=1; tick(A.now); return true; }
+      ci=q(seg.dayEv,{role:"C",ttl:Math.max(12,Math.min(40,Math.round((+seg.ms||6000)/1000)+8)),pri:2,rank:40,stg:2,post:dph==="post",build:dph==="pre",followP:1,delay:150,budget:false,ctx:dmk(),showT:1});
+      if(ci){ ci.showT=1; ai=q(seg.dayEv,{role:"A",ttl:10,pri:2,rank:40,stg:2,post:dph==="post",followP:0,delay:400,budget:false,after:ci.id,ctx:dmk(),showT:1}); if(ai) ai.showT=1; tick(A.now); return true; }
     }
     if(seg.dayEv){ if(seg.ph==="pre"){ seg.k="back"; } else { seg.k="next"; seg.next="none"; } }
     var hard=seg.clip&&(+seg.ms||0)>0?A.now+(+seg.ms)-1900:null;

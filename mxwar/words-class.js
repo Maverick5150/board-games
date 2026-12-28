@@ -146,7 +146,7 @@ function man(A,Gs,ctx,date,focus){
 }
 var CLS=/^125/, LITES=/^Lites/i, TWO50=/^250/;
 /* the day of two classes: its small class and its big class (raceday.js); none without it */
-function dayInfo(){ try{ var D=MX.Day; if(!D||!D.cur||!D.program) return null; var pr=D.program(), sm=pr&&pr.filter(function(x){ return x&&x.small; })[0], H=D.home(); if(!sm||!H) return null; return { small:String(sm.nick||""), big:String(D.nick(H).many||""), series:String(H.series||"") }; }catch(e){ return null; } }
+function dayInfo(){ try{ var D=MX.Day; if(!D||!D.cur||!D.cur.program) return null; var pr=D.cur.program(), sm=pr&&pr.filter(function(x){ return x&&x.small; })[0], H=D.home(); if(!sm||!H) return null; return { small:String(sm.nick||""), big:String(D.nick(H).many||""), series:String(H.series||"") }; }catch(e){ return null; } }
 function eveKey(Gs){ try{ var e=MX.Day&&MX.Day.cur&&Gs?MX.Day.eve(Gs):null; return e&&e.key?String(e.key):""; }catch(e){ return ""; } }
 function ok(tag,ctx,Gs,A,focus){
   if(!Gs) return false; var k=tag.slice(3), rc=(A.race&&A.race.rc)||null, cal=(rc&&rc.cal)||(Gs.cal&&Gs.cal[Math.min(Gs.ri,Gs.cal.length-1)])||{}, date=String(cal.date||""), cls=String(Gs.cls||""), m, f, e, ev=ctx&&ctx.facts&&ctx.facts.ev;
