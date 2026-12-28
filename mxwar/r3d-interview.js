@@ -173,6 +173,7 @@ export function createInterview(env){
     const heave=1-sst(1.6,4.6,t), br=lerp(0.28,1,heave*0.9+0.1)*(1-0.35*sst(8,30,t));
     M.breath=br; const bent=1-sst(2.0,3.8,t); lean+=0.62*bent; cr=0.12*bent; if(bent>0.02){ g0=[lerp(g0[0],0.26,bent),lerp(g0[1],-0.19,bent),lerp(g0[2],-0.62,bent)]; g1=[lerp(g1[0],0.26,bent),lerp(g1[1],0.19,bent),lerp(g1[2],-0.62,bent)]; }
     const sp=lst?0:1, wh=G?(10+4*e):7;
+    if(!I.walkSet){ if(M.h0==null) M.h0=M.h; const dc=((Math.atan2(E1[1],E1[0])-M.h0+PI)%(2*PI)+2*PI)%(2*PI)-PI; M.h=M.h0+dc*0.7*bent; }   /* (bent over he looks down ahead of him, toward the lens, and turns to her as he straightens: bent toward her, his peak crossed her face) */
     M.lean+=((lean+0.0)-M.lean)*Math.min(1,dt*(bent>0.02?3:5)); M.crouch+=(cr-M.crouch)*Math.min(1,dt*6); M.twist+=(twist-M.twist)*Math.min(1,dt*5);
     /* his head: at the reporter while he is asked, at the lens a little when he is glad, away to the track on a look */
     const toRep=Math.atan2(repS.z-M.z,repS.x-M.x), dh=((toRep-M.h+PI)%(2*PI)+2*PI)%(2*PI)-PI; const tl2=(lst?0.0:0.0)+look*1+0.25*Math.sin(t*0.31+sg)*(lst?0.4:1);
