@@ -72,6 +72,8 @@ var CSS=[
 "#mxShow .mxs-wipe.is-st{animation:mxwSt .52s linear forwards}",
 "#mxShow .mxs-wipe.is-go{animation:mxwGo .40s cubic-bezier(.55,0,.8,.3) forwards}",
 "#mxShow .mxs-wipe.is-dip,#mxShow .mxs-wipe.is-cut{animation:none;opacity:0}",
+"#mxShow .mxs-wipe.is-soft{left:0;width:100%;background:#04060b;transform:none;animation:mxwSoft .42s ease-in-out forwards}#mxShow .mxs-wipe.is-soft b{display:none}",
+"@keyframes mxwSoft{0%{opacity:0}38%{opacity:.92}100%{opacity:0}}",
 "@keyframes mxwSt{0%{opacity:1;transform:translateX(-178vw) skewX(-14deg)}26%{opacity:1;transform:translateX(-63vw) skewX(-14deg)}38%{opacity:1;transform:translateX(-8vw) skewX(-14deg)}100%{opacity:1;transform:translateX(112vw) skewX(-14deg)}}",
 "@keyframes mxwGo{0%{opacity:1;transform:translateX(-36vw) skewX(-14deg)}100%{opacity:1;transform:translateX(112vw) skewX(-14deg)}}",
 /* the pits behind a table after the race (show-pics.js post): the table in the left third, the rider in the right */

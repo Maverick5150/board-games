@@ -26,12 +26,13 @@ var K={ step:1000, samples:900, sliceMs:6, msPerChar:68, rider:{cps:13.5,pause:4
 /* ---------------- the kept race ---------------- */
 var KEPT=null;
 function keep(G,R,rdef){
+  if(MX.Day&&MX.Day.cur&&MX.Day.quiet) return null;   /* (a race simulated quietly for the other class of the day) */
   KEPT=null;
   try{ if(!G||!R||!R.tm||R.tm.v!==4||!TM()||!TM().progressAt) return null;
     var rd=rdef||null, RG=G.round;
     var cal=G.cal&&G.cal[G.ri]||{};
     KEPT={ R:R, ri:G.ri, key:rd?rd.key:"", label:rd?rd.label:"", kind:rd?rd.kind:"", one:!!G.one, fin:!!(rd&&rd.st<0), roundDone:!!(RG&&RG.done), year:G.year, n:R.n|0, mem:{}, plans:null, err:null,
-      city:String(cal.city||cal.venue||cal.name||""), venue:String(cal.venue||""), rn:(cal.n!=null?cal.n:(G.ri|0)+1), ctitle:String(cal.title||""), sname:String(G.seriesName||""), rounds:G.cal?G.cal.length:0, outdoor:!(G.series==="sx"||G.series==="smx") };   /* (E3: the place and the round are the RACE's: season.js moves G.ri on before the interview is shown) */
+      city:String(cal.city||cal.venue||cal.name||""), venue:String(cal.venue||""), rn:(cal.n!=null?cal.n:(G.ri|0)+1), ctitle:String(cal.title||""), sname:String(G.seriesName||""), G:G, rounds:G.cal?G.cal.length:0, outdoor:!(G.series==="sx"||G.series==="smx") };   /* (E3: the place and the round are the RACE's: season.js moves G.ri on before the interview is shown) */
   }catch(e){ KEPT=null; }
   return KEPT;
 }
@@ -43,7 +44,7 @@ function part(p){ PART=p&&p.i!=null?{ i:p.i|0, more:!!p.more }:null; }
 function isBig(){ var Kp=KEPT; return !!Kp&&(Kp.kind==="main"||!!Kp.fin||!!Kp.roundDone); }
 function humanSeat(G){ var Kp=KEPT, hum={}, i; if(!Kp||!Kp.R) return -1; ((G&&G.humans)||[]).forEach(function(h){ hum[h]=1; }); for(i=0;i<Kp.R.n;i++) if(hum[Kp.R.r[i].id]) return i; return -1; }
 function wanted(G){
-  var Kp=KEPT; if(!Kp) return false;
+  var Kp=KEPT; if(!Kp) return false; if(Kp.G&&G&&Kp.G.sid!==G.sid) G=Kp.G;
   if(Kp.kind==="qual") return false;
   /* (N5, 2026-12-27: an interview is three questions and three answers; the pools of words last a season only when the heats and last chances without a person at home go without: the post-race show tells them) */
   if(isBig()) return true;
@@ -103,7 +104,7 @@ function rankAt(P,s,n){ var r=1, ps=P[s], i; for(i=0;i<n;i++){ if(i===s) continu
 var FALLKEY={over:"fall_jump",short:"fall_jump",nose:"fall_jump",crook:"fall_jump",whoops:"fall_whoops",swap:"fall_whoops",rut:"fall_rut",hot:"fall_turn",contact:"fall_contact"};
 
 function memory(G,seat){
-  var Kp=KEPT; if(!Kp||Kp.R==null) return null; if(Kp.mem[seat]) return Kp.mem[seat];
+  var Kp=KEPT; if(!Kp||Kp.R==null) return null; if(Kp.G&&G&&Kp.G.sid!==G.sid) G=Kp.G; if(Kp.mem[seat]) return Kp.mem[seat];
   var R=Kp.R, T=TM(), tm=R.tm, n=R.n, rows=T.standings(R), i, j, k, m={ s:seat, id:R.r[seat].id, n:n, ok:false };
   var row=null, place=0; for(i=0;i<rows.length;i++) if(rows[i].s===seat){ row=rows[i]; place=i+1; break; }
   if(!row) return null;
@@ -366,7 +367,7 @@ function freshVoice(m,VL,v0,ctx){
   VL.forEach(function(v){ var n=0; Cs.forEach(function(c){ if(canAnswer(ctx,v,c.key)) n+=longList(ctx,v,c.key).length?3:1; }); if(canAnswer(ctx,v,head)) n+=longList(ctx,v,head).length?4:1; if(n>bs||(n===bs&&v===v0)){ bs=n; best=v; } });
   return best; }
 function plan(G,o){
-  o=o||{}; var Kp=KEPT; if(!Kp) return []; if(Kp.plans&&!o.fresh) return cut(Kp.plans); Kp.asked={};
+  o=o||{}; var Kp=KEPT; if(!Kp) return []; if(Kp.plans&&!o.fresh) return cut(Kp.plans); Kp.asked={}; if(Kp.G&&G&&Kp.G.sid!==G.sid) G=Kp.G;   /* (the race's own season: the other class of a two-class day has other men under the same ids) */
   var R=Kp.R, out=[], S=store(), ctx=newCtx(o);
   try{
     var T=TM(), rows=T.standings(R), winner=rows[0].s;
@@ -380,6 +381,7 @@ function plan(G,o){
     var LG=!!PART&&isBig();   /* (2026-12-28: the long post-game, race-show.js, has room for three men: the second always, the third from the podium) */
     if(pickScore.length&&pickScore[0].sc>=(LG?20:50)) seats.push(pickScore[0].s);
     var third=pickScore.length>1&&pickScore[1].sc>=(LG?20:40)&&isBig()?pickScore[1].s:-1;   /* (N5: the third voice of a big night: the man who fell and got up, the man who lost it, the one who climbed; the person at home is always the first of them) */
+    if(o.brief&&seats.length>1) seats.length=1;   /* (the small class's short show: the winner only) */
     if(!o.two&&!LG&&seats.length>1&&!(G.humans||[]).length&&(hashS((Kp.key||"")+"|two"+(S.n|0))&3)!==0) seats.pop();   /* the second interview is not every time: three races in four */
     if(third>=0&&seats.length>1&&seats.indexOf(third)<0) seats.push(third);
     if(!isBig()){ var hs=humanSeat(G); seats=[hs>=0?hs:winner]; }   /* a heat or an early moto: only the person at home is asked (N5: the pools of words last a season only so) */

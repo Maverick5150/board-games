@@ -43,7 +43,7 @@ function bnOf(sid,i){
   var D=g.MXWarData&&g.MXWarData[sid], r=D&&D.rounds&&D.rounds[i];
   if(r) return {bn:r.bn!=null?r.bn:null,tv:r.tv||null};
   var m=g.MXWarBn&&g.MXWarBn[sid]; if(m==null) return null;
-  var t=String(m).split(",")[i]; if(t==null||t==="") return {bn:null,tv:null};
+  var t=String(m&&m.b!=null?m.b:m).split(",")[i]; if(t==null||t==="") return {bn:null,tv:null};
   return t.indexOf(":")>0?{bn:null,tv:t}:{bn:+t,tv:null};
 }
 function trackRef(sid,i){
