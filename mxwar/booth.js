@@ -108,7 +108,7 @@ function create(o){
 
   /* ---------------- the commentator ---------------- */
   /* brief 84: the falls the picture has just shown ({s, at, info}: 8 s of them), and the line on the air */
-  var falls=[], onAir=null;
+  var falls=[], onAir=null, segLast=null, segWait=null;   /* (2026-12-28: the last line of a show's picture heard, the one on its way: picture and words change together) */
   function fallOf(s){ for(var i=falls.length-1;i>=0;i--) if(falls[i].s===s&&now()-falls[i].at<8000) return falls[i].info; return null; }
   function bigFall(i){ return !!i&&((i.rank!=null&&i.rank>=0&&i.rank<3)||!!i.me||(i.ck==="highside"&&(i.sev>0.6||i.kind==="out"))); }
   /* the level of the call of a fall: 0 = this line is not one */
@@ -118,20 +118,21 @@ function create(o){
     var A=ann, id=line.id, done=false, fl=fallLv(line), tier=fl?"T"+fl:line.tier, ln=line;
     if(fl){ ln={}; for(var k in line) ln[k]=line[k]; ln.lv=fl; ln.tier=tier; }   /* (the commentator's own record of the line stays as it was) */
     function told(){ try{ if(A) A.lineDone(id,now()); }catch(e){} }
-    function fin(){ if(done) return; done=true; if(onAir===line) onAir=null; inflight=Math.max(0,inflight-1); if(fly) fly.wait.push(told); else told(); }   /* (during the flight the commentator is told afterwards: his next line waits) */
+    function fin(){ if(done) return; done=true; if(onAir===line) onAir=null; if(segWait===line) segWait=null; inflight=Math.max(0,inflight-1); if(fly) fly.wait.push(told); else told(); }   /* (during the flight the commentator is told afterwards: his next line waits) */
     inflight++;
     if(hushT&&(hushT===Infinity||now()<hushT)){ setTimeout(fin,0); return; }   /* brief 91: the engines rev, the gate drops: nothing is said over them */
     if(!on()||held||quiet||(g.document&&g.document.hidden)){ setTimeout(fin,0); return; }   /* nothing is said over a menu, with the announcers Off or on a hidden page */
     if(!V){ setTimeout(fin,Math.max(300,line.est||1500)); return; }
     var got=null;
     if(line.units&&recOn()) try{ MX.BoothClips.warm(line); }catch(e){}   /* number 28: the packs of this line are loaded while it waits in the queue */
+    if(line.seg!=null){ segWait=line; line.segT=now(); }
     var w0=now(), wmax=line.pri>0?600:Math.min(2600,Math.max(600,(line.est||1500)*2.4)); function go(){ if(done) return;   /* E1 (v131): the picture leads: a line that is not an interruption waits (0.6 s at most) until the camera has gone to what it is about (E2: a TV shot runs 3.5 s, r3d-cams.js MIN_SHOT: a talk line, which is news of no second, up to 2.6 s; a call of what happens now no longer than before) */
       var shw=!!(MX.RaceShow&&MX.RaceShow.on&&MX.RaceShow.on()&&MX.RaceShow.lineReady); if(shw) wmax=2400;   /* (2026-12-28: a line of a show waits for the man it names to be in the picture: race-show.js) */
       if(!line.interrupt&&(shw||typeof o.cutReady==="function")&&now()-w0<wmax){ var ok=true; try{ ok=shw?MX.RaceShow.lineReady(line):o.cutReady(line.id); }catch(e){ ok=true; } if(ok==="drop"){ setTimeout(fin,0); return; } if(!ok){ setTimeout(go,40); return; } }
       if(typeof line.still==="function"){ var st=true; try{ st=line.still()!==false; }catch(e){} if(!st){ setTimeout(fin,0); return; } }   /* (2026-12-28) a line that waited for the camera is still true (announce.js line.still) */
     try{
       got=V.speak(line.text,{who:line.who,say:line.say,tier:tier,interrupt:line.interrupt,priority:line.pri,ttl:line.ttl,line:ln,energy:S.energy==="calm"?null:S.energy,
-        onStart:function(){ onAir=line; try{ if(typeof o.onVoice==="function") o.onVoice(line.id); }catch(e){} try{ if(A) A.lineStart(id,now()); }catch(e){} try{ if(MX.RaceShow&&MX.RaceShow.line) MX.RaceShow.line(line); }catch(e){} if(fl) fallDuck(fl,line.est||1800); roar(S.energy,tier,line.est); },
+        onStart:function(){ onAir=line; if(line.seg!=null) segLast=line; if(segWait===line) segWait=null; try{ if(typeof o.onVoice==="function") o.onVoice(line.id); }catch(e){} try{ if(A) A.lineStart(id,now()); }catch(e){} try{ if(MX.RaceShow&&MX.RaceShow.line) MX.RaceShow.line(line); }catch(e){} if(fl) fallDuck(fl,line.est||1800); roar(S.energy,tier,line.est); },
         onEnd:function(){ fin(); }});
     }catch(e){ got=null; }
     if(got==null) setTimeout(fin,0);
@@ -296,15 +297,20 @@ function create(o){
   function showOrd(s){ var m=/(\d+)(?:st|nd|rd|th)/.exec(String(s||"")); return m?+m[1]:0; }
   function showNext(txt){ txt=String(txt||""); if(/last chance|lcq/i.test(txt)) return "lcq"; if(/semi/i.test(txt)) return "semi"; if(/heat/i.test(txt)) return "heat"; if(/moto/i.test(txt)) return "moto"; if(/main/i.test(txt)) return "main"; return "none"; }
   function showSpec(seg,n,kind,tNow){ return MX.ShowTalk&&MX.ShowTalk.spec?MX.ShowTalk.spec(seg,n,kind,tNow):null; }   /* (N5: the mapping lives in show-talk.js, shared by the solo page, the Party TV and the node tool) */
-  B.showIdle=function(){ try{ return B.queue().length===0&&!(V&&V.speaking&&V.speaking()); }catch(e){ return true; } };   /* N5: the talk of a long show is over (nothing waits, nobody speaks): show-ui.js moves to the next picture */
-  B.showQuiet=function(ms){ try{ if(V&&V.speaking&&V.speaking()) return false; var t=now(); return !B.queue().some(function(x){ return x&&!x.extra&&(x.due==null||x.due>=t-300)&&(x.due==null||x.due<=t+(ms|0))&&(x.exp==null||x.exp>t); }); }catch(e){ return true; } };   /* (2026-12-28: nobody speaks and nobody will within ms: show-ui.js ends a silent play on its next cut) */
+  function segOnWay(){ var n=segNow(); return !!(segWait&&n!=null&&segWait.seg===n&&now()-(segWait.segT||0)<6000); }   /* (a line of the picture on the screen was handed to the voice and is loading; the picture waits for it 3 s at most, r3d-show.js, show-ui.js) */
+  B.showIdle=function(){ try{ return B.queue().length===0&&!(V&&V.speaking&&V.speaking())&&!segOnWay(); }catch(e){ return true; } };   /* N5: the talk of a long show is over (nothing waits, nobody speaks): show-ui.js moves to the next picture */
+  B.showQuiet=function(ms){ try{ if(V&&V.speaking&&V.speaking()||segOnWay()) return false; try{ if(ann.segDue&&ann.segDue(5200)) return false; }catch(e){} var t=now();   /* (a line of this picture is planned at its moment, the race's own call: the play is not one nobody talks over) */ return !B.queue().some(function(x){ return x&&!x.extra&&(x.due==null||x.due>=t-300)&&(x.due==null||x.due<=t+(ms|0))&&(x.exp==null||x.exp>t); }); }catch(e){ return true; } };   /* (2026-12-28: nobody speaks and nobody will within ms: show-ui.js ends a silent play on its next cut) */
+  function segNow(){ try{ return ann&&ann.segNo?ann.segNo():null; }catch(e){ return null; } }
+  B.showTalking=function(){ var n=segNow(); if(n==null) return 0; if(onAir&&onAir.seg===n) return 2; if(segOnWay()) return 1; try{ return ann.segDue&&ann.segDue(700)?1:0; }catch(e){ return 0; } };   /* (the picture runs on while its own words are said (2) or about to come (1): r3d-show.js, show-ui.js) */
+  B.showCapOK=function(){ var L=onAir||segLast, n=segNow(); return !(L&&L.seg!=null&&n!=null&&L.seg!==n); };   /* (show-ui.js: the caption of a line of the picture before is not shown over this one) */
   B.showSeg=function(seg,i,n,kind){
-    try{ if(MX.ShowTalk){ MX.ShowTalk.idle=B.showIdle; MX.ShowTalk.quiet=B.showQuiet; } }catch(e){}
+    try{ if(MX.ShowTalk){ MX.ShowTalk.idle=B.showIdle; MX.ShowTalk.quiet=B.showQuiet; MX.ShowTalk.talking=B.showTalking; MX.ShowTalk.capOK=B.showCapOK; } }catch(e){}
     try{ if(MX.Engine&&MX.Engine.showBed) MX.Engine.showBed(seg&&seg.k==="clip"?0.3:1); }catch(e){}
     sync(); if(!ann||!on()||held||quiet||!seg) return true;
     var t=now(); try{ if(i===0&&ann.showNew) ann.showNew(t); }catch(e){}   /* (N5: the first picture of a show: the shows' memory moves on one show) */
     try{ if(ann.showCut&&i>0&&B.showLastK==="clip") ann.showCut(t); }catch(e){} B.showLastK=seg.k;   /* (2026-12-28: the lines still waiting for the play before are not said over this one) */
     try{ if(ann.showBegin(t,seg.ms)&&V) V.stop(); }catch(e){}
+    try{ var sn=segNow(); if(V&&onAir&&onAir.seg!=null&&sn!=null&&onAir.seg!==sn) V.stop(); }catch(e){}   /* (the owner: picture and words change together: the words of the play before end with it) */
     var sp=null; try{ sp=showSpec(seg,n,kind,t); }catch(e){ sp=null; }
     var q0=0; try{ q0=B.queue().length; }catch(e){}
     if(sp){ try{ if(sp.first) ann.show(sp.first); ann.show(sp); if(seg.endGame) ann.show({ ph:"pre", k:"game_close", ms:seg.ms, now:t }); }catch(e){} }
@@ -345,7 +351,7 @@ function create(o){
   B.newSeason=function(st){
     if(gate) gate.cancel();
     if(V) try{ V.stop(); }catch(e){}
-    fed={}; namesSig=""; falls=[]; onAir=null;
+    fed={}; namesSig=""; falls=[]; onAir=null; segLast=null; segWait=null;
     ann=makeAnn(st?null:{state:function(){ return B.state(); }}); syncRec();
     if(ann&&st) try{ ann.restore(st,now()); }catch(e){}
   };

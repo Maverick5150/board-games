@@ -23,6 +23,7 @@ const wr=a=>a>PI?a-2*PI:a<-PI?a+2*PI:a;
 export function createShow(o){
   const V=o.view, CAMS=o.cams, Co=()=>GL.MXWar.Course, V3=THREE.Vector3; setView(V);
   let CL=null;   /* the clip that is on or being prepared */
+  const talking=()=>{ try{ const T=GL.MXWar&&GL.MXWar.ShowTalk; return T&&T.talking?(+T.talking()||0):0; }catch(e){ return 0; } };   /* (a line of the play on the screen is being said, or comes within a moment: booth.js) */
 
   /* ---------------- WHAT THE LIVE PICTURE SHOWED: bit i of word 2k / 2k+1 = rider i (the view's own order) was in the frame in the tenth of a second k ---------------- */
   const SB=new Uint32Array(NMAX*2); let sK=-1, sTm=null, sN=0, sLo=1e9;
@@ -359,10 +360,11 @@ export function createShow(o){
     if(CL.phase==="prep"){ if(search(CL,share(dt,BUDGET,0.5,60))){ if(!CL.P||!CL.P.length){ finish(false); return; } CAMS.replayCancel("clip"); CL.phase="play"; cut(0); } return; }
     if(CL.phase!=="play"||!(dt>0)) return;
     seenThrough();
-    const P=CL.P[CL.pi]; CL.rate=rateOf(P,CL.ct); if(CL.over>0) CL.rate=Math.min(CL.rate,Math.max(0.3,1-CL.over*1.4)); CL.ct+=dt*1000*CL.rate; CL.wall+=dt;
+    const P=CL.P[CL.pi]; CL.rate=rateOf(P,CL.ct); if(CL.over>0||CL.talk>0) CL.rate=Math.min(CL.rate,Math.max(0.3,1-((CL.over||0)+(CL.talk||0))*1.4)); CL.ct+=dt*1000*CL.rate; CL.wall+=dt;
     if(CL.sp.k==="fall"&&CL.fallT==null){ const r0=V.rs[P.subj[0]]; if(r0&&r0.crash){ CL.fallT=CL.ct; if(CL.pi===0) retime(CL); } }
     if(NX&&!NX.done&&CL.pi+1>=CL.P.length&&CL.soon!==CL.pi&&CL.ct>=P.to-420*CL.rate&&(CL.over||0)<5&&NX.tm===tm0()&&modeOK(NX.sp)&&!CL.sp.hold&&!NX.sp.wait){   /* (the next play's lens is not found yet: this picture runs on, into slow motion, 5 s at most: never a look at the gate between two plays) */
       search(NX,share(dt,12,0.45,60)); if(!NX.done){ CL.over=(CL.over||0)+dt; P.to=Math.max(P.to,CL.ct+430*CL.rate); } }
+    if(CL.pi+1>=CL.P.length&&CL.ct>=P.to-420*CL.rate){ const tk=talking(); if(tk>1?(CL.talkA||0)<7:tk&&(CL.talkW||0)<3){ if(tk>1) CL.talkA=(CL.talkA||0)+dt; else CL.talkW=(CL.talkW||0)+dt; CL.talk=(CL.talkA||0)+(CL.talkW||0); P.to=Math.max(P.to,CL.ct+430*CL.rate); } }   /* (the owner: picture and words change together: the play's own line is being said (7 s at most) or about to come (3 s), the picture runs on, slower; booth.js) */
     if(CL.ct>=P.to-160*CL.rate&&CL.soon!==CL.pi){ CL.soon=CL.pi; try{ GL.document&&GL.document.dispatchEvent(new GL.CustomEvent("mxclipcut",{detail:{pass:CL.pi,of:CL.P.length}})); }catch(e){} if(!CL) return; }   /* (the page's wipe starts a moment before the cut; the page may end the clip inside that event: then this frame is done) */
     if(!CL) return;   /* (the page may stop the clip from inside that event: a play nobody talks over is cut short, show-ui.js) */
     if(CL.ct>=P.to){ if(CL.pi+1<CL.P.length) cut(CL.pi+1); else finish(true,true); } else if(CL.wall>(CL.sp.maxS||40)) finish(true); }
