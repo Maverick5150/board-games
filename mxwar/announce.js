@@ -1347,6 +1347,7 @@ function create(o){
     if(lvr&&lvr.lv>=3&&line.pri<3){ line.pri=3; line.interrupt=true; }
     if(typeof o.estimate==="function"){ try{ var ee=+o.estimate(line); if(ee>0) line.est=Math.round(ee); }catch(e){} }   /* a clip pack knows how long its recording is */
     if(ctx.story) line.story=ctx.story;
+    if(TR&&TR.leads&&!it.replay) line.still=function(){ return inRace(it,function(){ return TR.leads(it.ev,ctx,out); }); };   /* (2026-12-28) asked by the booth and the clips just before the sound: a line for a leader is said of the man who leads then (truth.js) */
     try{ line.names=nameHits(out.units,out.text,ctx.facts&&ctx.facts.named); }catch(e){ line.names=[]; }   /* E1 */
     if(PIC&&it.pri<3&&!/^(crash|multi_crash|yellow|inj|replay|red)/.test(it.ev||"")){ try{ if(PIC.crash&&PIC.crash()){ var sr9=line.names&&line.names.length?line.names.map(function(x){ return x.s; }):(ctx.story&&ctx.story.riders||[]); if(sr9.length&&PIC.reach(sr9)<2){ dropN("fall"); return false; } } }catch(e){} }   /* E2: a fall is on the screen: a line about other riders (a pass for tenth) is not said over it */
     var pw=picWait(it,line); if(pw>0){ it.pre=pr; it.due=A.now+250; return "wait"; } if(pw<0){ dropN("unseen"); dropN("unseen_"+(it.ev||"")); return false; }   /* the calm cameraman: the camera first, then the voice */

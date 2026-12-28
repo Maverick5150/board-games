@@ -44,9 +44,26 @@ function make(X){
   /* how long ago he went down (ms). The call of a fall comes in the very moment of the fall, before the order has been noted again: a man who lies there now has just gone down */
   function fellAgo(rows,q){ var s=st(), x=row(rows,q), v=A.race&&A.race.viewCrash&&A.race.viewCrash[q], z=s.fell[q]!=null?A.now-s.fell[q]:1e9; if(x&&(x.status==="down"||out(x))&&!(s.down&&s.down[q])) return 0; if(v&&v.at!=null) z=Math.min(z,A.now-v.at); return z; }
 
+  /* (2026-12-28, the audit: "Out front of the bunch" of a man who was second by then) a line for a leader is only said of the man who leads at that second: the first man of a fight, a talk or
+     the person's own rider when the line was made of the leader, the leader of the last lap, of a lead fight, of a run away, and every {p1} {last1} {leaderLast}. Asked when the line is
+     picked and once more just before its sound begins (the camera and the clips can keep it waiting a few seconds) */
+  var LEADK={p1:1,last1:1,leaderLast:1}, LEADORD={lead_battle:1,last_lap_lead:1}, LEADTXT=/\b(?:is leading a|out front of|is out front|is out in front|is up front)\b/i;   /* ("Yoder is leading a little train" while Shimoda led the race: heard as the leader) */
+  function leads(ev,ctx,o){
+    var r=A.race; if(!r||!r.gated||r.sim||r.done||r.flagged||(r.lap|0)<1||!ctx) return true;
+    var rows=X.rows(); if(!rows||!rows.length) return true;
+    var f=ctx.facts||{}, w=[], i, p=o&&o.parts||[];
+    if(f.livePlace===1) w.push(f.seats&&f.seats.length?f.seats[0]:f.you!=null?seat(f.you):f.rid!=null?seat(f.rid):f.memV==="pickLead"&&f.named&&f.named.length?seat(f.named[0]):-1);
+    if(ev==="talk_battle"&&f.seats&&f.seats.length&&o&&o.c&&LEADTXT.test(String(o.c).split(/[.!?]/)[0])) w.push(f.seats[0]);
+    if(LEADORD[ev]&&f.order&&f.order.length) w.push(seat(f.order[0]));
+    if(ev==="runaway"&&f.rid!=null) w.push(seat(f.rid));
+    for(i=0;i<p.length;i++) if(p[i].rid!=null&&LEADK[p[i].k]) w.push(seat(p[i].rid));
+    for(i=0;i<w.length;i++) if(w[i]>=0&&rows[0].s!==w[i]) return false;
+    return true;
+  }
   function ok(ev,tp,ctx,o,follow){
     var tx=String(tp.text||""), r=A.race, f=ctx.facts||{}, t=ctx.tags||{}, plain=tx.replace(/~\s*/g,"").replace(/\s+/g," ");
     if(BAD.test(plain)) return false;
+    if(!leads(ev,ctx,o)) return false;
     if(/won the heat|in the heat\b/i.test(plain)&&f.memKind==="heat"&&f.memKey&&!/\|heat[^|]*$/.test(String(f.memKey))) return false;   /* (a review: "Wilson won the heat earlier" of the last chance race, or of the first of three Mains) */
     { var z=st(), zl=z&&z.last; if(zl&&A.now-zl.at<16000&&zl.role!==tp.role&&MISS.test(plain)&&MISS.test(zl.text)) return false; }   /* ("just misses out" and "missed by one spot" are one fact) */
     /* a podium is spoken of where there is one: never in a heat or the last chance; after a race only when this very race fills it */
@@ -163,7 +180,7 @@ function make(X){
   function told(k,cd){ var s=st(); if(!s) return; s.told[k]=(s.told[k]|0)+1; s.told[k+"At"]=A.now; if(PAST[k]&&k!=="colour"){ s.told.all=(s.told.all|0)+1; var id=cd&&cd.subj&&cd.subj[0]; if(id!=null) s.who[id]=(s.who[id]|0)+1; } }
   /* who leads, since when (age in ms, at = the moment), and how much of his lap is done (0..1) */
   function leader(){ watch(); var s=st(), rows=X.rows(), pr=rows&&rows[0]?rows[0].pr:null; return {s:s?s.lead:-1,at:s?s.leadAt:0,age:s&&s.lead>=0?A.now-s.leadAt:0,lap:pr!=null?pr-Math.floor(pr):0}; }
-  return {watch:watch,ok:ok,said:said,breath:breath,weigh:weigh,told:told,part:part,closing:closing,leader:leader,was:was};
+  return {watch:watch,ok:ok,said:said,breath:breath,weigh:weigh,told:told,part:part,closing:closing,leader:leader,was:was,leads:leads};
 }
 MX.Truth={make:make};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Truth;
