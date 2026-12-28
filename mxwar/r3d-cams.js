@@ -789,7 +789,7 @@ export function createCams(VIEW){
       for(let q=0;q<rs.length;q++){ if(q===i||rs[q].gone||!rs[q].pos) continue; let d=(rs[q].s||0)-(r.s||0); d-=C.L*Math.round(d/C.L); if(d>0&&d<10&&Math.abs((rs[q].lat||0)-(r.lat||0))<3.6) ah++; else if(d<=0&&d>-17&&X.st(q)===1) be++; }
       const sc=1+Math.min(2,be)*0.9-ah*1.6+(room>60?0.6:0)+((VIEW.st[i]&&VIEW.st[i].ges&&VIEW.st[i].ges.k)?0.5:0); if(sc>bs){ bs=sc; best=i; } } return best; }
   function exitCands(L,urgent){
-    { const F=VIEW.fight; if(F&&F.on){ L.push({type:"show",style:"fight",subj:-1,pri:VIEW.finished?40:9.3,min:3,max:44,rig:rigFight,why:"exit",reason:"a fight",free:true}); if(VIEW.finished) return; } }   /* (number 11: two riders have it out: nothing else is shown until security has led them away) */
+    { const F=VIEW.fight; if(F&&F.on){ L.push({type:"show",style:"fight",subj:-1,pri:VIEW.finished?40:9.3,min:3,max:90,rig:rigFight,why:"exit",reason:"a fight",free:true}); if(VIEW.finished) return; } }   /* (number 11: two riders have it out: nothing else is shown until security has led them away) */
     const X=VIEW.exit; if(!VIEW.finished||VIEW.show||!X||!X.on||motion()==="off") return; exitScan(); const E=X.place, T=+VIEW.T||0, hot=XF.i>=0&&XF.gap<=5&&ACT.top&&ACT.top.score>=0.75; if(XS.t0<0) XS.t0=T; const want=sstep(4,10,T-Math.max(XS.eT,XS.t0)), cut=hot?1.7*(1-want):0;   /* (want: how long nobody who goes home has been in the picture: with 40 riders somebody is always in a fight) */
     if(XF.i>=0&&XF.tl<3.4&&XF.tl>0.25&&T-XS.lT>(XF.gap<2.2?9:15)&&!(shot&&shot.why==="exit"&&shot.t<4.4)) L.push({type:"line",subj:XF.i,pri:8.6,min:XF.tl+0.9,max:XF.tl+2.4,cam:lineCam,why:"home",reason:"a fight to the line",free:true});
     if(XS.race>0) return;   /* (the CEO, 2026-12-26: nobody rides along with the men who are home while others still come to the line) */
@@ -801,7 +801,7 @@ export function createCams(VIEW){
     if(g>=0) L.push({type:"show",style:"ride",subj:g,pri:rp-cut,min:4.8,max:7.6,rig:rigHome,why:"exit",reason:"rolling home",free:true}); else if(h>=0&&XS.hon) L.push({type:"show",style:"honour",subj:h,pri:(XS.race+XS.way===0&&XS.roll<=1?6.0:4.4)-cut,min:4.6,max:8,rig:rigHome,why:"exit",reason:"the lap of honour",free:true}); }
   function homeHolds(){ const X=VIEW.exit, i=shot.subj, r=i>=0?VIEW.rs[i]:null; return !!(r&&X&&X.st(i)===1&&(r.v||0)>2.2); }
   /* everybody is gone: the calm look (1.3 s after the last one). true = nothing else is asked for any more */
-  function exitCalm(dt){ const X=VIEW.exit; if(!VIEW.finished||VIEW.show||!X||!X.on) return false; if(shot.why==="calm") return true; if((XS.tq=(XS.tq||0)+Math.max(0,dt))>0.2){ XS.tq=0; exitScan(); } if(XS.roll+XS.way+XS.race>0){ XS.tg=0; return false; } XS.tg+=Math.max(0,dt); if(XS.tg<1.3) return true;
+  function exitCalm(dt){ const X=VIEW.exit; if(!VIEW.finished||VIEW.show||!X||!X.on||VIEW.fight&&VIEW.fight.on) return false;   /* (a fist fight still on: the picture is its) */ if(shot.why==="calm") return true; if((XS.tq=(XS.tq||0)+Math.max(0,dt))>0.2){ XS.tq=0; exitScan(); } if(XS.roll+XS.way+XS.race>0){ XS.tg=0; return false; } XS.tg+=Math.max(0,dt); if(XS.tg<1.3) return true;
     setShot({type:"show",style:"calm",subj:-1,pri:99,min:1e9,max:1e9,rig:rigCalm,cam:()=>calmSpot(),why:"calm",reason:"everybody is gone",free:true,xw:true}); return true; }
   const calmV=new THREE.Vector3(), calmT=new THREE.Vector3();
   function calmSpot(){ const C=VIEW.C, E=VIEW.exit&&VIEW.exit.place, F=C.layout.floor, f=MX.Course.frame(C,0,tmpO), st=C.kind==="stadium", g=E?E.gate:{x:f.x,z:f.z,y:f.y||0,th:f.th+PI/2}, c=Math.cos(g.th), s=Math.sin(g.th); let best=null, bs=-1e9;
@@ -899,7 +899,7 @@ export function createCams(VIEW){
     if(shot.own&&shot.own()) return;   /* (number 12: the finish show cuts its own shots) */
     if(exitCalm(dt)) return;   /* (number 13: everybody is gone) */
     if(shot.why==="exit"||shot.why==="rolling"||shot.why==="honour") XS.eT=+VIEW.T||0; else if(shot.why==="home") XS.lT=+VIEW.T||0;
-    if(shot.why==="exit"&&shot.t>2.4&&(shot.xw?XS.at===0&&XS.eta>4.6:!homeHolds())){ pickShot(true); return; }   /* (nobody comes to the way out for a while; he has turned off or stands in a queue: another look) */
+    if(shot.why==="exit"&&shot.style!=="fight"&&shot.t>2.4&&(shot.xw?XS.at===0&&XS.eta>4.6:!homeHolds())){ pickShot(true); return; }   /* (nobody comes to the way out for a while; he has turned off or stands in a queue: another look) */
     { const on=meList().length?(youOut===0?1:0):(isMe(shot.subj)?1:0); share+=(on-share)*Math.min(1,dt/28); }   /* the person's share of the screen over about the last half minute: the time his rider was really in the frame (milestone 2; it counted the shots whose subject he was) */
     if(shot.type==="gate"&&!shot.why&&shot.t<shot.min) return;
     if(mode!=="auto"){   /* a preset: it holds; the shot is only renewed when its rider changes (a crash out), and the broadcast re-picks its spot as the rider passes */

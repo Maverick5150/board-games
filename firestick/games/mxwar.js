@@ -2259,7 +2259,7 @@
     async function beatEnd(rc) {
       var lastIn = 0; rc.tm.r.forEach(function (R) { var t = R.fin ? R.fin.t : R.dnf ? R.dnf.t : 0; if (t > lastIn) lastIn = t; });
       for (var i = 0; i < 2400; i++) { if (!H.live() || skipQ) return; var c = rv.tick(); if (c >= lastIn + 600) break; await raw(Math.min(250, Math.max(30, lastIn + 600 - c))); }
-      for (var k = 0; k < 400; k++) { var fv = null; try { fv = rv.view ? rv.view() : null; } catch (e) { fv = null; } if (!H.live() || skipQ || !fv || !fv.fightBusy || !fv.fightBusy()) break; await raw(250); }   /* (number 11: a fight after the flag is seen whole before the ruling and the results) */
+      for (var k = 0; k < 640; k++) { var fv = null; try { fv = rv.view ? rv.view() : null; } catch (e) { fv = null; } if (!H.live() || skipQ || !fv || !fv.fightBusy || !fv.fightBusy()) break; await raw(250); }   /* (number 11: a fight after the flag is seen whole before the ruling and the results) */
       if (MX.RoughUI && !skipQ && ui.lastDone && ui.lastDone.rough) { try { await MX.RoughUI.rulings(ui.lastDone, G, banner); } catch (x) { } }   /* number 10: the officials' ruling in the race's graphics */
       pushNow();
     }

@@ -2326,7 +2326,7 @@ async function playBeat(ev){
     var lastIn=0; rc.tm.r.forEach(function(R){ var t=R.fin?R.fin.t:R.dnf?R.dnf.t:0; if(t>lastIn) lastIn=t; });
     for(var i=0;i<2400;i++){ if(my!==gen) return; if(skipQ) break; var T=track(); if(!T) break; var c=T.tick?T.tick():T.clock(); if(c>=lastIn+600) break; await sleep(Math.min(250,Math.max(30,lastIn+600-c))); }
     if(my!==gen) return;
-    for(var k=0;k<400&&race3D()&&V3&&V3.fightBusy&&V3.fightBusy()&&!skipQ;k++){ await sleep(250); if(my!==gen) return; }   /* (number 11: a fight after the flag is seen whole before the ruling and the show) */
+    for(var k=0;k<640&&race3D()&&V3&&V3.fightBusy&&V3.fightBusy()&&!skipQ;k++){ await sleep(250); if(my!==gen) return; }   /* (number 11: a fight after the flag is seen whole before the ruling and the show) */
     if(MX.RoughUI&&!skipQ&&done.rough){ try{ await MX.RoughUI.rulings(done,G,banner); }catch(x){} if(my!==gen) return; }   /* (number 10: the officials' ruling in the race's graphics) */
     afterBatch(); drive();
   }

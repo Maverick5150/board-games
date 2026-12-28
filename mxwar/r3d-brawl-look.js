@@ -245,7 +245,7 @@ export function createBrawlLook(THREE,o){
   /* per man: the chest, the neck and the head frames; the neck bone, the head's eye-level middle and where the helmet's middle sits on it (r3d-rider-pose.js poseJoints) */
   const F9=()=>[0,1,2,3,4].map(()=>new Float64Array(9)), F3=()=>[0,1,2,3,4].map(()=>new Float64Array(3));   /* (0, 1 the fighters, 2 .. 4 the security men) */
   const RC=F9(), RN=F9(), RH=F9(), ON=F3(), HO=F3(), HMd=F3(), V=new Float64Array(6);
-  function frames(k,J){ basisQ(J,10,RC[k]); halfQ(J,10,14,RN[k]); basisQ(J,14,RH[k]); mv(RC[k],0.008,0.27,0,V); ON[k][0]=J[7]+V[0]; ON[k][1]=J[8]+V[1]; ON[k][2]=J[9]+V[2];
+  function frames(k,J){ basisQ(J,10,RC[k]); halfQ(J,10,14,RN[k]); basisQ(J,14,RH[k]); mv(RC[k],0.008,k>=2?0.238:0.27,0,V);   /* (the security: the head 3 cm lower on the neck, in the collar of the dark top) */ ON[k][0]=J[7]+V[0]; ON[k][1]=J[8]+V[1]; ON[k][2]=J[9]+V[2];
     mv(RN[k],0.004,0.08,0,V); const ox=ON[k][0]+V[0], oy=ON[k][1]+V[1], oz=ON[k][2]+V[2]; mv(RH[k],0.008,0.140,0,V); HO[k][0]=ox+V[0]; HO[k][1]=oy+V[1]; HO[k][2]=oz+V[2]; mv(RH[k],0.008,0.132,0,V); HMd[k][0]=ox+V[0]; HMd[k][1]=oy+V[1]; HMd[k][2]=oz+V[2]; }
   /* the neck: each vertex half on the chest and half on the head */
   function neck(k){ const P=NK[k], g=NG[k], ec=RC[k], eh=RH[k]; let j=P.s*3; for(let i=0;i<P.n;i++,j+=3){ const v=g.v[i], w=v*v*(3-2*v), b=i*3;
@@ -424,7 +424,7 @@ export function createBrawlLook(THREE,o){
       setBase(HD[k],headGeo(man)); HD[k].painted=false; const ng=neckGeo(man); NG[k]=ng; setBase(NK[k],ng); hide(HD[k]); hide(NK[k]); }
     /* the security men: everyday faces, short or shaved hair (from the fight's seed) */
     for(let j=0;j<3;j++){ const r=rng(PL.seed*5.77+j*1.913+0.31), si=Math.floor(r()*5)%5, sk=lin(SKIN[si],0.92), hr=lin(si>=3?HAIR[3]:HAIR[Math.floor(r()*6)%6],0.80);
-      const man={skin:sk,hair:hr,lip:[sk[0]*0.78,sk[1]*0.52,sk[2]*0.50],ws:0.98+0.08*r(),ls:0.98+0.05*r(),js:1.0+0.10*r(),ns:0.95+0.25*r(),hT:0.003+0.003*r(),hO:0.84+0.14*r(),hf:0.062+0.014*r(),ht:0.046+0.012*r(),nape:-0.060+0.014*r(),stub:r()<0.5?0.25:0,nb:0.86};
+      const man={skin:sk,hair:hr,lip:[sk[0]*0.78,sk[1]*0.52,sk[2]*0.50],ws:0.98+0.08*r(),ls:0.98+0.05*r(),js:1.0+0.10*r(),ns:0.95+0.25*r(),hT:0.003+0.003*r(),hO:0.84+0.14*r(),hf:0.062+0.014*r(),ht:0.046+0.012*r(),nape:-0.060+0.014*r(),stub:r()<0.5?0.25:0,nb:1.0};
       man.cap=j===1?null:{c:j===0?lin(0x141518):lin(0x1c2638)}; if(!man.cap){ man.hT=0.003; man.hO=0.96; man.hf=0.064; }   /* (two in dark caps, one bare-headed with his hair clipped short) */
       setBase(HD[2+j],headGeo(man,false,true)); const ng=neckGeo(man); NG[2+j]=ng; setBase(NK[2+j],ng); const bg=secGeo(SECL(man,j===2?0xe2cf3a:0xd6e63c)); setBase(SB[j],bg); SB[j].rk=Float32Array.from(bg.rk); hide(HD[2+j]); hide(NK[2+j]); hide(SB[j]); }
     GOK[0]=GOK[1]=GOK[2]=false; TW.fill(0);   /* (the ways their elbows and knees bend, the turn of their forearms: found again) */
