@@ -8,7 +8,7 @@ const AUDIO = "mxwar-audio-1";
 // The big pictures (mxwar/art/*.webp: crowds, skies, soils, trees, about 15 MB) are NOT in the install list: a device keeps only the ones its venue and picture
 // setting really draw, fetched the first time they are used, in a cache of their own that a new VERSION never empties. A later use is answered from it at once
 // and asks the server in the background with If-None-Match (a 304 costs nothing); a changed picture replaces the kept one. Bump ART to drop them all.
-const ART = "mxwar-art-1";
+const ART = "mxwar-art-2";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./data/index.js", "./data/history.js", "./race.js", "./time.js", "./round.js", "./season.js", "./journal.js", "./memory.js", "./truth.js", "./words.js", "./words-41.js", "./announce-lines.js", "./intensity-data.js", "./intensity.js", "./announce.js", "./brain.js", "./art.js", "./track.js", "./booth.js", "./setbox.js","./saynames.js", "./sayclose.js", "./namebank.js","./game.js",
   /* [bcast] */ "./mxsound.js", "./mxmusic.js", /* [/bcast] */
   "../ui/theme.css", "../ui/voice.css", "../ui/ui.js","../ui/getapp.js", "../ui/icons.js", "../ui/picker.js", "../ui/voice.js",
@@ -40,9 +40,6 @@ ASSETS3D.push("./r3d-phone-shadow.js");   // the phone's picture: its soft shado
 ASSETS3D.push("./r3d-lady-b.js");   // the woman reporter of the interviews (team B), made by code (a line of its own)
 ASSETS3D.push("./r3d-leap.js");   // the leap: in the air the bike is one body, and how it comes down (race3d.js imports it; a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-flow.js");   // the motion that is seen: a flight leaves the lip the way the bike goes (a line of its own)
-ASSETS3D.push("./r3d-lady-a.js");   // the lady reporter of the interviews: her own figure (a line of its own)
-ASSETS3D.push("./r3d-phone-shadow.js");   // the phone's picture: its soft shadows (r3d-phone-post.js imports it; a line of its own: the list above is synced)
-ASSETS3D.push("./r3d-lady-b.js");   // the woman reporter of the interviews (team B), made by code (a line of its own)
 // mxfix1 (review fix): the race screen's condensed face (index.html "MXW Barlow Condensed", assets/fonts/), offline from the first visit. The install drops
 // a repeated address (Cache.addAll fails on a list that names one twice, and the visual pack's list names these files too)
 const ASSETSF = ["./assets/fonts/barlowcondensed-600-latin.woff2", "./assets/fonts/barlowcondensed-700-latin.woff2"];
