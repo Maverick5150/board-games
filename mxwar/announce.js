@@ -1454,6 +1454,11 @@ function create(o){
       yellow:"yellow flag"+(sec?" at "+sec.c:""),you:"the home rider",runaway:"the leader on his own","white-flag":"the white flag","last-lap":"last-lap battle",
       checkered:"the checkered flag",podium:"the podium",section:sec?sec.c:"the track"}[k]||k;
   }
+  /* THE TEAR-OFF (E5; the CEO, 2026-12-23 and 27: he wants to see a rider rip the strip off his goggles): the picture is on a man's goggles and the strip has just come off: one short line about it, at once or not at all.
+     At most every second tear-off of a race, never the same words twice in a race. */
+  function tearCheck(){ var r=A.race; if(!PIC||!PIC.tear||r.sideways) return; if(A.now-(r.tearChk||0)<200) return; r.tearChk=A.now; var tn=PIC.tear(); if(!tn||!tn.off||tn.k===r.tearK) return; r.tearK=tn.k; if((r.tearSaid|0)>=3||tn.k%2===0) return;
+    var id=seatId(tn.s); if(id==null) return;
+    var it=q("tear_off",{key:"tear",ttl:2.6,budget:false,ctx:simpleCtx("tear_off",function(c){ c.facts.rid=id; c.facts.named=[id]; c.slots.last1=nameRec(id).last; if(rider(id).kind==="human") c.human=true; })}); if(it) r.tearSaid=(r.tearSaid|0)+1; }
   function tick(now){
     if(now!=null) A.now=now;
     if(A.paused) return;
@@ -1465,7 +1470,7 @@ function create(o){
     homeScan();   /* number 41: second, third and the close ones as they cross the line */
     A.q.forEach(function(x){ if(!x.wait||x.after!=null) return; var w=inRace(x,x.wait); if(w>0){ x.wait=null; x.due=t; x.exp=t+x.ttlMs; } else if(w<0) x.exp=t; else { x.due=t+250; x.exp=t+x.ttlMs+250; } });   /* a line about a finish waits until it has happened (homeRows): > 0 = now, 0 = not yet, < 0 = it never will */
     A.q=A.q.filter(function(x){ if(x.after==null&&x.exp<=t){ resolveAfter(x.id); return false; } return true; });
-    if(A.race&&A.race.gated&&!A.race.flagged) clockCheck();
+    if(A.race&&A.race.gated&&!A.race.flagged){ clockCheck(); tearCheck(); }
     var due=A.q.filter(function(x){ return x.after==null&&x.due<=t; });
     /* interrupts: the big moments (the flag, the title, crashes, a lead change) by rank; the rest first come, first served */
     due.sort(function(a,b2){ return b2.pri-a.pri||Math.min(a.rank,6)-Math.min(b2.rank,6)||a.due-b2.due||a.rank-b2.rank||a.id-b2.id; });
