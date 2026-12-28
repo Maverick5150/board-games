@@ -156,6 +156,19 @@ function create(frame, fx) {
   function setNames(n) {
     names = n.slice();
     [0, 1].forEach(function (s) { var el = cells[storeOf(P, s)]; if (el) el.querySelector(".mk-plate span").textContent = names[s] || ""; });
+    fitPlates();
+  }
+  function fitPlates() {   // a name too long for its store's plate gets smaller letters (12 px at least) before it is cut short ("Christ…" on a phone)
+    [0, 1].forEach(function (s) {
+      var el = cells[storeOf(P, s)], sp = el && el.querySelector(".mk-plate span"), f, k, w, cw; if (!sp) return;
+      sp.style.fontSize = ""; if (!sp.clientWidth || !sp.firstChild) return;
+      f = parseFloat(getComputedStyle(sp).fontSize);
+      for (k = 0; k < 4 && f > 12; k++) {   // the room it has against its whole width, both to the fraction of a pixel (a part of a pixel too wide already brings the "…")
+        cw = sp.getBoundingClientRect().width; sp.style.flexShrink = "0"; w = sp.getBoundingClientRect().width; sp.style.flexShrink = "";
+        if (w <= cw + .01) break;
+        f = Math.max(12, Math.floor(f * (cw - 1) / w * 10) / 10); sp.style.fontSize = f + "px";
+      }
+    });
   }
   function kindOf(i) { return isStore(P, i) ? (lay === "tall" ? "h" : "v") : "cup"; }
   function setLay(l, force) {
@@ -196,7 +209,7 @@ function create(frame, fx) {
     frame.classList.toggle("is-tight", tight && want === "tall");
     frame.classList.toggle("is-narrow", want === "wide" && CS < 64);   // the wide board's store is too narrow for a name: the seat colour dot stays
     if (changed) { var i; for (i = 0; i < NC; i++) if (cells[i] && cells[i]._v === -1 && cells[i]._last != null) paint(i, cells[i]._last); }
-    API.cs = CS; API.lay = lay;
+    API.cs = CS; API.lay = lay; fitPlates();
     return { cs: CS, lay: lay };
   }
   /* repaint everything after a layout change (the stores' seeds change shape) */
