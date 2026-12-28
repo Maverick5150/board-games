@@ -19,8 +19,8 @@ const ENG=2.2, REL=3.2;         /* together from here to there (m along the trac
 
 /* o = {apart(d), ct() ms, walk(seat, ms) -> laps + phase | null, dOf(progress) -> race distance, limit() ms: how far the race is decided, line(r, s) -> his own line at the loop's place s, race() -> what changes with a new race, riders()} */
 export function createLanes(o){
-  let N=0, C0=null, R0=null, F=1, KT=-1, KA=0, DG=null, KG=null, EN=null, ND=null, SD=null, ON=null, E=null, EL=null, EH=null, YK=null, CN=null, VT=null, ct0=0, PK=null, PS=null, PH=null, PI=null, PJ=null, PW=null, PA=null, PN=null, PL=null;
-  function reset(n,C){ N=n; C0=C; R0=o.race(); DG=new Float64Array(n*NK); KG=new Int32Array(n*NK).fill(-1); EN=new Uint8Array(n*n); ND=new Uint8Array(n*n); SD=new Int8Array(n*n); ON=new Uint8Array(n); E=new Float64Array(n); VT=new Float32Array(n*n); EL=new Float64Array(n); EH=new Float64Array(n);
+  let N=0, C0=null, R0=null, F=1, KT=-1, KA=0, DG=null, KG=null, EN=null, ND=null, SD=null, ON=null, E=null, EL=null, EH=null, YK=null, CN=null, VT=null, ct0=0, PK=null, PS=null, PH=null, PI=null, PJ=null, PW=null, PA=null, PN=null, PL=null, WX=null;
+  function reset(n,C){ N=n; C0=C; R0=o.race(); DG=new Float64Array(n*NK); KG=new Int32Array(n*NK).fill(-1); EN=new Uint8Array(n*n); ND=new Uint8Array(n*n); SD=new Int8Array(n*n); ON=new Uint8Array(n); E=new Float64Array(n); VT=new Float32Array(n*n); WX=new Float32Array(n*n); EL=new Float64Array(n); EH=new Float64Array(n);
     YK=new Float64Array(n); CN=new Uint8Array(n); const m=n*(n-1)/2; PI=new Uint8Array(m); PJ=new Uint8Array(m); PW=new Float64Array(m); PA=new Float64Array(m); PN=new Uint8Array(m); PL=new Float64Array(m); PK=new Int32Array(m); PS=new Float64Array(m); PH=new Float64Array(m); }
   /* where everybody will be (race distance) at the next half seconds the race has decided: asked once each */
   function grid(rs){ const ct=o.ct(), lim=Math.min(ct+4000,o.limit()); KA=Math.ceil(ct/ST); KT=Math.min(KA+7,Math.floor(lim/ST)); if(!(ct>0)||!isFinite(KT)) KT=KA-1;
@@ -43,6 +43,9 @@ export function createLanes(o){
     if(was){ const x=was>0?r:l, y=was>0?l:r; if(y>x-0.8) return was; s=-was; }                                            /* (asked again because the side does not work: only for a clearly better one) */
     else if(Math.abs(dm)>0.35){ const w=dm>0?1:-1, x=w>0?r:l, y=w>0?l:r; if(x<y+1.5) s=w; }                               /* (where their lines lead, unless there is no room) */
     if(ON[i]===1){ const c=(s>0?cr:cl)-YK[i]; if(c*s>0||was) E[i]=clamp(E[i]+c,EL[i],EH[i]); } return s; }
+  /* (step 10) A LEANED BIKE NEEDS MORE ROAD: how much further apart than on a straight the two ride where they meet: there each leans as the bend and his pace ask, and who leans further than the man inside of him comes over him with his shoulders (the room of r3d-solid.js over()). 1 = the lane as it is */
+  function wide(rs,q,i,j,la,lb,sm,kM){ const k=C0.k[Math.round(sm/C0.ds)%C0.N]||0; if(k<0.02&&k>-0.02) return 1; const a=Math.max(KA,Math.min(kM,KT-1)), g=1000/ST; let vi=KT>KA?(DG[i*NK+((a+1)&15)]-DG[i*NK+(a&15)])*g:NaN, vj=KT>KA?(DG[j*NK+((a+1)&15)]-DG[j*NK+(a&15)])*g:NaN; if(!(vi===vi)) vi=rs[i].v||0; if(!(vj===vj)) vj=rs[j].v||0;
+    const li=0.84*Math.atan(vi*vi*k*Math.max(0.3,1-k*la)/9.81), lj=0.84*Math.atan(vj*vj*k*Math.max(0.3,1-k*lb)/9.81), d=SD[q]>0?lj-li:li-lj; return clamp(((0.8+1.15*d)/Math.cos(0.5*(li+lj))+0.12)/W,1,1.45); }
   /* once a picture, before the riders are moved across the track */
   function step(rs,C){
     const n=rs.length; if(!n) return; if(n!==N||C!==C0||o.race()!==R0) reset(n,C); F++; let np=0;
@@ -55,11 +58,11 @@ export function createLanes(o){
       if(EN[q]?near>REL&&ag>REL-0.2:near>ENG&&ag>ENG){ EN[q]=0; continue; }
       if(kM<0) continue;   /* (a bike's length apart all the way: nobody moves; the side they are on is remembered) */
       const f=gd<0||gd===0&&a.k>b.k, z=f?b:a, zi=f?j:i, sm=wrap((z.s||0)+(kM>=KA?clamp(o.apart(DG[zi*NK+(kM&15)]-(z.Dl||0)),0,70):0.36*Math.max(0,z.v||0))), hw=(C.hw[Math.round(sm/C.ds)%C.N]||4)-0.72;   /* (sm: where they meet: the place of the man ahead then) */
-      if(!EN[q]){ SD[q]=f?side(rs,i,j,-ag,sm,hw,kM,0):-side(rs,j,i,-ag,sm,hw,kM,0); EN[q]=1; VT[q]=0; } else if(ag<2&&(a.lat-b.lat)*SD[q]<-0.4) SD[q]=-SD[q];   /* (level with each other nobody changes sides: where they are is where they stay. One crossed over in front of the other in a flight, and on the ground the agreed side sent both into each other: they pushed each other to a standstill, the whole tail of the field behind them) */ ND[q]=1;
+      if(!EN[q]){ SD[q]=f?side(rs,i,j,-ag,sm,hw,kM,0):-side(rs,j,i,-ag,sm,hw,kM,0); EN[q]=1; VT[q]=0; WX[q]=0; } else if(ag<2&&(a.lat-b.lat)*SD[q]<-0.4) SD[q]=-SD[q];   /* (level with each other nobody changes sides: where they are is where they stay. One crossed over in front of the other in a flight, and on the ground the agreed side sent both into each other: they pushed each other to a standstill, the whole tail of the field behind them) */ ND[q]=1;
       if(ag<3.2){ CN[i]++; CN[j]++; if(ag<2.4&&(a.lat-b.lat)*SD[q]<0.92){ a.lu=b.lu=1; } }
       const la=pl(a,i,sm), lb=pl(b,j,sm), s=0.5*clamp(ag/2.5,0,1); if(ON[i]===1){ EL[i]=Math.max(EL[i],Math.min(0,-hw-la)); EH[i]=Math.min(EH[i],Math.max(0,hw-la)); } if(ON[j]===1){ EL[j]=Math.max(EL[j],Math.min(0,-hw-lb)); EH[j]=Math.min(EH[j],Math.max(0,hw-lb)); }
       let d0=la-lb; if(ag<3.2){ const dn=pl(a,i,a.s||0)-pl(b,j,b.s||0); if((dn-d0)*SD[q]<0) d0+=(dn-d0)*clamp((3.2-ag)/0.8,0,1); }   /* (step 6: where they stand NOW counts as well as where they meet: in the hairpin at Columbus two lines crossed: a metre further on there was room for both, but here the man behind was sent right into the back of the man beside him, 24 cm deep) */
-      PL[np]=d0; PI[np]=i; PJ[np]=j; PA[np]=ON[i]===2?0:ON[j]===2?1:gd<0?0.5+s:0.5-s; PN[np]=ag<3?1:0; PW[np]=SD[q]; PK[np]=kM; PS[np]=sm; PH[np]=hw; np++; }   /* (PA: i's share of the way: the man behind makes the room) */
+      PL[np]=d0; PI[np]=i; PJ[np]=j; PA[np]=ON[i]===2?0:ON[j]===2?1:gd<0?0.5+s:0.5-s; PN[np]=ag<3?1:0; const x=wide(rs,q,i,j,la,lb,sm,kM); WX[q]=WX[q]>0?WX[q]+(x-WX[q])*Math.min(1,dtc/300):x; PW[np]=SD[q]*WX[q]; PK[np]=kM; PS[np]=sm; PH[np]=hw; np++; }   /* (PA: i's share of the way: the man behind makes the room) */
     for(let p=0;p<np;p++){ const i=PI[p], j=PJ[p], c=Math.max(CN[i],CN[j]), w=Math.min(ON[i]===1?rs[i].l1-rs[i].l0:9,ON[j]===1?rs[j].l1-rs[j].l0:9); PW[p]*=clamp(w/(c+0.6),WF,W); }
     for(let t=0;t<10;t++) for(let nr=0;nr<2;nr++){ let mv=false;   /* (the far pairs first: the ones who are beside each other have the last word) */
       for(let p=0;p<np;p++){ if(PN[p]!==nr) continue; const i=PI[p], j=PJ[p], w=PW[p], s=w<0?-1:1, v=w*s-(PL[p]+E[i]-E[j])*s; if(v<=1e-4||ON[i]===2&&ON[j]===2) continue; E[i]+=s*v*PA[p]; E[j]-=s*v*(1-PA[p]); mv=true; }
