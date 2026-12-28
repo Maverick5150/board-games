@@ -1112,6 +1112,7 @@
      first lap), the corner hole, the gate, each lap's standings and laps decided, crashes, the yellow flag, the flags, the riding clock. */
   /* the TV's Menu (firestick/index.html #pmMenu) pauses a race as the solo Menu does: the race clock and the announcers wait while it is open */
   function menuUp() { var el = document.getElementById("pmMenu"), B = window.BGUI; try { return !!(el && B && B.sheet && B.sheet.isOpen(el)); } catch (e) { return false; } }
+  var rvFight = null;   /* number 11: the fight's plain line and its moments go to the game (its log, the phones, the announcers: start() sets it) */
   var rvLive = false;   /* a race is on the TV: the Menu's line says the race waits (menuNote below) */
   function raceView(host, host3) {
     var T = null, nop = function () { };
@@ -1258,7 +1259,7 @@
       setTimeout(function () { if (!dead && st3 === "off" && !far()) { load(); show(); } }, 400);
     }
     function make(m) {
-        var mv = m.create(host3, { onLap: nop, onFinish: nop, fight: function (t) { logLine(t); pushSoon(); }, lost: function () { gone(mv); },
+        var mv = m.create(host3, { onLap: nop, onFinish: nop, fight: function (t) { if (rvFight) rvFight("log", t); }, fightEv: function (ev, a, b) { if (rvFight) rvFight(ev, a, b); }, lost: function () { gone(mv); },
           guard: function (i) { lowered = true; diag("on", "stepped down quietly: " + ((i && i.why) || "")); },   /* (the view's own guard: frames over 60 ms for 5 s, or the heap near its limit) */
           /* fix2: TOO SLOW NEVER LEAVES 3D ON THE TV. The quality ladder has already stepped down to FIRE TV LITE; the view keeps drawing at its lowest cost and the
              race clock stays on real time (the clock is the 2D track's, never the frame rate): only the diagnostic records it */
@@ -1421,6 +1422,7 @@
 
     /* ---------- the announcers: the TV calls the race (the phones never load the voice: they stay silent). Same booth, same calls as mxwar/game.js ---------- */
     var booth = null;
+    rvFight = function (ev, a, b) { try { if (ev === "log") { logLine(a); pushSoon(); } else if (booth && booth.phase && G) booth.phase("fight", { ev: ev, a: a, b: b }); } catch (e) { } };
     function annOn() { return !!(booth && booth.callsRace()); }
     function annFeed(ev) { if (ev && ev.length && ev[0] && ev[0].e === "gate" && typeof beatOn === "function" && beatOn()) { bInit(); ev = bt.bb.beat(ui.rc, ev); }   /* mxbeat: the drop of a beat race reaches the booth through the bridge */
       if (booth && G) try { booth.feed(G, ev); } catch (e) { } }
@@ -2265,6 +2267,7 @@
     async function beatEnd(rc) {
       var lastIn = 0; rc.tm.r.forEach(function (R) { var t = R.fin ? R.fin.t : R.dnf ? R.dnf.t : 0; if (t > lastIn) lastIn = t; });
       for (var i = 0; i < 2400; i++) { if (!H.live() || skipQ) return; var c = rv.tick(); if (c >= lastIn + 600) break; await raw(Math.min(250, Math.max(30, lastIn + 600 - c))); }
+      for (var k = 0; k < 640; k++) { var fv = null; try { fv = rv.view ? rv.view() : null; } catch (e) { fv = null; } if (!H.live() || skipQ || !fv || !fv.fightBusy || !fv.fightBusy()) break; await raw(250); }   /* (number 11: a fight after the flag is seen whole before the ruling and the results) */
       if (MX.RoughUI && !skipQ && ui.lastDone && ui.lastDone.rough) { try { await MX.RoughUI.rulings(ui.lastDone, G, banner); } catch (x) { } }   /* number 10: the officials' ruling in the race's graphics */
       pushNow();
     }
