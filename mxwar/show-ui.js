@@ -246,6 +246,7 @@ function start(kind,G,api,segs,resolve){
       T=setTimeout(fin,seg.max||240000); return; }
     var said=true, saidDone=false;
     if(seg.act&&seg.talk&&api.seg){ try{ said=api.seg(seg,i,segs.length); }catch(e){} saidDone=true; if(said===false){ mark(); T=setTimeout(next,0); return; } }   /* N5: a card of the conversation with nothing true to say is never shown (no dead card) */
+    if(!$("mxsLt")){ end("gone"); return; }   /* (the programme's screen was taken away under it: it ends, never a dead timer) */
     mark(); show(seg); prepFrom(seg.k==='clip'?i+1:i);
     if(!took&&seg.k==='clip'&&i>0&&segs[i-1].k!=='clip') wipe('is-go');
     if(!saidDone&&api.seg) try{ said=api.seg(seg,i,segs.length); }catch(e){}
