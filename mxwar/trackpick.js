@@ -1,7 +1,8 @@
 /* Motocross War: THE TRACK CHOOSER (the owner: "When you're selecting the year or the supercross or motocross, the picture of the track should be incredible").
    EVERY ROUND OF EVERY YEAR HAS ITS OWN PICTURE (the owner, 2026-12-27: "Why does the Anaheim track look different in 2026 than in the other years?" and "it's like 2025 Anaheim picture and
    all the other older years show the same picture"): the course the game builds for that very round (its traced course where one exists, else the game's own layout for the place), at
-   its own hour and weather, with its own riders at the gate, photographed from the air with the game's own engine (trackshot.js). A traced course is called the real one; any other
+   its own hour and weather, with its own riders at the gate, photographed with the game's own engine (trackshot.js: an outdoor place from the air, a stadium from its stands, a speedway
+   from a crane over its infield). A traced course is called the real one; any other
    is captioned "<place>, the track as the game builds it." Pictures: art/tracks/s/<season>-<nn>.webp (480 x 270, every round), art/tracks/b/<season>-<nn>.webp (960 x 540, the
    openers); a round with no sharp picture shows its small one and the page draws the sharp one itself once the chooser rests on it, and keeps it (trackshot.js sharp). The index
    art/tracks/index.json is fetched only when a chooser opens, so the first load of the game does not grow. Shared by the solo page (game.js) and the Party TV (firestick/games/mxwar.js); plain script, ES5.
@@ -55,10 +56,10 @@ function info(sid,i){
   var m=mine(sid,i); if(m) return m;
   var ref=refOf(sid,i); if(!ref) return null; sid=ref.sid; i=ref.i;
   var S=IDX&&IDX.v>=2&&IDX.s&&IDX.s[sid]; if(!S||!S.L||i<0||i>=S.L.length) return null;
-  var key=keyOf(sid,i), small=DIR+"s/"+key+".webp", big=S.b&&S.b.charAt(i)==="1"?DIR+"b/"+key+".webp":"", real=!!S.r&&S.r.charAt(i)==="1", kc=S.k?S.k.charAt(i):"", place=S.n&&S.n[i]||"", lap=mmss(S.t&&S.t[i]), f=[];
+  var key=keyOf(sid,i), pv=S.p?S.p.charAt(i):"", qv=pv&&pv!=="0"?"?p="+pv:"", small=DIR+"s/"+key+".webp"+qv, big=S.b&&S.b.charAt(i)==="1"?DIR+"b/"+key+".webp"+qv:"", real=!!S.r&&S.r.charAt(i)==="1", kc=S.k?S.k.charAt(i):"", place=S.n&&S.n[i]||"", lap=mmss(S.t&&S.t[i]), f=[];   /* (p: the picture's own version where it changed under its old name, a digit: a new address, so no kept old copy is shown) */
   if(S.L[i]) f.push(["Length",dist(S.L[i])]); if(lap) f.push(["Lap",lap]); f.push(S.f&&S.f[i]?["Key section",S.f[i]]:["Place",CK[kc]||"Track"]);
   return {id:key,sid:sid,i:i,x:S.x?Math.max(0,XA.indexOf(S.x.charAt(i))):0,real:real,own:!real,place:place,kind:CK[kc]||"Track",src:big||small,small:small,sharp:!!big,facts:f,
-    cap:real?"A photograph of the real course, taken from the air in the game.":place?place+", the track as the game builds it.":"The track as the game builds it."};
+    cap:real?"A photograph of the real course, taken "+(kc==="s"||kc==="d"?"from the stands":kc==="h"?"from the infield":"from the air")+" in the game.":place?place+", the track as the game builds it.":"The track as the game builds it."};
 }
 var CSS=".mxtp{position:fixed;inset:0;z-index:2147483000;background:#05060d;color:#f6f1e7;font-family:var(--font-ui,system-ui,sans-serif);overflow:hidden;display:grid;grid-template-rows:auto 1fr auto;opacity:0;transition:opacity .22s ease}"+
 ".mxtp.is-in{opacity:1}"+

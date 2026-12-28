@@ -187,21 +187,42 @@ function shot(V,c){
    sixteen places (q: the ends, the corners and the sides, every 22.5 degrees from the course's long axis) at three heights (j: 0.62, 0.8, 0.96 of the stands' top, under any roof); each
    walks back over its stands as far as its height lets it hang over the seats (never in them, never behind the stands' back or past a roof's edge), and takes the place where the lens looks
    down most like a camera in the stands (12 to 28 degrees, a field of view of 34 to 62). x = 10 + 3 q + j names it (art/tracks/index.json x); the round's own number widens it a little. */
-var INQ=16, INH=[0.62,0.8,0.96], INBOX=[-0.93,0.93,-0.93,0.2], INK=4.5;
+var INQ=16, INH=[0.62,0.8,0.96], INL=[0.26,0.36,0.46], INBOX=[-0.93,0.93,-0.93,0.2], INK=4.5;
+/* how much of the picture the steel back of Atlanta's halo fills (r3d-stadium-bowl.js: a ring of screens over the floor, facing in, 48 panels; a lens in the stands sees the near side's back,
+   a dark band across the far stands, unless it is low enough that the ring hangs over the picture) -> 0..1. Each panel's corners in the picture, cut to the picture's edges (clipA) */
+function clipA(Q){   /* (the part of a polygon in the picture, -1..1 both ways: its share of the picture) */
+  var P2=Q, e, i, ED=[[0,-1,1],[0,1,-1],[1,-1,1],[1,1,-1]];   /* (axis, edge, side: kept where (p[axis] - edge) x side >= 0) */
+  for(e=0;e<4;e++){ var ax=ED[e][0], lim=ED[e][1], sd=ED[e][2], out=[];
+    for(i=0;i<P2.length;i++){ var a=P2[i], b=P2[(i+1)%P2.length], ia=(a[ax]-lim)*sd>=0, ib=(b[ax]-lim)*sd>=0;
+      if(ia) out.push(a); if(ia!==ib){ var t=(lim-a[ax])/((b[ax]-a[ax])||1e-9); out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]); } }
+    P2=out; if(!P2.length) return 0; }
+  var A2=0; for(i=0;i<P2.length;i++){ var p=P2[i], q=P2[(i+1)%P2.length]; A2+=p[0]*q[1]-q[0]*p[1]; } return Math.abs(A2)/8;
+}
+function haloOf(H,E,T,fov,asp){
+  var fx=T[0]-E[0], fy=T[1]-E[1], fz=T[2]-E[2], fl=Math.sqrt(fx*fx+fy*fy+fz*fz)||1; fx/=fl; fy/=fl; fz/=fl;
+  var rx=-fz, rz=fx, rl=Math.sqrt(rx*rx+rz*rz)||1; rx/=rl; rz/=rl; var ux=-rz*fy, uy=rz*fx-rx*fz, uz=rx*fy, ty=Math.tan(fov*D2R/2), tx=ty*asp, a=0, j, N=48;
+  for(j=0;j<N;j++){ var a0=j/N*2*PI, a1=(j+1)/N*2*PI, am=(a0+a1)/2, px=H.cx+Math.cos(am)*H.rx, pz=H.cz+Math.sin(am)*H.rz, nx=Math.cos(am)/H.rx, nz=Math.sin(am)/H.rz;
+    if((E[0]-px)*nx+(E[2]-pz)*nz<=0) continue;   /* (the lens inside the ring's reach of this panel: its screen is seen) */
+    var C=[[a0,H.yb],[a1,H.yb],[a1,H.yb+H.h],[a0,H.yb+H.h]], Q=[], ok=true, k;
+    for(k=0;k<4;k++){ var X=H.cx+Math.cos(C[k][0])*H.rx, Z=H.cz+Math.sin(C[k][0])*H.rz, dx=X-E[0], dy=C[k][1]-E[1], dz=Z-E[2], zc=dx*fx+dy*fy+dz*fz; if(zc<1){ ok=false; break; }
+      Q.push([(dx*rx+dz*rz)/zc/tx,(dx*ux+dy*uy+dz*uz)/zc/ty]); }
+    if(!ok){ a+=0.02; continue; } a+=clipA(Q); }
+  return Math.min(1,a);
+}
 function tiltOf(E,T){ return Math.atan2(E[1]-T[1],Math.sqrt((T[0]-E[0])*(T[0]-E[0])+(T[2]-E[2])*(T[2]-E[2])))/D2R; }
 function inLens(c,q,j){
   var B=c.B, a0=Math.atan2(B.uz,B.ux), ph=a0+q*2*PI/INQ, dx=Math.cos(ph), dz=Math.sin(ph), rf=c.roof, BY=c.BY;
-  var top=rf?Math.min(c.RY+6,rf.min.y-6):c.RY, h=Math.max(14,top*INH[j]), t, tMax=0, x, z, b;
+  var top=rf?Math.min(c.RY+6,rf.min.y-6):c.RY, h=Math.max(c.HALO?9:14,top*(c.HALO?INL:INH)[j]), t, tMax=0, x, z, b;   /* (under a halo: lower, so the ring hangs over the picture) */
   for(t=4;t<420;t+=2){ x=B.cx+dx*t; z=B.cz+dz*t; b=null; try{ b=BY(x,z); }catch(e){ b=null; } if(!b) break;
     if(b.d>c.DT-2) break; if(rf&&(x<rf.min.x+5||x>rf.max.x-5||z<rf.min.z+5||z>rf.max.z-5)) break; if(b.y+3.5>h) break; tMax=t; }
   var T0=[B.cx,c.cy,B.cz], best=null, bs=1e9, E, fa, tl, s;
-  for(t=tMax;t>=Math.max(16,tMax-120);t-=5){ E=[B.cx+dx*t,h,B.cz+dz*t]; fa=fitAt(c.PS,E,T0,c.asp,INBOX,22,74); if(!fa.fits) continue; tl=tiltOf(E,fa.target);
+  for(t=tMax;t>=Math.max(16,tMax-120);t-=5){ E=[B.cx+dx*t,h,B.cz+dz*t]; fa=fitAt(c.PS,E,T0,c.asp,c.BOXI,22,74); if(!fa.fits) continue; tl=tiltOf(E,fa.target);
     s=(tl<13?(13-tl)*40:tl>27?(tl-27)*40:0)+(fa.fov>60?(fa.fov-60)*6:0)+(fa.fov<36?(36-fa.fov)*6:0)+(tMax-t)*0.25;   /* (the furthest back that looks down like a camera in the stands) */
     if(s<bs){ bs=s; best={E:E,T:fa.target,fov:fa.fov,tl:tl}; } }
-  if(!best){ E=[B.cx+dx*tMax,h,B.cz+dz*tMax]; fa=fitAt(c.PS,E,T0,c.asp,INBOX,22,90); best={E:E,T:fa.target,fov:fa.fov,tl:tiltOf(E,fa.target)}; bs=5e4; }
-  fa=fitAt(c.P,best.E,best.T,c.asp,INBOX,18,90); var fov=Math.min(80,fa.fov*c.zoom);   /* (the whole course, then a little wider by the round's number) */
+  if(!best){ E=[B.cx+dx*tMax,h,B.cz+dz*tMax]; fa=fitAt(c.PS,E,T0,c.asp,c.BOXI,22,90); best={E:E,T:fa.target,fov:fa.fov,tl:tiltOf(E,fa.target)}; bs=5e4; }
+  fa=fitAt(c.P,best.E,best.T,c.asp,c.BOXI,18,90); var fov=Math.min(80,fa.fov*c.zoom);   /* (the whole course, then a little wider by the round's number) */
   var r={eye:best.E,target:fa.target,fov:fov,az:ph+PI,pit:tiltOf(best.E,fa.target),fits:fa.fits,over:fa.over,k:q,j:j,t:+tMax.toFixed(0)};
-  r.gl=glare(c.L,r.eye,r.target,r.fov,c.asp); r.bk=c.BD&&c.BD.length?backOf(c.BD,r.eye,r.target,r.fov,c.asp):0; r.sky=skyOf(BY,c.DT,rf,r.eye,r.target,r.fov,c.asp);
+  r.gl=glare(c.L,r.eye,r.target,r.fov,c.asp); r.bk=(c.BD&&c.BD.length?backOf(c.BD,r.eye,r.target,r.fov,c.asp):0)+(c.HALO?haloOf(c.HALO,r.eye,r.target,r.fov,c.asp):0); r.sky=skyOf(BY,c.DT,rf,r.eye,r.target,r.fov,c.asp);
   r.g=bs+r.gl*0.6+r.bk*20000+(r.bk>=0.004?1000:0)+r.sky*1500+(r.fits?0:1e5*(1+r.over)); r.good=r.fits&&r.bk<0.004&&r.gl<700&&r.sky<=0.3&&r.pit>=11&&r.pit<=31;   /* (sky: the open end of a ballpark or a horseshoe, or the night over a low bowl: the far stands should fill the top) */
   r.x=10+q*INH.length+j; return r;
 }
@@ -269,7 +290,9 @@ function aim(V,o){
   var look=(V.layout&&V.layout.look)||{}, P=cp.P, B=obb(P), h=hashS((o.sib>0&&o.anchor)||o.key||""), asp=o.aspect||16/9, i;   /* (o.anchor: the season's first round on this very course: its order of lenses, so its own choice is the one the later nights look away from) */
   var around=String(look.around||""), stad=cp.kind==="stadium"||/^stadium/.test(around), speed=!stad&&(cp.kind==="hybrid"||around==="beach-speedway");
   var cy=0; for(i=0;i<P.length;i++) cy+=P[i][1]; cy/=Math.max(1,P.length);
-  var roof=stad?roofOf(V):null;
+  var roof=stad?roofOf(V):null, HALO=null;
+  var TRK=false; if(stad&&VW.K) try{ var kd=VW.K.kindOf(look); TRK=!!(kd&&kd.shape==="track"); if(kd&&kd.board==="halo"){ var FH=(V.layout&&V.layout.layout&&V.layout.layout.floor)||[-66,66,-48,32], WH=FH[1]-FH[0], DH=FH[3]-FH[2];
+    HALO={cx:(FH[0]+FH[1])/2,cz:(FH[2]+FH[3])/2,rx:WH*0.30,rz:DH*0.38,yb:Math.max(24,VW.K.profileOf(kd).PR.roof[3]*0.62),h:11}; } }catch(e){ HALO=null; }   /* (r3d-stadium-bowl.js: the halo's ring of screens over the floor) */
   var c={P:P,B:B,h:h,look:look,stad:stad,cy:cy,asp:asp,roof:roof,
     pit:stad?36+((h>>>4)%4)*1.5:speed?37+((h>>>4)%4):29+((h>>>4)%5), vfov:stad?40:speed?38:36,
     box:stad?[-0.88,0.88,-0.56,0.64]:[-0.86,0.86,-0.60,0.60]};
@@ -280,7 +303,7 @@ function aim(V,o){
   var BY=stad&&V.world&&V.world.ctx&&V.world.ctx.bowlY, DT=0, RY=0;
   if(BY){ for(k=0;k<4;k++){ var rm=rimOf(BY,B.cx,B.cz,k<2?(k?1:-1):0,k<2?0:(k>2?1:-1)); if(rm.d>DT) DT=rm.d; if(rm.y>RY) RY=rm.y; } }   /* (the stands' back edge: as far out as the top of the stands is, on any side; RY: their highest top) */
   c.DT=DT; c.RY=RY;
-  if(stad&&BY&&DT>0&&RY>4){ c.BY=BY; c.L=L; c.BD=BD; c.PS=sub(P,160); c.zoom=1+((h>>>17)%3)*0.05; return inside(c,o); }   /* (a stadium: from inside, above) */
+  if(stad&&BY&&DT>0&&RY>4){ c.BY=BY; c.L=L; c.BD=BD; c.HALO=HALO; c.BOXI=TRK?[-0.93,0.93,-0.93,0.42]:INBOX; c.PS=sub(P,160); c.zoom=1+((h>>>17)%3)*0.05; return inside(c,o); }   /* (a stadium: from inside, above) */
   if(speed||(cp.kind==="hybrid"&&!(BY&&DT>0&&RY>4))){ var FL=(V.layout&&V.layout.layout&&V.layout.layout.floor)||[-150,90,-40,125]; c.L=L; c.PS=sub(P,160); c.zoom=1+((h>>>17)%3)*0.05; c.SC=[(FL[0]+FL[1])/2,(FL[2]+FL[3])/2+40]; return speedway(c,o); }   /* (the speedway: from the infield, low, toward the grandstand) */
   /* o.x 10 and up: one lens of the grid, the same for every round of a place: place q of the 16 round the course (over its first long side and its second, turned -30 to +30
      degrees; the last six over its ends, turned -20 to +20: outdoors from x 40 on; eight more over its corners, from a long side turned 45 or 60 degrees either way: outdoors x 58 to 81, in a stadium x 42 to 57)
@@ -453,12 +476,13 @@ function sibOf(D,i,first){   /* how many earlier rounds of the season ride this 
   return first?j0:n;
 }
 /* the hidden view: made the first time a picture is drawn, given back by release() */
-var VW={v:null,p:null,host:null,w:0,h:0,pr:0,sw:""};
+var VW={v:null,p:null,host:null,w:0,h:0,pr:0,sw:"",K:null};
 function view(w,h){
   if(VW.v&&!VW.v.lost&&!VW.v.disposed){ if(VW.w!==w||VW.h!==h){ VW.w=w; VW.h=h; VW.host.style.width=w+"px"; VW.host.style.height=h+"px"; } return Promise.resolve(VW.v); }
   if(VW.p) return VW.p;
   var imp=null; try{ imp=new Function("u","return import(u)"); }catch(e){ return Promise.reject(e); }
-  VW.p=imp(new URL(BASE+"race3d.js",g.location.href).href).then(function(m){
+  var KP=Promise.all([imp(new URL(BASE+"r3d-stadium-kinds.js",g.location.href).href),imp(new URL(BASE+"r3d-stadium-shape.js",g.location.href).href)]).then(function(a){ VW.K={kindOf:a[0].kindOf,profileOf:a[1].profileOf}; },function(){ VW.K=null; });   /* (the stadium's kind: where Atlanta's halo hangs, aim) */
+  VW.p=Promise.all([imp(new URL(BASE+"race3d.js",g.location.href).href),KP]).then(function(mm){ var m=mm[0];
     VW.p=null; if(!m||!m.supported||!m.supported()) throw new Error("no 3D here");
     var hs=doc.createElement("div"); hs.setAttribute("aria-hidden","true"); hs.className="mx-tshot";
     hs.style.cssText="position:fixed;left:-40000px;top:0;width:"+w+"px;height:"+h+"px;overflow:hidden;pointer-events:none;opacity:0";
@@ -538,8 +562,9 @@ function kept(sid,i,x){
   return tx("readonly",function(s){ return s.get(pkey(k)); }).then(function(v){ if(!v||!v.b) return null; if(!URLS[k]) URLS[k]=g.URL.createObjectURL(v.b); return URLS[k]; },function(){ return null; });
 }
 function put(k,b){ return tx("readwrite",function(s){ s.put({b:b,t:Date.now()},pkey(k)); }).then(function(){
-  return tx("readonly",function(s){ return s.getAllKeys?s.getAllKeys():null; }); }).then(function(keys){ if(!keys||keys.length<=KEEP) return;
-  return tx("readonly",function(s){ return s.getAll(); }).then(function(vals){ if(!vals) return; var L=keys.map(function(x,j){ return [x,vals[j]&&vals[j].t||0]; }).sort(function(a,b){ return a[1]-b[1]; }).slice(0,keys.length-KEEP);
+  return tx("readonly",function(s){ return s.getAllKeys?s.getAllKeys():null; }); }).then(function(keys){ if(!keys) return;
+  var old=keys.filter(function(x){ return String(x).indexOf(VER+"|")!==0; }); if(!old.length&&keys.length<=KEEP) return;   /* (an older version's pictures, another lens: never shown again, let go at once) */
+  return tx("readonly",function(s){ return s.getAll(); }).then(function(vals){ if(!vals) return; var L=keys.map(function(x,j){ return [x,old.indexOf(x)>=0?-1:(vals[j]&&vals[j].t||0)]; }).sort(function(a,b){ return a[1]-b[1]; }).slice(0,Math.max(old.length,keys.length-KEEP));
     return tx("readwrite",function(s){ L.forEach(function(x){ s.delete(x[0]); }); }); }); }).then(nop,nop); }
 function fmt(){ if(FMT) return FMT; FMT="image/jpeg"; try{ var c=doc.createElement("canvas"); c.width=c.height=2; if(String(c.toDataURL("image/webp")).indexOf("data:image/webp")===0) FMT="image/webp"; }catch(e){} return FMT; }
 function canDraw(){
