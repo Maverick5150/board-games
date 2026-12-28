@@ -381,6 +381,9 @@
     html:not([data-tv]) .bs-passcard{gap:.5rem; padding:1rem}
     html:not([data-tv]) .bs-passcard .bg-token{display:none}
   }
+  /* room below each clip for the tails of g p y ("Battleship" in the title, "Hide your fleet", "Jenna is aiming", "Destroyer"): they were cut off; each negative margin keeps the layout */
+  .bg-topbar__name, .bs-turn span:last-child, .bs-ship b{padding-bottom:.16em; margin-bottom:-.16em}
+  .bs-go small{padding-bottom:.12em; margin-bottom:-.12em}
 </style>
 <script src="../sound.js"></script>
 <script src="../skins.js"></script>
