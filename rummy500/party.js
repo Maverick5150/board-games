@@ -47,31 +47,35 @@ function describe(G,a){
 var TVCSS=[
 ".rvtv{width:96vw;display:flex;flex-direction:column;align-items:center}",
 ".rvscore{display:flex;flex-wrap:wrap;gap:1vh;justify-content:center;margin:.4vh 0 1vh}",
-".rvchip{display:flex;align-items:center;gap:1vh;background:#00000060;border:.4vh solid #ffffff25;border-radius:99vh;padding:.7vh 1.8vh;font-size:2.8vh;font-weight:800}",
+".rvchip{display:flex;align-items:center;gap:1vh;background:#00000060;border:.4vh solid #ffffff25;border-radius:99vh;padding:.7vh 1.8vh;font-size:3vh;font-weight:800}",
 ".rvchip .rd{width:2.4vh;height:2.4vh;border-radius:50%}.rvchip b{color:#ffd84a}.rvchip small{opacity:.8;font-size:2.8vh}",
 ".rvchip.act{border-color:var(--c);box-shadow:0 0 0 .4vh var(--c),0 0 3vh .5vh var(--c);background:#000000a0}",
-"#rtable{width:96vw;height:60vh;background:radial-gradient(120% 100% at 50% 20%,#1b7a4f,#0c4a2f);padding:1.4vh;position:relative;overflow:hidden;display:grid;box-sizing:border-box;gap:.4vh}",
+"#rtable{width:96vw;height:56vh;background:radial-gradient(120% 100% at 50% 20%,#1b7a4f,#0c4a2f);padding:1.4vh;position:relative;overflow:hidden;display:grid;box-sizing:border-box;gap:.4vh}",
 ".rvside{display:flex;min-width:0;min-height:0;gap:.8vh}.rvside.t,.rvside.b{flex-direction:row}.rvside.l,.rvside.r{flex-direction:column}",
 ".rvz{flex:1 1 0;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;border-radius:1.2vh;background:#0000002a;box-shadow:inset 0 0 0 .3vh #ffffff1c;padding:.2vh .6vh}",
 ".rvz.act{box-shadow:inset 0 0 0 .4vh var(--c)}",
-".rvzn{flex:none;display:flex;align-items:center;gap:.8vh;height:3vh;font-size:2.3vh;font-weight:800;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}.rvzn .rd{width:1.9vh;height:1.9vh;border-radius:50%;flex:none}",
+".rvzn{flex:none;display:flex;align-items:center;gap:.8vh;height:4vh;font-size:3vh;font-weight:800;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}.rvzn .rd{width:1.9vh;height:1.9vh;border-radius:50%;flex:none}",
 ".rvmelds{flex:1;min-height:0;display:flex;flex-wrap:wrap;align-content:flex-start;align-items:flex-start;overflow:hidden}",
-".rvmelds .empty{color:#bfe3cc;font-size:2.2vh;opacity:.7;padding:.4vh}",
+".rvmelds .empty{color:#bfe3cc;font-size:3vh;opacity:.7;padding:.4vh}",
 ".rvmelds .meld{--cw:var(--mcw);padding:.5vh .9vh .5vh .8vh;margin:.3vh;border-radius:1.2vh}",
 ".rvmelds .meld .pc{margin-left:calc(var(--mcw)*-.4)}.rvmelds .meld .pc:first-child{margin-left:0}",
 ".rvmelds .lo-grp{--cw:var(--mcw);padding:.5vh .9vh .4vh .8vh;margin:.3vh;border-radius:1.2vh;max-width:var(--lgw,100%)}",
 ".rvmelds .lo-grp .pc{margin-left:calc(var(--mcw)*-.4)}.rvmelds .lo-grp .pc:first-child{margin-left:0}",
-".rvmelds .lo-txt{margin-top:.3vh;font-size:1.9vh;line-height:1.4}.rvmelds .lopill{font-size:2vh}",
+".rvmelds .lo-txt{margin-top:.3vh;font-size:2.6vh;line-height:1.4}.rvmelds .lopill{font-size:2.8vh}",
+/* the small cards of the melds: rank and suit in the corner a quarter bigger than on a hand card */
+".rvmelds .pc .tl b,.rvmelds .pc .tr b{font-size:calc(var(--mcw)*.38)}.rvmelds .pc .pp{width:calc(var(--mcw)*.24);height:calc(var(--mcw)*.24)}",
+/* the TV page's own words while Party Rummy is on: the theme's 16 px scale (its tight 10.5 px scale could not be read from a sofa) */
+"html[data-tv][data-tvgame=\"rummy500\"]{--fs-micro:1.3334rem;--fs-xs:1.3334rem;--fs-sm:1.3334rem;--fs-md:1.375rem;--fs-lg:1.5rem;--fs-xl:1.75rem;--fs-2xl:2.1rem;--fs-3xl:2.7rem;--fs-4xl:3.4rem;--fs-5xl:4.4rem}",
 /* a crowded zone (fitZone): "s" puts the footnote beside the cards (one row high), "b" keeps only the chips and the points, "p" only the points */
 ".rvz[data-gm=s] .lo-grp,.rvz[data-gm=b] .lo-grp,.rvz[data-gm=p] .lo-grp{flex-direction:row;align-items:center}",
 ".rvz[data-gm=s] .lo-txt,.rvz[data-gm=b] .lo-txt,.rvz[data-gm=p] .lo-txt{margin:0 0 0 .6vh}",
 ".rvz[data-gm=b] .lo-w{display:none}.rvz[data-gm=b] .lo-cap{margin-right:.3vh}.rvz[data-gm=p] .lo-cap{display:none}",
 ".rvmid{display:flex;gap:3vh;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden}",
-".rvstock{text-align:center;font-size:2.2vh;font-weight:800;color:#d6efdf;flex:none}.rvstock .pc{display:block;margin:0 auto .5vh}",
+".rvstock{text-align:center;font-size:3vh;font-weight:800;color:#d6efdf;flex:none}.rvstock .pc{display:block;margin:0 auto .5vh}",
 ".rvdisc{flex:1;display:flex;align-items:center;overflow:hidden;padding:1.6vh 1vh .6vh;min-width:0}",
 ".rvdisc .none{font-size:2.4vh;opacity:.8}",
 ".rvdisc .pc.pf{transform:translateY(-1.6vh);box-shadow:0 0 0 .5vh #7bf2a3}",
-".rvlog{font-size:2.3vh;color:#cfe9da;text-align:center;line-height:1.35;min-height:9vh;margin-top:.6vh}",
+".rvlog{font-size:2.8vh;color:#cfe9da;text-align:center;line-height:1.35;min-height:9vh;margin-top:.6vh}",
 ".rvsheet{background:#0c3322f2;border:.4vh solid #3d7a58;border-radius:2.4vh;padding:2vh 3vh;font-size:2.6vh;max-width:90vw}",
 ".rvsheet table{width:100%;border-collapse:collapse;margin:1vh 0}.rvsheet th,.rvsheet td{padding:.8vh 1.2vh;text-align:right;border-bottom:.2vh solid #ffffff22}.rvsheet th:first-child,.rvsheet td:first-child{text-align:left}",
 ".rvsheet td.pos{color:#8ff0b0}.rvsheet td.neg{color:#ff9a9a}",
@@ -89,19 +93,19 @@ function tvHTML(G,ctx){
     return '<div class="rvchip'+(act?" act":"")+'" style="--c:'+col+'"><span class="rd" style="background:'+col+'"></span>'+nm+' · <b>'+G.scores[ui]+'</b></div>';
   }).join("");
   var n=G.players.length, ss=seatSides(n), cnt=ss.cnt, SIDE_H=16, wide=170;
-  var midH=57-(cnt[2]?SIDE_H:0)-(cnt[0]?SIDE_H:0), sideW=cnt[1]||cnt[3]?44:0, tall=cnt[1]>1||cnt[3]>1;   // tall: with two players on a side edge, the side columns take the corners too
+  var midH=53-(cnt[2]?SIDE_H:0)-(cnt[0]?SIDE_H:0), sideW=cnt[1]||cnt[3]?44:0, tall=cnt[1]>1||cnt[3]>1;   // tall: with two players on a side edge, the side columns take the corners too
   var zones={b:[],l:[],t:[],r:[]};
   G.players.forEach(function(q,i){
     /* the owner's melds (their own cards only), then the groups of cards this player laid off on other players' melds (cards.js layGroups): the same drawing as the solo page and the phone */
     var ms=G.melds.filter(function(m){ return m.owner===i; }), gs=UI.layGroups(G,i,{cls:function(m){ return ctx.flashMeld===m.id?"flash":""; },turn:G.turn});
     var items=ms.map(function(m){ return {n:UI.boxCards(m,G).length}; }).concat(gs.map(function(x){ return {n:x.n,cap:x.cap,pill:x.pill,chips:x.chips}; }));
     var side=ss.side[i], horiz=side==="b"||side==="t", k=cnt[SIDE_NAMES.indexOf(side)]||1;
-    var w=horiz?((tall?wide-2*sideW-4:wide-2)/k)-2:sideW-3, h=horiz?SIDE_H-.6:(tall?57:midH)/k-.6, fz=fitZone(items,w,h), col=UI.colorOf(G,i);
+    var w=horiz?((tall?wide-2*sideW-4:wide-2)/k)-2:sideW-3, h=horiz?SIDE_H-.6:(tall?53:midH)/k-.6, fz=fitZone(items,w,h), col=UI.colorOf(G,i);
     var act=!G.roundOver&&G.turn===i;
     zones[side].push('<div class="rvz'+(act?" act":"")+'" data-seat="'+i+'" data-side="'+side+'" data-gm="'+fz.gm+'" style="--c:'+col+';--mcw:'+fz.cw+'vh;--lgw:'+fz.wl+'vh"><div class="rvzn"><span class="rd" style="background:'+col+'"></span>'+esc(q.name)+'</div>'+
       '<div class="rvmelds">'+(items.length?ms.map(function(m){ return UI.meldHTML(m,G,{cls:(ctx.flashMeld===m.id?"flash":"")}); }).join("")+gs.map(function(x){ return x.html; }).join(""):'<span class="empty">no melds</span>')+'</div></div>');
   });
-  var nd=G.discard.length, dcw=7, midW=wide-2*sideW-14, step=Math.min(4.4,Math.max(1.2,(midW-34)/Math.max(nd,1))), ml=-(dcw-step);
+  var nd=G.discard.length, dcw=10, midW=wide-2*sideW-14, step=Math.min(6,Math.max(2.8,(midW-40)/Math.max(nd,1))), ml=-(dcw-step);   /* 10 vh cards (7 before); each shows 2.8 to 6 vh */
   var disc=nd?G.discard.map(function(c,i){ return UI.cardHTML(c,{cls:(ctx.pf!=null&&i>=ctx.pf?"pf ":"")+(ctx.flashCard===c.id?"flash":""),style:"margin-left:"+(i?ml:0)+"vh"}); }).join(""):'<span class="none">Discard pile is empty</span>';
   var cols=(cnt[1]||cnt[3]?"44vh":"0")+" minmax(0,1fr) "+(cnt[1]||cnt[3]?"44vh":"0");
   var rows=(cnt[2]?SIDE_H+"vh":"0")+" minmax(0,1fr) "+(cnt[0]?SIDE_H+"vh":"0");
@@ -109,7 +113,7 @@ function tvHTML(G,ctx){
     '<div id="rtable" class="rvgrid n'+n+'" style="grid-template-columns:'+cols+';grid-template-rows:'+rows+'">'+
     '<div class="rvside t" style="grid-area:'+(tall?'1/2/2/3':'1/1/2/4')+'">'+zones.t.join("")+'</div>'+
     '<div class="rvside l" style="grid-area:'+(tall?'1/1/4/2':'2/1/3/2')+'">'+zones.l.join("")+'</div>'+
-    '<div class="rvmid" style="grid-area:2/2/3/3"><div class="rvstock" style="--cw:6.4vh">'+UI.backHTML({label:G.stock.length?"":"EMPTY"})+G.stock.length+' in stock</div><div class="rvdisc" style="--cw:'+dcw+'vh">'+disc+'</div></div>'+
+    '<div class="rvmid" style="grid-area:2/2/3/3"><div class="rvstock" style="--cw:10vh">'+UI.backHTML({label:G.stock.length?"":"EMPTY"})+G.stock.length+' in stock</div><div class="rvdisc" style="--cw:'+dcw+'vh">'+disc+'</div></div>'+
     '<div class="rvside r" style="grid-area:'+(tall?'1/3/4/4':'2/3/3/4')+'">'+zones.r.join("")+'</div>'+
     '<div class="rvside b" style="grid-area:'+(tall?'3/2/4/3':'3/1/4/4')+'">'+zones.b.join("")+'</div></div>';
 }
@@ -138,19 +142,19 @@ var PCSS=[
 "@supports (height:100dvh){.rvp .tbl{--tbl-h:clamp(20rem,calc(100dvh - 31rem),27rem)}.rvp .tbl[data-n=\"2\"]{--tbl-h:clamp(15rem,calc(100dvh - 37rem),21rem)}.rvp .tbl[data-n=\"5\"],.rvp .tbl[data-n=\"6\"],.rvp .tbl[data-n=\"7\"],.rvp .tbl[data-n=\"8\"]{--tbl-h:clamp(22rem,calc(100dvh - 28rem),29rem)}}",
 ".rvp .tz .meld{cursor:default}.rvp .tz .meld.fit{cursor:pointer}",
 ".rvp .pl{grid-area:p;display:flex;gap:8px;align-items:center;min-width:0;border-top:1px dashed var(--line-2,rgba(255,255,255,.2));margin-top:2px;padding:2px 4px 4px}",
-".rvp .stk{--cw:42px;font:var(--fw-ui-strong,700) var(--fs-micro,12px)/1.3 var(--font-ui,system-ui);color:var(--text-1,#d6efdf);flex:none}.rvp .stk .pc{display:block;margin:0 auto 4px}",
-".rvp .dp{--cw:42px;display:flex;align-items:flex-end;overflow-x:auto;padding:12px 6px 4px 2px;flex:0 1 auto;min-width:0}.rvp .dp .pc{margin-left:-23px}.rvp .dp .pc:first-child{margin-left:0}",
+".rvp .stk{--cw:48px;font:var(--fw-ui-strong,700) var(--fs-sm,14px)/1.3 var(--font-ui,system-ui);color:var(--text-1,#d6efdf);flex:none}.rvp .stk .pc{display:block;margin:0 auto 4px}",
+".rvp .dp{--cw:48px;display:flex;align-items:flex-end;overflow-x:auto;padding:12px 6px 4px 2px;flex:0 1 auto;min-width:0}.rvp .dp .pc{margin-left:-26px}.rvp .dp .pc:first-child{margin-left:0}",
 ".rvp .dscbtn[hidden]{display:none}",
-".rvp .dp .none{font-size:var(--fs-micro,12px);color:var(--text-2,#c9e6d5)}",
+".rvp .dp .none{font-size:var(--fs-sm,14px);color:var(--text-2,#c9e6d5)}",
 ".rvp .hd .none{font-size:var(--fs-sm,14px);color:var(--text-2,#c9e6d5);padding:14px 8px;text-align:center}",
 ".rvp .acts{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;min-height:var(--tap,44px);padding:var(--focus-room,.25rem)}",
 ".rvp .acts .bg-btn,.rvp .rvsb{min-height:var(--tap,44px)}.rvp .acts .bg-btn{padding-inline:.7rem}",
 ".rvp .acts .bg-btn .bg-ico{width:1.1em;height:1.1em}",
 "@media (orientation:portrait) and (max-width:36em){.rvp .acts .bg-btn .bg-ico{display:none}.rvp .acts{gap:.375rem}}",   /* four short labels fit one row at 390 px without their icons */
 ".rvp .acts .wait{font:var(--fw-ui,600) var(--fs-sm,13px)/1.3 var(--font-ui,system-ui);color:var(--text-2,#cfe9da)}",
-".rvp .hd{--cw:52px;display:flex;flex-wrap:wrap;justify-content:center;padding:16px 20px 6px 4px;gap:8px 0}.rvp .hd .pc{margin-right:-15px}",
-".rvp .lg{font:var(--fw-body,500) var(--fs-micro,12px)/1.45 var(--font-ui,system-ui);color:var(--text-2,#b5d8c3);min-height:2.5rem}",
-".rvp .sc{display:flex;flex-wrap:wrap;gap:.35rem;justify-content:center;font:var(--fw-ui,600) var(--fs-micro,12px)/1.2 var(--font-ui,system-ui)}.rvp .sc span.pl2{display:inline-flex;align-items:center;gap:.4rem;min-height:1.75rem;background:var(--ink-2,rgba(0,0,0,.35));border-radius:var(--r-pill,99px);padding:.2rem .7rem;box-shadow:inset 0 0 0 2px var(--cc,transparent);color:var(--text-1,#fff)}.rvp .sc span.pl2.me{box-shadow:inset 0 0 0 2px var(--gold-200,#ffd84a)}.rvp .sc span.pl2 b{color:var(--gold-100,#ffd84a)}",
+".rvp .hd{--cw:58px;display:flex;flex-wrap:wrap;justify-content:center;padding:16px 20px 6px 4px;gap:8px 0}.rvp .hd .pc{margin-right:-16px}",
+".rvp .lg{font:var(--fw-body,500) var(--fs-sm,14px)/1.45 var(--font-ui,system-ui);color:var(--text-2,#b5d8c3);min-height:2.5rem}",
+".rvp .sc{display:flex;flex-wrap:wrap;gap:.35rem;justify-content:center;font:var(--fw-ui,600) var(--fs-sm,14px)/1.2 var(--font-ui,system-ui)}.rvp .sc span.pl2{display:inline-flex;align-items:center;gap:.4rem;min-height:1.75rem;background:var(--ink-2,rgba(0,0,0,.35));border-radius:var(--r-pill,99px);padding:.2rem .7rem;box-shadow:inset 0 0 0 2px var(--cc,transparent);color:var(--text-1,#fff)}.rvp .sc span.pl2.me{box-shadow:inset 0 0 0 2px var(--gold-200,#ffd84a)}.rvp .sc span.pl2 b{color:var(--gold-100,#ffd84a)}",
 ".rvp .sheet .bg-score td,.rvp .sheet .bg-score th{font-size:var(--fs-sm,13px)}",
 ".rvp .sheet .bg-score td.pos{color:var(--ok-text,#8ff0b0)}.rvp .sheet .bg-score td.neg{color:var(--danger-text,#ff9a9a)}",
 ".rvsb-ov{position:fixed;inset:0;z-index:99;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:1rem;background:rgba(8,10,21,.94)}",
@@ -222,7 +226,7 @@ function phoneRender(root,st,ctx){
   }
   h+='</div>';
   root.innerHTML=h;
-  UI.fitZones(root,{max:2.5,min:1.7});
+  UI.fitZones(root,{max:3.4,min:1.7});   // as big as a zone allows (as on the solo page)
   if(mvOn){   // the move arrows sit centred under the selected card (dimmed at the ends of the hand)
     var hmv=root.querySelector("#rvmv"), bar=root.querySelector("#rvmvp"), sc=root.querySelector("#rvh .pc.sel"), ix=shown.map(function(c){ return c.id; }).indexOf(one.id), bb=bar.querySelectorAll("button");
     bb[0].setAttribute("aria-disabled",ix<=0?"true":"false"); bb[1].setAttribute("aria-disabled",ix>=shown.length-1?"true":"false");
