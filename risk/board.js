@@ -49,6 +49,70 @@ function terrAtPoint(ux,uy,reach){
   return best;
 }
 
+/* ---- the army badges (the owner, Dec 2026: "the numbered tokens should be clearly visible. They should be bigger"): a pill in the owner's
+   Luxe seat colour, the figure white and bold on the seat's dark shade, and an outline of its own per seat (round, square, hexagon...: shape
+   plus colour, so no one needs to tell red from green). Two sizes, each with places worked out once per page so that no badge touches another
+   badge, a continent medal or (names shown) a territory name: "named" when the board shows the names (the Party TV, a zoomed-in board),
+   "bare" when it does not (the whole world on a phone, the solo TV). Each badge sits on its own land, near its old spot; one that cannot (with
+   the names shown: Western United States) sits in the sea beside it, with a leader ending in a dot on its land. Map units; the figure is f
+   (f3 for 100 and more), the pill hy high and hx wide (r1 = a round badge for one figure) ---- */
+var BADGE={named:{hx:22,hy:16,r1:16,ring:3,f:29,f3:21,gap:1.5,names:true},bare:{hx:28,hy:20,r1:20,ring:3.5,f:36,f3:27,gap:1.5,names:false}}, SPOTS={};
+var SHAPE={Red:"round",Blue:"square",Green:"hexh",Yellow:"hexv",Black:"oct",Pink:"shield",Neutral:"square"};
+/* the continent bonus medals: a coin MED_R map units round (it was 13; Dec 2026: its "+5" is read from the sofa now), the figure dark on the coin's
+   light tint of the continent colour; Europe's sits a little off map.js's point (MEDAL_NUDGE), clear of the Great Britain name */
+var MED_R=21, MEDAL_NUDGE={2:[-4,2]}, MEDALS=GEO?GEO.medals.map(function(m){ var n=MEDAL_NUDGE[m.c]; return n?{c:m.c,x:m.x+n[0],y:m.y+n[1]}:m; }):[];
+/* the places in use (map.js GEO.ver 2): found once, offline, by a long search for the least total shift from each pole with no two badges
+   touching; checked again on load (cheap) and, should the map, the names or the sizes ever change so that one no longer fits, worked out
+   afresh by the quick search below (greedy, most crowded first, then the sea beside its land) */
+var SPOT_TABLE={ver:2,
+  named:[71,117,137,107,367,59,157,189,215,175,297,161,161,265,245,260,207,297,282,369,301,440,349,421,303,477,423,130,477,190,542,111,527,185,453,247,533,219,577,169,479,305,550,284,571,331,533,369,537,493,598,448,669,169,736,109,804,132,899,111,765,167,650,265,699,263,755,235,841,259,599,297,681,313,739,339,772,376,852,411,809,455,870,484],
+  bare:[67,121,145,107,367,61,151,187,215,175,293,169,189,257,253,256,199,299,280,369,299,442,357,431,305,485,423,132,465,192,538,113,523,187,459,243,535,229,581,169,485,311,548,284,567,337,527,379,539,493,598,450,649,169,726,107,810,126,911,119,767,169,644,253,707,261,765,237,843,259,607,295,677,313,743,337,776,388,852,407,807,455,866,486]};
+function spotsFor(kind){
+  if(SPOTS[kind]) return SPOTS[kind];
+  var B=BADGE[kind], N=MP.n, G=hitGrid(), hx=B.hx, hy=B.hy, gap=B.gap, t, k, x, y, dx, dy, round, tb=SPOT_TABLE[kind];
+  function at(ux,uy){ var cx=Math.floor(ux/G.c), cy=Math.floor(uy/G.c); return (cx<0||cy<0||cx>=G.w||cy>=G.h)?255:G.a[cy*G.w+cx]; }
+  var names=B.names?GEO.lab.map(function(l){ var top=l.ny-l.h/2; return [l.nx-l.w/2-1,top-1,l.nx+l.w/2+1,top+l.h+1]; }):[];
+  function free(px,py){
+    if(px<hx+3||py<hy+3||px>MP.W-hx-3||py>MP.H-hy-3) return false;
+    for(var i=0;i<names.length;i++){ var b=names[i]; if(px+hx>b[0]&&px-hx<b[2]&&py+hy>b[1]&&py-hy<b[3]) return false; }
+    for(i=0;i<MEDALS.length;i++){ var m=MEDALS[i], ex=Math.max(px-hx-m.x,0,m.x-px-hx), ey=Math.max(py-hy-m.y,0,m.y-py-hy); if(ex*ex+ey*ey<(MED_R+3)*(MED_R+3)) return false; }
+    return true;
+  }
+  function nearLand(t,px,py){ var best=1e9; for(var a=0;a<16;a++){ var ca=Math.cos(a*Math.PI/8), sa=Math.sin(a*Math.PI/8); for(var r=2;r<=30;r+=2) if(at(px+r*ca,py+r*sa)===t){ if(r<best) best=r; break; } } return best; }
+  var cand=[], P=[], lead=[];
+  function clash(t,px,py){ for(var u=0;u<N;u++){ if(u===t||!P[u]) continue; if(Math.abs(P[u][0]-px)<2*hx+gap&&Math.abs(P[u][1]-py)<2*hy+gap) return true; } return false; }
+  if(GEO.ver===SPOT_TABLE.ver&&tb&&tb.length===2*N){
+    for(t=0;t<N;t++) P.push([tb[2*t],tb[2*t+1],0]);
+    for(t=0;t<N;t++){ x=P[t][0]; y=P[t][1]; var v=at(x,y); if(!free(x,y)||clash(t,x,y)||(v!==t&&(v!==255||nearLand(t,x,y)>30))){ P=[]; break; } }
+  }
+  if(!P.length){
+    for(t=0;t<N;t++){ var c=[]; for(dx=-70;dx<=70;dx+=2) for(dy=-70;dy<=70;dy+=2){ x=MP.x[t]+dx; y=MP.y[t]+dy; if(at(x,y)===t&&free(x,y)) c.push([x,y,dx*dx+dy*dy]); } c.sort(function(p,q){ return p[2]-q[2]; }); cand.push(c); P.push(null); }
+    var settle=function(list){ for(round=0;round<40;round++){ var moved=false; (round?Object.keys(P).map(Number):list).forEach(function(t){ var c=cand[t], best=null; for(var i=0;i<c.length;i++) if(!clash(t,c[i][0],c[i][1])){ best=c[i]; break; }
+        if(best){ if(!P[t]||P[t][0]!==best[0]||P[t][1]!==best[1]){ P[t]=best; moved=true; } } else if(!P[t]) P[t]=c[0]||[MP.x[t],MP.y[t],0]; }); if(!moved) break; } };
+    settle(Object.keys(P).map(Number).sort(function(p,q){ return cand[p].length-cand[q].length; }));
+    // still crowded (or no free land at all): the sea beside its own land, within 30 units of it, joins the choices (dearer than any land)
+    var redo=[]; for(t=0;t<N;t++) if(!cand[t].length||clash(t,P[t][0],P[t][1])) redo.push(t);
+    if(redo.length){ redo.forEach(function(t){ for(dx=-80;dx<=80;dx+=2) for(dy=-80;dy<=80;dy+=2){ x=MP.x[t]+dx; y=MP.y[t]+dy; if(at(x,y)!==255||!free(x,y)) continue; var d=nearLand(t,x,y); if(d<=30) cand[t].push([x,y,dx*dx+dy*dy+4000+d*d*8]); } cand[t].sort(function(p,q){ return p[2]-q[2]; }); P[t]=null; }); settle(redo); }
+  }
+  for(t=0;t<N;t++){ x=P[t][0]; y=P[t][1]; lead.push(null);
+    if(at(x,y)!==t){ var bd=1e9, bp=null; for(k=0;k<32;k++){ var ca=Math.cos(k*Math.PI/16), sa=Math.sin(k*Math.PI/16); for(var r=2;r<=40;r+=1) if(at(x+r*ca,y+r*sa)===t){ if(r<bd){ bd=r; bp=[x+(r+3)*ca,y+(r+3)*sa]; } break; } } lead[t]=bp; } }
+  return (SPOTS[kind]={x:P.map(function(p){ return p[0]; }),y:P.map(function(p){ return p[1]; }),lead:lead,B:B});
+}
+/* the outline of a badge (hx, hy = the pill's half size): one shape per seat */
+function badgePath(shape,hx,hy){
+  function f(v){ return Math.round(v*100)/100; }
+  function poly(pts){ return "M"+pts.map(function(p){ return f(p[0])+" "+f(p[1]); }).join("L")+"Z"; }
+  function rr(r){ r=Math.min(r,hx,hy); return "M"+f(-hx+r)+" "+f(-hy)+"H"+f(hx-r)+"A"+f(r)+" "+f(r)+" 0 0 1 "+f(hx)+" "+f(-hy+r)+"V"+f(hy-r)+"A"+f(r)+" "+f(r)+" 0 0 1 "+f(hx-r)+" "+f(hy)+"H"+f(-hx+r)+"A"+f(r)+" "+f(r)+" 0 0 1 "+f(-hx)+" "+f(hy-r)+"V"+f(-hy+r)+"A"+f(r)+" "+f(r)+" 0 0 1 "+f(-hx+r)+" "+f(-hy)+"Z"; }
+  var c=hy*.5;
+  if(shape==="square") return rr(hy*.22);
+  if(shape==="hexh") return poly([[-hx-4,0],[-hx+c,-hy],[hx-c,-hy],[hx+4,0],[hx-c,hy],[-hx+c,hy]]);
+  if(shape==="hexv") return poly([[0,-hy-4.5],[hx,-hy+3],[hx,hy-3],[0,hy+4.5],[-hx,hy-3],[-hx,-hy+3]]);
+  if(shape==="oct") return poly([[-hx+c,-hy],[hx-c,-hy],[hx,-hy+c],[hx,hy-c],[hx-c,hy],[-hx+c,hy],[-hx,hy-c],[-hx,-hy+c]]);
+  if(shape==="shield") return "M"+f(-hx)+" "+f(-hy+3)+"Q"+f(-hx)+" "+f(-hy)+" "+f(-hx+3)+" "+f(-hy)+"H"+f(hx-3)+"Q"+f(hx)+" "+f(-hy)+" "+f(hx)+" "+f(-hy+3)+"V"+f(hy*.15)+
+    "C"+f(hx)+" "+f(hy*.75)+" "+f(hx*.45)+" "+f(hy+2)+" 0 "+f(hy+6)+"C"+f(-hx*.45)+" "+f(hy+2)+" "+f(-hx)+" "+f(hy*.75)+" "+f(-hx)+" "+f(hy*.15)+"Z";
+  return rr(hy);
+}
+
 /* ---- pieces kept from the first board: the Party tile picture uses cubeSVG ---- */
 function cubeSVG(x,y,col){
   return '<g transform="translate('+x+','+y+')" stroke="rgba(0,0,0,.45)" stroke-width=".7" stroke-linejoin="round">'+
@@ -122,8 +186,12 @@ function buildStatic(svg,P){
     el("path",{d:"M-12 4C-9-7 5-10 13-2L14-1L12-1C6-5-4-3-9 5ZM0-7L3-11L4-6"},g3); el("path",{d:"M-12 4L-16 2M-12 4L-14 8",fill:"none"},g3); };
   dolphin(-8,-2,1); dolphin(14,3,.8); el("path",{d:"M-30 10"+WAVES,fill:"none"},dol);
   var med=el("g",{class:"rkmedals"},svg);
-  G.medals.forEach(function(m){ var c=CONT[m.c], gg=el("g",{transform:"translate("+m.x+","+m.y+")"},med); el("circle",{r:15,fill:"#080a15","fill-opacity":".55"},gg); el("circle",{r:13,fill:c.color,stroke:"#e7ca90","stroke-width":"2"},gg);
-    var t=el("text",{y:5,"text-anchor":"middle",class:"rkmed","font-size":14},gg); t.textContent="+"+c.bonus; var ti=el("title",null,gg); ti.textContent=c.name+": +"+c.bonus+" armies for holding it all"; });
+  MEDALS.forEach(function(m){ var c=CONT[m.c], gg=el("g",{transform:"translate("+m.x+","+m.y+")"},med), mg=el("radialGradient",{id:P+"m"+m.c,cx:".4",cy:".32",r:".8"},defs);
+    el("stop",{offset:"0","stop-color":shade(c.color,1.72)},mg); el("stop",{offset:"1","stop-color":shade(c.color,1.42)},mg);
+    el("circle",{cy:1.6,r:MED_R+2.6,fill:"#04060e","fill-opacity":".55"},gg); el("circle",{r:MED_R,fill:"url(#"+P+"m"+m.c+")",stroke:"#e7ca90","stroke-width":"2.4"},gg);
+    el("circle",{r:MED_R-2.4,fill:"none",stroke:c.color,"stroke-width":"1.6"},gg);
+    var p=el("text",{x:-9.5,y:6.4,"text-anchor":"middle",class:"rkmed","font-size":19},gg); p.textContent="+";   // a small plus and a big figure: +5
+    var t=el("text",{x:5.3,y:11.9,"text-anchor":"middle",class:"rkmed","font-size":32},gg); t.textContent=c.bonus; var ti=el("title",null,gg); ti.textContent=c.name+": +"+c.bonus+" armies for holding it all"; });
   // names (review, step 5): one group per territory (data-t), the capital-letter block centred on nx,ny (1.0 em line pitch), each line at
   // its natural Manrope width (textLength = that width, so a fallback font is fitted, never squeezed); a name beside its land in the sea
   // has a cased leader ending in a dot on that land
@@ -162,14 +230,22 @@ function create(container,opts){
   if(pulseOn){ psvg=el("svg",{viewBox:"0 0 "+MP.W+" "+MP.H,class:"rksvg rkpulsel",preserveAspectRatio:"xMidYMid meet","aria-hidden":"true"}); psvg.style.display="none"; psvg.style.pointerEvents="none"; view.appendChild(psvg); }
   view.appendChild(svg); root.appendChild(view); container.appendChild(root);
   var defs=el("defs",null,svg);
-  Object.keys(SEATS).forEach(function(k){ var s=SEATS[k], gr=el("radialGradient",{id:P+"s"+k,cx:".35",cy:".3",r:".85"},defs); el("stop",{offset:"0","stop-color":s.hi},gr); el("stop",{offset:".5","stop-color":s.c},gr); el("stop",{offset:"1","stop-color":s.lo},gr); });
+  Object.keys(SEATS).forEach(function(k){ var s=SEATS[k], gr=el("radialGradient",{id:P+"s"+k,cx:".35",cy:".3",r:".85"},defs); el("stop",{offset:"0","stop-color":s.hi},gr); el("stop",{offset:".5","stop-color":s.c},gr); el("stop",{offset:"1","stop-color":s.lo},gr);
+    var pl=el("linearGradient",{id:P+"pl"+k,x1:"0",y1:"0",x2:"0",y2:"1"},defs); el("stop",{offset:"0","stop-color":shade(s.lo,1.12)},pl); el("stop",{offset:"1","stop-color":shade(s.lo,.72)},pl); });   // the badge's plate: the seat's dark shade
   var pieceLayer=el("g",{class:"rkpieces"},svg), groups=[], keyCache=[], i;
   for(i=0;i<MP.n;i++){ var gg=el("g",{class:"tg","data-t":i,transform:"translate("+MP.x[i]+","+MP.y[i]+")"},pieceLayer); groups.push(gg); }
+  /* the badge set in use ("named" when the names show, else "bare"; applyLabels picks it) and where each badge stands */
+  var kind="";
+  function bdim(){ return BADGE[kind||"named"]; }
+  function spot(t){ var s2=spotsFor(kind||"named"); return [s2.x[t],s2.y[t]]; }
+  function armiesOf(t){ var st=V&&V.terr[t]; return st?(st.a!==undefined?st.a:st[1]):0; }
+  function halfW(t){ var b=bdim(), a=armiesOf(t); return a>9?b.hx:b.r1; }   // one figure: a round badge; two or more: the pill
+  function useKind(k){ if(k===kind) return false; kind=k; var s2=spotsFor(k); for(var t=0;t<MP.n;t++) groups[t].setAttribute("transform","translate("+s2.x[t]+","+s2.y[t]+")"); keyCache=[]; nameK=-1; return true; }
 
   function useOf(t,a){ var u=document.createElementNS(SVGNS,"use"); u.setAttribute("href","#"+P+"p"+t); for(var k in a) u.setAttribute(k,a[k]); return u; }
   function seatFor(o){ var pc=V&&V.pcol&&V.pcol[o]; return seatOf(pc,V&&V.colors&&V.colors[o]); }
   function actionable(t){ return marks.sel===t||!!marks.src[t]||!!marks.tgt[t]||!!marks.hot[t]||!!marks.mine[t]; }
-  function hitR(t){ return focusOn?29:(MP.geo.lab[t].r<14?20:15); }
+  function hitR(t){ return Math.max(focusOn?29:(MP.geo.lab[t].r<14?20:15),bdim().hy+4); }
   function focusAttrs(t,gg,a){
     if(focusOn){ var act=actionable(t); gg.setAttribute("data-focus",act?"":"look"); gg.setAttribute("tabindex","-1"); gg.setAttribute("role","button");
       var o=V&&V.terr[t]?(V.terr[t].o!==undefined?V.terr[t].o:V.terr[t][0]):-1;
@@ -181,16 +257,23 @@ function create(container,opts){
     var o=st.o!==undefined?st.o:st[0], a=st.a!==undefined?st.a:st[1];
     focusAttrs(t,gg,a);
     var seat=o>=0?seatFor(o):null, sn=o>=0&&V.pcol&&V.pcol[o]&&SEATS[V.pcol[o].name]?V.pcol[o].name:null;
-    var key=o+"/"+a+"/"+focusOn+"/"+hitR(t)+"/"+(flashT[t]||"")+"/"+(seat?seat.c:"");
+    var key=o+"/"+a+"/"+focusOn+"/"+hitR(t)+"/"+(flashT[t]||"")+"/"+(seat?seat.c:"")+"/"+kind;
     if(keyCache[t]===key) return; keyCache[t]=key;
-    var h='<circle class="hit" r="'+hitR(t)+'" fill="transparent"/>';
-    if(flashT[t]==="first") h+='<circle class="rkflash rkx3" r="'+(BR+12)+'" fill="none" stroke="#ffd76a" stroke-width="5"/>';   // who goes first: three gold beats
-    else if(flashT[t]) h+='<circle class="rkflash" r="'+(BR+8)+'" fill="none" stroke="'+(flashT[t]==="lose"?"#ff5a4a":"#fff")+'" stroke-width="3"/>';
+    var B=bdim(), nd=String(a).length, hy=B.hy, hx=nd>1?B.hx:B.r1, h='<circle class="hit" r="'+hitR(t)+'" fill="transparent"/>', s2=spotsFor(kind||"named"), ld=s2.lead[t];
+    if(ld&&a>0&&o>=0){ var lx=ld[0]-s2.x[t], ly=ld[1]-s2.y[t], d0='M0 0L'+lx.toFixed(1)+' '+ly.toFixed(1);   // a badge in the sea: a leader to a dot on its land
+      h+='<g class="rklead"><path d="'+d0+'" stroke="#060918" stroke-opacity=".85" stroke-width="3.4" stroke-linecap="round" fill="none"/><path d="'+d0+'" stroke="#fff3d1" stroke-width="1.5" fill="none"/>'+
+         '<circle cx="'+lx.toFixed(1)+'" cy="'+ly.toFixed(1)+'" r="3" fill="#fff3d1" stroke="#060918" stroke-width="1.2"/></g>'; }
+    function pillR(pad,cls,stroke,sw){ return '<rect class="'+cls+'" x="'+(-hx-pad)+'" y="'+(-hy-pad)+'" width="'+(2*(hx+pad))+'" height="'+(2*(hy+pad))+'" rx="'+(hy+pad)+'" fill="none" stroke="'+stroke+'" stroke-width="'+sw+'"/>'; }
+    if(flashT[t]==="first") h+=pillR(9,"rkflash rkx3","#ffd76a",5);   // who goes first: three gold beats
+    else if(flashT[t]) h+=pillR(6,"rkflash",flashT[t]==="lose"?"#ff5a4a":"#fff",3);
     if(a>0&&o>=0){
-      var nd=String(a).length, fs=nd>=4?8.5:nd===3?10.5:14, rr=nd>=4?BR+3:nd===3?BR+1:BR, fill=sn?"url(#"+P+"s"+sn+")":seat.c;
-      h+='<ellipse cx=".8" cy="2.2" rx="'+rr+'" ry="'+(rr*.92)+'" fill="#000" opacity=".32"/>'+
-         '<circle r="'+rr+'" fill="'+fill+'" stroke="#080a15" stroke-width="1.7"/><circle r="'+(rr-2.4)+'" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".8"/>'+
-         '<text y="'+(fs*.36)+'" text-anchor="middle" class="rknum" font-size="'+fs+'">'+a+'</text>';
+      var shp=SHAPE[sn]||"round", d=badgePath(shp,hx,hy), fill=sn?"url(#"+P+"s"+sn+")":seat.c, plate=sn?"url(#"+P+"pl"+sn+")":shade(seat.lo||"#444444",1), ri=B.ring, px=hx-ri, py=hy-ri;
+      var fs=nd>=3?B.f3*(nd>3?.8:1):B.f;
+      h+='<g class="rkbadge"><path d="'+d+'" transform="translate(1.3 2.6)" fill="#000" opacity=".38"/>'+
+         '<path d="'+d+'" fill="'+fill+'" stroke="#080a15" stroke-width="1.7"'+(sn==="Neutral"?' stroke-dasharray="4 2.6"':'')+'/>'+
+         '<rect x="'+(-px)+'" y="'+(-py)+'" width="'+(2*px)+'" height="'+(2*py)+'" rx="'+py+'" fill="'+plate+'" stroke="#080a15" stroke-opacity=".7" stroke-width="1"/>'+
+         '<rect x="'+(-px+1)+'" y="'+(-py+1)+'" width="'+(2*px-2)+'" height="'+(2*py-2)+'" rx="'+(py-1)+'" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width=".8"/>'+
+         '<text y="'+(fs*.358).toFixed(2)+'" text-anchor="middle" class="rkfig" font-size="'+fs+'" stroke-width="'+(fs*.1).toFixed(2)+'">'+a+'</text></g>';
     }
     gg.innerHTML=h;
   }
@@ -200,10 +283,13 @@ function create(container,opts){
       if(o<0){ u.setAttribute("display","none"); continue; } var c=seatFor(o).c;
       u.removeAttribute("display"); u.setAttribute("fill",c); u.setAttribute("fill-opacity",tint?".34":".07"); u.setAttribute("stroke",c); u.setAttribute("stroke-width",tint?"1.5":"1.2"); u.setAttribute("stroke-opacity",tint?".95":".8"); }
   }
-  function ringPos(t){ return [MP.x[t],MP.y[t]]; }
+  function ringPos(t){ return spot(t); }
+  function edgeOf(t,ux,uy){ var hx=halfW(t), hy=bdim().hy; return Math.min(Math.abs(ux)>1e-6?hx/Math.abs(ux):1e9,Math.abs(uy)>1e-6?hy/Math.abs(uy):1e9); }   // centre to the badge's edge along (ux,uy)
+  /* a pill round a badge (pad map units out), in map units: the marks under the pieces */
+  function pillAt(t,pad,attrs){ var p=spot(t), hx=halfW(t)+pad, hy=bdim().hy+pad, s='<rect x="'+(p[0]-hx).toFixed(1)+'" y="'+(p[1]-hy).toFixed(1)+'" width="'+(2*hx).toFixed(1)+'" height="'+(2*hy).toFixed(1)+'" rx="'+hy.toFixed(1)+'"'; for(var k in attrs) s+=' '+k+'="'+attrs[k]+'"'; return s+'/>'; }
   function arrow(a,b,col){   // a gold arrow between two badges (the attack or the move in hand)
-    var A=ringPos(a), B=ringPos(b), dx=B[0]-A[0], dy=B[1]-A[1], L=Math.hypot(dx,dy)||1, ux=dx/L, uy=dy/L, s=BR+4, x1=A[0]+ux*s, y1=A[1]+uy*s, x2=B[0]-ux*(s+3), y2=B[1]-uy*(s+3);
-    if(L<2*s+8) return "";
+    var A=ringPos(a), B=ringPos(b), dx=B[0]-A[0], dy=B[1]-A[1], L=Math.hypot(dx,dy)||1, ux=dx/L, uy=dy/L, s=edgeOf(a,ux,uy)+4, e=edgeOf(b,ux,uy)+7, x1=A[0]+ux*s, y1=A[1]+uy*s, x2=B[0]-ux*e, y2=B[1]-uy*e;
+    if(L<s+e+8) return "";
     var hx=x2-ux*9, hy=y2-uy*9, nx=-uy*5, ny=ux*5, ar='M'+x1.toFixed(1)+' '+y1.toFixed(1)+'L'+hx.toFixed(1)+' '+hy.toFixed(1), hd='M'+x2.toFixed(1)+' '+y2.toFixed(1)+'L'+(hx+nx).toFixed(1)+' '+(hy+ny).toFixed(1)+'L'+(hx-nx).toFixed(1)+' '+(hy-ny).toFixed(1)+'Z';
     return '<path d="'+ar+'" stroke="#080a15" stroke-opacity=".75" stroke-width="5" stroke-linecap="round" fill="none"/><path d="'+hd+'" fill="#080a15" fill-opacity=".75" stroke="#080a15" stroke-opacity=".75" stroke-width="3" stroke-linejoin="round"/>'+
       '<path d="'+ar+'" stroke="'+col+'" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="'+hd+'" fill="'+col+'"/>';
@@ -213,12 +299,13 @@ function create(container,opts){
     var h="", ph="", t, pcls=pulseOn?"":' class="rkpulse"', sel=marks.sel;
     for(t in marks.mine) if(marks.mine[t]&&+t!==sel){   // yours to pick: the territory lit, and the soft glow in your seat colour round its badge (as the step-4 board had)
       var st=V&&V.terr[+t], ow=st?(st.o!==undefined?st.o:st[0]):-1;
-      h+=useStr(+t,{fill:"#fff","fill-opacity":".13",stroke:"#fff3d1","stroke-opacity":".35","stroke-width":"1.1"})+'<circle cx="'+MP.x[t]+'" cy="'+MP.y[t]+'" r="25" fill="'+(ow>=0?seatFor(ow).hi:"#fff3d1")+'" fill-opacity=".3"/>'; }
+      h+=useStr(+t,{fill:"#fff","fill-opacity":".13",stroke:"#fff3d1","stroke-opacity":".35","stroke-width":"1.1"})+pillAt(+t,9,{fill:(ow>=0?seatFor(ow).hi:"#fff3d1"),"fill-opacity":".34"})+
+        pillAt(+t,4.5,{fill:"none",stroke:"#fff3d1","stroke-width":"2.6","stroke-opacity":".95"}); }   // and an ivory ring round its badge: the pieces you can move stand out
     var tg=Object.keys(marks.tgt).filter(function(k){ return marks.tgt[k]; }), sr=Object.keys(marks.src).filter(function(k){ return marks.src[k]; });
     if(sel!=null){ h+=useStr(sel,{fill:"#fff3d1","fill-opacity":".24",stroke:"#ffd23f","stroke-width":"3"}); if(tg.length===1) h+=arrow(sel,+tg[0],"#ffd23f"); else if(!tg.length&&sr.length===1&&+sr[0]!==sel) h+=arrow(+sr[0],sel,"#ffe27a"); }
-    for(t in marks.src) if(marks.src[t]) ph+=useStr(+t,{fill:"#ffe27a","fill-opacity":".12",stroke:"#ffe27a","stroke-width":"3"})+'<circle cx="'+MP.x[t]+'" cy="'+MP.y[t]+'" r="'+(BR+6)+'" fill="none" stroke="#ffe27a" stroke-width="3"/>';
-    for(t in marks.tgt) if(marks.tgt[t]) ph+=useStr(+t,{fill:"#ff3b2a","fill-opacity":".30",stroke:"#ff3b2a","stroke-width":"3","stroke-dasharray":"6 3.5"})+'<circle cx="'+MP.x[t]+'" cy="'+MP.y[t]+'" r="'+(BR+6)+'" fill="rgba(255,60,40,.22)" stroke="#ff3b2a" stroke-width="3" stroke-dasharray="6 3.5"/>';
-    for(t in marks.hot) if(marks.hot[t]) ph+=useStr(+t,{fill:"#fff","fill-opacity":".16",stroke:"#fff","stroke-width":"2.4"})+'<circle cx="'+MP.x[t]+'" cy="'+MP.y[t]+'" r="'+(BR+6)+'" fill="none" stroke="#fff" stroke-width="3"/>';
+    for(t in marks.src) if(marks.src[t]) ph+=useStr(+t,{fill:"#ffe27a","fill-opacity":".12",stroke:"#ffe27a","stroke-width":"3"})+pillAt(+t,5.5,{fill:"none",stroke:"#ffe27a","stroke-width":"3.2"});
+    for(t in marks.tgt) if(marks.tgt[t]) ph+=useStr(+t,{fill:"#ff3b2a","fill-opacity":".30",stroke:"#ff3b2a","stroke-width":"3","stroke-dasharray":"6 3.5"})+pillAt(+t,5.5,{fill:"rgba(255,60,40,.22)",stroke:"#ff3b2a","stroke-width":"3.2","stroke-dasharray":"6 3.5"});
+    for(t in marks.hot) if(marks.hot[t]) ph+=useStr(+t,{fill:"#fff","fill-opacity":".16",stroke:"#fff","stroke-width":"2.4"})+pillAt(+t,5.5,{fill:"none",stroke:"#fff","stroke-width":"3.2"});
     for(t in flashT) if(flashT[t]) h+=flashT[t]==="first"?useStr(+t,{fill:"#fff3c4","fill-opacity":".62",stroke:"#ffd76a","stroke-width":"3",class:"rkfl rkx3"}):useStr(+t,{fill:flashT[t]==="lose"?"#ff5a4a":"#fff","fill-opacity":".5",class:"rkfl"});
     S.marks.innerHTML=h+(pulseOn?"":'<g'+pcls+'>'+ph+'</g>');
     if(pulseOn){ var pg=psvg._g; if(!pg){ pg=psvg._g=el("g",{"stroke-linejoin":"round"},psvg); } pg.innerHTML=ph; fitPulse(); }
@@ -227,7 +314,7 @@ function create(container,opts){
   var pulseBox="";
   function fitPulse(){
     if(!psvg) return; var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9, any=false, t;
-    function add(k){ for(t in k){ if(!k[t]) continue; any=true; var b=MP.geo.bb[t]; x0=Math.min(x0,b[0]-4,MP.x[t]-BR-9); y0=Math.min(y0,b[1]-4,MP.y[t]-BR-9); x1=Math.max(x1,b[2]+4,MP.x[t]+BR+9); y1=Math.max(y1,b[3]+4,MP.y[t]+BR+9); } }
+    function add(k){ for(t in k){ if(!k[t]) continue; any=true; var b=MP.geo.bb[t], p=spot(+t), bx=halfW(+t)+10, by=bdim().hy+10; x0=Math.min(x0,b[0]-4,p[0]-bx); y0=Math.min(y0,b[1]-4,p[1]-by); x1=Math.max(x1,b[2]+4,p[0]+bx); y1=Math.max(y1,b[3]+4,p[1]+by); } }
     add(marks.src); add(marks.tgt); add(marks.hot);
     var box=any?[Math.max(0,x0),Math.max(0,y0),Math.min(MP.W,x1)-Math.max(0,x0),Math.min(MP.H,y1)-Math.max(0,y0)].map(function(v){ return Math.round(v); }).join(" "):"";
     if(box===pulseBox) return; pulseBox=box;
@@ -239,20 +326,20 @@ function create(container,opts){
   /* names on a small board (the phone, zoomed in): each name is drawn at least NAMEPX on screen, growing away from its own badge (or its
      leader), and a name that would then touch a placed name, any badge, a medal or the map's edge waits until the zoom gives it room.
      Worked out once per zoom level (never per frame of a gesture); the TV and the Party TV board show every name as laid out */
-  var NAMEPX=12, nameK=-1, nameBox=[], nameOn=[], BRIM=14.6;
+  var NAMEPX=12, nameK=-1, nameBox=[], nameOn=[];
   function nameLayout(k){
     if(Math.abs(k-nameK)<1e-4) return; nameK=k;
     var G=GEO, order=G.lab.map(function(l){ return l.t; }).sort(function(a,b){ return G.lab[b].fs-G.lab[a].fs||a-b; }), done=[], i, u;
     var fixed=(focusOn||opts.static||labelsMode!=="auto");
     order.forEach(function(t){
       var l=G.lab[t], pad=l.fs*.12+.4, top=l.ny-l.h/2, b=[l.nx-l.w/2-pad,top-pad,l.nx+l.w/2+pad,top+l.h+pad], f=fixed?1:Math.max(1,Math.min(3.4,NAMEPX/(l.fs*k)));
-      var ax=l.lead?l.lead[0]:Math.max(b[0],Math.min(b[2],MP.x[t])), ay=l.lead?l.lead[1]:Math.max(b[1],Math.min(b[3],MP.y[t]));
+      var bp=spot(t), ax=l.lead?l.lead[0]:Math.max(b[0],Math.min(b[2],bp[0])), ay=l.lead?l.lead[1]:Math.max(b[1],Math.min(b[3],bp[1]));
       var sb=[ax+(b[0]-ax)*f,ay+(b[1]-ay)*f,ax+(b[2]-ax)*f,ay+(b[3]-ay)*f], on=true;
       if(f>1){
         if(sb[0]<0||sb[1]<0||sb[2]>MP.W||sb[3]>MP.H) on=false;
         for(i=0;on&&i<done.length;i++){ var o=done[i]; if(sb[0]<o[2]+1&&sb[2]>o[0]-1&&sb[1]<o[3]+1&&sb[3]>o[1]-1) on=false; }
-        for(u=0;on&&u<MP.n;u++){ var dx=Math.max(sb[0]-MP.x[u],0,MP.x[u]-sb[2]), dy=Math.max(sb[1]-MP.y[u],0,MP.y[u]-sb[3]); if(dx*dx+dy*dy<BRIM*BRIM) on=false; }
-        for(u=0;on&&u<G.medals.length;u++){ var m=G.medals[u], ex=Math.max(sb[0]-m.x,0,m.x-sb[2]), ey=Math.max(sb[1]-m.y,0,m.y-sb[3]); if(ex*ex+ey*ey<17*17) on=false; }
+        for(u=0;on&&u<MP.n;u++){ var up=spot(u), uw=bdim().hx+1, uh=bdim().hy+1; if(sb[0]<up[0]+uw&&sb[2]>up[0]-uw&&sb[1]<up[1]+uh&&sb[3]>up[1]-uh) on=false; }   // never over a badge
+        for(u=0;on&&u<MEDALS.length;u++){ var m=MEDALS[u], ex=Math.max(sb[0]-m.x,0,m.x-sb[2]), ey=Math.max(sb[1]-m.y,0,m.y-sb[3]); if(ex*ex+ey*ey<(MED_R+2)*(MED_R+2)) on=false; }
       }
       if(on) done.push(sb); nameBox[t]=on?sb:null;
       var g2=S.labG[t], tr=f>1?"translate("+ax.toFixed(1)+","+ay.toFixed(1)+") scale("+f.toFixed(3)+") translate("+(-ax).toFixed(1)+","+(-ay).toFixed(1)+")":"";
@@ -271,6 +358,7 @@ function create(container,opts){
   function applyLabels(){
     var w=root.clientWidth||600, k=w*scale/MP.W, show=labelsMode==="always"||(labelsMode==="auto"&&k>=0.6);   // names show once the map is at least 0.6 px a unit
     S.names.style.display=show?"":"none"; root.classList.toggle("is-names",show);
+    if(useKind(show?"named":"bare")){ for(var t=0;t<MP.n;t++) drawGroup(t); paintMarks(); }   // the badges: the size and places that suit names shown or hidden
     if(show&&!root.classList.contains("is-gesture")){ nameLayout(k); nameView(); }
   }
   /* step 11: turning the phone (or any resize) changes the map frame's size: the pan (in px) scales with it, so the same part of the map
@@ -284,8 +372,8 @@ function create(container,opts){
   self.flash=function(t,kind,ms){ flashT[t]=kind||"win"; keyCache[t]=null; drawGroup(t); paintMarks(); setTimeout(function(){ delete flashT[t]; keyCache[t]=null; drawGroup(t); paintMarks(); },ms||900); };
   self.setTint=function(b){ tint=!!b; paintOwn(); };
   self.setLabels=function(m){ labelsMode=m; nameK=-1; applyLabels(); };
-  self.centerOf=function(t){ return [MP.x[t],MP.y[t]]; };
-  self.viewPoint=function(t){ var r=root.getBoundingClientRect(); return r.width?[(tx+MP.x[t]/MP.W*r.width*scale)/r.width,(ty+MP.y[t]/MP.H*r.height*scale)/r.height]:[MP.x[t]/MP.W,MP.y[t]/MP.H]; };   // where the badge is in the window now, as fractions of the map frame (zoom and pan included)
+  self.centerOf=function(t){ return spot(t); };
+  self.viewPoint=function(t){ var r=root.getBoundingClientRect(), p=spot(t); return r.width?[(tx+p[0]/MP.W*r.width*scale)/r.width,(ty+p[1]/MP.H*r.height*scale)/r.height]:[p[0]/MP.W,p[1]/MP.H]; };   // where the badge is in the window now, as fractions of the map frame (zoom and pan included)
 
   /* ---- the D-pad focus ring: ONE group above every piece, moved to the focused territory (static strokes, no filter) ---- */
   function showRing(t){
@@ -293,7 +381,7 @@ function create(container,opts){
     if(svg.lastChild!==ringLayer) svg.appendChild(ringLayer);
     if(S.names&&ringLayer.nextSibling!==S.names) svg.appendChild(S.names);   // the names stay readable above the ring and the outline
     ringLayer.innerHTML=useStr(t,{fill:"none",stroke:"#080a15","stroke-width":"4","stroke-linejoin":"round"})+useStr(t,{fill:"none",stroke:"#fff3d1","stroke-width":"2","stroke-linejoin":"round"})+
-      '<g transform="translate('+MP.x[t]+','+MP.y[t]+')"><circle r="'+(BR+14)+'" fill="none" stroke="rgba(231,202,144,.45)" stroke-width="5"/><circle r="'+(BR+8.5)+'" fill="none" stroke="#080a15" stroke-width="2.6"/><circle r="'+(BR+11)+'" fill="none" stroke="#fff3d1" stroke-width="3.2"/></g>';
+      pillAt(t,11,{fill:"none",stroke:"rgba(231,202,144,.45)","stroke-width":"5"})+pillAt(t,5.5,{fill:"none",stroke:"#080a15","stroke-width":"2.6"})+pillAt(t,8,{fill:"none",stroke:"#fff3d1","stroke-width":"3.2"});   // the focus ring round the badge
     ringLayer.style.display=""; ringT=t;
   }
   function hideRing(){ if(ringLayer) ringLayer.style.display="none"; ringT=-1; }
@@ -416,6 +504,7 @@ function injectCSS(){
   ".rkocn{font-family:'DM Serif Display',Georgia,serif;font-style:italic;fill:rgba(165,190,245,.5);letter-spacing:.14em}"+
   ".rkmed{font-family:Manrope,'Segoe UI',system-ui,sans-serif;font-weight:800;fill:#080a15}"+
   ".rknum{font-family:Manrope,'Segoe UI',system-ui,sans-serif;font-weight:800;fill:#0b0a12;pointer-events:none;font-variant-numeric:tabular-nums}"+
+  ".rkfig{font-family:Manrope,'Segoe UI',system-ui,sans-serif;font-weight:800;fill:#fff;stroke:#05060d;stroke-linejoin:round;paint-order:stroke;pointer-events:none;font-variant-numeric:tabular-nums}"+   /* the army figure: white with a dark edge on the badge's dark plate */
   ".tg{cursor:pointer;outline:none}"+
   ".rk-fitbtn{position:absolute;bottom:8px;left:8px;z-index:4;display:inline-flex;align-items:center;gap:6px;min-width:44px;min-height:44px;padding:0 14px;border:0;border-radius:22px;color:#f4e3b8;background:rgba(8,10,21,.78);box-shadow:inset 0 0 0 1px rgba(231,202,144,.55);font:700 13px/1 Manrope,'Segoe UI',system-ui,sans-serif;cursor:pointer}"+
   ".rk-fitbtn svg{width:20px;height:20px}.rk-fitbtn.is-icon{padding:0;justify-content:center;width:44px}.rk-fitbtn.is-icon span{display:none}"+

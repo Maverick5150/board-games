@@ -22,6 +22,7 @@
 <link rel="preload" href="../ui/fonts/manrope-var-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../ui/fonts/dmserifdisplay-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../ui/art/hero-trouble.jpg" as="image" type="image/jpeg">
+<script src="../ui/tokens.js"></script>
 <script src="../ui/icons.js" defer></script>
 <script src="../ui/ui.js" defer></script>
 <style>
@@ -116,8 +117,16 @@
   .tb-stage.is-glide{transition:transform .25s ease-out}
   #boardWrap.is-gesture .tb-stage{will-change:transform}
   #board{display:block; width:100%; height:100%}
-  #board .tb-lbl{font:800 16px/1 var(--font-ui); letter-spacing:.11em; pointer-events:none}
-  #board .tb-pn{font:800 14px/1 var(--font-ui); fill:#0b0a12; pointer-events:none}
+  /* the words on the board, in board units (600 to a side): 21 = 16 px on the TV, 13 px on a phone */
+  #board .tb-lbl{font:800 21px/1 var(--font-ui); letter-spacing:.04em; pointer-events:none}
+  /* the numbered pegs (ui/tokens.js: a bold white figure on a round badge in the seat's darker colour, a dark figure on white for yellow): at home a flat disc,
+     on the track the badge sits on the peg's head; in the four-hole finish lane everything is a little smaller so the badges do not cover each other */
+  #board .bgt{transition:transform .2s ease-out}
+  .peg.is-fin .tb-body{transform:scale(.78)}
+  .peg.is-in .ring{display:none}   /* at home four rings would touch and stick out of the tray: the lit badge shows the peg that can move */
+  .peg.is-in.movable .bgt{filter:drop-shadow(0 0 3px #fff3d1) drop-shadow(0 0 6px #fff3d1)}
+  .peg.movable .bgt-disc{stroke:#fff3d1; stroke-width:4.4px}
+  .peg.movable .bgt{filter:drop-shadow(0 0 5px #fff3d1)}
   #board .tb-pop{font:800 26px/1 var(--font-ui); letter-spacing:.14em; fill:#f1e8d4; opacity:.92; pointer-events:none}
   #tbHint{pointer-events:none}
   #board .dome{transform-origin:300px 300px; transition:transform var(--tb-dome,.14s) ease-out}
@@ -433,7 +442,7 @@ function pegXY(c,d){
 }
 function homeSlotXY(c,k){
   const [px,py]=PADC[c];
-  return [px+(k%2?25:-25), py+(k<2?-8:30)];
+  return [px+(k%2?27:-27), py+(k<2?-12:34)];   // four 23-unit pegs in the tray, side by side and not touching; HOME is written above them
 }
 
 // ---- state ----
@@ -701,7 +710,7 @@ function buildBoard(){
     s+=`<rect x="${px-PADW/2-2.5}" y="${py-PADH/2-2.5}" width="${PADW+5}" height="${PADH+5}" rx="23" fill="#02030a" opacity=".45"/>`+
        `<rect x="${px-PADW/2}" y="${py-PADH/2}" width="${PADW}" height="${PADH}" rx="21" fill="${K.tint}" stroke="${K.m}" stroke-width="2.4"/>`+
        `<rect x="${px-PADW/2+4}" y="${py-PADH/2+4}" width="${PADW-8}" height="${PADH-8}" rx="17" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="1"/>`;
-    s+=lbl(c,"HOME",`x="${px}" y="${py-34}" text-anchor="middle"`);
+    s+=lbl(c,"HOME",`x="${px}" y="${py-38}" text-anchor="middle"`);
     for(let k=0;k<4;k++){ const [hx,hy]=homeSlotXY(c,k); s+=holeDeep(hx,hy,c,holeR); }
     // START label on the plate beside the start space, and FINISH beside the lane
     const side=SIDE[c], W=NAME[c].toUpperCase()+" START";
@@ -737,19 +746,19 @@ function buildBoard(){
 let pegEls={};
 function pegMarkup(c,k){
   const K=SEATC[c], ph=window.TroublePhoto?TroublePhoto.peg(c,k):"";   // ph: the photograph of the peg (photo.js); the drawn peg stays under it, hidden while the look is on
-  return `<circle class="ring" r="21" fill="none" stroke="#fff3d1" stroke-width="3.6"/>`+(ph?'<g class="ph-d">':'')+
-    `<ellipse cx="1.5" cy="8.5" rx="11.5" ry="4.2" fill="#000" opacity=".5"/>`+
-    `<circle r="12" fill="${CSSCOL[c]}" stroke="${K.lo}" stroke-width="1.6"/>`+
-    `<circle r="12" fill="url(#tbPeg)"/>`+
-    `<ellipse cx="-4.2" cy="-5.6" rx="4.6" ry="2.9" transform="rotate(-34 -4.2 -5.6)" fill="#fff" opacity=".55"/>`+
-    `<text y="5.3" text-anchor="middle" class="tb-pn">${k+1}</text>`+(ph?'</g>'+ph:'');
+  return `<circle class="ring" r="31" fill="none" stroke="#fff3d1" stroke-width="3.8"/>`+`<g class="${ph?"ph-d ":""}tb-body">`+
+    `<ellipse cx="2" cy="14" rx="20" ry="7" fill="#000" opacity=".5"/>`+
+    `<circle r="23" fill="${CSSCOL[c]}" stroke="${K.lo}" stroke-width="2"/>`+
+    `<circle r="23" fill="url(#tbPeg)"/>`+
+    `<ellipse cx="-8" cy="-12" rx="8" ry="5" transform="rotate(-34 -8 -12)" fill="#fff" opacity=".5"/>`+`</g>`+ph+
+    BGTokens.badge(c,k+1,{r:19.5,cls:"tb-bd"});   // the number: on the drawn peg's centre; on the photographed peg's head (renderPegs moves it)
 }
 function renderPegs(){
   const layer=svg.querySelector("#tbPegs"); if(!layer) return;
   const movable = (awaitingMove && !busy) ? legalMovesFor(players[turn], die) : [];
   const movSet = new Set(movable.map(m=>m.peg));
   const cur = players[turn], human = !!(cur&&isHuman[cur]);
-  const keep=new Set();
+  const keep=new Set(), photoOn=document.documentElement.getAttribute("data-photo")==="trouble";
   for(const c of players){
     for(let k=0;k<4;k++){
       const key=c+k; keep.add(key);
@@ -757,7 +766,9 @@ function renderPegs(){
       if(!g){ g=document.createElementNS(svgns,"g"); g.setAttribute("data-k",k); g.setAttribute("data-c",c); g.innerHTML='<g class="tb-hopw">'+pegMarkup(c,k)+'</g>'; pegEls[key]=g; layer.appendChild(g); g.style.transition="none"; fresh=true; }
       const d=pegs[c][k], [x,y]=(d===null)?homeSlotXY(c,k):pegXY(c,d);
       const mv=(c===cur && movSet.has(k));
-      g.setAttribute("class","peg"+(mv?" movable":""));
+      g.setAttribute("class","peg"+(mv?" movable":"")+(d===null?" is-in":"")+(d!==null&&d>27?" is-fin":""));
+      const rg=g.querySelector(".ring"); if(rg) rg.setAttribute("r",d===null?26:31);   // at home the rings of neighbours must not cover HOME
+      const bd=g.querySelector(".tb-bd"); if(bd) bd.style.transform="translate(0px,"+(photoOn&&d!==null?(d>27?-26:-33):0)+"px) scale("+(d!==null&&d>27?.78:1)+")";
       g.setAttribute("transform",`translate(${x.toFixed(1)},${y.toFixed(1)})`);
       g.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
       if(fresh) requestAnimationFrame(()=>{ g.style.transition=""; });
@@ -788,7 +799,7 @@ function trackNote(i){   // what space i of the loop is for each colour in the g
 function inspectSpot(ux,uy){   // the thing at board point (ux, uy), as {x, y, r, title, text}
   const near=(x,y,r)=>Math.hypot(ux-x,uy-y)<=r;
   for(const c of players) for(let k=0;k<4;k++){ const d=pegs[c][k], [x,y]=d===null?homeSlotXY(c,k):pegXY(c,d);
-    if(near(x,y,17)) return {x,y,r:21,title:pc(c)+" peg "+(k+1),text:"Peg "+(k+1)+" is "+tripWord(d)+"."}; }
+    if(near(x,y,26)) return {x,y,r:27,title:pc(c)+" peg "+(k+1),text:"Peg "+(k+1)+" is "+tripWord(d)+"."}; }
   if(near(cx,cy,96)) return {x:cx,y:cy,r:98,title:"The Pop-O-Matic",text:"Press the dome to pop the die. A 6 sets a peg on its start space, and every 6 pops again."};
   for(const c of COLORS){ const [px,py]=PADC[c];
     if(Math.abs(ux-px)<=PADW/2&&Math.abs(uy-py)<=PADH/2){ const n=players.includes(c)?pegs[c].filter(d=>d===null).length:4;
@@ -1197,7 +1208,7 @@ function fillMoveSheet(){
   document.getElementById("moveSub").textContent=(best?"The best move is marked. ":"")+(TR.say.extraPop(rules,die,sixStreak)||(onTV()?"Pick a move and press OK.":"You can also tap a highlighted peg on the board."));
   const chev=B&&B.icon?B.icon("chevron"):"";
   moveOpts.innerHTML=moves.map(mv=>{ const t=moveText(c,mv);
-    return `<button type="button" class="bg-sheet__option${mv===best?" is-best":""}" data-peg="${mv.peg}"><span class="bg-token" data-seat="${SEAT[c]}" aria-hidden="true">${mv.peg+1}</span>`+
+    return `<button type="button" class="bg-sheet__option${mv===best?" is-best":""}" data-peg="${mv.peg}">${BGTokens.chip(c,mv.peg+1)}`+
       `<span class="bg-sheet__text"><span class="bg-sheet__label">${t.label}</span><span class="bg-sheet__desc">${t.desc}</span><span class="bg-sheet__detail">${t.detail}</span></span>${chev}</button>`; }).join("");
   return best;
 }

@@ -274,23 +274,24 @@
   html[data-tv] #svbar .r:not(:last-child){margin-bottom:1.5rem}
   /* TV in game: the map on the left with its toolbar under it; the players, whose turn, the dice, the actions, the log and the remote's
      keys in a column on the right. Exactly one screen tall, so the page never scrolls */
-  html[data-tv] .rk-game{display:grid; grid-template-columns:minmax(0,1fr) 26rem; grid-template-rows:auto auto auto auto minmax(0,1fr) auto;
-    grid-template-areas:"board strip" "board status" "board dice" "board acts" "board log" "bar hints"; column-gap:2.5rem; row-gap:.75rem; align-items:start;
+  html[data-tv] .rk-game{display:grid; grid-template-columns:minmax(0,1fr) 26rem; grid-template-rows:auto auto auto auto minmax(0,1fr) minmax(0,auto);
+    grid-template-areas:"board strip" "board status" "board dice" "board acts" "board log" "board hints"; column-gap:2.5rem; row-gap:.5rem; align-items:start;
     height:calc(100vh - 4.75rem); padding:1rem var(--gutter) .5rem}
   html[data-tv] #rkpanel{display:contents}
   html[data-tv] #rkframe{grid-area:board; align-self:start; justify-self:center; width:min(100%,calc((100vh - 4.75rem - 7rem) * 5 / 3)); margin:.375rem 0 0}
   html[data-tv] #legend{grid-area:strip; display:grid; grid-template-columns:1fr 1fr; width:auto; padding:.25rem 0 .25rem; overflow:visible}
   html[data-tv] #legend.bg-players--scroll{grid-template-columns:1fr 1fr}
   html[data-tv] #legend.bg-players--scroll > .bg-player{width:auto}
-  html[data-tv] #rkstat{grid-area:status; width:auto}
-  html[data-tv] #rkdice{grid-area:dice; width:auto}
+  html[data-tv] #rkstat{grid-area:status; width:auto; min-height:auto}   /* its own height (not the one-line minimum): a long status never runs under the dice */
+  html[data-tv] #rkdice{grid-area:dice; width:auto; padding:.375rem .75rem .45rem}
+  html[data-tv] .rk-res{margin-top:.3rem}
   html[data-tv] #rkacts{grid-area:acts; width:auto; justify-content:flex-start; gap:1.5rem; margin-top:.5rem}
   html[data-tv] .rk-amt{display:grid; grid-template-columns:minmax(0,1fr); justify-items:start; gap:.5rem}   /* the label over a full-width picker: "10" and "All" never cut */
   html[data-tv] .rk-amt__seg{width:100%}
-  html[data-tv] #rkbar{grid-area:bar; justify-content:flex-start; gap:1.5rem; align-self:end}
+  html[data-tv] #rkbar{grid-area:board; justify-content:flex-start; gap:1.5rem; align-self:end}   /* at the foot of the map's column, whatever the right column holds */
   html[data-tv] .rk-zoom{gap:1.5rem}
   html[data-tv] #rklog{grid-area:log; align-self:stretch; width:auto; min-height:0; overflow:hidden; margin-top:.5rem; text-align:left}
-  html[data-tv] .rk-hints{grid-area:hints; align-self:end; justify-content:flex-start; width:auto; margin:0 0 .75rem}
+  html[data-tv] .rk-hints{grid-area:hints; align-self:stretch; justify-content:flex-start; width:auto; min-height:0; overflow:hidden; margin:0 0 .75rem}   /* the remote's keys give way (never the status or the dice) when a long turn fills the column */
   /* TV choice sheets sit over the right-hand column, beside the map; the windows (cards, players) are wider */
   html.bg-fp-open #rkpanel{visibility:hidden}   /* step 10 review: the status and log say who goes first: hidden until the show ends */
   html[data-tv] #rkMove{top:5.25rem; left:auto; right:calc(var(--gutter) - .5rem); width:28rem; max-height:none; margin:0; padding-left:1.5rem; padding-right:1.5rem}   /* a full-height panel over the column */

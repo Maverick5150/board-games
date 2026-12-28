@@ -137,7 +137,7 @@ export function workStep(rig,st,dt){
       if(w.land<0.22&&aH>-1.5) thr=Math.max(thr,0.75); }
   }
   if(gate&&rig.gl.live){ const G=rig.gl; if(gv(G,GC.TL)+gv(G,GC.HANG)+gv(G,GC.GG)>0.1){ cl=0; cL=0; } if(gv(G,GC.TR)>0.1){ thr=0; cR=0; } }   /* (package 4: a hand off the bars pulls no lever and turns no throttle) */
-  if(rig.to.on||st.ges&&st.ges.e>0.02&&st.ges.k!==4&&st.ges.k!==5){ cl=0; cL=0; }   /* (the left hand is at his goggles) */
+  if(rig.to.on||st.ges&&st.ges.e>0.02&&st.ges.k!==4&&st.ges.k!==5&&st.ges.k!==8){ cl=0; cL=0; }   /* (the left hand is at his goggles) */
   w.thr=clamp(spring(S,0,thr,18,0.95,dt,0),0,1); w.brF=clamp(spring(S,2,bf,19,1,dt,0),0,1); w.brR=clamp(spring(S,4,br,15,1,dt,0),0,1); w.shf=clamp(spring(S,8,gs,30,0.9,dt,0),-1,1); w.cvR=clamp(spring(S,10,Math.max(cR,bf>0.02?1:0),17,1,dt,0),0,1);
   w.clu=clamp(spring(S,12,cl,27,0.95,dt,0),0,1); w.cvL=clamp(spring(S,14,cl>0.02?1:cL,17,1,dt,0),0,1); w.bk=clamp(spring(S,16,bk,8.6/w.lag,0.9,dt,0),0,1.1); w.gas=clamp(spring(S,18,gas,8.0/w.lag,0.85,dt,0),0,1.8);
   return w;
@@ -158,6 +158,7 @@ function gesture(P,Rp,o,g,stand){
   else if(k===43){ const w=Math.sin(t*5.0)*0.02; gesHand(o,e,0.24+w,0.60,-0.14,-0.3,-0.2,-1); o.hyaw=lerp(o.hyaw,-g.s*0.85,e); o.hpitch-=0.04*e; pt=lerp(pt,0.32,e*0.5); }   /* the arm up, held, the head turned to him (the glove's finger is not drawn at the Fire TV tier: the arm and the look are what is seen) */
   else if(k===3){ const w=Math.sin(t*30), b=sst(0.35,0.6,t); gesHand(o,e,-0.05+0.03*Math.sin(t*30+1.4)*b,-0.50+0.025*w*b,-0.17+0.06*w*b,-1,-0.1,-0.5); pt=lerp(pt,0.36,e*0.6); o.hyaw+=0.40*e; o.hpitch+=0.22*e; }
   else if(k===4){ o.hyaw=lerp(o.hyaw,-g.s*1.12,e); o.yaw=lerp(o.yaw,-g.s*0.42,e); pt=lerp(pt,0.42,e*0.5); o.hpitch+=0.05*e; }
+  else if(k===8){ o.hyaw=lerp(o.hyaw,-g.a,e); o.hpitch+=0.10*e; }   /* (r3d-pile.js: he looks at the ones who lie there) */
   else if(k===5){ o.hpitch+=0.80*e; o.hyaw+=0.17*Math.sin(t*4.0)*sst(0.5,0.9,t)*(1-sst(2.2,2.8,t))*e; pt+=0.13*e; o.shU-=0.02*e; }
   else if(k===6){ const w=Math.sin(t*13)*sst(0.45,0.6,t)*(1-sst(1.0,1.2,t)); gesHand(o,e,0.07,-0.02+0.045*w,-0.60,-0.30,-0.35,-0.6); pt=lerp(pt,0.36,e*0.5); o.hyaw+=0.85*e; o.roll-=0.13*e; }
   else if(k===7){ o.rel[0]=e; o.relS[0]=0; o.relT[0]=lerp(P[0],o.knee[0],0.58); o.relT[1]=lerp(P[1],o.knee[1],0.58)+0.085; o.relT[2]=-0.165; o.relP[0]=-0.6; o.relP[1]=0.0; o.relP[2]=-1; pt=lerp(pt,0.26,e*0.7); }
@@ -634,12 +635,12 @@ export function poseKick(rig,Bm,st,dt,out,base){
   const fo=0.115+KICK.BAR, bx=KTMP[0]-0.085, by=KTMP[1]+fo+0.5*0.0, bz=KTMP[2];
   { const r0x=-0.32, r0z=-0.54, r0y=(k.gy+0.10-Bm[13]-Bm[1]*r0x-Bm[9]*r0z)/Math.max(0.5,Bm[5]), tip0=kickTip(0,kz3);
     const ex=sst(0.08,0.97,sw), tx0=tip0[0]-0.085, ty0=tip0[1]+fo, tz0=tip0[2];
-    let rx=lerp(r0x,tx0,ex), ry=lerp(r0y,ty0,ex)+0.78*Math.sin(Math.PI*ex)*(1-sst(0.9,1,sw)*0), rz=lerp(r0z,tz0,ex);
+    let rx=lerp(r0x,tx0,ex)-0.34*Math.sin(Math.PI*ex), ry=lerp(r0y,ty0,ex)+0.78*Math.sin(Math.PI*ex)*(1-sst(0.9,1,sw)*0), rz=lerp(r0z,tz0,ex);
     if(sw>=1){ rx=bx; ry=by; rz=bz; }
     const fp=k.kfoot, px0=bp.px-0.095, py0=bp.py+0.115;
     o.foot[3]=lerp(rx,px0,fp); o.foot[4]=lerp(ry,py0,fp); o.foot[5]=lerp(rz,bp.pz,fp); }
   o.toe[0]=0.06+0.45*up*(1-lp); o.toe[1]=0.12+0.30*k.ks*(1-k.kfoot);
-  o.dabSide=0; o.kneeX=0; o.kneeUp=0; o.kneeRel=0; o.kneeU=0; o.kneeB=0; o.toeOut=0.12; o.kneeOut=0.22; o.elbowOut=0.62; o.elbowUp=0.0; o.elbowBack=0.30; o.elbowAdapt=false; o.shF=0.03; o.shU=0.01;
+  o.dabSide=1; o.kneeX=1.2*sst(0.15,0.3,sw)*(1-sst(0.8,1,sw)); o.kneeF=0; o.kneeUp=0; o.kneeRel=0; o.kneeU=0; o.kneeB=0; o.toeOut=0.12; o.kneeOut=0.22; o.elbowOut=0.62;   /* (the swing over: the RIGHT knee goes out over the seat as the hip opens, and the boot passes over the back of the seat; with the knee's aim straight ahead it spun from in front to behind in one picture as the boot passed the hip: crash physics 2026-12-27) */ o.elbowUp=0.0; o.elbowBack=0.30; o.elbowAdapt=false; o.shF=0.03; o.shU=0.01;
   { const lmax=LEN.UA+LEN.FA+LEN.HAND-0.025; let dxs=0, dys=0, dzs=0, cm=0;
     skeleton(P,Rp,o);
     for(let sd=0;sd<2;sd++){ const S0=sd?SRr:SL, g=sd*3, dx=o.hand[g]-S0[0], dy=o.hand[g+1]-S0[1], dz=o.hand[g+2]-S0[2], d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1; if(d-lmax>cm){ cm=d-lmax; dxs=dx/d; dys=dy/d; dzs=dz/d; } }

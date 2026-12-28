@@ -178,13 +178,14 @@ function bikeMaterial(lo,D,U,year,outdoor){
       "float bkSpk=step(0.5,bkK)*(1.0-step(1.5,bkK)); if(bkSpk>0.5&&vMud.z>0.02){ if(bkIgn<vMud.z*"+(std?"0.80":"0.62")+") discard; }",   /* the spokes of a fast wheel thin out: the translucent blur disc shows the spinning wheel (package 3: more so with the smooth edges of the high tier: 36 sunlit spokes three pixels apart made a light grey plate of the wheel 13 m away) */
       "vec3 bkN=normalize(vNl); vec3 bkAN=abs(bkN); vec2 bkPP=bkAN.z>max(bkAN.x,bkAN.y)?vLoc.xy:(bkAN.y>bkAN.x?vLoc.xz:vLoc.zy); float bkFW=length(fwidth(bkPP));",
       /* the printed graphics, on the team plastics (tint 1): kind 0 the shrouds and the side panels from the side, kind 3 the fenders from above and the fork guards round the leg; one read, its mip level worked out here (no seam where two views meet) */
+      /* (round 12: the guard begins on the fork's foot now, 5 cm over the axle: the art from its 30th hundredth up is laid on it, so its foot block and the stripe over it, white on most bikes, are left off: "fork feet as white combs") */
       "vec3 b0=diffuseColor.rgb; float bkNd=floor((vMud.y+0.5)/8.0), sty=vMud.y-8.0*bkNd;",
       "vec3 bkDx=dFdx(vLoc), bkDy=dFdy(vLoc); float bkMp=sqrt(max(length(bkDx)*length(bkDy),1e-12));",
       "if(bkTn>0.5&&bkTn<1.5&&(bkK<0.5||(bkK>2.5&&bkK<3.5))){ vec4 rg; vec2 q; float den=200.0;",
       "  if(bkK<0.5){ q=vec2((vLoc.x-uBlm.x)/uBlm.y,(uBlm.z-vLoc.y)/uBlm.w); if(vLoc.z<0.0){ q.x=1.0-q.x; rg="+rv(BREG.L)+"; } else rg="+rv(BREG.R)+"; }",
       "  else if(vLoc.x<-0.42){ q=vec2((-0.480-vLoc.x)/0.570,0.5-vLoc.z*4.4); rg="+rv(BREG.RF)+"; }",
       "  else if(vLoc.y>0.76){ q=vec2((vLoc.x-0.330)/0.665,0.5+vLoc.z*4.4); rg="+rv(BREG.FF)+"; }",
-      "  else { vec2 d2=vLoc.xy-vec2("+f(BIKE.FA.x)+","+f(BIKE.FA.y)+"); q=vec2((dot(d2,vec2("+f(UA.x)+","+f(UA.y)+"))+0.035)/0.390,0.5+(vLoc.z<0.0?1.0:-1.0)*(abs(vLoc.z)-0.112)*9.0); rg="+rv(BREG.GU)+"; den=400.0; }",
+      "  else { vec2 d2=vLoc.xy-vec2("+f(BIKE.FA.x)+","+f(BIKE.FA.y)+"); q=vec2((dot(d2,vec2("+f(UA.x)+","+f(UA.y)+"))+0.0807)/0.4357,0.5+(vLoc.z<0.0?1.0:-1.0)*(abs(vLoc.z)-0.112)*9.0); rg="+rv(BREG.GU)+"; den=400.0; }",
       "  float dd=clamp(bkMp*den,1.0,8.0); vec2 e=min(vec2(0.5*dd),rg.zw*0.45); vec2 px=rg.xy+clamp(q*rg.zw,e,rg.zw-e)+vec2(0.0,"+f(BL.H)+"*floor(sty+0.5));",
       "  vec4 g=textureLod(uLiv,px*vec2("+(1/BL.W).toFixed(9)+","+(1/(BL.H*4)).toFixed(9)+"),log2(dd)+uLivL); vec3 tc=diffuseColor.rgb;",
       "  b0=tc*g.r+vAcc*g.g*0.92+(tc*0.16+vec3(0.006,0.007,0.010))*g.b+vec3(0.72,0.73,0.75)*g.a+vec3(0.007); if(bkK>2.5&&bkN.y<-0.15&&vLoc.y>0.76) b0=tc*0.34; }",
@@ -198,6 +199,7 @@ function bikeMaterial(lo,D,U,year,outdoor){
       "float bkFin=step(5.5,bkK)*(1.0-step(6.5,bkK))*step(0.0,bkFu.x)*step(bkFu.x,1.0)*step(0.0,bkFu.y)*step(bkFu.y,1.0); bkDu=mix(bkDu,clamp(bkFu,0.0,1.0),step(5.5,bkK)); if(bkK>5.5) bkDu.x=0.5+(bkDu.x-0.5)*(bkNd<1.5?0.44:(bkNd<2.5?0.76:1.0));",
       "vec2 bkD=texture2D(uDec,vec2((bkCol+bkDu.x)/uDecG.x,1.0-(bkRow+1.0-bkDu.y)/uDecG.y),-0.7).rg*max(bkDin,bkFin);",
       "b0=mix(b0,mix(uPlBg,vec3(0.578,0.005,0.012),bkRed),bkD.r); b0=mix(b0,mix(uPlFg,vec3(0.86),bkRed),bkD.g);",
+      "{ float wmx=max(b0.r,max(b0.g,b0.b)), wL=dot(b0,vec3(0.30,0.60,0.10)), wS=1.0-smoothstep(0.18,0.50,(wmx-min(b0.r,min(b0.g,b0.b)))/max(wmx,1e-4)); if(wL>0.2) b0*=mix(1.0,(0.2+0.17*(wL-0.2))/wL,wS); }",   /* (verdict 6: white plastic as a camera takes it: 0.83 in the sun, its edges and highlights show) */
       "diffuseColor.rgb=b0;"+(std?" diffuseColor.rgb*=(1.0-bkSpk*(0.45+0.35*vMud.z))*(1.0-0.36*vMat.x);":" diffuseColor.rgb*=1.0-0.97*vMat.x;"),   /* (package 3: 0.45 before: under the TV's plain light the frame, the swing arm, the fork and the silencer were one light grey plastic: a metal shows little light of its own, its look is what it mirrors, below) */   /* (brief 116: the Fire TV's plain light knows no metal: bare aluminium came out as white plastic; the metals are darker there and keep their highlight, below) */
       "float bkPl=step(0.5,bkTn); float bkMk=0.0;",
       /* the seat cover: gripper ribs across it */
