@@ -6,7 +6,8 @@
        degrees), then its nose swung after it in the air. Now the way through the air starts EXACTLY where and how the bike is going on the lip (the same place, the same
        direction, the same speed) and bends only as much as it must to come down where the line asks: one even, gentle curve, and at the landing the bike rides on the
        way it came down (no snap back to the line).
-   fly(r, C, K, s0, l0, s1, l1): at the lip (s0, l0 across) to the landing (s1, l1). on(r, C, K, fr, s): how far across he is at s in the air (null: the flight is over).
+     - (N1, 20:40) the way is the way of the WEIGHT of man and bike, r.e0 beside the tyres at the lip and r.e1 at the touch (r3d-lean.js lipLean, called before): the tyres stand f.g beside it, which goes evenly from the one to the other.
+   fly(r, C, K, s0, l0, s1, l1): at the lip (s0, l0 across) to the landing (s1, l1). on(r, C, K, fr, s): how far across he is at s in the air (null: the flight is over); r.fl.lw = how far across his weight is, r.fl.th: which way he goes at the touch.
    No allocation per picture. */
 const FA={}, FB={};
 function clamp(x,a,b){ return x<a?a:x>b?b:x; }
@@ -15,10 +16,10 @@ function clamp(x,a,b){ return x<a?a:x>b?b:x; }
 export function fly(r,C,K,s0,l0,s1,l1){
   const S=K.wrap(C,s1-s0); if(!(S>2&&S<70)) return r.fl=null;
   const a=K.frame(C,s0,FA), ax=a.x, az=a.z, at=a.th, ak=a.k||0, b=K.frame(C,s1,FB);
-  const x0=ax-Math.sin(at)*l0, z0=az+Math.cos(at)*l0, x1=b.x-Math.sin(b.th)*l1, z1=b.z+Math.cos(b.th)*l1;
+  const e0=r.e0||0, e1=r.e1||0, x0=ax-Math.sin(at)*(l0+e0), z0=az+Math.cos(at)*(l0+e0), x1=b.x-Math.sin(b.th)*(l1+e1), z1=b.z+Math.cos(b.th)*(l1+e1);
   const vf=Math.max(2,(r.vi!=null?r.vi:(r.v||0))*(1-ak*l0)), ps=Math.atan2(r.vlD!=null?r.vlD:(r.vl||0),vf), h=at+ps, dx=Math.cos(h), dz=Math.sin(h);   /* where the bike is going on the lip, as drawn */
   const cx=x1-x0, cz=z1-z0, L=Math.max(cx*dx+cz*dz,0.5*Math.hypot(cx,cz));
-  return r.fl={x0:x0,z0:z0,vx:dx*L,vz:dz*L,ex:cx-dx*L,ez:cz-dz*L,s0:s0,S:S,l0:l0,l1:l1,w:0,t:0}; }
+  return r.fl={x0:x0,z0:z0,vx:dx*L,vz:dz*L,ex:cx-dx*L,ez:cz-dz*L,s0:s0,S:S,l0:l0,l1:l1,w:0,t:0,e0:e0,e1:e1,g:e0,lw:l0+e0,th:Math.atan2(2*cz-dz*L,2*cx-dx*L)}; }
 
 /* where the way crosses the line square to the track at s: (Q(w) - F).t = 0, a quadratic in w; the root next to the one of last picture */
 export function on(r,C,K,fr,s){ const f=r.fl, u=K.wrap(C,s-f.s0+2)-2; if(u<-0.5||u>f.S) return null;
@@ -28,4 +29,4 @@ export function on(r,C,K,fr,s){ const f=r.fl, u=K.wrap(C,s-f.s0+2)-2; if(u<-0.5|
   else { const D=B*B-4*A*Cc; if(D>=0){ const q=-0.5*(B+(B>=0?Math.sqrt(D):-Math.sqrt(D))), w1=q/A, w2=Math.abs(q)>1e-12?Cc/q:w1; w=Math.abs(w1-f.w)<=Math.abs(w2-f.w)?w1:w2; } }
   if(!isFinite(w)||Math.abs(w-w0)>0.3) w=w0;
   w=clamp(w,-0.1,1.05); f.w=w;
-  const qx=px+f.vx*w+f.ex*w*w, qz=pz+f.vz*w+f.ez*w*w; return -qx*st+qz*ct; }
+  const qx=px+f.vx*w+f.ex*w*w, qz=pz+f.vz*w+f.ez*w*w; f.g=f.e0+(f.e1-f.e0)*clamp(w*f.S/Math.max(1,f.S-0.5),0,1); return -qx*st+qz*ct-f.g; }
