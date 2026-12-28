@@ -2924,9 +2924,10 @@
       for (var t = 0; t < 400; t++) { var x = 2 + Math.floor(Math.random() * 98); if (!used[x]) return x; }
       for (x = 2; x < 1000; x++) if (!used[x]) return x; return 999;
     }
+    function suHint() { var w = SEATS.filter(function (s, j) { return H.isPhone(s.color) && ui.picks[j] && !ui.picks[j].ready; }).map(function (s) { return H.name(s.color); }); if (ui.ph === "signup" && w.length) H.hint("Waiting for " + (w.length > 3 ? w.length + " riders" : listNames(w)) + " · on your phones"); }   /* (the host's ask() names the last phone it asked: "Waiting for Cat" while Ann and Ben chose too) */
     function renderSignup() {
       if (ui.ph !== "signup") return;
-      var box = $("mxpSu"); if (!box) return;
+      suHint(); var box = $("mxpSu"); if (!box) return;
       box.style.setProperty("--cols", String(n > 12 ? 4 : n > 6 ? 3 : n > 2 ? 2 : Math.max(1, n)));
       box.innerHTML = ui.picks.map(function (p, j) {
         var c = SEATS[j].color, cpu = !H.isPhone(c), tok = esc((p.name.trim().charAt(0) || "?").toUpperCase());
@@ -2961,6 +2962,7 @@
           } else autoPick(j);
           renderSignup(); pushNow(); check();
         });
+        suHint();
       }
       var phonesN = SEATS.filter(function (s) { return H.isPhone(s.color); }).length;
       var pr = panel({ kind: "signup", ph: "signup", eyebrow: D.year + " " + LONG[D.series] + " · " + D.cls + " · sign-up", title: "Riders, pick your number and team",
