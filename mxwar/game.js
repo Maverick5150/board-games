@@ -1058,6 +1058,7 @@ function standRows(L,max){
 function fitStand(L,n){
   var el=$("standList"), box=el&&el.closest?el.closest("section,.bg-card,.bg-panel"):null; if(!box||box.id==="seasonView") return;
   var k=0; while(n>3&&k++<16&&box.scrollHeight>box.clientHeight+1){ n--; el.innerHTML=standRows(L,n); }
+  return n;
 }
 function teamTable(){
   var t={}, rows=[];
@@ -1127,8 +1128,8 @@ function renderSeason(){
   var none=!G.results.length;
   $("standHead").textContent=none?"Real "+G.year+" top riders":"Championship standings";
   $("standList").innerHTML=none?realOrder(onTV()?9:10):standRows(L,onTV()?(fanAny()?9:20):10);
-  if(!none&&onTV()) fitStand(L,fanAny()?9:20);
   $("fullBtn").hidden=none||L.length<=(onTV()&&!fanAny()?20:10);
+  if(!none&&onTV()&&fitStand(L,fanAny()?9:20)<L.length&&$("fullBtn").hidden){ $("fullBtn").hidden=false; fitStand(L,fanAny()?9:20); }   /* (the button stands in the panel: it is shown before the rows are fitted, else it came after and was cut by the TV's bottom edge) */
   var T=teamTable();
   $("teamList").innerHTML=T.length?T.slice(0,onTV()?10:8).map(function(r){ return '<li><span class="mx-st__p">'+r.place+'</span><span class="mx-mk" style="'+A.mkStyle(r.make)+'">'+esc(r.make)+'</span><span class="mx-st__n"></span><span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.wins?plural(r.wins,"win"):"")+"</span></li>"; }).join(""):
     '';
