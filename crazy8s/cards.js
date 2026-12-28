@@ -78,11 +78,11 @@ var CSS=[
   "border:1px solid #a89570;box-shadow:inset 0 0 0 calc("+CW+"*.035) var(--paper-50,#fbf6ea),inset 0 0 0 calc("+CW+"*.035 + 1px) rgba(107,81,36,.4),0 2px 5px #0009;box-sizing:border-box;overflow:hidden}",
 ".c8f.red{color:#b3263a}",
 ".c8f.w8{border-color:#c99f5e;box-shadow:inset 0 0 0 calc("+CW+"*.035) var(--paper-50,#fbf6ea),inset 0 0 0 calc("+CW+"*.075) #d9b062,inset 0 0 0 calc("+CW+"*.075 + 1px) rgba(107,81,36,.45),0 2px 5px #0009}",
-".c8f .tl,.c8f .tr{position:absolute;top:calc("+CW+"*.05);display:flex;flex-direction:column;align-items:center;gap:calc("+CW+"*.02);font-style:normal;line-height:1;pointer-events:none}",
-".c8f .tl{left:calc("+CW+"*.075)}.c8f .tr{right:calc("+CW+"*.075)}",
-".c8f .tl b,.c8f .tr b{font:400 max("+FM+",calc("+CW+"*.3))/1 "+FD+";letter-spacing:-.02em;font-variant-numeric:lining-nums}",
-".c8-pp{display:block;width:calc("+CW+"*.19);height:calc("+CW+"*.19);fill:currentColor}",
-".c8-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:currentColor}",
+".c8f .tl,.c8f .tr{position:absolute;top:calc("+CW+"*.045);display:flex;flex-direction:column;align-items:center;gap:calc("+CW+"*.01);font-style:normal;line-height:1;pointer-events:none}",
+".c8f .tl{left:calc("+CW+"*.06)}.c8f .tr{right:calc("+CW+"*.06)}",
+".c8f .tl b,.c8f .tr b{font:400 max("+FM+",calc("+CW+"*.38))/1 "+FD+";letter-spacing:-.06em;font-variant-numeric:lining-nums}",
+".c8-pp{display:block;width:calc("+CW+"*.22);height:calc("+CW+"*.22);fill:currentColor}",
+".c8-art{position:absolute;left:7%;top:13%;width:86%;height:86%;pointer-events:none;fill:currentColor}",   /* big-index faces (the CEO, 2026-12-27: "the numbered tokens should be clearly visible. They should be bigger"): the rank is .38 of the width, the picture sits a little smaller and lower so nothing touches it */
 /* the back: felt green, a gold lattice, a gold figure 8 in a gold diamond */
 ".c8f.c8-back{border:1px solid #c99f5e;color:#e7ca90;box-shadow:inset 0 0 0 calc("+CW+"*.05) #062417,inset 0 0 0 calc("+CW+"*.05 + 1px) rgba(231,202,144,.7),0 2px 5px #0009;"+
   "background:radial-gradient(70% 46% at 50% 50%,rgba(231,202,144,.2),transparent 72%),repeating-linear-gradient(45deg,rgba(231,202,144,.2) 0 1px,transparent 1px calc("+CW+"*.115)),repeating-linear-gradient(-45deg,rgba(231,202,144,.2) 0 1px,transparent 1px calc("+CW+"*.115)),linear-gradient(160deg,#1f6b45,#0a2c1b)}",
