@@ -732,7 +732,7 @@ function firstBar(html,n){   /* the banner: 6 s, gone at once when the room or t
   if(html==null){ if(el&&el.parentNode) el.parentNode.removeChild(el); return; }
   if(!el){ el=document.createElement("div"); el.id="phFirst"; el.className="ph-firstbar"; el.setAttribute("role","status"); main.parentNode.insertBefore(el,main); }
   el.setAttribute("data-seat",String(n||1)); el.innerHTML=html;
-  firstT=setTimeout(function(){ firstBar(null); },6000);
+  firstT=setTimeout(function gone(){ if(isAsking()||ownView()){ firstT=setTimeout(gone,1000); return; } firstBar(null); },6000);   // never while this phone is answering: the page would jump up under the finger (Party Checkers: the second tap of a move landed a square off)
 }
 function cardHTML(cd){
   var col=COL[cd.color]||"#c62222";
