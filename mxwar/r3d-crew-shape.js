@@ -162,15 +162,15 @@ export function crewShape(lv){
     begin();
     { const ii=-sd; const H=keep([
         {y:0.912,x:0.006,z:0,F:0.022,B:0.020,Wo:0.017,Wi:0.017},
-        {y:0.884,x:0.007,z:0,F:0.027,B:0.024,Wo:0.016,Wi:0.016,k:1},
-        {y:0.852,x:0.010,z:0,F:0.037,B:0.030,Wo:0.017,Wi:0.017,k:1},
-        {y:0.818,x:0.012,z:0.001*ii,F:0.041,B:0.033,Wo:0.016,Wi:0.016},
-        {y:0.792,x:0.012,z:0.004*ii,F:0.040,B:0.033,Wo:0.0145,Wi:0.0145,k:1},
-        {y:0.764,x:0.010,z:0.010*ii,F:0.037,B:0.031,Wo:0.0125,Wi:0.0125},
-        {y:0.738,x:0.006,z:0.016*ii,F:0.033,B:0.027,Wo:0.0112,Wi:0.0112,k:1},
-        {y:0.718,x:0.002,z:0.021*ii,F:0.026,B:0.021,Wo:0.0100,Wi:0.0100}]).map(r=>Object.assign({},r,{z:zc+r.z,p:2.3}));
-      loft(H,NH,sd,{zone:16,reg:R_HAND,capLo:true,jw:()=>[jF,jF,0],st:(a,y)=>[sAround(a,sd<0),cl((0.907-y)/0.19,0,1)]});
-      if(!lo) tube([[0.026,0.868,zc+ii*0.004,0.0125],[0.040,0.848,zc+ii*0.010,0.0118],[0.050,0.826,zc+ii*0.014,0.0102],[0.055,0.806,zc+ii*0.016,0.0088]],lo?3:6,{zone:16,reg:R_HAND,jw:()=>[jF,jF,0],s:u=>u,t:v=>0.3+0.4*v});
+        {y:0.886,x:0.007,z:0,F:0.028,B:0.025,Wo:0.0165,Wi:0.0165,k:1},
+        {y:0.856,x:0.010,z:0.001*ii,F:0.038,B:0.031,Wo:0.0175,Wi:0.0170,k:1},
+        {y:0.826,x:0.012,z:0.003*ii,F:0.042,B:0.034,Wo:0.0190,Wi:0.0175},
+        {y:0.804,x:0.012,z:0.009*ii,F:0.041,B:0.033,Wo:0.0165,Wi:0.0160,k:1},
+        {y:0.781,x:0.010,z:0.018*ii,F:0.038,B:0.031,Wo:0.0150,Wi:0.0145},
+        {y:0.760,x:0.007,z:0.028*ii,F:0.034,B:0.028,Wo:0.0132,Wi:0.0128,k:1},
+        {y:0.742,x:0.004,z:0.036*ii,F:0.027,B:0.022,Wo:0.0108,Wi:0.0105}]).map(r=>Object.assign({},r,{z:zc+r.z,p:2.3}));   /* (2026-12-28, "everybody's hands ... look like pieces of paper": it was a straight blade 19.4 cm long and 3.2 cm thick; now a relaxed hand, 17 cm, the knuckles 3.6 cm thick, the fingers curling 3.6 cm in toward the palm) */
+      loft(H,NH,sd,{zone:16,reg:R_HAND,capLo:true,jw:()=>[jF,jF,0],st:(a,y)=>[sAround(a,sd<0),cl((0.907-y)/0.165,0,1)]});
+      if(!lo) tube([[0.026,0.868,zc+ii*0.004,0.0125],[0.040,0.848,zc+ii*0.011,0.0118],[0.050,0.826,zc+ii*0.017,0.0102],[0.054,0.808,zc+ii*0.021,0.0088]],lo?3:6,{zone:16,reg:R_HAND,jw:()=>[jF,jF,0],s:u=>u,t:v=>0.3+0.4*v});
       /* (a hand that hangs at rest is turned: the palm to the back of the thigh, the back of the hand half to the front, as people stand) */
       const ro=sd*0.50, c=Math.cos(ro), s=Math.sin(ro); for(let v=part.v0;v<P.length/3;v++){ const x=P[v*3]-0.006, z=P[v*3+2]-zc; P[v*3]=0.006+x*c+z*s; P[v*3+2]=zc-x*s+z*c; } }
     end(); }
