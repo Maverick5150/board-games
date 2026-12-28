@@ -131,7 +131,7 @@ function tickHTML(G,order){
   return '<u>'+(order.label||"RESULT")+'</u>'+six.map(function(id,i){ var R=G.riders[id], n=last(id); if(!R) return ""; if(cnt[n.toUpperCase()]>1&&R.name) n=R.name.charAt(0)+". "+n; return (i+1)+" "+esc(n.toUpperCase()); }).join("&nbsp;&nbsp;");
 }
 
-function stillHTML(G,seg){
+function stillHTML(seg.G||G,seg){
   var m=seg.m, lt=seg.lt, h="", R=G.riders;
   var k=m.k, word={finish:"The finish",near:"Photo finish",lead:"For the lead",pass:"The pass",fall:"Down",holeshot:"The start",win:"The winner",battle:"The battle",lastlap:"Last lap",form:"The winner"}[k]||"";
   h+='<div class="mxs-sbig">'+chip(G,lt.id)+esc(R[lt.id]?R[lt.id].name.split(" ").slice(-1)[0]:"")+"</div><div class=\"mxs-sk\">"+esc(word)+"</div>";
@@ -250,7 +250,7 @@ function start(kind,G,api,segs,resolve){
     if(seg.k==="photo"){ main.style.display="none"; el.classList.add("is-photo"); still.innerHTML='<img class="mxs-ph" alt="" src="'+String(seg.u).replace(/"/g,"")+'">'; }
   }
   function showLower(seg){
-    var lt=$("mxsLt"); lt.innerHTML='<div class="mxs-lt1">'+chip(G,seg.lt.id)+esc(seg.lt.name)+'</div><div class="mxs-lt2">'+esc(seg.lt.l2)+"</div>";
+    var lt=$("mxsLt"); lt.innerHTML='<div class="mxs-lt1">'+chip(seg.G||G,seg.lt.id)+esc(seg.lt.name)+'</div><div class="mxs-lt2">'+esc(seg.lt.l2)+"</div>";
     void lt.offsetWidth; lt.classList.add("is-on");
   }
   function mark(){ var a=prog.children; for(var k=0;k<a.length;k++) a[k].className=k<i?"is-done":k===i?"is-on":""; }
@@ -275,7 +275,7 @@ function start(kind,G,api,segs,resolve){
     var seg=segs[i]; if(kind==="post"&&seg.k==="clip"&&seg.m) try{ MX.Show.noteShown(seg.m,seg.K||null); }catch(e){} else if(seg.k==="clip"&&seg.m&&seg.K) try{ MX.Show.noteShown(seg.m,seg.K); }catch(e){}
     if(seg.k==="slot"){   /* N5: a place in the running order for the rider interviews (the page's own interview call; nothing there = no time lost) */
       mark(); var sd=false, fin=function(){ if(sd||over||segs[i]!==seg) return; sd=true; slotOn=false; clearTimeout(T); try{ el.style.visibility=""; }catch(e){} next(); };
-      var ok=false; if(api.slot){ try{ el.style.visibility="hidden"; slotOn=true; ok=!!api.slot(seg,fin); }catch(e){ ok=false; } }
+      var ok=false; try{ if(seg.limit&&MX.Interviews) MX.Interviews.limitNext=seg.limit; }catch(e){} if(api.slot){ try{ el.style.visibility="hidden"; slotOn=true; ok=!!api.slot(seg,fin); }catch(e){ ok=false; } }
       if(!ok){ slotOn=false; try{ el.style.visibility=""; }catch(e){} sd=true; next(); return; }
       T=setTimeout(fin,seg.max||240000); return; }
     if(seg.k==="clip"&&V&&V.clip&&V.clipTake){ playSeg(seg,took); return; }
@@ -289,7 +289,7 @@ function start(kind,G,api,segs,resolve){
     if(seg.k==="photo"){ setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },350); T=setTimeout(next,hold); return; }
     if(seg.k==="clip"||(seg.k==="next"&&seg.m&&V&&V.clip)){
       var played=false, settled=false, tgo=null;
-      var fallback=function(){ if(settled||over||segs[i]!==seg) return; settled=true; if(!seg.lt){ T=setTimeout(next,hold); return; } el.classList.add("is-still"); $("mxsStill").innerHTML=stillHTML(G,seg); if(seg.lt) showLower(seg); T=setTimeout(next,hold); };
+      var fallback=function(){ if(settled||over||segs[i]!==seg) return; settled=true; if(!seg.lt){ T=setTimeout(next,hold); return; } el.classList.add("is-still"); $("mxsStill").innerHTML=stillHTML(seg.G||G,seg); if(seg.lt) showLower(seg); T=setTimeout(next,hold); };
       if(V&&V.clip){
         var p=null; try{ p=V.clipTake?takeClip(specOf(seg),function(){ return !over&&segs[i]===seg; },function(){ prepFrom(i+1); }):V.clip(specOf(seg)); }catch(e){ p=null; }
         if(p&&p.then&&kind==="post"&&!V.clipTake&&!seg.back&&MX.Photos&&V.photo&&V.clipInfo){ var shot=false, iv=setInterval(function(){ if(over||settled||shot||i<0||segs[i]!==seg){ clearInterval(iv); return; } var ci=null; try{ ci=V.clipInfo(); }catch(e){} if(ci&&ci.phase==="play"&&ci.vis&&ci.ct>=seg.m.tm-80&&ci.ct<=seg.m.tm+2600){ shot=true; clearInterval(iv); MX.Photos.grab(V,{who:seg.lt&&seg.lt.name,k:seg.m.k,cap:seg.lt&&seg.lt.l2}); } },100); }   /* (number 14-pre: a still of the clip at its best moment) */
