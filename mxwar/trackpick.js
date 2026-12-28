@@ -1,7 +1,10 @@
 /* Motocross War: THE TRACK CHOOSER (the owner: "When you're selecting the year or the supercross or motocross, the picture of the track should be incredible").
-   A photograph of the REAL 3D track of a round, taken from the air with the game's own engine; where no traced course exists, a photograph of the course the game builds for that very round
-   (g-<season>-r<nn>-<place>, captioned "<place>, the track as the game builds it.": never called the real one) (mxwar/art/tracks/<course>.webp, <course>-s.webp; the index art/tracks/index.json is fetched only when a chooser opens,
-   so the first load of the game does not grow). Shared by the solo page (game.js) and the Party TV (firestick/games/mxwar.js); plain script, ES5.
+   EVERY ROUND OF EVERY YEAR HAS ITS OWN PICTURE (the owner, 2026-12-27: "Why does the Anaheim track look different in 2026 than in the other years?" and "it's like 2025 Anaheim picture and
+   all the other older years show the same picture"): the course the game builds for that very round (its traced course where one exists, else the game's own layout for the place), at
+   its own hour and weather, with its own riders at the gate, photographed from the air with the game's own engine (trackshot.js). A traced course is called the real one; any other
+   is captioned "<place>, the track as the game builds it." Pictures: art/tracks/s/<season>-<nn>.webp (480 x 270, every round), art/tracks/b/<season>-<nn>.webp (960 x 540, the
+   openers); a round with no sharp picture shows its small one and the page draws the sharp one itself once the chooser rests on it, and keeps it (trackshot.js sharp). The index
+   art/tracks/index.json is fetched only when a chooser opens, so the first load of the game does not grow. Shared by the solo page (game.js) and the Party TV (firestick/games/mxwar.js); plain script, ES5.
      MXWar.TrackPick.rounds({D, chosen, onPick(n), onClose, refocus})  the race chooser of a season   -> Promise(true when it opened; false = the caller shows its old list)
      MXWar.TrackPick.years({list, chosen, long, onPick(id), onClose, refocus})  the year chooser, the opening round's picture and the year's best riders  -> Promise(bool)
      MXWar.TrackPick.info(sid, i)  -> {id, kind, src, small, facts, cap} of the i-th round (0-based) of a season (the season screens use it)   MXWar.TrackPick.ready() -> Promise(index | null)
@@ -17,23 +20,45 @@ function ready(){
   pend=(g.fetch?g.fetch(DIR+"index.json").then(function(r){ if(!r.ok) throw new Error("no index"); return r.json(); }):Promise.reject(new Error("no fetch"))).then(function(j){ IDX=j; return j; },function(){ pend=null; return null; });
   return pend;
 }
-var KIND={"k-stadium-open":"Stadium","k-stadium-dome":"Domed stadium","k-speedway":"Speedway infield","k-outdoor":"Outdoor national"}, ERA={old:" from the early days",mid:" of the 1990s and 2000s",modern:""}, CK={o:"Outdoor national",s:"Stadium",d:"Domed stadium",h:"Speedway infield"};
+var CK={o:"Outdoor national",s:"Stadium",d:"Domed stadium",h:"Speedway infield"};
+var XA="0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_!$%&()*+,.:;<=>?@[]^`{|}~";   /* (the index's x: one letter a round, its lens variant 0 to 88) */
 function mmss(t){ t=Math.round(t); return t>0?Math.floor(t/60)+":"+("0"+(t%60)).slice(-2):""; }
 function dist(m){ return m>=1000?(m/1000).toFixed(2).replace(/0$/,"")+" km":m+" m"; }
-/* "g-<season>-r<nn>-<place>": the course the game builds for that very round (its own layout, place, era and day), photographed from the air in the game; c.r = its course is traced (a real one),
-   c.sm = only the small picture was made (shown enlarged). "k-...": the old stand-in, a picture of that kind of place. Anything else: a traced course's own photograph. */
-function realId(id){ var c=IDX&&IDX.c&&IDX.c[id]; return id.slice(0,2)==="g-"?!!(c&&c.r):id.slice(0,2)!=="k-"; }
-/* the i-th round of a season: its picture and three facts. A round whose course is not traced shows the course the game builds there, and says so. */
+function keyOf(sid,i){ return sid+"-"+("0"+(i+1)).slice(-2); }
+/* the i-th round of a season (index v2: per season t = lap seconds, L = metres, k = the place's kind, f = its key section, n = the place, r = "1" where the course is a traced real one,
+   b = "1" where the sharp picture comes with the game, x = the round's variant of the lens, a digit, where not all 0: trackshot.js aim): its picture and three facts */
+/* class2: a smaller-class round shows its premier twin's track (or the same venue's). Before its season's file has come (the year chooser), the small map is read here: its entry is
+   {b: "twin round numbers, or year:round", o, t}, which class.js's bnOf reads as a plain string (and so finds no twin) */
+function refOf(sid,i){
+  var C=MX.Class, r=C?C.trackRef(sid,i):{sid:sid,i:i}; if(r||!C) return r;
+  var e=C.find(g.MXWarIndex,sid), m=g.MXWarBn&&g.MXWarBn[sid], t=e&&e.tier&&m&&m.b!=null?String(m.b).split(",")[i]:"", p;
+  if(!t) return null; if(t.indexOf(":")>0){ p=t.split(":"); return {sid:e.series+"-"+p[0],i:(+p[1])-1,venue:1}; } return +t>0?{sid:e.base,i:(+t)-1}:null;
+}
+/* a smaller-class round with no twin rides a course of its own (layouts.js builds it), whose picture does not come with the game: the choosers have the page draw it and keep it
+   (pic(); info() itself stays null for it, as the season screens put its src in a background) */
+function own(sid,i){
+  var e=MX.Class&&MX.Class.find(g.MXWarIndex,sid), D=g.MXWarData&&g.MXWarData[sid], r=D&&D.rounds&&D.rounds[i], place=r?String(r.venue||r.city||""):""; if(!e||!e.tier||i<0||i>=(e.rounds|0)) return null;
+  return {id:keyOf(sid,i),sid:sid,i:i,x:0,real:false,own:true,place:place,kind:"Track",src:"",small:"",sharp:false,facts:place?[["Place",place]]:[],cap:(place?place+", t":"T")+"he track as the game builds it."};
+}
+/* a smaller-class round with a picture of its own (index v2 c, per class season: x = one letter a round, its lens (XA), or "#" where the round rides its premier twin's course on
+   the same day and shows that picture; L, f, n, r as in s): the rounds raced on a day of their own (a year:round entry: the place in another year, whose course the game may
+   build otherwise) and those with no twin. Their own course, their own day's light, their own lens; a page draws the sharp one itself (trackshot.js) */
+function mine(sid,i){
+  var c=IDX&&IDX.v>=2&&IDX.c&&IDX.c[sid], ch=c&&c.x?c.x.charAt(i):""; if(!ch||ch==="#") return null;
+  var key=keyOf(sid,i), small=DIR+"s/"+key+".webp", real=!!c.r&&c.r.charAt(i)==="1", place=c.n&&c.n[i]||"", f=[];
+  if(c.L&&c.L[i]) f.push(["Length",dist(c.L[i])]); f.push(c.f&&c.f[i]?["Key section",c.f[i]]:["Place",place||CK.o]);
+  return {id:key,sid:sid,i:i,x:Math.max(0,XA.indexOf(ch)),real:real,own:!real,place:place,kind:CK.o,src:small,small:small,sharp:false,facts:f,
+    cap:real?"A photograph of the real course, taken from the air in the game.":place?place+", the track as the game builds it.":"The track as the game builds it."};
+}
+function pic(sid,i){ return info(sid,i)||own(sid,i); }
 function info(sid,i){
-  var ref=MX.Class?MX.Class.trackRef(sid,i):{sid:sid,i:i}; if(!ref) return null; sid=ref.sid; i=ref.i;   /* class2: a smaller-class round shows its premier twin's track (or the same venue's) */
-  var S=IDX&&IDX.s&&IDX.s[sid]; if(!S||S.p[i]==null) return null;
-  var id=IDX.ids[S.p[i]], own=id.slice(0,2)==="g-", real=realId(id), kd=real||own?"":id.replace(/-(old|mid|modern)$/,""), c=real||own?IDX.c[id]:null, lap=mmss(S.t[i]), f=[];
-  if((real||own)&&c){ if(c.L) f.push(["Length",dist(c.L)]); if(lap) f.push(["Lap",lap]); f.push(c.f?["Key section",c.f]:["Place",CK[c.k]||"Track"]); }
-  else { if(lap) f.push(["Lap",lap]); f.push(["Place",KIND[kd]||"Track"]); }
-  var pic=(!real&&!own&&/^k-stadium-dome-(old|mid)$/.test(id))?id.replace("dome","open"):id; if(pic!==id) kd=pic.replace(/-(old|mid|modern)$/,"");   /* (a domed stadium of the early days has no photograph of its own: the open stadium of that era is shown) */
-  var small=DIR+pic+"-s.webp";
-  return {id:id,real:real,own:own,place:own&&c?c.n:"",kind:(real||own)&&c?CK[c.k]:KIND[kd],src:own&&c&&c.sm?small:DIR+pic+".webp",small:small,facts:f,
-    cap:real?"A photograph of the real course, taken from the air in the game.":own?(c&&c.n?c.n+", the track as the game builds it.":"The track as the game builds it."):"The course is the game's own layout for this place: no traced map of it yet. The picture shows a "+String(KIND[kd]||"track").toLowerCase()+ERA[id.replace(/^.*-/,"")]+"."};
+  var m=mine(sid,i); if(m) return m;
+  var ref=refOf(sid,i); if(!ref) return null; sid=ref.sid; i=ref.i;
+  var S=IDX&&IDX.v>=2&&IDX.s&&IDX.s[sid]; if(!S||!S.L||i<0||i>=S.L.length) return null;
+  var key=keyOf(sid,i), small=DIR+"s/"+key+".webp", big=S.b&&S.b.charAt(i)==="1"?DIR+"b/"+key+".webp":"", real=!!S.r&&S.r.charAt(i)==="1", kc=S.k?S.k.charAt(i):"", place=S.n&&S.n[i]||"", lap=mmss(S.t&&S.t[i]), f=[];
+  if(S.L[i]) f.push(["Length",dist(S.L[i])]); if(lap) f.push(["Lap",lap]); f.push(S.f&&S.f[i]?["Key section",S.f[i]]:["Place",CK[kc]||"Track"]);
+  return {id:key,sid:sid,i:i,x:S.x?Math.max(0,XA.indexOf(S.x.charAt(i))):0,real:real,own:!real,place:place,kind:CK[kc]||"Track",src:big||small,small:small,sharp:!!big,facts:f,
+    cap:real?"A photograph of the real course, taken from the air in the game.":place?place+", the track as the game builds it.":"The track as the game builds it."};
 }
 var CSS=".mxtp{position:fixed;inset:0;z-index:2147483000;background:#05060d;color:#f6f1e7;font-family:var(--font-ui,system-ui,sans-serif);overflow:hidden;display:grid;grid-template-rows:auto 1fr auto;opacity:0;transition:opacity .22s ease}"+
 ".mxtp.is-in{opacity:1}"+
@@ -83,7 +108,7 @@ function calm(){ try{ return !!(g.matchMedia&&g.matchMedia("(prefers-reduced-mot
 /* the chooser itself: items = [{id, title, sub, pic(): {src, small, facts, cap, rd}, mark}] */
 function open(o){
   css(); if(OPEN) OPEN.close(true);
-  var items=o.items, cur=Math.max(0,o.start||0), el=doc.createElement("div"), back=doc.activeElement, layer=0, drift=0, done=false;
+  var items=o.items, cur=Math.max(0,o.start||0), el=doc.createElement("div"), back=doc.activeElement, layer=0, drift=0, done=false, tok=0;
   el.className="mxtp"+(calm()?" is-calm":""); el.setAttribute("role","dialog"); el.setAttribute("aria-modal","true"); el.setAttribute("aria-label",o.eyebrow);
   el.innerHTML='<div class="mxtp__stage"><img class="mxtp__img" alt=""><img class="mxtp__img" alt=""></div><div class="mxtp__shade"></div>'+
     '<div class="mxtp__top"><span class="mxtp__eye">'+esc(o.eyebrow)+'</span><span class="mxtp__cnt"></span><button type="button" class="mxtp__x">Close</button></div>'+
@@ -92,22 +117,28 @@ function open(o){
     '<div class="mxtp__bot"><div class="mxtp__strip"></div><span class="mxtp__hint">&#9664; &#9654; change &middot; OK choose</span><button type="button" class="mxtp__go"></button></div>';
   var $=function(s){ return el.querySelector(s); }, imgs=el.querySelectorAll(".mxtp__img"), strip=$(".mxtp__strip"), go=$(".mxtp__go");
   go.textContent=o.pickLabel||"Race here";
+  function thumb(j,u){ var b=strip.querySelector('[data-i="'+j+'"]'); if(!b||done||b.querySelector("img")) return; var m=doc.createElement("img"); m.alt=""; m.src=u; b.insertBefore(m,b.firstChild); }
   function show(k,instant){
     k=Math.max(0,Math.min(items.length-1,k)); cur=k; var it=items[k], p=it.pic(), n=items.length, win=g.innerWidth/g.innerHeight<1?5:7, a=Math.max(0,Math.min(n-win,k-(win>>1))), h="", j;
     layer^=1; drift^=1; var nx=imgs[layer], ov=imgs[layer^1];
-    nx.className="mxtp__img d"+drift; nx.onerror=function(){ nx.classList.remove('on'); }; nx.src=p.src||""; nx.alt=it.title;
-    var fin=function(){ nx.classList.add("on"); ov.classList.remove("on"); }; if(instant) fin(); else if(nx.complete&&nx.naturalWidth) fin(); else { nx.onload=fin; setTimeout(fin,1500); }
+    nx.className="mxtp__img d"+drift; nx.onerror=function(){ nx.classList.remove('on'); }; if(p.src) nx.src=p.src; else nx.removeAttribute("src"); nx.alt=it.title;
+    var fin=function(){ nx.classList.add("on"); ov.classList.remove("on"); }; if(!p.src) ov.classList.remove("on"); else if(instant) fin(); else if(nx.complete&&nx.naturalWidth) fin(); else { nx.onload=fin; setTimeout(fin,1500); }   /* (no picture with the game: the stage stays dark until this device's own one comes) */
+    /* a round whose sharp picture does not come with the game: the one this device drew before, or (once the chooser has rested on it 1.2 s) drawn now and kept (trackshot.js) */
+    var my=++tok, T=MX.TrackShot; if(!p.sharp&&p.sid&&T&&T.sharp){ var up=function(u){ if(!u||my!==tok||done) return; var im=new g.Image(); im.onload=function(){ if(my===tok&&!done){ nx.src=u; fin(); thumb(k,u); } }; im.src=u; };
+      T.kept(p.sid,p.i,p.x).then(function(u){ if(u){ up(u); return; } setTimeout(function(){ if(my!==tok||done) return; T.sharp(p.sid,p.i,function(){ return my===tok&&!done; },p.x).then(up,function(){}); },2500); },function(){}); }   /* (only once the eye rests on it: the drawing holds the page a few seconds) */
     $(".mxtp__cnt").textContent=(k+1)+" / "+n; $(".mxtp__t").textContent=it.title; $(".mxtp__sub").textContent=it.sub||"";
     $(".mxtp__facts").innerHTML=(p.facts||[]).map(function(f){ return "<li><b>"+esc(f[0])+"</b><span>"+esc(f[1])+"</span></li>"; }).join("");
     $(".mxtp__cap").textContent=p.cap||"";
-    var rd=$(".mxtp__rd"); if(p.rd&&p.rd.length){ rd.hidden=false; rd.innerHTML='<li class="mxtp__rdh">Best riders</li>'+p.rd.map(function(r,q){ return "<li><i>"+(q+1)+"</i>"+esc(r[0])+(r[1]!==""?"<em>#"+esc(r[1])+"</em>":"")+"</li>"; }).join(""); } else { rd.hidden=true; rd.innerHTML=""; }
-    for(j=a;j<Math.min(n,a+win);j++){ var q=items[j].pic(); h+='<button type="button" class="mxtp__th'+(j===k?" on":"")+'" data-i="'+j+'" aria-label="'+esc(items[j].title)+'"><img alt="" src="'+esc(q.small||q.src||"")+'"><span>'+esc(items[j].mark||"")+"</span></button>"; }
+    var rd=$(".mxtp__rd"); if(p.rd&&p.rd.length){ rd.hidden=false; rd.innerHTML='<li class="mxtp__rdh">Best riders</li>'+p.rd.map(function(r,q){ return "<li><i>"+(q+1)+"</i>"+esc(r[0])+(r[1]!=null&&r[1]!==""?"<em>#"+esc(r[1])+"</em>":"")+"</li>"; }).join(""); } else { rd.hidden=true; rd.innerHTML=""; }
+    for(j=a;j<Math.min(n,a+win);j++){ var q=items[j].pic(), s1=q.small||q.src||""; h+='<button type="button" class="mxtp__th'+(j===k?" on":"")+'" data-i="'+j+'" aria-label="'+esc(items[j].title)+'">'+(s1?'<img alt="" src="'+esc(s1)+'">':"")+"<span>"+esc(items[j].mark||"")+"</span></button>"; }
     strip.innerHTML=h;
+    if(T&&T.kept) for(j=a;j<Math.min(n,a+win);j++) (function(j){ var q=items[j].pic(); if(q.small||q.src||!q.sid) return; T.kept(q.sid,q.i,q.x).then(function(u){ if(u) thumb(j,u); },function(){}); })(j);   /* (a round with no picture with the game: the one this device drew, if it has) */
     go.setAttribute("aria-label",(o.pickLabel||"Race here")+": "+it.title);
     [k-1,k+1].forEach(function(x){ if(items[x]){ var q=items[x].pic(); if(q.src){ var im=new g.Image(); im.src=q.src; } } });
   }
   function step(d){ var k=Math.max(0,Math.min(items.length-1,cur+d)); if(k!==cur) show(k); }
   function close(quiet){ if(done) return; done=true; doc.removeEventListener("keydown",key,true); el.classList.remove("is-in"); OPEN=null; setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },240);
+    setTimeout(function(){ var T=MX.TrackShot; if(!OPEN&&T&&T.release) T.release(); },300);   /* (the hidden 3D view of the sharp pictures goes with the chooser) */
     var r=o.refocus&&doc.querySelector(o.refocus); try{ if(r&&r.focus) r.focus(); else if(back&&back.focus) back.focus(); }catch(e){} if(!quiet&&o.onClose) o.onClose(); }
   function pick(){ var it=items[cur]; close(true); var r=o.refocus&&doc.querySelector(o.refocus); try{ if(r&&r.focus) r.focus(); }catch(e){} if(o.onPick) o.onPick(it.id); }
   function key(e){
@@ -134,29 +165,29 @@ function dayOf(s){ var m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(s||"")); return m?
 /* the season screen's picture of the next round: fills <img> el (small = the phone's little one). Quietly does nothing if the art is not there. */
 function fill(el,sid,i,small,len){
   if(!el) return; el.hidden=true;
-  ready().then(function(){ var e2=MX.Class&&MX.Class.find(g.MXWarIndex,sid), S=IDX&&IDX.s&&IDX.s[e2&&e2.tier?e2.base:sid]; if(!S||(len&&!(e2&&e2.tier)&&S.p.length!==len)) return; var r=info(sid,i); if(!r) return; el.onload=function(){ el.hidden=false; }; el.onerror=function(){ el.hidden=true; }; el.alt=""; el.src=small?r.small:r.src; });
+  ready().then(function(){ var e2=MX.Class&&MX.Class.find(g.MXWarIndex,sid), tw=!!(e2&&e2.tier), S=IDX&&IDX.v>=2&&IDX.s&&IDX.s[tw?e2.base:sid]; if(!S||!S.L||(len&&!tw&&S.L.length!==len)) return; var r=pic(sid,i); if(!r) return; el.onload=function(){ el.hidden=false; }; el.onerror=function(){ el.hidden=true; }; el.alt=""; if(r.src) el.src=small?r.small:r.src;   /* (a round drawn by the page alone: only the kept picture, below) */
+    var T=MX.TrackShot; if(!small&&!r.sharp&&T&&T.kept) T.kept(r.sid,r.i,r.x).then(function(u){ if(u&&el.isConnected) el.src=u; },function(){}); });   /* (a sharp picture this device drew in a chooser before: nothing is drawn here, the season screen builds the race) */
 }
 function rounds(o){
   var D=o.D, O=MX.OneRace; if(!D||!D.rounds||!O) return Promise.resolve(false);
   return ready().then(function(ix){
-    var sid=D.id||D.series+"-"+D.year, e2=MX.Class&&MX.Class.find(g.MXWarIndex,sid); if(!ix||!ix.s||!ix.s[e2&&e2.tier?e2.base:sid]) return false; var start=0;
+    var sid=D.id||D.series+"-"+D.year, e2=MX.Class&&MX.Class.find(g.MXWarIndex,sid), tw=!!(e2&&e2.tier), S=ix&&ix.s&&ix.s[tw?e2.base:sid];
+    if(!ix||!(ix.v>=2)||!S||(!tw&&S.L.length!==D.rounds.length)) return false; var start=0;   /* (class2: a smaller class's rounds are its premier twins') */
     var items=D.rounds.map(function(r,i){ var w=O.words(D,r); if(r.n===+o.chosen) start=i;
-      return {id:String(r.n),title:w.name,sub:w.sub,mark:String(r.n),pic:function(){ var q=info(sid,i); return q?q:{src:"",facts:[],cap:""}; }}; });
+      return {id:String(r.n),title:w.name,sub:w.sub,mark:String(r.n),pic:function(){ var q=pic(sid,i); return q?q:{src:"",facts:[],cap:""}; }}; });
     open({items:items,start:start,eyebrow:o.eyebrow||(D.year+" \u00b7 Choose the race"),pickLabel:o.pickLabel||"Race here",onPick:o.onPick,onClose:o.onClose,refocus:o.refocus}); return true; });
 }
-/* the year chooser: the year's own real course (the opening round's, or the first round of that year whose course is traced: the CEO, 2026-12-27: "all the other older years show the same picture"), the year's best riders */
-function ownTwin(sid,n){ var i, q, first=-1; for(i=0;i<n;i++){ q=info(sid,i); if(q){ if(first<0) first=i; if(q.real) return i; } } return first; }   /* class2: the first round of a smaller-class year whose twin's course is traced, else the first with a picture */
-function ownRound(sid){ var S=IDX&&IDX.s&&IDX.s[sid], i; if(!S) return -1; for(i=0;i<S.p.length;i++) if(S.p[i]!=null&&realId(IDX.ids[S.p[i]])) return i; return -1; }
-/* "sx-2023-r02-san-diego" -> "San Diego"; an outdoor course has its name in the index */
-function placeOf(id){ var c=IDX&&IDX.c&&IDX.c[id]; if(c&&c.n&&/^(real|g)-/.test(id)) return c.n; return String(id).replace(/^[a-z]+-\d{4}-r\d+-/,"").replace(/([a-z])(\d)$/,"$1-$2").split("-").map(function(w){ return w==="st"?"St.":w==="stlouis"?"St. Louis":w==="sandiego"?"San Diego":w.charAt(0).toUpperCase()+w.slice(1); }).join(" "); }
+/* the year chooser: the year's own opening round (its own track, at its own hour: no two years the same picture), the year's best riders */
 function years(o){
   var L=o.list||[]; if(!L.length) return Promise.resolve(false);
   return ready().then(function(ix){
-    if(!ix||!ix.y) return false; var start=0;
-    var items=L.map(function(s,i){ if(s.id===o.chosen) start=i; var tw=s.tier&&MX.Class?MX.Class.meta(s.id):null, X=tw||ix.y[s.id]||{t:[],o:""}, y=tw?ix.s[s.base]:ix.s[s.id];
+    if(!ix||!(ix.v>=2)||!ix.y) return false; var start=0;
+    var items=L.map(function(s,i){ if(s.id===o.chosen) start=i; var tw=s.tier&&MX.Class?MX.Class.meta(s.id):null, X=tw||ix.y[s.id]||{t:[],o:""};
       return {id:s.id,title:String(s.year),sub:(o.long?o.long[s.series]+" \u00b7 ":"")+s.cls+" \u00b7 "+s.rounds+(s.rounds===1?" round":" rounds"),mark:String(s.year).slice(2),
-        pic:function(){ var k=y?(tw?ownTwin(s.id,s.rounds):ownRound(s.id)):-1, q=y?info(s.id,k<0?0:k):null; if(!q) return {src:"",facts:[],cap:"",rd:X.t}; var f=[["Opens at",X.o||"\u2014"],["Rounds",String(s.rounds)],["Champion",s.champion||"\u2014"]];
-          return {src:q.src,small:q.small,facts:f,rd:X.t,cap:q.own&&!q.real?q.cap:!q.real?"No map of this year's tracks yet: a "+String(q.kind||"track").toLowerCase()+" of that time, in the game.":/^real-/.test(q.id)?"The real "+placeOf(q.id)+" track, photographed from the air in the game.":k===0?"The real "+(X.o||"opening")+" track of "+s.year+", photographed from the air in the game.":"The real "+placeOf(q.id)+" track of "+s.year+" (round "+(k+1)+"), photographed from the air in the game."}; }}; });
+        pic:function(){ var q=null, kq=0, k, q1, n=tw?s.rounds:1, f=[["Opens at",X.o||"\u2014"],["Rounds",String(s.rounds)],["Champion",s.champion||"\u2014"]];
+          for(k=0;k<n;k++){ q1=pic(s.id,k); if(!q1) continue; if(!q||(!q.src&&q1.src)){ q=q1; kq=k; } if(q1.real){ q=q1; kq=k; break; } }   /* (class2: a smaller class's first round whose twin's course is traced, else its first with a twin) */
+          if(!q) return {src:"",facts:f,cap:"",rd:X.t}; var rw=kq?"round "+(kq+1):"the opening round";
+          return {src:q.src,small:q.small,sharp:q.sharp,sid:q.sid,i:q.i,x:q.x,facts:f,rd:X.t,cap:q.real?"The real "+(q.place||X.o||"opening")+" track of "+s.year+", "+rw+", photographed from the air in the game.":(q.place||X.o||"The opening round")+", "+s.year+": "+rw+"'s track as the game builds it."}; }}; });
     open({items:items,start:start,eyebrow:o.eyebrow||"Choose the year",pickLabel:o.pickLabel||"Race this season",onPick:o.onPick,onClose:o.onClose,refocus:o.refocus}); return true; });
 }
 MX.TrackPick={fill:fill,ready:ready,info:info,rounds:rounds,years:years,close:function(){ if(OPEN) OPEN.close(true); },isOpen:function(){ return !!OPEN; },dir:DIR};
