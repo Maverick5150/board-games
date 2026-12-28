@@ -221,6 +221,7 @@
     /* the 3D race getting ready (raceView holding(): its world in short tasks, then its shaders while nothing draws; the gate and the clock wait): a quiet card over the picture,
        its light bar moved by the compositor (it keeps moving while the TV builds) */
     Q + ".mxp-v3hold{display:none}",
+    Q + ".mxp-main.is-3dback .gh-ph{display:none}",
     Q + ".mxp-main.is-3dhold .mxp-v3hold{display:flex;position:absolute;inset:0;z-index:4;align-items:flex-end;justify-content:center;padding:0 1rem 10%;pointer-events:none;background:radial-gradient(120% 70% at 50% 108%,rgba(123,74,43,.55),rgba(9,12,18,0) 62%),radial-gradient(80% 50% at 50% -10%,rgba(236,185,103,.16),rgba(9,12,18,0) 70%),#090c12}",
     Q + ".mxp-v3hold__card{display:flex;flex-direction:column;align-items:center;gap:.6rem;min-width:22rem;padding:.8rem 1.4rem .9rem;border-radius:1rem;background:rgba(13,17,27,.86);box-shadow:inset 0 0 0 1px rgba(236,185,103,.38)}",
     Q + ".mxp-v3hold__t{color:#ecb967;font-weight:700;font-size:1.05rem;letter-spacing:.14em;text-transform:uppercase;text-align:center}",
@@ -1199,7 +1200,7 @@
       T.setLive(live && !document.hidden && !menuUp() && (noHold || !hd && !fr));   /* (fr too: a race picked up again ran on behind its loading card while the TV drew its first pictures: 2 s nobody saw) */ rvLive = live && !dead;
       if (wasLive !== !!T.live) { wasLive = !!T.live; if (liveFn) try { liveFn(wasLive); } catch (e) { } } T.show(live && !a && !(st3 === "loading" && hd)); if (V3) { try { V3.show(live && a); } catch (e) { } }
       var mn = host3 && host3.parentNode; if (mn && mn.classList) mn.classList.toggle("is-3dhold", !!(live && (hd || fr))); if (mn && live && (hd || fr) && window.MXWar && MXWar.GateHold) { MXWar.GateHold.cal(mn.querySelector(".mxp-v3hold"), race && race.cal || {}, !!race && race.series === "mx", race ? { series: race.series, year: race.year || 0, round: race.round || (race.cal && race.cal.n) || 1 } : null); }
-      var ht = model && model.phase && mn && live && (hd || fr) && mn.querySelector(".mxp-v3hold__t"), hw = model && model.phase === "gate" ? "The riders roll up to the gate" : "Back to the race"; if (ht && ht.textContent !== hw) ht.textContent = hw;   /* (the card in the race, while this TV makes its picture again after the phone's ended: it said the riders roll up to the gate) */
+      var ht = model && model.phase && mn && live && (hd || fr) && mn.querySelector(".mxp-v3hold__t"), hw = model && model.phase === "gate" ? "The riders roll up to the gate" : "Back to the race"; if (ht && ht.textContent !== hw) ht.textContent = hw; if (mn && mn.classList) mn.classList.toggle("is-3dback", !!ht && hw === "Back to the race");   /* (is-3dback: in a race the card has no photo of riders parked at the gate under the live calls, only the drawn place) (the card in the race, while this TV makes its picture again after the phone's ended: it said the riders roll up to the gate) */
       if (modeFn) try { modeFn(a); } catch (e) { }
     }
     function apply3() {
