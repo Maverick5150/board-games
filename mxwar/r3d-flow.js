@@ -11,10 +11,10 @@
        eased in and out, and catching up uses only what the engine has left (sbStep).
      - A FLIGHT CHANGED SPEED AT THE LIP AND IN THE AIR: it was laid at its own speed, not the one he had (19% slower than he came, Budds Creek), and a rider who had come in a little
        ahead of his place was stopped dead in the air at 2.2 m (15 to 13 m/s in one picture). The flight is now laid at the speed he has on the lip (lipV), and in the air and coming out of
-       it he is let be ahead of his place until he is back on the dirt (race3d.js: the floor of the setback in the air, and no jump back onto it after the landing).
+       it he is let be ahead of his place (up to 9 m) until he is back on the dirt, where he hands it back braking, eased like any other (race3d.js: the floors of the setback).
    fly(r, C, K, s0, l0, s1, l1): at the lip (s0, l0 across) to the landing (s1, l1). on(r, C, K, fr, s): how far across he is at s in the air (null: the flight is over).
    sbStep(r, sbv, want, lo, hi, dt, inside): the setback's speed this picture (want: what the plan asks of it; lo, hi: its old limits, m/s^2); sbDone(r, sbv) once the plan is through.
-   lipV(r, v0, d): the speed a flight of d m is laid at. No allocation per picture. */
+   lipV(r, v0): the speed a flight is laid at (v0: the course's own). No allocation per picture. */
 const FA={}, FB={};
 function clamp(x,a,b){ return x<a?a:x>b?b:x; }
 
@@ -48,6 +48,4 @@ export function sbStep(r,sbv,want,lo,hi,dt,inside){
 export function sbDone(r,sbv){ r.sbAt=sbv; }
 
 /* a flight is laid at the speed he has on the lip (r.vi, as drawn), within a third of the one the plan would give it */
-export function lipV(r,v0,d){ const v=r.vi; if(!(v>2&&isFinite(v))) return v0; let w=clamp(v,0.7*v0,1.3*v0);
-  if(r.vlS!=null&&r.vlS>0&&r.sb!=null&&d>1){ const b=r.vlS+(r.sb+3.3)*w/d; if(w>b) w=Math.max(b,0.85*w); }   /* (no quicker than comes down at most 3.3 m ahead of his place: the setback lets him be 4.5 m ahead in the air, never more) */
-  return w; }
+export function lipV(r,v0){ const v=r.vi; return v>2&&isFinite(v)?clamp(v,0.7*v0,1.3*v0):v0; }   /* (exactly the speed he comes with: no step at the lip; what the flight puts him ahead of his place he hands back on the dirt, race3d.js) */
