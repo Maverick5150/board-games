@@ -102,7 +102,7 @@ const SPEC={   /* v: [ahead (share of his speed more or less), up (m/s), to the 
   tip:{v:[-0.10,0.55,0.30],w:[1.5,0,-0.2],t:[0.04,0.40],let:[0.36,0.62,0.22],d:[-0.9,1.5]},
   slam:{v:[-0.02,2.6,0.08],w:[1.0,0.3,-5.6],t:[0.11,0.28],let:[0.26,0.35,0.14],d:[3.6,1.3]}
 };
-const AIM={highside:[86,12,0.9],bars:[100,12,0.9],case:[97,14,0.9],whoops:[98,10,0.9],slam:[100,14,0.9],tangle:[90,12,0.9]};   /* (build: how far his back is turned from upright as a thrown man meets the dirt, degrees: 90 = flat, more = head lower than his hips) */
+const AIM={highside:[86,12,0.9],bars:[94,10,0.9],case:[97,14,0.9],whoops:[90,8,0.9],slam:[100,14,0.9],tangle:[90,12,0.9]};   /* (build: how far his back is turned from upright as a thrown man meets the dirt, degrees: 90 = flat, more = head lower than his hips; 2026-12-28: over the bars and in the whoops he comes down flatter, on his hands and chest, not on his helmet) */
 /* the rider as he sits, for a fall nobody saw begin (a race picked up in the middle of it) and for the tests: the drawn joints J in the bike's frame */
 const SEAT=[-0.22,1.105,0,0.002,0,-0.123,0.992,-0.113,1.339,0.002,0.006,0.001,-0.426,0.905,0.004,-0.001,-0.01,1,-0.039,1.427,-0.464,0.163,1.265,-0.387,0.764,-0.606,0.221,-0.036,1.425,0.475,0.16,1.261,0.389,0.801,-0.546,-0.247,0.137,0.879,-0.207,-0.165,0.545,-0.21,-0.003,0.06,-0.042,0.997,0.137,0.878,0.207,-0.165,0.545,0.21,0.003,-0.06,-0.042,0.997];
 /* number 8: THE BIKE'S FALL is a rigid body's (crashsim.js simBike): these are the pushes the kind of fall gives it: [when (s), a roll towards the side it falls to, a turn towards the side it slides to, a pitch (- = nose down) in rad/s, up (m/s)], how much its tyres hold sideways in the first moments
@@ -110,12 +110,14 @@ const SEAT=[-0.22,1.105,0,0.002,0,-0.123,0.992,-0.113,1.339,0.002,0.006,0.001,-0
 const BFALL={
   lowside:{k:[[0,2.4,0.9,0,0]],slip:0.12,yaw:0.55,over:0.10},
   highside:{k:[[0.03,-1.2,2.2,0,0.3],[0.24,4.6,0,0.6,1.5]],slip:0.7,yaw:0.7,over:0.35},
-  bars:{k:[[0.02,0.2,0.3,-5.4,1.5],[0.50,1.6,0.3,0,0]],slip:0.6,yaw:0.5,over:0.62},
-  case:{k:[[0,0.8,0.8,-8.4,3.8]],slip:0.6,yaw:0.6,over:0.95},
-  whoops:{k:[[0,0.3,0.6,-5.2,1.6],[0.46,1.7,0.6,0,0]],slip:0.6,yaw:0.9,over:0.55},
+  bars:{k:[[0.02,0.2,0.3,-3.8,0.8],[0.50,1.6,0.3,0,0]],slip:0.6,yaw:0.5,over:0.62},
+  case:{k:[[0,0.8,0.8,-2.6,1.2],[0.24,0,0,-3.4,0.3]],slip:0.6,yaw:0.6,over:0.95},
+  whoops:{k:[[0,0.3,0.6,-3.6,0.8],[0.46,1.7,0.6,0,0]],slip:0.6,yaw:0.9,over:0.55},
   tangle:{k:[[0,2.8,2.6,-0.4,0.7]],slip:0.5,yaw:1.1,over:0.20},
   tip:{k:[[0.04,1.2,0.3,0,0]],slip:0.7,yaw:0.3,over:0.05},
-  slam:{k:[[0.06,0.4,0.5,-5.0,2.7],[0.52,1.6,0.5,0,0]],slip:0.7,yaw:0.8,over:0.62} };   /* (over: from when it is helped onto its side if it still hangs upright or on its bars) */
+  slam:{k:[[0.06,0.4,0.5,-2.2,1.2],[0.28,0,0,-2.4,0.8],[0.52,1.6,0.5,0,0]],slip:0.7,yaw:0.8,over:0.62} };   /* (over: from when it is helped onto its side if it still hangs upright or on its bars) */
+/* (2026-12-28, the owner: "UPSIDE DOWN ... hangs head first in the air"): a bike that goes over its front wheel while he still stands on it turns slower than it did (pitch 5.2 .. 5.4 rad/s and 1.5 m/s up: its seat and its bars came up into his
+   seat and his knees and threw his legs over his head); the cased and the flat-landed bike buck first and cartwheel only when he is off it (its first push 8.4 rad/s and 3.8 m/s up was his catapult). He still goes over the front, it still goes over its nose */
 /* (2026-12-27) THE FRONT WHEEL DIGS IN: over the bars and in the whoops it stops short in the dirt and the bike goes over it while he goes on, over the bars: [m it loses on its slide in the first s, those s] at 13 m/s;
    given back over the rest of the slide, so it still comes to rest where the model puts it */
 const DIG={bars:[1.15,0.30],whoops:[0.85,0.28]};
@@ -256,7 +258,8 @@ export function build(c){
     let ph=d+e; if(ph<0) ph+=2*PI; { let p2=d-e; while(p2<0) p2+=2*PI; if(p2<ph) ph=p2; } const k=clamp(ph/(tilt*te*AM[2]),DIG[ck]?0.65:0.2,1.15);   /* (a front wheel that digs in throws him over the bars whatever his crouch: the turn in the air takes off what is too much) */ for(let e2=0;e2<3;e2++) dw[e2]*=k; P.aim=k; P.aimY=yT; }
   P.S=newSim(); simStart(P.S,{J:J,V:[vR,vy,0],r:r,dirt:P.dirt,bike:(t,o)=>bikeAt(P,t,o),posts:c.posts||null,muMin:mu*0.85,muMax:Math.min(0.95,mu*1.15),maxT:c.down?Math.max(1.7,Math.min(Math.max(3.8,ts+1.1,tA+vk/(G*mu)+0.6),c.down-4.4)):Math.max(3.8,ts+1.1,tA+vk/(G*mu)+0.6),vmax:vR*(1+Math.max(0,S.v[0])),umax:up*1.05,
     X:Xr,Z:rdir*Math.min(S.d[1]*w*j(4,0.6),Math.max(0.6,hw+1.0-rdir*lat0)),
-    kick:{t0:S.t[0],t1:S.t[1],dv:[vF,dv1,vz],dw:dw},aimY:P.aimY,
+    kick:{t0:S.t[0],t1:S.t[1],dv:[vF,dv1,vz],dw:dw},aimY:P.aimY,rig:ck==="highside"||ck==="lowside"?0:0.5,   /* (2026-12-28: the bike carries the whole of a thrown man, crashsim.js; not where it goes from under him sideways) */
+    
     let:rdir<0?[S.let[0],S.let[1],S.let[2],S.let[2]]:[S.let[1],S.let[0],S.let[2],S.let[2]]});
   P.ex=Xr+1.2; P.ez=clamp(-side*(hw+4.5),-hw-6,hw+6)-lat0;   /* the way off the track: away from the bike's side (relative to where he went down) */
   return P;
@@ -399,6 +402,13 @@ export function bikeMat(P,b,t,m){
   m[0]=1-2*(yy*yy+z*z); m[1]=2*(x*yy+w*z); m[2]=2*(x*z-w*yy); m[3]=0; m[4]=2*(x*yy-w*z); m[5]=1-2*(x*x+z*z); m[6]=2*(yy*z+w*x); m[7]=0; m[8]=2*(x*z+w*yy); m[9]=2*(yy*z-w*x); m[10]=1-2*(x*x+yy*yy); m[11]=0; m[12]=px; m[13]=yB; m[14]=pz; m[15]=1; { const d=bikeOut(W,m); if(d>0){ m[13]+=d; } }
   _pb.gy=gy; _pb.th=th; _pb.roll=roll; return m; }
 export const bikeAtNow=_pb;   /* (of the last bikeMat: the dirt's height under it, the track's heading there, its whole roll) */
+/* (2026-12-27) HE LOOKS as he lies there: his head comes a little off the dirt (its top turned up to 17 degrees) and he looks round once, to one side and the other, then lays it down again before he gets up (only a lie of 0.8 s or more; none while he stirs) */
+function look(P,t,t0,t1,J){ const a=t0+0.3, b=Math.min(t1-0.2,a+1.8); if(b-a<0.5) return; const s=sst(a,a+0.4,t)*(1-sst(b-0.45,b,t)); if(s<=0) return;
+  const x=J[14], y=J[15], z=J[16], w=J[17], ux=2*(x*y-w*z), uy=1-2*(x*x+z*z), uz=2*(y*z+w*x), hl=Math.hypot(ux,uz); if(hl<1e-3) return;
+  const th=Math.min(0.30*s,Math.atan2(hl,uy)), sn=Math.sin(th/2)/hl, rx=-uz*sn, rz=ux*sn, rw=Math.cos(th/2);   /* (the turn that takes the top of his head towards the sky: lying on his back he lifts his chin to his chest, on his front he lifts his face, on his side he lifts his ear) */
+  const qx=rw*x+rx*w-rz*y, qy=rw*y+rz*x-rx*z, qz=rw*z+rx*y+rz*w, qw=rw*w-rx*x-rz*z;   /* (r * q: r turns him in the world) */
+  const be=0.42*s*Math.sin(2*PI*(t-a)/(b-a))*(P.kh<0.5?1:-1), sy=Math.sin(be/2), cy=Math.cos(be/2);   /* (then about his own neck: to one side and the other) */
+  J[14]=qx*cy-qz*sy; J[15]=qy*cy+qw*sy; J[16]=qz*cy+qx*sy; J[17]=qw*cy-qy*sy; }
 /* sample the sequence at t. Returns a reused object {b: bikeState, r: the rider {mode "fall"|"lie"|"rise"|"walk"|"lift"|"stand"|"kick"|"ride", dd, lat (his place in the fall's frame), hy (his hips over the dirt)}, J: his drawn joints in the world (not in "kick" and "ride")}; m = the bike's matrix, filled */
 export function sample(P,L,t,m){
   const b=bikeState(P,L,t,_s.b), r=_s.r, out=L.end>=1e8, J=_s.J, W=P.world||(P.world=IDW); r.mode="fall"; r.ksw=0; r.ks=0; r.kf=0; r.kh=0; r.kb=0; r.kfoot=0; r.kseat=0; r.kleft=0; r.kgl=0; r.kbl=0; r.kn=0;
@@ -408,7 +418,7 @@ export function sample(P,L,t,m){
   if(r.mode==="kick"){ const st=sst(0,0.35,r.ksw), xL=0.02-0.12*st, zL=-0.62+0.38*st; r.kgy=W.gy?W.gy(m[12]+m[0]*xL+m[8]*zL,m[14]+m[2]*xL+m[10]*zL):null; }   /* (the dirt under his LEFT boot, which stands beside the bike: r3d-rider-pose.js poseKick plants it there) */
   if(r.mode==="kick"||r.mode==="ride"){ r.dd=b.dd; r.lat=b.lat; r.hy=1; return _s; }
   if(t<=P.rest||!P.ready){ simAt(P.S,t,_Jf); W.map(_Jf[0],_Jf[2],_o); mapJ(_Jf,_o,_Jf[0],_Jf[2],P.gnd(_Jf[0],_Jf[2]),J); if(sp>0) for(let k=0;k<10;k++) J[P3J[k]+1]-=sp; if(W.gy){ bodyOut(J,W.gy); keepAbove(J,W.gy); } r.dd=_Jf[0]; r.lat=_Jf[2]; r.hy=J[1]-_o.py; return _s; }
-  if(t<L.t1){ r.mode="lie"; lieAt(P,t,P.rest,L.t1,J); if(!out&&L.t1-P.rest>2.4){ /* (a longer lie: he stirs, gets an elbow under him, sinks back once: 2026-12-26) */ const u=(t-P.rest-0.7)/Math.min(1.9,L.t1-P.rest-1.0); if(u>0&&u<1) riseAt(P,Math.pow(Math.sin(PI*u),2)*0.5*P.G.uA,J,t); } }
+  if(t<L.t1){ r.mode="lie"; lieAt(P,t,P.rest,L.t1,J); let st=false; if(!out&&L.t1-P.rest>2.4){ /* (a longer lie: he stirs, gets an elbow under him, sinks back once: 2026-12-26) */ const u=(t-P.rest-0.7)/Math.min(1.9,L.t1-P.rest-1.0); if(u>0&&u<1){ riseAt(P,Math.pow(Math.sin(PI*u),2)*0.5*P.G.uA,J,t); st=true; } } if(!st) look(P,t,P.rest,L.t1,J); }
   else if(t<L.t2){ r.mode="rise"; riseAt(P,(t-L.t1)/(L.t2-L.t1),J,t); }
   else { if(!P.W||P.Wk!==P._lk) plan2(P,L,out); if(t<L.t3){ r.mode="walk"; walkAt(P,t,J,false); } else if(out){ r.mode="stand"; walkAt(P,t,J,true); } else { r.mode="lift"; liftAt(P,t,m,J); } }
   keepAbove(J,W.gy);   /* (nothing of him in the dirt: r3d-getup.js) */
