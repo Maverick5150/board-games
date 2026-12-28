@@ -1274,7 +1274,7 @@ function create0(host,hooks){
       r.vlD=r.init||r.rem?dtM>0?(r.lat-lat0)/dtM:dt>0?0:(r.vl||0):(r.vl||0);   /* (brief 74, defect 4) how fast he is REALLY drawn moving sideways this frame, every limit included: the heading follows it (rider(): the bike points where it goes) */
       r.latP=lat0;
     }
-    if(racing&&!atGate&&dtM>0) SOL.step(rs,C,dtM,T);   /* (N1: nobody rides through anybody: r3d-solid.js) */
+    if(racing&&!atGate&&dt>0) SOL.step(rs,C,dtM,T);   /* (N1: nobody rides through anybody: r3d-solid.js) */
     // [/hook:motion]
     /* the flagger: the white flag as the leader comes to the line to start the last lap, the checkered flag as the winner arrives */
     if(racing&&!finished){ const L0=leaderIdx(); if(L0>=0&&!rs[L0].onStart){ const tl=(C.L-rs[L0].s)/Math.max(4,rs[L0].v||8);

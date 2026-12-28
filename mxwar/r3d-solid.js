@@ -35,7 +35,8 @@ export function createSolid(o){
     let a=-k*WA[i]*g, l=sg*k*WL[i]*b; if(a<0){ if(DA[i]+a<MA[i]) a=MA[i]-DA[i]; if(a>0) a=0; } if(l!==0){ let t=DL[i]+l; t=t>ML[i]?ML[i]:t<-ML[i]?-ML[i]:t; if(l>0?t>HI[i]:t<LO[i]) t=l>0?Math.max(DL[i],HI[i]):Math.min(DL[i],LO[i]); l=t-DL[i]; }
     if(a||l){ DA[i]+=a; DL[i]+=l; move(i,a,l); } }
   function step(rs,C,dt,T){
-    const n=rs.length; if(!n) return; if(n!==N) size(n); F++; if(!(dt>0)) return; if(T<T0) BT.fill(-9); T0=T; const L=C.L;
+    const n=rs.length; if(!n) return; if(n!==N) size(n); if(!(dt>0)){ for(let i=0;i<n;i++) if(!rs[i].init){ rs[i].vS=null; F+=2; } return; }   /* (no time goes by: nobody moves. Who is put somewhere else by a cut, a clip that begins again, leaves behind who was beside him and how fast he was: he braked for them in his first picture, from 46 to 27 km/h) */
+    F++; if(T<T0) BT.fill(-9); T0=T; const L=C.L;
     for(let i=0;i<n;i++){ const r=rs[i], f=r.fr; DA[i]=DL[i]=0; ACT[i]=0; if(!f||r.gone||r.crash||r.ex||r.fx||!r.init) { r.vS=null; continue; } ACT[i]=1; LE[i]=clamp(r.lean||0,-0.85,0.85); PZ[i]=r.zp?1:0;
       const c=Math.cos(f.th), s=Math.sin(f.th), h=f.th+(r.psi||0)+(r.slp||0)+(r.mYo||0)+(r.seam?r.seam.h:0), ao=(r.aoD||0)+(r.ln?r.ln.q:0); LC[i]=c; LS[i]=s; HC[i]=Math.cos(h); HS[i]=Math.sin(h); KL[i]=clamp(1-(f.k||0)*r.lat,0.4,1.7);
       X[i]=f.x-s*(r.lat+ao)+(r.seam?r.seam.x:0); Z[i]=f.z+c*(r.lat+ao)+(r.seam?r.seam.z:0); const v=(r.D-r.Dp)/dt, vp=r.vS!=null?r.vS:v, air=r.air?1:0; MA[i]=-Math.max(0,Math.min(v*0.85,v-(vp-BR/KL[i]*dt)))*dt; WA[i]=(air?0.35:1)*(1-clamp(o.line(r),0,1)); WL[i]=air?0.3:0.6;
