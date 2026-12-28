@@ -60,7 +60,7 @@ var CSS=[
 ".mxs.is-quiet .mxs-main,.mxs.is-quiet .mxs-top{opacity:0}",
 ".mxs.is-quiet .mxs-lt{transform:translateX(-102%)}",
 ".mxs-wipe{position:absolute;left:-12%;top:0;width:124%;height:100%;pointer-events:none;opacity:0;background:linear-gradient(90deg,#0a0e18 0%,#0a0e18 88%,#fff 88%,#fff 91%,#d4111c 91%,#d4111c 100%);z-index:5}",
-".mxs-wipe.is-go{animation:mxsWipe .46s cubic-bezier(.45,0,.55,1) forwards}",
+".mxs-wipe.is-go{animation:mxsWipe .24s cubic-bezier(.45,0,.55,1) forwards}",
 ".mxs-wipe.is-dip{left:0;width:100%;background:#0a0e18;animation:mxsDip .26s linear forwards}",
 "@keyframes mxsWipe{0%{opacity:1;transform:translateX(-100%) skewX(-12deg)}37%{opacity:1;transform:translateX(0) skewX(-12deg)}100%{opacity:1;transform:translateX(100%) skewX(-12deg)}}",
 "@keyframes mxsDip{0%{opacity:0}45%{opacity:.75}100%{opacity:0}}",
@@ -74,6 +74,12 @@ var CSS=[
 ".mxs.is-clip .mxs-main{text-shadow:0 .4vh 2vh rgba(0,0,0,.9)}",
 ".mxs-cap{position:absolute;left:3vh;bottom:2.2vh;max-width:78vw;font-weight:600;font-size:3.2vh;line-height:1.2;color:#e8ecf5;background:rgba(8,11,19,.78);padding:.5vh 1.6vh;border-left:.6vh solid #ffb300;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
 ".mxs-cap:empty{display:none}",
+".mxs-main.is-ovl{top:6.5vh;left:4vh;right:auto;max-width:58vw;pointer-events:none}",
+".mxs-main.is-ovl .mxs-big{font-size:7.6vh;line-height:1.02}",
+".mxs-main.is-ovl .mxs-small{margin-top:.8vh;font-size:3.6vh;text-shadow:0 .4vh 1.4vh rgba(0,0,0,.9)}",
+".mxs-main.is-gone{opacity:0;transform:translateY(-1.2vh)}",
+".mxs-slo{position:absolute;right:3vh;top:10.6vh;padding:.4vh 1.6vh;background:rgba(10,13,22,.82);border-left:.5vh solid #ffb300;font-weight:700;font-size:2.8vh;letter-spacing:.12em;opacity:0;transition:opacity .25s}",
+".mxs-slo.is-on{opacity:1}",
 ".mxs.has-tick .mxs-cap{bottom:8.8vh}",
 ".mxs.has-tick .mxs-lt{bottom:19vh}",
 "@media (max-aspect-ratio:1/1){",
@@ -110,7 +116,7 @@ function mount(kind,api){
   css(); unmount();
   root=doc.createElement("div"); root.id="mxShow"; root.className="mxs"+(reduced()?" is-reduced":""); root.setAttribute("data-show",kind); root.setAttribute("role","status"); root.setAttribute("aria-live","polite");
   root.innerHTML='<div class="mxs-bg"></div><div class="mxs-still" id="mxsStill"></div><div class="mxs-top" id="mxsTop"></div><div class="mxs-tag" id="mxsTag" hidden></div><div class="mxs-main" id="mxsMain"></div>'+
-    '<div class="mxs-lt" id="mxsLt"></div><div class="mxs-tick" id="mxsTick" hidden></div><div class="mxs-cap" id="mxsCap"></div><div class="mxs-hint" id="mxsHint">'+(api.tv||onTV()?"OK: skip":"Tap to skip")+'</div><div class="mxs-prog" id="mxsProg"></div><div class="mxs-wipe" id="mxsWipe"><b>MXW</b></div>';
+    '<div class="mxs-lt" id="mxsLt"></div><div class="mxs-tick" id="mxsTick" hidden></div><div class="mxs-slo" id="mxsSlo">SLOW MOTION</div><div class="mxs-cap" id="mxsCap"></div><div class="mxs-hint" id="mxsHint">'+(api.tv||onTV()?"OK: skip":"Tap to skip")+'</div><div class="mxs-prog" id="mxsProg"></div><div class="mxs-wipe" id="mxsWipe"><b>MXW</b></div>';
   if(kind==="pre"&&api&&api.V&&api.V.pre&&MX.ShowPics) root.className+=" is-3d";   /* (the programme: the live picture from the first frame, never the dark card first; show-pics.js decides per segment) */
   doc.body.appendChild(root); try{ doc.body.classList.add("mx-showing"); }catch(e){}
   return root;
@@ -127,7 +133,7 @@ function tickHTML(G,order){
 
 function stillHTML(G,seg){
   var m=seg.m, lt=seg.lt, h="", R=G.riders;
-  var k=m.k, word={finish:"The finish",near:"Photo finish",lead:"For the lead",pass:"The pass",fall:"Down",holeshot:"Holeshot",win:"The winner"}[k]||"";
+  var k=m.k, word={finish:"The finish",near:"Photo finish",lead:"For the lead",pass:"The pass",fall:"Down",holeshot:"The start",win:"The winner",battle:"The battle",lastlap:"Last lap",form:"The winner"}[k]||"";
   h+='<div class="mxs-sbig">'+chip(G,lt.id)+esc(R[lt.id]?R[lt.id].name.split(" ").slice(-1)[0]:"")+"</div><div class=\"mxs-sk\">"+esc(word)+"</div>";
   if((k==="finish"||k==="near")&&m.gap!=null&&lt.id2){
     var pct=Math.min(34,Math.max(5,m.gap*34/Math.max(0.35,Math.min(1.4,m.gap*1.6))));   /* the gap, to scale up to a second and a bit */
@@ -163,7 +169,7 @@ function run(kind,G,api){
 }
 
 function start(kind,G,api,segs,resolve){
-  var el=mount(kind,api), V=api.V||null, i=-1, T=0, born=Date.now(), over=false, kp=MX.Show.last();
+  var el=mount(kind,api), V=api.V||null, i=-1, T=0, born=Date.now(), over=false, kp=MX.Show.last(), slotOn=false;
   var order=null; try{ var lr=G.last; if(kind==="post"&&lr&&lr.order){ order=lr.order.slice(0,6); order.label="FINAL"; } }catch(e){}
   var prog=$("mxsProg"); prog.innerHTML=segs.map(function(){ return "<i></i>"; }).join("");
   var where=""; try{ var pst=kind==="post"&&kp; var c=G.cal[pst&&kp.ri!=null?kp.ri:G.ri]||{}; where=(c.city||c.venue||"")+" · "+(pst?kp.label:(segs.raceLabel||"")); where=where.replace(/ · $/,""); }catch(e){}
@@ -173,7 +179,7 @@ function start(kind,G,api,segs,resolve){
   st={ kind:kind, el:el, segs:segs, i:-1, end:end, V:V };
 
   /* the clips' lenses are searched while the clip before plays (V.clipPrep), and a clip takes over from the one before without a gap on the screen (r3d-show.js): the wipe covers the cut */
-  function specOf(seg){ return { t0:seg.m.t0, t1:seg.m.t1, tm:seg.m.tm, a:seg.m.a, d:seg.m.d, k:seg.m.k, two:seg.m.k==='finish'||(seg.m.k==='near'&&seg.m.gap!=null&&seg.m.gap<0.2), slow:seg.slow?0:1, rec:seg.rec||null, back:seg.back?1:0 }; }
+  function specOf(seg){ return { t0:seg.m.t0, t1:seg.m.t1, tm:seg.m.tm, a:seg.m.a, d:seg.m.d, k:seg.m.k, two:seg.m.k==='finish'||(seg.m.k==='near'&&seg.m.gap!=null&&seg.m.gap<0.2), slow:seg.slow?0:1, rec:seg.rec||null, back:seg.back?1:0, one:seg.one?1:0, cold:seg.cold?1:0 }; }
   function keyOfSeg(seg){ var m=seg.m; return (m.k||"")+"|"+(m.tm|0)+"|"+m.a+"|"+m.d; }
   function prepFrom(j){ if(!V||!V.clipPrep) return; for(var q=j;q<segs.length;q++){ var sg=segs[q]; if(sg.k==="clip"&&sg.m){ try{ V.clipPrep(specOf(sg)); }catch(e){} return; } } }
   function wipe(cls){ var w=$("mxsWipe"); if(!w||reduced()) return; w.className="mxs-wipe"; void w.offsetWidth; w.className="mxs-wipe "+cls; }
@@ -182,11 +188,13 @@ function start(kind,G,api,segs,resolve){
   function end(why){
     if(over) return; over=true; clearTimeout(T); clearInterval(capT); st=null;
     try{ if(V&&V.clipStop) V.clipStop(); }catch(e){}
+    if(slotOn){ try{ var nwi=MX.InterviewUI&&MX.InterviewUI.NOW; if(nwi&&nwi.skip) nwi.skip(); }catch(e){} slotOn=false; }   /* (N5: Skip during the interview slot ends the interview too) */
     if(MX.ShowPics) MX.ShowPics.off(V);
     g.removeEventListener("keydown",onKey,true); el.removeEventListener("click",onTap,true); doc.removeEventListener("mxclipcut",onCut);
     eatLater();
     unmount();
     try{ MX.Show.noteEnd(G,why,kind); }catch(e){}
+    try{ if(MX.Show.memEnd) MX.Show.memEnd(); }catch(e){}   /* (E2: this show's cameras are remembered) */
     if(api.end) try{ api.end(why,kind); }catch(e){}
     resolve(why);
   }
@@ -195,7 +203,7 @@ function start(kind,G,api,segs,resolve){
   g.addEventListener("keydown",onKey,true); el.addEventListener("click",onTap,true);
   el.addEventListener("touchend",function(e){ e.preventDefault(); onTap(e); },{passive:false});
 
-  var inGame=false, capT=setInterval(function(){ try{ var cp=$("mxsCap"); if(!cp) return; var b=doc.querySelector("#capBand .bgv-cap.is-on, #mxpCap .bgv-cap.is-on"), w=b&&b.querySelector(".bgv-cap__who"), t=b&&b.querySelector(".bgv-cap__text"), v=t?((w?w.textContent+": ":"")+t.textContent).replace(/\s+/g," ").trim():""; if(cp.textContent!==v) cp.textContent=v; }catch(e){} },250);
+  var inGame=false, capT=setInterval(function(){ try{ var sl=$("mxsSlo"); if(sl&&V&&V.clipInfo){ var ci1=V.clipInfo(); sl.classList.toggle("is-on",!!(ci1&&ci1.phase==="play"&&ci1.rate<0.8&&segs[i]&&segs[i].k==="clip")); } }catch(e){} try{ var cp=$("mxsCap"); if(!cp) return; var b=doc.querySelector("#capBand .bgv-cap.is-on, #mxpCap .bgv-cap.is-on"), w=b&&b.querySelector(".bgv-cap__who"), t=b&&b.querySelector(".bgv-cap__text"), v=t?((w?w.textContent+": ":"")+t.textContent).replace(/\s+/g," ").trim():""; if(cp.textContent!==v) cp.textContent=v; }catch(e){} },250);
   function show(seg){
     if(seg.ph==="game") inGame=true; else if(seg.ph==="back"||seg.ph==="fwd"||seg.ph==="race") inGame=false;
     var main=$("mxsMain"), lt=$("mxsLt"), still=$("mxsStill"), tag=$("mxsTag");
@@ -207,10 +215,12 @@ function start(kind,G,api,segs,resolve){
     else if(seg.k==="spot"){ h='<div class="mxs-eye">'+esc(seg.tag)+'</div><div class="mxs-big is-mid">'+(seg.plate&&seg.ids&&seg.ids[0]?chip(G,seg.ids[0]):"")+esc(seg.big)+'</div><div class="mxs-small">'+esc(seg.small)+"</div>"; }
     else if(seg.k==="points"){ h='<div class="mxs-eye">'+esc(seg.tag)+'</div><div class="mxs-big is-mid">'+esc(seg.big)+'</div><div class="mxs-rows">'+seg.rows.map(function(r){ return '<div class="mxs-row"><em>'+r.p+"</em>"+chip(G,r.id)+'<b class="mxs-nm">'+esc(r.n)+"</b><span>"+r.pts+'</span><i class="mxs-gap">'+(r.d?"\u2212"+r.d:"")+"</i></div>"; }).join("")+"</div>"; }
     else if(seg.k==="next"){ h='<div class="mxs-eye">'+esc(seg.tag)+'</div><div class="mxs-big is-mid">'+esc(seg.big)+"</div>"+(seg.names&&seg.names.length?'<div class="mxs-cols">'+seg.names.map(function(n,q){ return "<span><em>"+(q+1)+"</em>"+esc(n)+"</span>"; }).join("")+"</div>":""); }
-    main.innerHTML=h; main.style.display=seg.k==="clip"?"none":""; main.className="mxs-main"+(seg.k==="points"?" is-pts"+(G&&G.over?" is-champ":""):"");
+    var ovl=seg.k==="clip"&&seg.title; if(ovl) h='<div class="mxs-big">'+esc(seg.title.big)+'</div><div class="mxs-small">'+esc(seg.title.small)+"</div>";
+    main.innerHTML=h; main.style.display=seg.k==="clip"&&!ovl?"none":""; main.className="mxs-main"+(seg.k==="points"?" is-pts"+(G&&G.over?" is-champ":""):"")+(ovl?" is-ovl":"");
+    if(ovl) setTimeout(function(){ if(!over&&segs[i]===seg) main.className="mxs-main is-ovl is-gone"; },2000);   /* (E2: a title is big, short, and gone after 2 s) */
     if(seg.k==="title"&&kind==="pre") $("mxsTop").style.opacity="0"; else $("mxsTop").style.opacity="";
     if(seg.k==="clip"||(seg.k==="next"&&seg.m)){ el.classList.add("is-clip"); }
-    el.classList.remove("is-3d"); if(kind==="pre"&&MX.ShowPics&&seg.k!=="clip") MX.ShowPics.seg(V,G,api,seg,el);   /* number 14-pre: the live 3D picture behind the words */
+    el.classList.remove("is-3d"); if(kind==="pre"&&MX.ShowPics&&seg.k!=="clip"){ MX.ShowPics.seg(V,G,api,seg,el); if(el.classList.contains("is-3d")&&seg.k!=="points"){ setTimeout(function(){ if(!over&&segs[i]===seg){ main.className=main.className+" is-gone"; } },2400); } }   /* number 14-pre: the live 3D picture behind the words (E2: the words go after 2.4 s, the picture stays) */
     if(kind==="post"&&MX.ShowPics&&MX.ShowPics.post) MX.ShowPics.post(V,G,api,seg,el);   /* (the programme: the winner at his pit behind a table after the race; show-pics.js) */
     if(seg.k==="photo"){ main.style.display="none"; el.classList.add("is-photo"); still.innerHTML='<img class="mxs-ph" alt="" src="'+String(seg.u).replace(/"/g,"")+'">'; }
   }
@@ -226,9 +236,16 @@ function start(kind,G,api,segs,resolve){
     i++; st&&(st.i=i);
     if(i>=segs.length){ end("end"); return; }
     var seg=segs[i]; if(kind==="post"&&seg.k==="clip"&&seg.m) try{ MX.Show.noteShown(seg.m); }catch(e){}
+    if(seg.k==="slot"){   /* N5: a place in the running order for the rider interviews (the page's own interview call; nothing there = no time lost) */
+      mark(); var sd=false, fin=function(){ if(sd||over||segs[i]!==seg) return; sd=true; slotOn=false; clearTimeout(T); try{ el.style.visibility=""; }catch(e){} next(); };
+      var ok=false; if(api.slot){ try{ el.style.visibility="hidden"; slotOn=true; ok=!!api.slot(seg,fin); }catch(e){ ok=false; } }
+      if(!ok){ slotOn=false; try{ el.style.visibility=""; }catch(e){} sd=true; next(); return; }
+      T=setTimeout(fin,seg.max||240000); return; }
+    var said=true, saidDone=false;
+    if(seg.act&&seg.talk&&api.seg){ try{ said=api.seg(seg,i,segs.length); }catch(e){} saidDone=true; if(said===false){ mark(); T=setTimeout(next,0); return; } }   /* N5: a card of the conversation with nothing true to say is never shown (no dead card) */
     mark(); show(seg); prepFrom(seg.k==='clip'?i+1:i);
     if(!took&&seg.k==='clip'&&i>0&&segs[i-1].k!=='clip') wipe('is-go');
-    var said=true; if(api.seg) try{ said=api.seg(seg,i,segs.length); }catch(e){}
+    if(!saidDone&&api.seg) try{ said=api.seg(seg,i,segs.length); }catch(e){}
     var hold=seg.ms||4000;
     if(said===false&&hold>3000&&seg.k!=="photo"){ hold=3000; if(seg.k==="clip"){ var cut=setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) next(); },3000); } }   /* (nobody says a word over it: at most 3 s, never a silence longer) */
     if(seg.k==="photo"){ setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },350); T=setTimeout(next,hold); return; }
@@ -240,10 +257,14 @@ function start(kind,G,api,segs,resolve){
         if(p&&p.then&&kind==="post"&&!seg.back&&MX.Photos&&V.photo&&V.clipInfo){ var shot=false, iv=setInterval(function(){ if(over||settled||shot||i<0||segs[i]!==seg){ clearInterval(iv); return; } var ci=null; try{ ci=V.clipInfo(); }catch(e){} if(ci&&ci.phase==="play"&&ci.vis&&ci.ct>=seg.m.tm-80&&ci.ct<=seg.m.tm+2600){ shot=true; clearInterval(iv); MX.Photos.grab(V,{who:seg.lt&&seg.lt.name,k:seg.m.k,cap:seg.lt&&seg.lt.l2}); } },100); }   /* (number 14-pre: a still of the clip at its best moment) */
         if(p&&p.then){ T=setTimeout(function(){ if(settled||over) return; settled=true; try{ V.clipStop&&V.clipStop(); }catch(x){} next(); },hold+2500);   /* (a clip that never ends) */
           p.then(function(ok){ if(settled||over||segs[i]!==seg) return; if(ok){ settled=true; clearTimeout(T); next(); } else fallback(); },function(){ fallback(); });
-          if(seg.lt) setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },450);          return; }
+          if(seg.lt){ var dl=seg.title?2100:450; setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg){ showLower(seg); setTimeout(function(){ if(!over&&segs[i]===seg) $("mxsLt").classList.remove("is-on"); },4200); } },dl); }          return; }
       }
       fallback(); return;
     }
+    /* N5: a segment that carries a conversation (seg.talk) lasts until the turns are said: at least seg.min, at most seg.max (show-talk.js hold), then the next picture; Skip ends it at any moment */
+    var idleFn=MX.ShowTalk&&MX.ShowTalk.idle;
+    if(seg.talk&&said!==false&&idleFn&&MX.ShowTalk.hold){ var hd=MX.ShowTalk.hold(seg), t0=Date.now();
+      (function poll(){ if(over||segs[i]!==seg) return; var el0=Date.now()-t0, idle=true; try{ idle=idleFn(); }catch(e){ idle=true; } if(el0>=hd.max||(el0>=hd.min&&idle)) next(); else T=setTimeout(poll,250); })(); return; }
     T=setTimeout(next,hold);
   }
   /* the first segment: a beat after the overlay is on */
