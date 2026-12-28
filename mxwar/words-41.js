@@ -1284,3 +1284,9 @@
 "A|rival rival|{aLast}, ~{bLast}, ~One always seems to find the other."]
   });
 })();
+/* (2026-12-28) a second way to say the place of a pass: "Up to fifth!" beside "That's fifth!" (announce.js says a phrase of this race again only when nothing else fits). Recorded phrases only; put at the end, so no line before it changes its number */
+(function(){
+  var W=(typeof window!=="undefined"?window:globalThis).MXWar; if(!W||!W.Words) return;
+  var o=[]; [["made",["He's through!","And he's by!","He makes the pass!","There it is!","Right past him!","He gets it done!","He takes the spot!","That one sticks!"]],["made gas",["More drive, and he's gone!","Twists it harder, and he's by!"]],["made outside",["Around the outside, and he's by!","Rails the berm, and he's through!"]],["made back",["He gets it right back!","Right back at him!"]]].forEach(function(g){ g[1].forEach(function(x){ ["go","go you","nm","nm you"].forEach(function(w){ var n=w==="nm"?"{last}! ~":w==="nm you"?"{you}! ~":""; o.push("C|shout "+g[0]+" "+w+" pl|"+n+x+" ~Up to {place}!"); }); }); });
+  W.Words.add({line_end:o});
+})();

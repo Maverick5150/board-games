@@ -1182,7 +1182,7 @@ function create(o){
     if(older.length) stages=EV[ev].p==="F"?[older,P.filter(function(tp){ return older.indexOf(tp)<0; })]:[older];   /* the talk: when every template not heard for 10 minutes fails (its words were said), new facts in a template heard sooner (never the same words) */
     else if(strict&&PRI[EV[ev].p]<3) return null;
     else stages=[P];
-    var fb=null, fbAt=Infinity, later=null, near=null, weak=null;
+    var fb=null, fbAt=Infinity, later=null, near=null, weak=null, again=null;
     for(var si=0;si<stages.length;si++){
       var P2=stages[si]; if(!P2.length) continue;
       /* hype words: a 3-minute cooldown */
@@ -1219,6 +1219,7 @@ function create(o){
           if(heard!=null&&now-heard<SAIDMS){ if(PRI[EV[ev].p]>=3&&heard<fbAt&&!ctx.noRep){ fbAt=heard; fb={tpl:tp.id,text:out.c,say:out.s,parts:out.parts,refs:out.refs||[],units:out.units}; } continue; }
           var got={tpl:tp.id,text:out.c,say:out.s,parts:out.parts,refs:out.refs||[],units:out.units};
           { var bm3=BMM(); if(bm3&&bm3.openBad(role,out.c)){ if(!weak) weak=got; continue; } }   /* number 41: not the opening of his last 6 lines, not more than 3 times a race */
+          if(REC&&heardHere(role,out)){ if(!again) again=got; continue; }   /* (2026-12-28) a phrase already said in this race ("That's fifth!" for the third time): another line first, when one fits */
           if(REC&&recNear(role,tp,out)){ if(!near) near=got; continue; }   /* number 28: his own words of a moment ago: another line first */
           if(REC&&SHOUTEV[ev]&&out.units.some(function(u){ return u.nm; })){ if(!later) later=got; continue; }   /* number 28: a big call said in one breath goes before a name and a phrase put together */
           return got;
@@ -1226,8 +1227,11 @@ function create(o){
         if(later) return later;
       }
     }
-    return near||weak||fb;
+    return again||near||weak||fb;
   }
+  /* the phrases (units, names left out) said in this race, as they were filled: "That's fifth!" and "That's third!" are two */
+  function heardHere(role,out){ var h=A.race&&A.race.hu; if(!h||!out.units) return false; for(var i=0;i<out.units.length;i++){ var u=out.units[i]; if(!u.nm&&h[role+"|"+(u.key||u.c)]) return true; } return false; }
+  function noteHere(role,out){ var r=A.race; if(!r||!out.units) return; var h=r.hu||(r.hu={}); out.units.forEach(function(u){ if(!u.nm) h[role+"|"+(u.key||u.c)]=1; }); }
 
   var MAYGO={running_order:1,halfway:1,line_wide:1,lapped:1};
   function mayGo(ev,ctx){ if(ctx&&ctx.lastResort) return false; return !!(MAYGO[ev]||(ev==="clock"&&ctx&&ctx.facts&&ctx.facts.clock>=300)); }
@@ -1331,6 +1335,7 @@ function create(o){
     A.said[fnv(out.text)]=A.now; if(++A.saidN%40===0) pruneSaid();
     if(it.ev==="holeshot"&&A.race){ A.race.hsCalled=true; if(REC) dropQ(function(x){ return x.ev==="gate_drop"; }); }   /* (number 28: nobody is "off" after the first turn) */
     if(A.race) (A.race.usedT=A.race.usedT||{})[out.tpl]=1;
+    if(REC&&A.race&&!it.showT&&!it.replay) noteHere(role,out);
     var low=out.text.toLowerCase(); HYPE.forEach(function(h){ if(low.indexOf(h)>=0) A.hype[h]=A.now; });
     (ctx.facts.named||[]).forEach(function(id){ A.named[id]=A.now; });
     if(out.refs&&out.refs.length) ctx.facts.refs=out.refs; pnSaid(out.refs,ctx); wnSaid(out.parts);   /* mxann4: who the line referred to, and how (the person's name rules) */
