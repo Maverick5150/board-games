@@ -1967,7 +1967,9 @@ function drawTower(){
   drawYou(rows);
   beatTower(rows); beatYou(rows); youFinal(rows);
   { var th=$("towerHead"), tt=pre?"Gate picks":"Timing"; if(th&&th.textContent!==tt) th.textContent=tt; }   /* (on the gate the list is the gate picks, in the order they stand on the gate) */
-  if(tv&&race3D()) $("towerSub").textContent=(dayCls()?dayCls().trim()+" · ":"")+(hud&&!pre&&ui.hudHead?ui.hudHead:n+" riders"+(pre?" · "+lenWords():""));   /* (a race of the smaller class says its class over the timing: "125 West · Lap 3 of 8") */
+  if(tv&&race3D()){ var tsE=$("towerSub"), tsT=(dayCls()?dayCls().trim()+" · ":"")+(hud&&!pre&&ui.hudHead?ui.hudHead:n+" riders"+(pre?" · "+lenWords():""));   /* (a race of the smaller class says its class over the timing: "125 West · Lap 3 of 8") */
+    if(tsE.getAttribute("data-t")!==tsT){ tsE.textContent=tsT; var tsW=tsE.clientWidth; tsE.setAttribute("data-v",pre&&dayCls()&&tsW&&tsE.scrollWidth>tsW+1?dayCls().trim()+" · "+lenWords():tsT); if(tsW) tsE.setAttribute("data-t",tsT); }
+    tsE.textContent=tsE.getAttribute("data-v"); }   /* (on the gate the race's length outranks the count: "125 · 40 riders · 15 min + 2 ..." was cut; measured only when the words change) */
   hudRows(rows,hud);   /* (the clock is the chip over the picture: not twice) */   /* mxbeat: the clock head, the chase, the beat line, the AUTO chip */
 }
 /* mxfix1: a tower that shows the whole name (one column on a phone: a Supercross race; the TV's standings) shows the short name on a row where the whole name
