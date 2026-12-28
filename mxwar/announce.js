@@ -1207,7 +1207,7 @@ function create(o){
            (an interrupt) takes the one heard longest ago when every template it has was said that recently */
         while(tries.length){
           var tp=tries.shift();
-          { var bm2=BMM(); if(bm2&&EV[ev].p==="F"){ var tt2=bm2.tierOf(ev,role,tp.text); var gen2=tp.text.indexOf("{")<0; if((tt2>=4&&(gen2||A.now-lastEnd()<4500))||(strict&&tt2>=3)||(gen2&&tt2>=3&&A.now-lastEnd()<16000)) continue; } }   /* (a sentence that says nothing about this race and was heard in the last 5 races: the bikes are heard instead) */   /* number 41: talk never says a phrase twice in a race; a phrase of the last 5 races only when nothing else is true */
+          { var bm2=BMM(); if(bm2&&EV[ev].p==="F"){ var tt2=bm2.tierOf(ev,role,tp.text); var gen2=tp.text.indexOf("{")<0; if((tt2>=4&&(gen2||A.now-lastEnd()<4500))||(strict&&tt2>=3)||(gen2&&tt2>=3&&A.now-lastEnd()<16000)) continue; } else if(bm2&&mayGo(ev,ctx)&&bm2.tierOf(ev,role,tp.text)>=3) continue; }   /* (2026-12-27) a read the race does not need (the order, halfway, the 10 and 5 minute clock, a man wide at the line, a lapped rider): only in words not heard in the last 5 races, or not at all */   /* (a sentence that says nothing about this race and was heard in the last 5 races: the bikes are heard instead) */   /* number 41: talk never says a phrase twice in a race; a phrase of the last 5 races only when nothing else is true */
           var out=fill(tp.text,ctx.slots);
           if(!out) continue;
           if(!out.c||/undefined|null|NaN|\{|\}/.test(out.c+out.s)) continue;
@@ -1228,6 +1228,8 @@ function create(o){
     return near||weak||fb;
   }
 
+  var MAYGO={running_order:1,halfway:1,line_wide:1,lapped:1};
+  function mayGo(ev,ctx){ if(ctx&&ctx.lastResort) return false; return !!(MAYGO[ev]||(ev==="clock"&&ctx&&ctx.facts&&ctx.facts.clock>=300)); }
   /* ---------------- the queue and the booth (one voice at a time) ---------------- */
   var PRI={I:3,H:2,N:1,F:0};
   function q(ev,opt){
@@ -2771,6 +2773,7 @@ function create(o){
     ["laps",topicLaps,6,22000,1],["recap",topicRecap,5.5,24000,1],["top5",topicTop5,5.5,30000,1],["points",topicPoints,5,40000,1],["stats",topicStats,4.5,40000,1],["pack",topicPack,4,28000,1],
     ["memory",topicMemory,4,45000,0],["season",topicSeason,3.6,26000,0],["rider",topicRider,3.2,34000,0],["colour",topicColour,2.6,34000,0],["venue",topicVenue,1.1,140000,0],["series",topicSeries,1,190000,0]];
   TOPICS.push(["quali",topicQuali,4.8,45000,1],["picks",topicPicks,4.6,55000,1],["place",topicPlace,2.4,80000,0]);   /* [fix61] */
+  var TCAP={leader:75000,laps:120000};   /* ms of the race clock a talk line of the topic (talkCands) */
   function youOver(){ var r=A.race, ck=rclock(); return !!(r&&ck!=null&&(r.youTalkN|0)>=Math.floor(ck/90000)+1); }
   function talkCands(rows,cl){
     var r=A.race, t=A.now, out=[], late=r.lap>=r.len-1, less=o.chatter==="less", tk=A.tk, quiet=t-lastEnd();
@@ -2788,6 +2791,7 @@ function create(o){
       if(cd.now&&f<1) f=1;   /* news of this second (a new fastest lap): not held back because the topic was heard a moment ago */
       cd.k=k; cd.race=race; cd.fb=fb; cd.score=T[2]*f*(cd.sc||1)*(0.8+0.4*rnd())*tw;
       { var bm6=BMM(); if(bm6){ cd.score*=bm6.topicW(k); if(k==="battle"){ var sh6=bm6.shape(), ck6=rclock(); if(ck6!=null&&(r.battleN|0)>ck6/(sh6&&sh6.calm?40000:33000)+2){ cd.score*=0.12; if(rnd()<0.75) return; } } } }   /* number 41: tonight's likes; about 45 fight lines a race, not 84 */
+      if(TCAP[k]&&!tk.relax&&!(TR&&TR.closing())){ var ck7=rclock(), nk7=(r.topN&&r.topN[k])|0; if(ck7!=null&&nk7>ck7/TCAP[k]+2){ cd.score*=0.1; if(rnd()<0.8) return; } }   /* (2026-12-27) a long race outruns a topic's lines: the leader about once in 75 s of racing, the lap times once in 2 minutes (a moto said the leader 34 times from 111 lines, and the next moto said them again); the last laps are the front's own */
       if(cd.sig&&tk.sigAt&&tk.sigAt[cd.sig]!=null&&t-tk.sigAt[cd.sig]<45000) cd.score*=0.3;   /* the same fact again inside 45 s: only when there is nothing fresher */
       if(cd.subj&&cd.subj.some(function(s){ return isHumanSeat(s)&&pnRest(seatId(s)); })) cd.score*=0.35;   /* mxann4: the person was just talked about: the race around him first (the CEO: "saying my name a lot") */
       if(k==="you"&&youOver()) cd.score*=0.3;   /* (2026-12-27) the person's talk about once in 90 s of racing: the fresh-first talk gave it half as much again, and every one of those words is said with the same name */
@@ -2839,7 +2843,7 @@ function create(o){
     var fit=room+700;   /* a line may end up to 0.7 s after the next call is due: that call waits for it (a line with under 0.9 s left is never cut) */
     var cl=rclock(), rows=cl!=null?liveRows(cl):null, short=null;
     function said(cd,it){ if(TR) TR.told(cd.k,cd); tk.at[cd.k]=t; if(!cd.race) tk.ctxAt=t; tk.gap=null; tk.n++; if(cd.mark) cd.mark(); tk.emptyRun=it&&it.pre&&it.pre.out&&it.pre.out.refs&&it.pre.out.refs.length?0:(tk.emptyRun|0)+1;
-      if(cd.k==="you"&&A.race) A.race.youTalkN=(A.race.youTalkN|0)+1;
+      if(cd.k==="you"&&A.race) A.race.youTalkN=(A.race.youTalkN|0)+1; if(A.race){ var tn9=A.race.topN||(A.race.topN={}); tn9[cd.k]=(tn9[cd.k]|0)+1; }
       { var rf0=it&&it.pre&&it.pre.out&&it.pre.out.refs&&it.pre.out.refs[0]; if(rf0){ tk.subjRun=tk.subjLast===rf0.id?(tk.subjRun|0)+1:1; tk.subjLast=rf0.id; } }
       (tk.recentK=tk.recentK||[]).push(!!cd.race); if(tk.recentK.length>10) tk.recentK.shift();
       if(cd.sig) (tk.sigAt=tk.sigAt||{})[cd.sig]=t; return true; }
@@ -2849,7 +2853,7 @@ function create(o){
        has a dozen lines the recording can say, and was read ten times a race) gives way to the topics with fresh words */
     var fresh1=false, stale=[];
     function staleLine(cd,pre){ var bm=BMM(); if(!bm||!pre.out||!EV[cd.ev]) return false; var tx=tplText(pre.out.tpl), rn=A.usedRn[pre.out.tpl], tr=tx?bm.tierOf(cd.ev,pre.role,tx):0; if(tr<3&&rn!=null&&bm.races()-rn<=2) tr=3; if(tr<3&&(tk.emptyRun|0)>=2&&!(pre.out.refs&&pre.out.refs.length)) tr=3; if(tr<4&&(tk.subjRun|0)>=3&&pre.out.refs&&pre.out.refs[0]&&pre.out.refs[0].id===tk.subjLast) tr=4; if(tr<3&&cd.k==="you"&&youOver()) tr=3; cd.stT=tr; return tr>=3; }   /* (a fourth talk line in a row about the same man waits too: a review heard "Hill" eleven times running) */   /* (and a third line in a row that names nobody: a review heard five such fillers in a row) */   /* (or the very template in the last 2 races: a read of places only, "{p4} in fourth, {p5} in fifth", has no phrase the memory ages) */
-    function staleOK(cd){ return t-lastEnd()>=(TR&&TR.closing()?(cd.stT>=4?3000:1500):(cd.stT>=4?7000:4500)); }   /* a line heard in the last races waits 4.5 s for news, one heard in this race 7 s (the last two laps: 1.5 s and 3 s) */
+    function staleOK(cd){ return t-lastEnd()>=(TR&&TR.closing()?(cd.stT>=4?3000:1500):(cd.stT>=4?6400:5500)); }   /* a line heard in the last races waits 5.5 s for news (2026-12-27: was 4.5 s; a moto filled every pause with words of the race before), one heard in this race 6.4 s (was 7 s: no pause over 7 s) (the last two laps: 1.5 s and 3 s) */
     var held=null;   /* mxann4: the talk lines that would refer to a person talked about in the last PN_REST: tried after the other RACE topics, before the
                         context (the race keeps its share of the talk) */
     function restHeld(pre){ return ((pre&&pre.out&&pre.out.refs)||[]).some(function(x){ var R=rider(x.id); return !!(R&&R.kind==="human"&&pnRest(x.id)); }); }
@@ -2928,7 +2932,13 @@ function create(o){
     /* the last resort before a silence (the review: never a quiet finish): when the race and the context have nothing new left, the rules that keep the
        talk fresh are eased for one more look: a line with no fact in it may come back, a fact told earlier in the race may be told again (neither
        inside 10 minutes), a fight or a crash may be told again sooner. The same words are still never said twice inside 10 minutes. */
-    if(t-lastEnd()>=(TR?(TR.closing()?3000:7000):1600)){ tk.relax=1; var ok=false; try{ ok=attempt(); }finally{ tk.relax=0; } if(ok) return true; }
+    if(t-lastEnd()>=(TR?(TR.closing()?3000:6400):1600)){ tk.relax=1; var ok=false; try{ ok=attempt(); }finally{ tk.relax=0; } if(ok) return true; }
+    /* (2026-12-27) still nothing after 6.4 s (the last lap of a moto, a fight for the lead the topics leave to each other): the order at the front, which is always true,
+       in words heard lately if need be, rather than a silence of 14 s */
+    if(REC&&TR&&t-lastEnd()>=6400&&A.race&&A.race.lap>=1&&!(tk.roAt!=null&&t-tk.roAt<25000)){
+      var itR=q("running_order",{pri:0,ctx:function(){ var c=orderCtx("running_order")(); if(c) c.lastResort=true; return c; },ttl:4,budget:false,story:"leader",followP:0});
+      if(itR){ itR.talk="order"; var preR=inRace(itR,function(){ return prepare(itR); }); if(preR&&preR.est<=fit){ itR.pre=preR; if(emit(itR)){ tk.roAt=t; return said({k:"top5",race:true},itR); } } drop(itR); }
+    }
     /* nothing fits before the next big call: when waiting for it would leave more than 4 s of silence, the shortest line is said anyway (a calm or
        lively line may be cut by the call; a BIG or HUGE one never is, so a line that would be one is only said when the wait is longer) */
     if(short&&isFinite(bigAt)&&(bigAt-lastEnd()>4500||(bigAt-lastEnd()>3700&&calmish(short.pre,short.ev)))){
@@ -3734,12 +3744,15 @@ function create(o){
     var r=A.race; if(!r||!r.flagged||r.homeEnd||!isBeat()) return; if(r.done||r.skipped||r.left){ r.homeEnd=true; return; }
     var L=homeRows(), i, x, pl, gap, cl; if(!L||!L.length||L[0].ft==null) return; var H=r.home||(r.home={n:1,close:0,said:{}});
     for(i=H.n;i<L.length;i++){ x=L[i]; if(x.dnf){ r.homeEnd=true; return; } if(x.ft==null) return;
-      H.n=i+1; pl=i+1; gap=x.ft-L[i-1].ft; cl=gap>=0&&gap<350; if(!(pl<=3||(cl&&pl<=10&&H.close<2))) continue; if(cl&&pl>3) H.close++;
+      H.n=i+1; pl=i+1; gap=x.ft-L[i-1].ft; cl=gap>=0&&gap<350;
+      var gd=!cl&&pl>3&&pl<=9&&!isHumanSeat(x.s)&&(H.good|0)<2&&A.now-(H.goodAt!=null?H.goodAt:-1e9)>2600;   /* (2026-12-27) the top ten come home in words too ("Stewart, in fourth."): one every 2.6 s at most, two a race (a place is never a repeat; "crosses the line" is); the rest of the field crosses in the sound of the bikes */
+      if(!(pl<=3||(cl&&pl<=10&&H.close<2)||gd)) continue; if(cl&&pl>3) H.close++; if(gd){ H.good=(H.good|0)+1; H.goodAt=A.now; }
       homeQ(r,x.s,pl,cl,H,x.ft,gap); }
     r.homeEnd=true; }
+  function homeTold(r,pl){ return A.hist.some(function(x){ return x.ev==="home_call"&&x.race===r.key&&x.facts&&x.facts.place===pl; }); }
   function homeQ(r,s,pl,cl,H,ft,gap){
     q("home_call",{role:"C",due:A.now,ttl:pl<=3?6:3,post:true,story:"checkered",ctx:function(){ var c=baseCtx(), sl=c.slots, t=c.tags, id=seatId(s), n=nameRec(id); if(!n) return null;
-      c.facts.ev="home_call"; c.facts.race=r.key; c.facts.rid=id; c.facts.place=pl; c.facts.named=[id]; riderSlots(sl,id); if(n.human){ t.you=1; c.human=true; } t[pl===2?"p2":pl===3?"p3":pl<=10?"good":"rest"]=1; if(cl) t.close=1; if(gap>8000) t.far=1; var pc=pageClock(); if(!pc||pc.t-ft<2500) t.now=1;   /* "crosses the line" only while he does */
+      c.facts.ev="home_call"; c.facts.race=r.key; c.facts.rid=id; c.facts.place=pl; c.facts.named=[id]; riderSlots(sl,id); if(n.human){ t.you=1; c.human=true; } t[pl===2?"p2":pl===3?"p3":pl<=10?"good":"rest"]=1; if(cl){ t.close=1; if(pl>3) c.only="close"; } if(pl>3&&pl<10) sl.place=ordV(pl); if(gap>8000) t.far=1; var pc=pageClock(); if(!pc||pc.t-ft<2500) t.now=1;   /* "crosses the line" only while he does */
       c.nameAlways=true; H.said[s]=pl; c.story={kind:"checkered",riders:[s]}; return c; }}); }
   function onFlag(e){
     var r=A.race; if(!r) return;
@@ -3762,6 +3775,7 @@ function create(o){
       if(rr) rr.wait=function(){ var L=homeRows(); if(!L) return A.race.done?1:0; for(var i=0;i<3&&i<L.length;i++) if(!L[i].dnf&&L[i].ft==null) return 0; return 1; };
       order.filter(isHumanSeat).forEach(function(s){ if(s===order[0]) return;   /* (the winner has just been called by his name) */
         var iy=q("result_rundown",{role:"A",ctx:rundownCtx(order,true,s),due:at,ttl:12,post:true}); if(iy) iy.wait=function(){ var pl=homePlace(s), H=A.race&&A.race.home; return pl>0&&H&&H.said[s]?-1:pl; }; });   /* (he has just been called home by Adam: not twice) */
+      if(r.isFinal&&rr){ var w2=q("winner_line",{ctx:winner2Ctx(order),due:at,after:rr.id,delay:5000,ttl:30,post:true}); if(w2) w2.second=1; }   /* (2026-12-27) a Main or a moto: while the field is still coming home, a second word on the winner */
       r.postTail=rr?rr.id:(wl?wl.id:(ck?ck.id:null)); return; }
     var hasHuman=order.some(isHumanSeat), ry=hasHuman?q("result_rundown",{role:"A",ctx:rundownCtx(order,true),due:at,after:rr?rr.id:null,delay:500,ttl:20,post:true}):null;
     r.postTail=ry?ry.id:rr?rr.id:(wl?wl.id:(ck?ck.id:null));
@@ -3784,6 +3798,7 @@ function create(o){
       winnerMem(c,id,r);
       c.story={kind:"checkered",riders:[s]}; return c; };
   }
+  function winner2Ctx(order){ var f=winnerCtx(order); return function(){ var L=homeRows(), n=0; if(!L||A.race.done) return null; L.forEach(function(x){ if(!x.dnf&&x.ft==null) n++; }); return n>=4?f():null; }; }   /* (four riders or more still out: the results are a while away) */
   /* mxann4: the winner in the season (a night with one final: the round is his): two or three in a row, from a crash out last round to the top step,
      a win here earlier this season, Hutch's pick ("Told you"); each a memory line only when its tagged template is said (memBy) */
   function winnerMem(c,id,r){
@@ -3818,7 +3833,9 @@ function create(o){
     var r=A.race, R=A.R;
     return function(){ var c=baseCtx(), sl=c.slots, t=c.tags, hl=isBeat()?homeRows():null; if(hl&&hl.length) order=hl.map(function(x){ return x.s; });   /* (the order as it is now, not as it was when the winner came in) */
       if(me!=null&&homePlace(me)<1) return null;
-      if(youOnly&&!order.some(isHumanSeat)) return null; if(youOnly) c.onlyYou=true; else if(REC) c.nameAlways=true;   /* (number 28: the first three are read out, also when the winner's name has just been said) */ c.facts.ev="result_rundown"; c.facts.race=r.key; c.facts.order=order.slice(0,3).map(seatId); c.facts.named=c.facts.order.slice();
+      if(youOnly&&!order.some(isHumanSeat)) return null;
+      if(!youOnly&&me==null&&!r.isFinal&&homeTold(r,2)&&homeTold(r,3)) return null;   /* (2026-12-27) a heat or a last chance: second and third were called home by name a moment ago; the read of the three said them again, in the same three ways every heat */
+      if(youOnly) c.onlyYou=true; else if(REC) c.nameAlways=true;   /* (number 28: the first three are read out, also when the winner's name has just been said) */ c.facts.ev="result_rundown"; c.facts.race=r.key; c.facts.order=order.slice(0,3).map(seatId); c.facts.named=c.facts.order.slice();
       ["p1","p2","p3"].forEach(function(k,i){ if(order[i]!=null) sl[k]=nameRec(seatId(order[i])).full; });
       if(r.isFinal&&(r.motos||1)===1) t.podiumrace=1;
       if(order[2]!=null){ sl.last3=nameRec(seatId(order[2])).last; t.podium3=1; if(isHumanSeat(order[2])) c.human=true; }
