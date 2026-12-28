@@ -1426,7 +1426,10 @@ function create(o){
     if(!PIC||(it.pri>=3&&!fall)||it.post||it.showT||it.replay||it.follow||!A.race||!A.race.gated||A.race.flagged||PICFREE.test(it.ev||"")) return 0;
     var ss=[]; (line.names||[]).forEach(function(x){ if(ss.indexOf(x.s)<0) ss.push(x.s); }); if(!ss.length) return 0;
     var q2=2, rp=false; try{ rp=!!(PIC.replaying&&PIC.replaying()); q2=PIC.reach(ss); }catch(e){ return 0; }
-    if(it.talk) return q2>=2?0:-1;   /* (talk: about the riders the picture is about; never a promise that the camera may go there (that is the camera's own choice); it never waits) */
+    if(it.talk){   /* (talk: about the riders the picture is about; or about riders the camera is ready to take now (reach 1): it asks for them, waits up to 3 s for the cut and begins a moment after it) */
+      if(q2>=2) return it.picW&&PIC.age&&PIC.age()<0.9?1:0;
+      if(!it.picW){ if(q2<1||rp||!onStory) return -1; it.picW=A.now; it.exp=Math.min(it.exp,A.now+3000); try{ onStory({kind:"line",riders:ss,at:A.now,until:A.now+3000+(line.est||2000),want:true,pri:it.pri}); }catch(e){} return 1; }
+      return A.now<it.exp-300?1:-1; }
     if(rp&&fall) return 0;
     if(q2>=2&&(!it.picW||!PIC.age||PIC.age()>=0.9)) return 0;
     if(!it.picW){ it.picW=A.now; if(fall) it.exp=Math.max(it.exp,A.now+15000); else if(onStory&&!rp) try{ onStory({kind:"line",riders:ss,at:A.now,until:it.exp+(line.est||2000),want:true,pri:it.pri}); }catch(e){} }
@@ -2906,6 +2909,7 @@ function create(o){
   function talk(){
     if(!talkOK()) return false;
     if(REC&&A.q.some(function(x){ return x.ev==="gate_drop"; })) return false;   /* (number 28: the gate has just dropped and its call is a second away: nobody says "Look at them go!" before it) */
+    if(A.q.some(function(x){ return x.talk&&x.picW; })) return false;   /* (a talk line waits for its picture: the next talk after it) */
     var t=A.now, tk=A.tk;
     if(t<tk.wait) return false;
     if(tk.gap==null) tk.gap=talkGapMs();
@@ -3014,7 +3018,8 @@ function create(o){
     /* the last resort before a silence (the review: never a quiet finish): when the race and the context have nothing new left, the rules that keep the
        talk fresh are eased for one more look: a line with no fact in it may come back, a fact told earlier in the race may be told again (neither
        inside 10 minutes), a fight or a crash may be told again sooner. The same words are still never said twice inside 10 minutes. */
-    if(t-lastEnd()>=(TR?(TR.closing()?3000:6400):1600)){ tk.relax=1; var ok=false; try{ ok=attempt(); }finally{ tk.relax=0; } if(ok) return true; }
+    var rlx=PIC?5000:6400;   /* (the calm cameraman: with a picture to follow, the calls about riders out of it are left out, so the eased look comes sooner) */
+    if(t-lastEnd()>=(TR?(TR.closing()?3000:rlx):1600)){ tk.relax=1; var ok=false; try{ ok=attempt(); }finally{ tk.relax=0; } if(ok) return true; }
     /* (2026-12-27) still nothing after 6.4 s (the last lap of a moto, a fight for the lead the topics leave to each other): the order at the front, which is always true,
        in words heard lately if need be, rather than a silence of 14 s */
     if(REC&&TR&&t-lastEnd()>=6400&&A.race&&A.race.lap>=1&&!(tk.roAt!=null&&t-tk.roAt<25000&&t-lastEnd()<6700)){   /* (2026-12-28: once every 25 s, unless the pause would pass 7 s) */
