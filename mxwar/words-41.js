@@ -1290,3 +1290,67 @@
   var o=[]; [["made",["He's through!","And he's by!","He makes the pass!","There it is!","Right past him!","He gets it done!","He takes the spot!","That one sticks!"]],["made gas",["More drive, and he's gone!","Twists it harder, and he's by!"]],["made outside",["Around the outside, and he's by!","Rails the berm, and he's through!"]],["made back",["He gets it right back!","Right back at him!"]]].forEach(function(g){ g[1].forEach(function(x){ ["go","go you","nm","nm you"].forEach(function(w){ var n=w==="nm"?"{last}! ~":w==="nm you"?"{you}! ~":""; o.push("C|shout "+g[0]+" "+w+" pl|"+n+x+" ~Up to {place}!"); }); }); });
   W.Words.add({line_end:o});
 })();
+/* (2026-12-28) the lines of mxwar/lines-1228.json, put in place before they are recorded: a line is said only once every phrase of it is in the recording (announce.js recAll), and skipped until then.
+   A question and its answer share a mark (q1 ...): the answer written for it comes first, any other answer to a question when it is not recorded. At the end, so no line before it changes its number */
+(function(){
+  var W=(typeof window!=="undefined"?window:globalThis).MXWar; if(!W||!W.Words) return;
+  W.Words.add({
+"talk_leader": [
+"C||{last1}, ~Is still the man in front.",
+"C||{last1}, ~Leads them around again.",
+"C||{last1}, ~Is calling the shots up front.",
+"C||{last1}, ~Is the one they're all chasing.",
+"C|big|{last1}, ~Is all by himself out there.",
+"C|big|{last1}, ~Has nobody close behind him.",
+"C|shrinking|{last2}, ~Has cut into that gap again.",
+"C|small|{last2}, ~Has him in his sights.",
+"C||{last2}, ~Holds on to second.",
+"A||{last1}, ~Is reading this track better than anybody.",
+"A|big|{last1}, ~Looks like he has more left.",
+"A||{last1}, ~Isn't wasting a single move out there.",
+"A|big|{last1}, ~Is riding within himself. That's the right call.",
+"A|steady|{last1}, ~Has been the steadiest rider out here.",
+"A|late|{last2}, ~Has to start taking some chances.",
+"A|growing|{last2}, ~Is losing a little in every turn.",
+"A|shrinking|{last2}, ~Is making up time on the jumps.",
+"A|shrinking|{last2}, ~Is doing the hard work right now.",
+"A|small|{last2}, ~Needs one clean lap to close it up.",
+"A|shrinking|{last2}, ~Has the speed. Now he needs the gap to come down.",
+"C|q1 steady|Is anybody catching the leader?",
+"A|fol ask q1|Not right now. He's matching every lap.",
+"C|q2 small|What does the man in second have to do?",
+"A|fol ask q2|Be patient, and be ready when the chance comes."],
+"talk_laps": [
+"C|leadLap|{last1}, ~Is through another lap.",
+"C|leadLap|{last1}, ~Keeps the laps coming.",
+"A|quick|{quickLast}, ~Has found a line nobody else is using.",
+"A|best|{bestBy}, ~Is reading this track better than anybody."],
+"talk_line": [
+"C||{last1}, ~Comes by in front once more.",
+"C|next|{last1}, ~Brings them by again."],
+"talk_battle": [
+"C||{bLast}, ~Has him in his sights.",
+"A||{bLast}, ~Has found a line nobody else is using.",
+"A||{bLast}, ~Has to start taking some chances.",
+"A|closing|{aLast}, ~Is losing a little in every turn.",
+"C|q3|Can he hold on to that spot?",
+"A|fol ask q3|If he keeps it on two wheels, he can.",
+"C|q4 close|Is it time to go for it?",
+"A|fol ask q4|Not yet. Let the other man make the mistake."],
+"talk_recap": [
+"C|second alone2|{last2}, ~Has that spot to himself."],
+"color_technique": [
+"C|q5 section:berm|Which line is faster through here?",
+"A|fol ask q5|The inside is shorter, but the outside carries more speed.",
+"C|q9 section:whoops|Whose bike looks better through the whoops?",
+"A|fol ask q9|The leader's. It's soaking up everything."],
+"idle_filler": [
+"C|mid|A quiet lap up front. Everybody is settling in.",
+"A|mid|This is the part of the race where focus matters most.",
+"A||It looks quiet, but nobody out there is resting.",
+"C|q6 late|How rough is the track getting?",
+"A|fol ask q6|Rough. The holes get deeper every lap.",
+"C|q8 late|What are you seeing out there?",
+"A|fol ask q8|Tired arms. The pace is dropping all over the field."]
+  },{recOnly:1});
+})();

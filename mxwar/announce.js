@@ -1061,7 +1061,7 @@ function create(o){
   /* AN ANSWER ANSWERS WHAT WAS SAID: a line about the trend, the three of them, the spots made up ... only after a call that told it (the state of the race alone is not enough: "Every lap so far. That's impressive." after "the lead
      is two and a half seconds"), and never the call's own words once more */
   var RECNEED={ledall:1,steady:1,growing:1,shrinking:1,closing:1,away:1,side:1,many:1,gainedStart:1,lostStart:1,changes:1,crashes:1,nocrash:1};
-  function recFits(tp,call){ if(tp.tags.indexOf("fol")<0) return true; for(var i=0;i<tp.tags.length;i++){ var k=tp.tags[i]; if(RECNEED[k]&&call.tags.indexOf(k)<0) return false; if((k==="big"||k==="small")&&call.tags.indexOf(k)<0&&!/\{gap/.test(call.tpl)) return false;
+  function recFits(tp,call){ if(tp.tags.indexOf("fol")<0) return true; for(var i=0;i<tp.tags.length;i++){ var k=tp.tags[i]; if(RECNEED[k]&&call.tags.indexOf(k)<0) return false; if(/^q\d+$/.test(k)&&call.tags.indexOf(k)<0) return false;   /* (2026-12-28) q1, q2 ...: the answer written for that very question */ if((k==="big"||k==="small")&&call.tags.indexOf(k)<0&&!/\{gap/.test(call.tpl)) return false;
     if(k==="aheadClose"&&call.tags.indexOf("ahead")<0&&call.tags.indexOf("aheadClose")<0) return false; } return true; }
   function recEcho(a,b){ var W=function(x){ return String(x).toLowerCase().match(/[a-z']+/g)||[]; }, x=W(a), y=" "+W(b).join(" ")+" "; for(var i=0;i+1<x.length;i++){ if(i+2<x.length&&y.indexOf(" "+x[i]+" "+x[i+1]+" "+x[i+2]+" ")>=0) return true; if(x[i].length>4&&x[i+1].length>4&&y.indexOf(" "+x[i]+" "+x[i+1]+" ")>=0) return true; } return false; }
   /* the same fixed words (a phrase of three words or more without a slot) are not said again by the same man inside 45 s in another line: "Three riders in a line" and, six seconds later, "All in a line". The big calls are free */
@@ -1115,7 +1115,7 @@ function create(o){
     var e=era(), Gs=A.G;
     for(var i=0;i<tp.tags.length;i++){ var t=tp.tags[i], ok=eraOK(t,e);
       if(ok===false) return false; if(ok===true) continue;
-      if(t==="hand"||t==="shout"||/^L[0-3]$/.test(t)) continue;   /* mxann4: a marker (the line names the other voice), not a condition: render() keeps such lines apart. brief 71: "shout" marks a line written to be SHOUT (short, a shout first, a "!"): render() prefers them for a major call */
+      if(t==="hand"||t==="shout"||/^L[0-3]$/.test(t)||/^q\d+$/.test(t)) continue;   /* mxann4: a marker (the line names the other voice), not a condition: render() keeps such lines apart. brief 71: "shout" marks a line written to be SHOUT (short, a shout first, a "!"): render() prefers them for a major call */
       if(SERIES[t]){ if(!Gs||Gs.series!==t) return false; continue; }
       if(!ctx.tags[t]) return false; }
     return true;
@@ -1144,6 +1144,11 @@ function create(o){
       if(/^The leader/.test(us[i].c)&&!(nx&&RECLEADOK.test(nx.c))) return true;
       if(/^The leader/.test(us[i].c)&&us.some(function(u,k){ return k!==i&&/\b(the lead|first|leads|in front|out front)\b/i.test(u.c); })) return true; }
     return false; }
+  /* (2026-12-28) a question of the pairs (q1 ...) is asked only when its own answer can follow: recorded, its conditions met, no "he" when the home rider is in it */
+  function pairOK(ev,tp,ctx,hum){ var qm=null, h=o.recHas, t0=ctx.tags||{}, c2={tags:{}}, k; tp.tags.forEach(function(x){ if(/^q\d+$/.test(x)) qm=x; }); if(!qm) return true;
+    for(k in t0) c2.tags[k]=t0[k]; c2.tags.fol=c2.tags.ask=1;
+    return parse(ev).some(function(x){ if(x.role!=="A"||x.tags.indexOf(qm)<0||(hum&&PRONOUN.test(x.text))||!eligible(x,c2)) return false;
+      return typeof h!=="function"||x.text.split("~").every(function(u){ u=u.trim(); try{ return !u||u.indexOf("{")>=0||!!h("A",u); }catch(e){ return false; } }); }); }
   function recAll(role,out){ var h=o.recHas; if(typeof h!=="function") return true; var us=out.units||[]; for(var i=0;i<us.length;i++){ var ok=false; try{ ok=!!h(role,us[i].key||us[i].c); }catch(e){ ok=false; }
     if(!ok&&us[i].nm&&/\.$/.test(us[i].c)){ var alt=(us[i].key||us[i].c).replace(/\.$/,","); try{ ok=!!h(role,alt); }catch(e){ ok=false; } if(ok) us[i].key=alt; }   /* a name said "closing" is recorded only for the names heard most: the level way stands in for it (the caption keeps its full stop) */
     if(!ok) return false; } return true; }
@@ -1165,6 +1170,7 @@ function create(o){
     if(REC&&ctx.follow&&ctx.call){ P=P.filter(function(tp){ return recFits(tp,ctx.call); }); if(!P.length) return null; }
     P=P.filter(function(tp){ if(rec[tp.id]) return false; if(tp.tags.indexOf("you")<0&&PRONOUN.test(tp.text)&&(humanRef||printsHuman(tp.text,ctx.slots))) return false; if(LINEEV[ev]&&ctx.tags.you&&PRONOUN.test(tp.text)) return false; if(solo&&!NAMED.test(tp.text)) return false; if(handHold&&tp.tags.indexOf("hand")>=0) return false; return true; });
     if(!P.length) return null;
+    if(REC&&role==="C"&&!ctx.follow){ var pq=P.filter(function(tp){ return pairOK(ev,tp,ctx,humanRef); }); if(!pq.length) return null; P=pq; }
     if(ctx.onlyYou) P=P.filter(function(tp){ return tp.tags.indexOf("you")>=0; });
     if(ctx.ban){ var pbn=P.filter(function(tp){ return !ctx.ban.test(tp.text); }); if(!pbn.length) return null; P=pbn; }   /* N5: a line the moment cannot back (a pass over a clip with no pass in it) is never said */
     if(ctx.showT){ var wins=[8,4,2,1], wi, pw; for(wi=0;wi<wins.length;wi++){ pw=P.filter(function(tp){ var u=A.showRing[tp.id]; return u==null||A.showNo-u>wins[wi]; }); if(pw.length){ P=pw; break; } } }   /* N5: the shows do not say a sentence of the last shows while another one fits (the longest window first) */
@@ -1195,7 +1201,7 @@ function create(o){
       if(SHOUTEV[ev]&&!(A.race&&A.race.hush&&A.now<A.race.hush)&&((REC&&role==="C"&&!ctx.follow&&RECCRY[ev])||shoutWanted(ev,ctx))){ var sl2=pref.filter(function(tp){ return tp.tags.indexOf("shout")>=0; }); if(sl2.length&&((REC&&/^(checkered|photo_finish|crash_remount|crash_out|crash_pile|multi_crash)$/.test(ev))||chance(0.85))) pref=sl2; }   /* (recorded mode: the winner is always shouted) brief 71: a major call: the lines written to be shouted first */
       if(ctx.tags.you&&!pnHeld(ctx)){ var yl=pref.filter(function(tp){ return tp.tags.indexOf("you")>=0; }); if(yl.length&&chance(YOULOW[ev]?0.3:0.75)) pref=yl; }   /* mxann4: not when his name was just said */
       /* mxann4: the analyst answering the caller (the CEO, 2026-10-19 evening: "more natural"): a follow-up prefers the answers written for it (fol) */
-      if(ctx.follow){ var fl=pref.filter(function(tp){ return tp.tags.indexOf("fol")>=0; }); if(fl.length&&fl.length<pref.length&&chance(0.6)) pref=fl; if(ctx.tags.ask){ var al=P2.filter(function(tp){ return tp.tags.indexOf("ask")>=0; }); if(al.length) pref=al; } }
+      if(ctx.follow){ var fl=pref.filter(function(tp){ return tp.tags.indexOf("fol")>=0; }); if(fl.length&&fl.length<pref.length&&chance(0.6)) pref=fl; if(ctx.tags.ask){ var al=P2.filter(function(tp){ return tp.tags.indexOf("ask")>=0; }); if(al.length) pref=al; } var qm=ctx.call&&ctx.call.tags?ctx.call.tags.filter(function(x){ return /^q\d+$/.test(x); })[0]:null; if(qm){ var qa=P2.filter(function(tp){ return tp.tags.indexOf(qm)>=0; }); if(qa.length) pref=qa; } }   /* (2026-12-28) a question of the pairs (q1 ...) gets its own answer first */
       var pools=pref.length<P2.length?[pref,P2.filter(function(tp){ return pref.indexOf(tp)<0; })]:[P2];
       for(var pi=0;pi<pools.length;pi++){
         /* least recently used first: never-used templates in random order, then the oldest (a little randomness among the three oldest) */
@@ -1293,7 +1299,7 @@ function create(o){
     if(it.follow&&it.parent&&!it.answer&&(!A.booth.cur||A.booth.cur.id!==it.parent)) return false;   /* another line came between the call and its answer: the answer is dropped (Hutch's answer to Wes's question still comes after a call that cut in) */
     var pr=it.pre||prepare(it); if(TR&&it.pre&&pr&&!TR.ok(it.ev,{role:pr.role,tags:tplTags(pr.out.tpl),text:tplText(pr.out.tpl)},pr.ctx,pr.out,it.follow)) pr=prepare(it); it.pre=null;   /* (a line made a moment ago is looked at again as it is said) */
     if(!pr) return false;
-    if(REC&&it.follow&&!it.answer&&!/^(crash|inj)_/.test(it.ev)&&staleFol(it.ev,pr)) return false;   /* (2026-12-27) the analyst's follow-up is a chance, not news: one heard in the last 5 races is left out */
+    if(REC&&it.follow&&!it.answer&&!/^(crash|inj)_/.test(it.ev)&&!(pr.ctx&&pr.ctx.tags&&pr.ctx.tags.ask)&&staleFol(it.ev,pr)) return false;   /* (2026-12-27) the analyst's follow-up is a chance, not news: one heard in the last 5 races is left out. (2026-12-28) Not the answer to a question: a question is never left hanging */
     var ctx=pr.ctx, role=pr.role, out=pr.out, E=EV[it.ev];
     var who=pr.who, crew=B.crew[who];
     var line={id:"L"+(++A.id),who:who,name:crew.short,role:role,text:out.text,say:out.say,pri:it.pri,interrupt:!!cut||it.pri===3,ev:it.ev,tpl:out.tpl,
@@ -1354,7 +1360,7 @@ function create(o){
     if(it.ev==="board_sideways"&&A.race) A.race.sideways=true;
     if(it.ev==="engines"&&A.race){ A.race.enginesSaid=true; A.q=A.q.filter(function(x){ return x.ev!=="engines"||x.follow; }); }
     /* the analyst's follow-up of a call (one line, about 1.2 s after an interrupt, 0.7 s after a pass) */
-    var askQ=REC&&role==="C"&&EV[it.ev].p==="F"&&/\?\s*$/.test(String(out.text||"")); if(role==="C"&&(it.followP||askQ)&&chance(askQ?0.95:it.followP)){ var fcr=REC&&/^crash_(remount|out)$/.test(it.ev), fu=q(it.ev,{role:"A",pri:fcr?2:1,due:A.now+line.est+(it.pri===3?1200:700),ttl:fcr?8:5,ctx:it.ctx,follow:true,budget:false,story:it.story,showT:it.showT,key:it.pri===3&&/war/.test(it.ev)?"warf@"+lapNo():null}); if(fu){ if(it.showT) fu.showT=1; if(it.hard!=null){ fu.hard=it.hard; fu.exp=Math.min(fu.exp,it.hard); } fu.parent=line.id; if(REC){ var ct=tplText(out.tpl), cg=tplTags(out.tpl); fu.call={tags:cg,tpl:ct,text:out.text,n:cg.indexOf("many")>=0?3:(ct.match(/\{(?:you|otherLast|last\d?|p\d|[abc]Last|[abc]|aheadLast|behindLast)\}/g)||[]).length}; } } }
+    var askQ=REC&&role==="C"&&EV[it.ev].p==="F"&&/\?\s*$/.test(String(out.text||"")); if(role==="C"&&(it.followP||askQ)&&chance(askQ?1:it.followP)){ var fcr=REC&&/^crash_(remount|out)$/.test(it.ev), fu=q(it.ev,{role:"A",pri:fcr?2:1,due:A.now+line.est+(it.pri===3?1200:700),ttl:fcr?8:5,ctx:it.ctx,follow:true,budget:false,story:it.story,showT:it.showT,key:it.pri===3&&/war/.test(it.ev)?"warf@"+lapNo():null}); if(fu){ if(it.showT) fu.showT=1; if(it.hard!=null){ fu.hard=it.hard; fu.exp=Math.min(fu.exp,it.hard); } fu.parent=line.id; if(REC){ var ct=tplText(out.tpl), cg=tplTags(out.tpl); fu.call={tags:cg,tpl:ct,text:out.text,n:cg.indexOf("many")>=0?3:(ct.match(/\{(?:you|otherLast|last\d?|p\d|[abc]Last|[abc]|aheadLast|behindLast)\}/g)||[]).length}; } } }
     try{ say(line); }catch(e){}
     if(capt) try{ capt(line); }catch(e){}
     return true;
