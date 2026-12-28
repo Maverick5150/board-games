@@ -302,10 +302,10 @@ void main(){
 }`;
 
 /* the race film for one colour on the processor's side (r3d-look.js: the sky, the air and the outdoor ground answer it); e = the exposure times the film's gain; o = the finished colour, 0..1 as the eye sees it */
-export const RACE_SAT=(night)=>night?0.78:0.92;
+export const RACE_SAT=(night,face)=>face?(night?0.80:0.92):(night?0.94:1.0);   /* (the new dark soil is a dull brown of its own: the film leaves it its colour; it took a fifth away while the floor was orange. A face that fills the picture keeps the calmer skin) */
 const rcvJ=l=>{ const g=Math.max(l,1e-6), a=Math.pow(g,1.70); return a/(Math.pow(g,1.564)*1.17+0.098); }, sm9=(a,b,x)=>{ x=Math.min(1,Math.max(0,(x-a)/(b-a))); return x*x*(3-2*x); }, sr9=x=>x<=0.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-0.055;
 export function raceRGB(r,g,b,e,o,sat){
-  const c=[Math.max(0,r)*e,Math.max(0,g)*e,Math.max(0,b)*e], l=Math.max(0.3*c[0]+0.6*c[1]+0.1*c[2],1e-6), y=Math.min(1,rcvJ(l)), s=sat!=null?sat:0.92, q=c.map(x=>(y+(x*y/l-y)*s)*0.65+rcvJ(x)*0.35), m=Math.max(q[0],q[1],q[2]), k=m>1?Math.min(1,(m-1)/Math.max(m-y,1e-4)):0, h=sm9(0.55,1,y)*0.55, a=sm9(0.02,0.30,y), w=sm9(0.05,0.55,y), A=[0.95,0.985,1.06], B=[1.03,1.006,0.955];
+  const c=[Math.max(0,r)*e,Math.max(0,g)*e,Math.max(0,b)*e], l=Math.max(0.3*c[0]+0.6*c[1]+0.1*c[2],1e-6), y=Math.min(1,rcvJ(l)), s=sat!=null?sat:1.0, q=c.map(x=>(y+(x*y/l-y)*s)*0.65+rcvJ(x)*0.35), m=Math.max(q[0],q[1],q[2]), k=m>1?Math.min(1,(m-1)/Math.max(m-y,1e-4)):0, h=sm9(0.55,1,y)*0.55, a=sm9(0.02,0.30,y), w=sm9(0.05,0.55,y), A=[0.95,0.985,1.06], B=[1.03,1.006,0.955];
   o=o||[0,0,0]; for(let i=0;i<3;i++){ let x=q[i]+(y-q[i])*k; x=Math.min(1,Math.max(0,x+(y-x)*h)); o[i]=sr9(Math.min(1,x*(A[i]+(1-A[i])*a)*(1+(B[i]-1)*w))); } return o;
 }
 
@@ -393,7 +393,7 @@ export function createPhonePost(renderer,f0){
     }
     const race=F.tone==="race", lp=renderer.__mxLive&&renderer.__mxLive.pieces, stOn=race&&F.struct>0&&!(lp&&lp.struct===false);   /* (its own piece on the ladder: "struct", r3d-quality.js) */
     if(stOn){ src(mMean,rtHalf.texture,hw,hh); pass(mMean,rtMean2); src(mMeanB,rtMean2.texture,rtMean2.width,rtMean2.height); pass(mMeanB,rtMean); U.tMean.value=rtMean.texture; n+=2; }
-    U.uRace.value.set(F.raceGain!=null?F.raceGain:faceOn?1.0:P.raceGain(F.night),F.raceSat!=null?F.raceSat:RACE_SAT(F.night),race?F.detail||0:0,stOn?F.struct:0);
+    U.uRace.value.set(F.raceGain!=null?F.raceGain:faceOn?1.0:P.raceGain(F.night),F.raceSat!=null?F.raceSat:RACE_SAT(F.night,faceOn),race?F.detail||0:0,stOn?F.struct:0);
     { const a=F.airF||(F.night?AIRN:AIRD); U.uAirF.value.set(a[0],a[1],a[2],a[3]); }
     if(lensOn){ lU.uTexel.value.set(1/hw,1/hh); pass(mLens,rtFx); U.tFx.value=rtFx.texture; n++; }
     U.uOn.value.set(aoOn?1:0,lensOn?1:0,glowOn?1:0,hazeOn?1:0);

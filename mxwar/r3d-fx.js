@@ -26,7 +26,7 @@ import {createRoost} from "./r3d-roost.js";   /* (the owner's "flying dirt you c
 const THREE=THREE_NS;
 import {canvas,clamp,sstep} from "./r3d-util.js";
 import {soilOf} from "./r3d-track.js";
-import {stadSoil} from "./r3d-dirt-light.js";
+import {stadSoil,mudOn} from "./r3d-dirt-light.js";
 import {motionMode,isTV} from "./r3d-quality.js";
 const GL=typeof window!=="undefined"?window:globalThis;
 const TUNE=GL.__fxk=GL.__fxk||{lump:1,lumpS:1,dust:1,card:1,crumb:1,clod:1,wall:1};   /* (tests: the amounts, changed live while looking at the pictures) */
@@ -38,10 +38,10 @@ const TUNE=GL.__fxk=GL.__fxk||{lump:1,lumpS:1,dust:1,card:1,crumb:1,clod:1,wall:
 /* (number 9: no mud on the lens any more (lens 0: the picture stays crystal clear, a brown blot hung in the sky); the crumbs' size on the screen: minPx / maxPx = their least and greatest
    radius in pixels of the drawn picture; their true size is the same on every tier (r3d-spray.js) and the weak tiers no longer blow the lumps up (size / csz / ssz 1)) */
 const TIERS={
-  high:  {n:"high",   marks:900, lay:600, specks:20000, spk:1.30, clods:1100, puffs:300, haze:36, motes:170, lens:0, rock:12, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.30, minPx:0.6, maxPx:10, bank:0.20, size:1.0, grit:300},
-  medium:{n:"medium", marks:700, lay:300, specks:5000, spk:0.90, clods:560,  puffs:150, haze:14, motes:80,  lens:0, rock:20, rate:0.85, atlas:128, pbr:true,  depth:true,  veil:0.28, minPx:0.6, maxPx:9, bank:0.18, size:1.0, grit:160},
+  high:  {n:"high",   marks:900, lay:600, specks:20000, spk:1.30, clods:1100, puffs:520, haze:36, motes:170, lens:0, rock:12, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.34, dustA:1.5, dustCap:0.26, air:0.85, minPx:0.6, maxPx:10, bank:0.20, size:1.0, grit:300},
+  medium:{n:"medium", marks:700, lay:300, specks:5000, spk:0.90, clods:560,  puffs:240, haze:14, motes:80,  lens:0, rock:20, rate:0.85, atlas:128, pbr:true,  depth:true,  veil:0.30, dustA:1.3, dustCap:0.22, air:0.7, minPx:0.6, maxPx:9, bank:0.18, size:1.0, grit:160},
   low:   {n:"low",    minS:0.006, marks:200, lay:200, specks:1200, spk:0.55, clods:300,  puffs:64,  haze:0,  motes:0,   lens:0, rock:20,  rate:0.7,  atlas:96,  pbr:false, depth:false, veil:0.24, minPx:0.65, maxPx:8,  bank:0.10, size:1.0, grit:60},
-  ultra: {n:"ultra",  marks:1200, lay:600, specks:26000, spk:1.45, clods:1200, puffs:380, haze:44, motes:210, lens:0, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.32, minPx:0.6, maxPx:11, bank:0.20, size:1.0, grit:360},
+  ultra: {n:"ultra",  marks:1200, lay:600, specks:26000, spk:1.45, clods:1200, puffs:680, haze:44, motes:210, lens:0, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.36, dustA:1.6, dustCap:0.28, air:0.9, minPx:0.6, maxPx:11, bank:0.20, size:1.0, grit:360},
   stick: {n:"stick",  minS:0.007, marks:300, mkA:0.9, lay:280, dustA:1.2, specks:1400, spk:0.70, clods:360,  puffs:110, puffsRace:84, dsz:1.5, haze:0,  motes:0,   lens:0, rock:20,  rate:0.6,  atlas:96,  pbr:false, depth:false, veil:0.20, minPx:0.65, maxPx:7,  bank:0.02, size:1.0, gain:0.9, grit:60}   /* (gain, number 30 C: the TV's lamps are white and strong now: the dust keeps the ground's own tone) */
 };
 const ALIAS={firetv:"stick",stick:"stick",low:"low",balanced:"medium",medium:"medium",high:"high",ultra:"ultra"};
@@ -209,7 +209,7 @@ const MOTE_FS=[
 
 export function createFx(opts){
   opts=opts||{};
-  const lo=!!opts.lo, C=opts.C, look=opts.look||{}, T=tierOf(opts), OFF=motionMode()==="off", stadium=!!(C&&C.kind==="stadium"), CAM=opts.cam&&T.n!=="high"&&T.n!=="ultra"?opts.cam:null, LIVE=opts.live||null;   /* the camera ranks the riders on the weaker tiers only (the high tier stays a pure function of the race) */
+  const lo=!!opts.lo, C=opts.C, look=opts.look||{}, T=tierOf(opts), OFF=motionMode()==="off", stadium=!!(C&&C.kind==="stadium"), CAM=opts.cam||null, WIDE=T.n==="high"||T.n==="ultra", LIVE=opts.live||null;   /* the camera ranks the riders: the pools are small against 40 of them (it was the weaker tiers only until the PS5 look) */
   const grp=new THREE.Group(); grp.name="fx";
   const MXC=GL.MXWar&&GL.MXWar.Course;
   /* the soil (linear colours; the shaders light them): wet = dark moist crumbs and clods, mid = the soil, dry = light dry tan, dust = the fine dust
@@ -219,7 +219,7 @@ export function createFx(opts){
     :soil==="loam"?{clod:[0.07,0.045,0.027],dust:[0.22,0.155,0.1],loose:0.45}:soil==="clay"?{clod:[0.15,0.07,0.034],dust:[0.31,0.19,0.105],loose:0.6}:{clod:[0.19,0.108,0.056],dust:[0.30,0.19,0.10],loose:0.7};
   const mul=(c,k)=>[c[0]*k,c[1]*k,c[2]*k], mix3=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
   /* (number 30 B: THE FLYING DIRT IS THE GROUND'S OWN: moist clumps, the body of the track, a little of its dry crust; the dust is its dry colour, paler and greyer, and in a stadium, where the floor is watered, there is little of it) */
-  const S30=stadium&&T.pbr?soilOf(look).map(stadSoil):soilOf(look), grey=c=>{ const l=c[0]*0.3+c[1]*0.59+c[2]*0.11; return mix3(c,[l*1.06,l,l*0.92],0.35); }, WETAIR=stadium?0.5:1;
+  const S30=T.pbr?soilOf(look).map(c=>stadium?stadSoil(c):mudOn(c,look)):soilOf(look), grey=c=>{ const l=c[0]*0.3+c[1]*0.59+c[2]*0.11; return mix3(c,[l*1.06,l,l*0.92],0.35); }, WETAIR=stadium?T.air||0.5:1;
   /* the ground's own albedo (r3d-track.js: the palette x GROUND_DK 0.62, a sixth greyer; the TV's stadium clay that much darker again): f = darker (wet) or lighter (dry) */
   const GDK=0.62, dk=(c,f)=>{ const l=0.3*c[0]+0.59*c[1]+0.11*c[2], q=GDK*f*(stadium&&!T.pbr?0.78:1); return [(c[0]*0.84+l*0.16)*q,(c[1]*0.84+l*0.16)*q,(c[2]*0.84+l*0.16)*q]; };
   const COL={wet:mix3(S30[2],S30[1],0.25),mid:mix3(S30[1],S30[0],0.12),dry:mix3(S30[1],S30[0],0.3),dust:grey(dk(S30[0],1.12)),loose:B0.loose};   /* (number 9: the dust is the soil's own colour, dry and a little greyer, not a pale cream) */
@@ -315,7 +315,7 @@ export function createFx(opts){
   const clodR=k=>0.5*Math.min(0.05,Math.max(0.012,0.022*Math.exp(0.35*gauss())*SZ*(k||1)));
   const bigR=()=>0.5*(0.06+0.02*rnd());
   let SOILK=1;   /* (the soil of the start straight outdoors is watered, half as light as the lap: r3d-track.js; what the wheels throw up there is that soil) */
-  const DUST2=[COL.dust[0]*0.74,COL.dust[1]*0.62,COL.dust[2]*0.48];
+  const DUST2=[COL.dust[0]*0.74,COL.dust[1]*0.62,COL.dust[2]*0.48], RAINY=T.pbr&&!!(look.rain||look.mood&&look.mood.rain), WSC=mix3(S30[1],[0.46,0.46,0.47],0.62);   /* (WSC: the spray of a wet day: water with some of the soil in it) */
   const DAMP=0.56*(1-0.2*WETK), clodC=()=>PF.stone>0&&rnd()<PF.stone?mul(STONE,0.8+0.5*rnd()):mul(mix3(COL.wet,COL.mid,0.35+0.65*rnd()),DAMP*SOILK);   /* (number 31: the colour of the soil under that wheel, damp inside: about a third darker than the top of the ground) */
 
   /* ================= SPECKS: the crumbs of the throw, ballistic on the GPU (number 9: r3d-spray.js draws them: lumps of soil lit on their own surface, true gravity, drag, one bounce) ================= */
@@ -416,7 +416,7 @@ export function createFx(opts){
   function puff(x,y,z,vx,vy,vz,r0,grow,life,alpha,col,buoy,drag,gy){
     if(NPF<1) return; const k=nextPf; nextPf=(nextPf+1)%PCe; const m=0.88+0.24*rnd();
     if(gy!=null&&y>gy+0.45) y=gy+0.45; if(vy>0.7) vy=0.7;
-    sprite(k,x,y,z,vx,vy,vz,r0*(T.dsz||1),grow,life,Math.min(0.17,alpha*(T.dustA||1)*TUNE.dust),[col[0]*m,col[1]*m,col[2]*m],1+((rnd()*4)|0),rnd()*6.283,drag==null?1.5:drag,buoy==null?0.2:buoy,gy==null?y-0.3:gy);
+    sprite(k,x,y,z,vx,vy,vz,r0*(T.dsz||1),grow,life,Math.min(T.dustCap||0.17,alpha*(T.dustA||1)*TUNE.dust),[col[0]*m,col[1]*m,col[2]*m],1+((rnd()*4)|0),rnd()*6.283,drag==null?1.5:drag,buoy==null?0.2:buoy,gy==null?y-0.3:gy);
   }
   /* (number 9) THE FINE GRIT of a throw: a speckled spray of soil grains too small to draw one by one (they give the roost its body). One sprite of the lumpy atlas, grainy (kind 5..8),
      thrown with the lumps; the air stops it within 2 to 4 m (drag k = its speed over its reach), it falls under its own weight (gravity 9.81 against that drag: about 2 m/s) and is gone within
@@ -511,7 +511,8 @@ export function createFx(opts){
     if(!CAM){ let fd=1e9; for(let i=0;i<2;i++){ const o=focus[i]; if(!o.on) continue; const fx=x-o.x, fz=z-o.z, d=Math.sqrt(fx*fx+fz*fz); if(d<fd) fd=d; } if(fd>=1e9) return 1; return fd<22?1:fd<55?1-0.55*(fd-22)/33:0.45-0.3*Math.min(1,(fd-55)/60); }
     const dx=x-cpos.x, dz=z-cpos.z, d=Math.sqrt(dx*dx+dz*dz), f=(dx*cpos.fx+dz*cpos.fz)/(d+1e-3);
     let w=d<18?1:d<45?1-0.62*(d-18)/27:Math.max(0.1,0.38-0.28*(d-45)/50); if(f<0.1&&d>5) w*=0.25;
-    return w;
+    if(WIDE) for(let i=0;i<2;i++){ const o=focus[i]; if(o.on&&w<0.6&&Math.hypot(x-o.x,z-o.z)<30) w=0.6; }   /* (the PS5 look: 40 riders shared one pool of dust and the bike in the picture threw a tenth of its own. Now the dirt goes where the lens looks, and to the leader and the person, ready for the next cut) */
+    return WIDE&&w<0.12?0.12:w;
   }
 
   /* ---------------- the rider, every frame: the roost off the rear wheel, the flick off the front, the dust trail, the haze, the mud ---------------- */
@@ -596,6 +597,10 @@ export function createFx(opts){
     while(n-->0){ const side=(rnd()<0.5?-1:1)*(0.5+1.4*rnd()), hi=rnd()<0.2*efD?1.8:1, off=0.9+v*dt*rnd(), ox=rx*side*0.2;
       puff(st.x-cth*off+ox,gR+0.08+0.12*rnd(),st.z-sth*off+rz*side*0.2,cth*v*0.12-cth*(0.3+0.8*rnd())+rx*side*0.9-sgn*bm*rx*1.2,(0.08+0.3*rnd())*(hi>1?1.4:1),sth*v*0.12-sth*(0.3+0.8*rnd())+rz*side*0.9-sgn*bm*rz*1.2,
       (0.5+0.36*rnd()+0.28*efD)*(1-0.4*e.ls),1.05+0.65*rnd()+0.4*efD,1.5+1.0*rnd()+0.4*efD,(0.18+0.13*rnd()+0.15*efD+0.05*sand)*(0.7+0.3*loose)*lf*1.05*WETAIR,cD,0.05,1.4,gR); }   /* (m2: 1.4x bigger, 1.3x faster growing and x1.25 as opaque as the first cut: coverage from size, not opacity; x2.6 opacity drew solid pancakes) */
+    /* (the PS5 look, the phone's tiers) RAIN: the wheels throw up the film of water that lies on everything: a pale grey veil behind the rear tyre, low, falling, gone within a second; thicker the faster he goes */
+    if(RAINY&&v>4){ e.wS=(e.wS||0)+(4+17*cruise)*lf*dt*PS.p*imp; n=e.wS|0; e.wS-=n; if(n>3) n=3;
+      while(n-->0){ const sd=rnd()-0.5, bk=0.85+v*dt*rnd(), sp=1.0+1.6*rnd();
+        puff(st.x-cth*bk+rx*sd*0.3,gR+0.10+0.18*rnd(),st.z-sth*bk+rz*sd*0.3,cth*(v*0.24-sp)+rx*sd*1.8,0.6+0.55*rnd(),sth*(v*0.24-sp)+rz*sd*1.8,0.15+0.10*rnd(),1.25+0.6*rnd(),0.55+0.4*rnd(),(0.09+0.06*rnd())*(0.5+0.6*cruise),WSC,-1.1,1.8,gR); } }
     /* the haze that hangs over the track behind a fast pack: large, faint, slow, low */
     e.hA+=(v>6?(0.8+0.7*efD)*lf:0)*dt*PS.h*(st.me?1.3:1)*RATE*HZK; n=e.hA|0; e.hA-=n; if(n>3) n=3;   /* (HZK: the day; the TV tiers have no haze: its big soft cards cost more fill than the stick has) */
     while(n-->0) haze(st.x-cth*(1.4+3*rnd())+rx*(rnd()-0.5)*1.5,gR+(stadium?0.55+0.7*rnd():0.3+0.45*rnd()),st.z-sth*(1.4+3*rnd())+rz*(rnd()-0.5)*1.5,(rnd()-0.5)*0.5,0.12,(rnd()-0.5)*0.5,1.3+0.8*rnd(),0.45+0.25*rnd(),stadium?3.2+2.4*rnd():3.0+2.0*rnd(),(0.045+0.03*rnd())*(stadium?1:2.3*HZK),HCOL,gR);   /* (outdoors low over the pack, 3 to 5 s, a little thinner: never over a rider's number) */
@@ -650,11 +655,13 @@ export function createFx(opts){
   };
 
   /* ================= the step: move everything, write the buffers, set next frame's regulator ================= */
+  let airW=1;
   FX.step=function(dt){
     if(!(dt>0)) return;
     if(!LIVE){   /* with no ladder (perf's Q.live) the budget adapts by itself: slow frames thin the emission, fast frames bring it back */
       if(dt>0.22){ slowT=0; } else if(dt>0.036){ slowT+=dt; fastT=0; } else if(dt<0.022){ fastT+=dt; slowT=Math.max(0,slowT-dt*0.5); }
       if(slowT>2.0&&FX.budget>0.36){ FX.budget=Math.max(0.35,FX.budget*0.8); slowT=0; } else if(fastT>5&&FX.budget<1&&!FX.pinned){ FX.budget=Math.min(1,FX.budget*1.12); fastT=0; } }
+    if(T.pbr&&!stadium&&look.airK&&look.airK!==airW){ airW=look.airK; km.uniforms.uGain.value=(T.cGain||1)*airW; sm.uniforms.uGain.value=(T.gain||1)*airW; rockM.color.setScalar(airW); RO.gain(airW); }   /* (outdoors on the phone's tiers: the dirt in the air keeps the ground's own light, whatever the view's exposure: r3d-dirt-light.js groundLight) */
     dt=Math.min(dt,0.12); simT+=dt; stepDt=dt; if(mm) mm.uniforms.uT.value=simT; km.uniforms.uTime.value=simT; camNote();
     for(let b=burst.length-1;b>=0;b--){ burst[b][3]-=dt*0.8; if(burst[b][3]<=0) burst.splice(b,1); }
     const sub=dt>0.034?Math.ceil(dt/0.0167):1, h=dt/sub;
