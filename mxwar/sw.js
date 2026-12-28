@@ -66,7 +66,7 @@ ASSETS.push("./causes.js");   // brief 98: why a rider goes down (the model, the
 ASSETS.push("./injury.js", "./words-9.js");   // number 9: injuries (the model and the words)
 ASSETS.push("./rivals.js");   // brief 95 B: the rivalries (the model and every word)
 ASSETS.push("./boothclips.js", "./announce-rec.js", "./booth-memory.js");   // number 28: the recorded announcers' player (the packs in audio/booth/ are cached when used, by the audio branch below)
-ASSETS.push("./exchanges-28.js", "./exchanges.js", "./callflow.js");   // Adam and Eric together: the texts of the whole exchanges and their player (said only once recorded), and the flow of the call
+ASSETS.push("./exchanges-28.js", "./exchanges.js", "./callflow.js", "./joins.js");   // Adam and Eric together: the texts of the whole exchanges and their player (said only once recorded), the flow of the call, and the joins inside a sentence
 ASSETS.push("./fightclock.js");   // N4: the clock of men who are not racing (FIGHT in the timing)
 ASSETS.push("./fights.js", "./words-11.js");   // number 11: a fight after the flag and the security
 ASSETS.push("./r3d-brawl-plan.js", "./r3d-brawl.js", "./r3d-brawl-cam.js", "./r3d-brawl-look.js");   // the fist fight, second version: its order, the two bodies and the security, its hand-held camera, the heads, helmets and blood
