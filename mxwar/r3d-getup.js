@@ -124,7 +124,7 @@ export function planWalk(P,pts,end,o){
   const gy=P.world.gy, G=P.G, S=[[pts[0][0],pts[0][1]]]; for(let i=1;i<pts.length;i++){ const a=pts[i-1], b=pts[i], n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/0.1)); for(let k=1;k<=n;k++) S.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n]); }
   const R=S.map((p,i)=>{ const w=Math.min(5,i,S.length-1-i); let x=0,z=0,c=0; for(let k=-w;k<=w;k++){ x+=S[i+k][0]; z+=S[i+k][1]; c++; } return [x/c,z/c]; }), cum=[0]; for(let i=1;i<R.length;i++) cum.push(cum[i-1]+Math.hypot(R[i][0]-R[i-1][0],R[i][1]-R[i-1][1])); const len=cum[cum.length-1];
   const on=s=>{ let i=1; while(i<R.length-1&&s>cum[i]) i++; const a=R[i-1], b=R[i]||a, l=(cum[i]-cum[i-1])||1e-6, w=clamp((s-cum[i-1])/l,0,1); return [a[0]+(b[0]-a[0])*w,a[1]+(b[1]-a[1])*w,Math.atan2(b[1]-a[1],b[0]-a[0])]; };
-  const h0=G.st[2], hs=len>0.05?on(Math.min(len,0.35))[2]:end.h, dt=angW(hs-h0), T=o.t1-o.t0, W={sw:[],t0:o.t0,t1:o.t1,o:o,len:len}; const F=G.feet, f0=[[F[0][0],F[0][1],F[0][2],G.fh[0],G.fe[0]],[F[1][0],F[1][1],F[1][2],G.fh[1],G.fe[1]]]; W.f0=f0;
+  const h0=G.st[2], hs=len>0.05?on(Math.min(len,0.35))[2]:end.h, dt=angW(hs-h0), T=o.t1-o.t0, W={sw:[],t0:o.t0,t1:o.t1,o:o,len:len,gy:gy}; const F=G.feet, f0=[[F[0][0],F[0][1],F[0][2],G.fh[0],G.fe[0]],[F[1][0],F[1][1],F[1][2],G.fh[1],G.fe[1]]]; W.f0=f0;
   let N=Math.max(1,Math.round(len/o.step)); const M=N+1, tau=T/M; let f=Math.abs(dt)>0.5?(dt>0?1:0):((F[0][0]-F[1][0])*Math.cos(h0)+(F[0][2]-F[1][2])*Math.sin(h0)<0?0:1); if(((M-2)&1)===0&&end.last!=null&&len>1.2){ /* (which boot comes last at the bike) */ if((f+M-1)%2!==end.last&&Math.abs(dt)<=0.5) f=1-f; }
   W.tau=tau; W.M=M; let hp=h0; for(let k=1;k<=M;k++){ const lm=o.hurt.leg&&(f?1:-1)===o.hurt.leg?0.82:1; let x,z,h; if(k>=M-1){ x=end.f[f][0]; z=end.f[f][1]; h=end.h; } else { const p=on(len*k/N), s=f?1:-1, w=0.105-0.03*(o.jog||0); x=p[0]-Math.sin(p[2])*s*w; z=p[1]+Math.cos(p[2])*s*w; h=p[2]; } h=hp+angW(h-hp); hp=h; const ta=o.t0+(k-1)*tau; W.sw.push([f,x,gy(x,z)+0.09,z,h+(f?0.09:-0.09),ta+(k>1?0.06-0.5*(o.jog||0):0.26)*tau,ta+tau*(0.98*lm+0.06*(1-lm)),0.32*tau,(k>1?0.32:0.26)*tau]); f=1-f; }
   P.W=W; return W;
@@ -136,7 +136,7 @@ function boot(W,f,t){ let px=W.f0[f][0], py=W.f0[f][1], pz=W.f0[f][2], ph=W.f0[f
   K[k]=px; K[k+1]=py; K[k+2]=pz; K[k+3]=ph; K[k+4]=0;
   if(n){ n.p=n.p||[px,pz,pe]; const w=sst(n[5]-n[8],n[6]+n[7],t); if(w>0){ ex+=(n[1]-n.p[0])*w; ez+=(n[3]-n.p[1])*w; eh+=(n[4]-n.p[2])*w; }
     const go=Math.hypot(n[1]-px,n[3]-pz), big=clamp(go/0.5,0.15,1), a1=(24+16*jog)*D*big; if(t<n[5]){ const lead=Math.min(0.30*tau,n[8]), w2=clamp((t-n[5]+lead)/lead,0,1); if(w2>0) toe(k,px,py,pz,ph,a1*w2*w2*(3-2*w2)); }
-    else { const w3=clamp((t-n[5])/(n[6]-n[5]),0,1), q=w3*w3*(3-2*w3); toe(k,px,py,pz,ph,a1); const x0=K[k], y0=K[k+1], z0=K[k+2]; K[k]=x0+(n[1]-x0)*q; K[k+2]=z0+(n[3]-z0)*q; K[k+1]=y0+(n[2]-y0)*q+(0.085+0.10*jog)*big*sst(0,0.42,w3)*(1-sst(0.42,1,w3)); K[k+3]=ph+(n[4]-ph)*q; K[k+4]=a1*(1-sst(0.12,0.66,w3))+a1*0.35*sst(0,0.22,w3)*(1-sst(0.22,0.55,w3))-9*D*big*sst(0.55,0.80,w3)*(1-sst(0.80,1,w3)); } }
+    else { const w3=clamp((t-n[5])/(n[6]-n[5]),0,1), q=w3*w3*(3-2*w3); toe(k,px,py,pz,ph,a1); const x0=K[k], y0=K[k+1], z0=K[k+2]; K[k]=x0+(n[1]-x0)*q; K[k+2]=z0+(n[3]-z0)*q; K[k+1]=y0+(n[2]-y0)*q+(0.085+0.10*jog)*big*sst(0,0.42,w3)*(1-sst(0.42,1,w3)); if(W.gy){ const gq=W.gy(K[k],K[k+2])+0.09+0.05*big*Math.sin(PI*w3); if(K[k+1]<gq) K[k+1]=gq; }   /* (the boot in the air goes OVER the dirt between two steps, not through a bump on a straight line) */ K[k+3]=ph+(n[4]-ph)*q; K[k+4]=a1*(1-sst(0.12,0.66,w3))+a1*0.35*sst(0,0.22,w3)*(1-sst(0.22,0.55,w3))-9*D*big*sst(0.55,0.80,w3)*(1-sst(0.80,1,w3)); } }
   E[e]=ex; E[e+1]=ez; E[e+2]=eh; }
 /* the ankle of a boot that stands on its toe, the heel up by the angle a */
 function toe(k,x,y,z,h,a){ const c=Math.cos(h), s=Math.sin(h), ca=Math.cos(a), sa=Math.sin(a), f=0.165*(1-ca)-0.07*0-0.0+0.07*sa, u=0.165*sa-0.07*(1-ca); K[k]=x+c*f; K[k+1]=y+u; K[k+2]=z+s*f; K[k+3]=h; K[k+4]=a; }
@@ -195,3 +195,18 @@ export function liftAt(P,t,m,J){
   body(P,J,t); return J;
 }
 const HAN=new Float64Array(6);
+
+/* the owner: "physics is the #1 important thing". NOTHING PASSES THROUGH THE DIRT: after any pose of a man on the ground (falling, lying, getting up, walking, at the bike) his boots, knees, hands and elbows are kept on top of it (gy(x, z) = the dirt
+   in the world; the sizes are the falling body's own balls, crashsim.js). A toe in the dirt: the boot tips up about its ankle; a heel in it: the boot is lifted (and the knee half as much); a hand: the wrist is lifted (the elbow half as much) */
+const KA=[0,0,0];
+function qv(q,k,x,y,z,o){ const a=q[k],b=q[k+1],c=q[k+2],w=q[k+3], tx=2*(b*z-c*y), ty=2*(c*x-a*z), tz=2*(a*y-b*x); o[0]=x+w*tx+b*tz-c*ty; o[1]=y+w*ty+c*tx-a*tz; o[2]=z+w*tz+a*ty-b*tx; return o; }
+export function keepAbove(J,gy){
+  for(let s=0;s<2;s++){ const k=36+s*10;
+    qv(J,k+6,-0.055,-0.045,0,KA); let x=J[k+3]+KA[0], z=J[k+5]+KA[2], d=gy(x,z)-(J[k+4]+KA[1]-0.042); if(d>0.004){ J[k+4]+=d; J[k+1]+=d*0.5; }   /* (the heel) */
+    qv(J,k+6,0.165,-0.05,0,KA); x=J[k+3]+KA[0]; z=J[k+5]+KA[2]; d=gy(x,z)-(J[k+4]+KA[1]-0.032);
+    if(d>0.004){ const a=Math.asin(Math.min(1,d/0.172)), sn=Math.sin(a/2), cn=Math.cos(a/2), qa=J[k+6], qb=J[k+7], qc=J[k+8], qw=J[k+9]; J[k+6]=qa*cn+qb*sn; J[k+7]=qb*cn-qa*sn; J[k+8]=qc*cn+qw*sn; J[k+9]=qw*cn-qc*sn;   /* (q times a turn about its own z: the toe up) */
+      qv(J,k+6,0.165,-0.05,0,KA); x=J[k+3]+KA[0]; z=J[k+5]+KA[2]; d=gy(x,z)-(J[k+4]+KA[1]-0.032); if(d>0.004){ J[k+4]+=d; J[k+1]+=d*0.5; } }
+    d=gy(J[k],J[k+2])-(J[k+1]-0.08); if(d>0.004) J[k+1]+=d; }   /* (the knee) */
+  for(let s=0;s<2;s++){ const k=18+s*9, l=Math.hypot(J[k+6],J[k+7],J[k+8])||1, hx=J[k+3]+J[k+6]/l*0.06, hy=J[k+4]+J[k+7]/l*0.06, hz=J[k+5]+J[k+8]/l*0.06; let d=gy(hx,hz)-(hy-0.046); if(d>0.004){ J[k+4]+=d; J[k+1]+=d*0.5; }
+    d=gy(J[k],J[k+2])-(J[k+1]-0.054); if(d>0.004) J[k+1]+=d; }
+  return J; }
