@@ -1364,10 +1364,30 @@ function create(o){
     return chance(pC)?["C","A"]:["A","C"];
   }
   function setStory(it,ctx,line){
-    var k=ctx.story&&ctx.story.kind||it.story; if(!k) return;
-    var s=ctx.story||{};
-    var st={kind:k,label:s.label||storyLabel(k,ctx),riders:s.riders||[],ids:(s.riders||[]).map(seatId).filter(Boolean),section:s.section||null,lap:lapNo(),at:A.now,until:A.now+line.est+(k==="crash"||k==="lead-change"?5000:3000),line:line.id};
+    var k=ctx.story&&ctx.story.kind||it.story, s=ctx.story||{}, rs=s.riders||[];
+    try{ if(!k&&STORYADD[it.ev]&&A.race&&A.race.gated&&!A.race.ckSaid&&spokenSeats(line).length) k="rider";
+      if(STORYMOVE[k]){ var mv=storyMove(k,rs,line); k=mv.k; rs=mv.rs; } }catch(e){ if(o.debug) throw e; }
+    if(!k) return;
+    var st={kind:k,label:s.label||storyLabel(k,ctx),riders:rs,ids:rs.map(seatId).filter(Boolean),section:s.section||null,lap:lapNo(),at:A.now,until:A.now+line.est+(k==="crash"||k==="lead-change"?5000:3000),line:line.id};
     A.story=st; if(onStory) try{ onStory(st); }catch(e){}
+  }
+  /* (2026-12-28) the picture goes to the man the words are about: a line about one rider (his fast lap, his place, his chase) points the camera at him, not at the leader
+     the topic was picked with (r3d-cams.js: a leader's shot shows riders[0], a battle's the first two). A line whose first man is the person's rider becomes his ("you": the
+     camera's own rule, only when he is in the action). A rider's line that had no story (his record here, his bike) gets one: "rider". Who is named: the name slots of the line
+     (parts rid, a list's pr), seats of this race still riding (a name from another year is no picture) */
+  var STORYMOVE={leader:1,runaway:1,"white-flag":1,section:1,rough:1,battle:1,"battle-lead":1,bubble:1,pass:1,"last-lap":1,rider:1};
+  var STORYADD={talk_venue:1,talk_memory:1,talk_stats:1,talk_points:1,color_bike:1,idle_filler:1};
+  function spokenSeats(line){
+    var m=A.rmap||[], out=[], rows=A.race&&A.race.gated?liveRows():null;
+    (line.parts||[]).forEach(function(p){ if(p.t!=="slot") return; (p.rid!=null?[p.rid]:(p.pr||[])).forEach(function(id){ var s=m.indexOf(id), x; if(s<0||out.indexOf(s)>=0) return; if(rows&&(x=rowOf(rows,s))&&!onTrack(x)) return; out.push(s); }); });
+    return out;
+  }
+  function storyMove(k,rs,line){
+    var sp=spokenSeats(line), n=/^(leader|runaway|white-flag|section)$/.test(k)?1:2;
+    if(!sp.length||rs.slice(0,n).indexOf(sp[0])>=0) return {k:k,rs:rs};
+    if(isHumanSeat(sp[0])&&!humanSeats().some(function(h){ return rs.slice(0,n).indexOf(h)>=0; })) return {k:"you",rs:[sp[0]]};
+    var out=sp.slice(0,n); rs.forEach(function(x){ if(out.indexOf(x)<0) out.push(x); });
+    return {k:k,rs:out.slice(0,Math.max(3,n))};
   }
   function storyLabel(k,ctx){
     var sec=ctx.slots&&ctx.slots.section; var p=ctx.slots&&ctx.slots.place;
