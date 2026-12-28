@@ -18,11 +18,11 @@ const unit=(h,k)=>{ let x=(h^Math.imul(k+1,0x9e3779b1))>>>0; x=Math.imul(x^(x>>>
 export const DAYS={
   noon:{skyMix:0.8,el:[27,34],az:[-26,26],sunC:"#fff3e0",key:1.04,hemi:0.80,top:"#5b7085",hor:"#718b9e",haze:0.18,pano:"torn",deck:"cumulus",cov:1.0,tint:[0.93,0.93,0.945],wet:0,landK:0.62,dirtK:1.0,exp:1.0,fogK:1.0,rays:0,disc:1,fogMix:0.55,tair:[260,0.24]},
   cu:  {skyMix:0.75,el:[24,31],az:[-30,30],sunC:"#ffefd4",key:1.06,hemi:0.78,top:"#557190",hor:"#799abb",haze:0.30,pano:"heap",deck:"towers",cov:1.0,tint:[1,1,1],wet:0,landK:0.78,dirtK:0.98,exp:1.0,fogK:1.0,rays:0.07,disc:1,fogMix:0.55,tair:[260,0.26],farCs:0.45},
-  gold:{el:[20,25],az:[-38,38],sunC:"#ffb066",key:1.70,hemi:1.10,top:"#233f8f",hor:"#eaae80",haze:0.50,pano:"eve",deck:"golden",cov:1.0,tint:[1,1,1],wet:0,landK:0.88,dirtK:1.0,exp:1.16,fogK:0.8,rays:0.55,disc:1,fogMix:0.6,tair:[230,0.34]},
+  gold:{el:[20,25],az:[-38,38],sunC:"#ffb066",key:1.70,hemi:1.10,top:"#233f8f",hor:"#eaae80",haze:0.50,pano:"eve",deck:"golden",cov:1.0,tint:[1,1,1],wet:0,landK:0.88,dirtK:1.0,exp:1.16,fogK:0.8,rays:0.32,disc:1,fogMix:0.6,tair:[230,0.34]},
   hazy:{skyMix:0.8,el:[28,35],az:[-30,30],sunC:"#fff0d6",key:0.86,hemi:0.98,top:"#6c8199",hor:"#9aa9a5",haze:0.78,pano:"torn",deck:"humid",cov:1.0,tint:[1.05,1.04,1.02,0.65,0.14],wet:0,landK:0.74,dirtK:0.98,exp:1.0,fogK:0.85,fogY:0.64,rays:0.1,disc:0.6,fogMix:0.74,tair:[200,0.46]},
   over:{skyMix:1,pud:0.1,el:[24,30],az:[-20,20],sunC:"#e6ebf2",key:0.55,hemi:1.45,top:"#66727f",hor:"#a2aab3",haze:0.55,pano:"grey",deck:"deck",cov:1.0,tint:[0.92,0.94,0.97],wet:0.28,landK:0.85,dirtK:0.95,exp:1.08,fogK:0.7,fogY:0.60,rays:0,disc:0,fogMix:0.6,tair:[220,0.34]},
   rain:{skyMix:1,el:[21,26],az:[-20,20],sunC:"#c6ced9",key:0.32,hemi:1.75,top:"#5b6776",hor:"#8a939d",haze:0.80,pano:"storm",deck:"nimbus",cov:1.0,tint:[1,1,1],wet:0.9,rain:1,pud:1,landK:0.66,dirtK:0.88,exp:1.12,fogK:0.5,fogY:0.52,rays:0,disc:0,fogMix:0.7,tair:[100,0.66,20]},
-  after:{pud:0.3,el:[20,26],az:[-30,30],sunC:"#ffc486",key:1.25,hemi:1.02,top:"#2c4a86",hor:"#d9ac8c",haze:0.55,pano:"eve",deck:"break",cov:0.95,tint:[0.9,0.9,0.95],wet:0.5,landK:0.72,dirtK:0.98,exp:1.14,fogK:0.7,rays:0.45,disc:0.6,fogMix:0.55,tair:[260,0.26]}   /* after the rain: a low sun under heavy clouds, the ground still dark and shining */
+  after:{pud:0.3,el:[20,26],az:[-30,30],sunC:"#ffc486",key:1.25,hemi:1.02,top:"#2c4a86",hor:"#d9ac8c",haze:0.55,pano:"eve",deck:"break",cov:0.95,tint:[0.9,0.9,0.95],wet:0.5,landK:0.72,dirtK:0.98,exp:1.14,fogK:0.7,rays:0.25,disc:0.6,fogMix:0.55,tair:[260,0.26]}   /* after the rain: a low sun under heavy clouds, the ground still dark and shining */
 };
 /* the weather's odds by climate: [name, share]; a hash of the round picks one; the real places named below choose for themselves */
 const ODDS={
@@ -37,7 +37,7 @@ const ODDS={
 /* a stadium or a speedway in the evening: "dusk" = the lamps are on and the sky still glows, "night" = full dark; a dome has its roof shut */
 const STAD={
   night:{el:[0,0],sunC:"#fff2e2",key:1.0,hemi:1.0,top:"#04060e",hor:"#26253f",skyTop:"#151b27",skyHor:"#2a3644",haze:0.45,pano:null,deck:"citynight",cov:0,tint:[1,1,1],wet:0,dirtK:1,exp:1.0,hemiC:"#5a76c8",fogC:"#1a2131",fogD:1.25},
-  dusk: {el:[3,8],sunC:"#ffd9b0",key:0.92,hemi:1.34,top:"#101c4c",hor:"#e08a58",haze:0.70,pano:"dusk",deck:"afterglow",cov:0.70,tint:[0.55,0.62,0.95],wet:0,dirtK:1,exp:1.04,hemiC:"#7388c9",fogC:"#2a3558",fogD:0.80},
+  dusk: {el:[3,8],sunC:"#ffd9b0",key:0.92,hemi:1.34,top:"#0b2a5c",hor:"#e08a58",haze:0.70,pano:"dusk",deck:"afterglow",cov:0.70,tint:[0.55,0.62,0.95],wet:0,dirtK:1,exp:1.04,hemiC:"#7388c9",fogC:"#2a3558",fogD:0.80},
   dome: {el:[0,0],sunC:"#fff0dc",key:1.0,hemi:1.0,top:"#040508",hor:"#15161d",haze:0.55,pano:null,cov:0,tint:[1,1,1],wet:0,dirtK:1,exp:1.0,hemiC:"#6a7ab0",fogC:"#1c2030",fogD:1.3}
 };
 
