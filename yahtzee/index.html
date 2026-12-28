@@ -334,6 +334,28 @@
   html[data-tv] .yz-cardbox{overflow:auto; scrollbar-width:none}
   html[data-tv] .yz-cardbox::-webkit-scrollbar{display:none}
   html[data-tv] .yz-card{height:100%}
+
+  /* ---------- big enough from the sofa and at arm's length ---------- */
+  /* the TV: every word on the page starts at 16 CSS px (1.3334 rem in the 960 x 540 page) as in the Party games; ui/theme.css keeps Yahtzee on its tight scale, the page lifts itself */
+  html[data-tv].yz-wide .yz-game{grid-template-columns:minmax(0,23rem) minmax(0,1fr)}
+  html[data-tv].yz-wide .yz-chips, html[data-tv].yz-wide .yz-hints > span:first-child{display:none}   /* the narrower column: the version is on the card's title, the arrows need no words */
+  html[data-tv] .yz-turn span{white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2}
+  html[data-tv] .yz-log li{white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2}
+  html[data-tv][data-game="yahtzee"]{--fs-micro:1.3334rem; --fs-xs:1.3334rem; --fs-sm:1.3334rem; --fs-md:1.375rem; --fs-lg:1.5rem; --fs-xl:1.75rem; --fs-2xl:2.1rem; --fs-3xl:2.7rem; --fs-4xl:3.4rem; --fs-5xl:4.4rem}
+  /* a phone: the small words round the dice at 14 px; the players' pills as wide as their names (5 or more scroll sideways) */
+  html:not([data-tv]) .yz-turn span, html:not([data-tv]) .yz-rolls, html:not([data-tv]) .yz-hint{font-size:var(--fs-sm)}
+  html:not([data-tv]) .yz-hold{font-size:var(--fs-xs)}
+  html:not([data-tv]) body:not(.yz-in-setup) .bg-topbar__title .bg-eyebrow, html:not([data-tv]) .yz-go .bg-btn__sub{font-size:var(--fs-sm)}
+  html:not([data-tv]) .yz-pill{flex:1 0 auto; min-width:4.6rem; font-size:var(--fs-sm)}
+  html:not([data-tv]) .yz-pill .bg-token{width:2rem; height:2rem; font-size:var(--fs-sm)}
+  /* the card on a phone (one player's card at a time): its head scrolls away with it (the strip above says whose card it is), the box stops with a whole row at its top
+     (game.js keeps the box's end on a row too), Triple's names take the room its three narrow columns leave, and nothing on it is printed under 14 px */
+  html.yz-one:not([data-tv]) .yz-cardbox{scroll-snap-type:y proximity; scroll-padding-top:0}
+  html.yz-one:not([data-tv]) .yz-card .ys-head{position:static}
+  html.yz-one:not([data-tv]) .yz-card .ys-head, html.yz-one:not([data-tv]) .yz-card .ys-sec, html.yz-one:not([data-tv]) .yz-card .ys-sec .ys-r:not(:first-child){scroll-snap-align:start}
+  html.yz-one:not([data-tv]) .yz-card .ys-sheet.is-c3 .ys-r{grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,4.2em))}
+  html.yz-one:not([data-tv]) .yz-card .ys-sheet.ys-sheet :is(.ys-how,.ys-sub,.ys-w,.ys-of,.ys-amt,.ys-more,.ys-bc), html.yz-one:not([data-tv]) .yz-card .ys-sheet.ys-sheet :is(.ys-r--band,.ys-r--cols) .ys-l{font-size:max(.76em,.875rem)}
+  html.yz-one:not([data-tv]) .yz-card .ys-sheet.ys-sheet .ys-ln{font-size:max(.86em,.875rem)}
   html[data-tv] .yz-final{width:min(100%,26rem); max-height:none}
   html[data-tv] .yz-final.is-t3{width:min(100%,32rem)}
   html[data-tv] body:not(.yz-in-setup) .bg-toast{left:calc(100vw - var(--gutter) - 13.5rem); max-width:26rem}
