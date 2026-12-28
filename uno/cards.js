@@ -214,7 +214,7 @@ var LCSS=[
 ".un-sheet .un-sheetbtns{margin-top:1rem}",
 "@media(min-width:520px){.un-lux .uhand{--cw:74px}.un-lux .utbl .pile{--cw:100px}}",
 "html[data-tv] .un-lux .utbl{gap:2.5rem}",
-"html[data-tv] .un-lux .utbl .pile{--cw:11rem}",
+"html[data-tv] .un-lux .utbl .pile{--cw:12.5rem}html[data-tv] .un-lux .utbl.is-tight .pile{--cw:11rem}",
 "html[data-tv] .un-lux .uhand{--cw:5.6rem;justify-content:flex-start;padding:1.25rem 1.5rem .5rem .5rem}",
 "html[data-tv] .un-lux .uhand[data-n=\"m\"]{--cw:4.6rem}html[data-tv] .un-lux .uhand[data-n=\"l\"]{--cw:3.8rem}",
 "html[data-tv] .un-lux .udir{width:3rem;height:3rem}html[data-tv] .un-lux .ucol{width:3.25rem;height:3.25rem}"
@@ -236,6 +236,11 @@ function fitHand(el){
   el.style.setProperty("--cw",cw+"px"); el.style.setProperty("--uov",(k-1).toFixed(3)+"em");
   if(cards[n-1].offsetTop!==cards[0].offsetTop){ el.style.removeProperty("--cw"); el.style.removeProperty("--uov"); }   // never a second row at the bigger size
 }
+/* the TV's piles are 12.5rem; a hand in two rows leaves the table shorter, and then they step back to 11rem rather than run over the hand */
+function fitPiles(t){
+  if(!t||!t.isConnected||!document.documentElement.hasAttribute("data-tv")) return;
+  t.classList.remove("is-tight"); if(t.scrollHeight>t.clientHeight+1) t.classList.add("is-tight");
+}
 var DIR_CW='<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M38 24a14 14 0 1 1-4.1-9.9"/><path d="M36 6v9.5h-9.5"/></svg>';
 var DIR_CCW='<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" style="transform:scaleX(-1)"><path d="M38 24a14 14 0 1 1-4.1-9.9"/><path d="M36 6v9.5h-9.5"/></svg>';
 function initialsOf(name){ var m=/^(You|Player|CPU)\s*(\d*)$/.exec(String(name)); return m?(m[1]==="You"?"Y":m[1].charAt(0)+m[2]):String(name).charAt(0); }
@@ -252,7 +257,7 @@ function create(cfg){
   else { modal.className="umodal"; modal.innerHTML='<div class="sh" id="ush"></div>'; }
   document.body.appendChild(modal);
   var $=function(id){ return root.querySelector("#"+id); };
-  if(L&&g.MutationObserver){ var hEl=$("uhand"), fit=function(){ fitHand(hEl); }; new MutationObserver(fit).observe(hEl,{childList:true}); g.addEventListener("resize",fit); }   // big hand cards (fitHand)
+  if(L&&g.MutationObserver){ var hEl=$("uhand"), fit=function(){ fitHand(hEl); fitPiles($("utbl")); }; new MutationObserver(fit).observe(hEl,{childList:true}); g.addEventListener("resize",fit); }   // big hand cards (fitHand)
   /* smoothness (step 10): the Luxe table redraw rewrites only the parts whose markup changed. Every update used to re-parse the
      table, the status, the actions, the whole hand and the log, lay them all out again and hand the D-pad focus to a new node (on a
      Fire TV class CPU a card took up to 0.2 s to answer). An element is rewritten when its markup differs from what put() last

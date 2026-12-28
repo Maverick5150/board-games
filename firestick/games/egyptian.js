@@ -163,6 +163,7 @@
     Q + ".egt-stk::before{content:'';position:absolute;inset:0;transform:translate(.2rem,.16rem);border-radius:calc(var(--sw) * .115);background:#0a1f38;box-shadow:inset 0 0 0 1px rgba(231,202,144,.55)}",
     Q + ".egt-stk > .ef{--cw:var(--sw);position:absolute;left:0;top:0}",
     Q + ".egt-n{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:1.5rem;padding:.05rem .35rem;border-radius:var(--r-pill);text-align:center;background:rgba(4,10,20,.86);box-shadow:0 0 0 1px rgba(231,202,144,.35);font:400 var(--fs-xl)/1.1 var(--font-display);font-variant-numeric:tabular-nums;color:var(--eg-num);text-shadow:0 0 .3em var(--eg-num-glow),0 1px 1px rgba(0,0,0,.9)}",
+    Q + ".egt-n{min-width:2rem;padding:.08rem .45rem;box-shadow:0 0 0 2px rgba(231,202,144,.85);font:var(--fw-ui-strong) 1.9rem/1.1 var(--font-ui);font-variant-numeric:lining-nums tabular-nums}",   // the cards in a stack: plain bold figures, bigger, a firm ring (the CEO, 2026-12-27: "They should be bigger")
     Q + ".egt-who{display:grid;gap:.12rem;min-width:0}",
     Q + ".egt-nm{display:flex;align-items:center;gap:.3rem;min-width:0}",
     Q + ".egt-nm .bg-token{flex:none;width:1.45rem;height:1.45rem;font-size:var(--fs-micro)}",

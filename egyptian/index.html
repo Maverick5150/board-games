@@ -133,6 +133,8 @@
   .eg-stk > .ef{--cw:var(--sw); position:absolute; left:0; top:0}
   .eg-n{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); min-width:1.5rem; padding:.05rem .35rem; border-radius:var(--r-pill); text-align:center;
     background:rgba(4,10,20,.86); box-shadow:0 0 0 1px rgba(231,202,144,.35); font:400 var(--fs-xl)/1.1 var(--font-display); font-variant-numeric:lining-nums tabular-nums}   /* the cards in a stack: a big figure, wider than the little card if it must be */
+  .eg-n{min-width:2rem; padding:.08rem .45rem; box-shadow:0 0 0 2px rgba(231,202,144,.85); font:var(--fw-ui-strong) 1.5rem/1.1 var(--font-ui); font-variant-numeric:lining-nums tabular-nums}   /* plain bold figures, bigger, a firm ring (the CEO, 2026-12-27: "the numbered tokens should be clearly visible. They should be bigger") */
+  html[data-tv] .eg-n{font-size:1.9rem}
   .eg-who{display:grid; gap:.12rem; min-width:0}
   .eg-nm{display:flex; align-items:center; gap:.3rem; min-width:0}
   .eg-nm .bg-token{flex:none; width:1.45rem; height:1.45rem; font-size:var(--fs-micro)}
