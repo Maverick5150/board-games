@@ -67,6 +67,7 @@ function gOf(Kp,G){ return otherCls(Kp,G)?Kp.G:G; }   /* the season a record bel
 function clsOf(G){ try{ var D=DYM(); return D&&D.nick?D.nick(G).cls:String(G&&G.cls||""); }catch(e){ return ""; } }
 /* the pre-game belongs to the first race of the evening whose pre-show is built (a small race that was skipped quietly has none: the big class then has it) */
 var PREG={ eve:"", rk:"" };
+var EARLY={ K:null, done:false };   /* the small class's race of this evening, until the big class's first pre-race show has looked back at it (its first race may have been decided at once) */
 function firstOfDay(G,mark){ var RG=G&&G.round, old=RG?(RG.cur|0)===0:true; if(!G||!DYM()||!twoDay()) return old;
   var k=eveKey(G), rk=(G.sid||"")+"|"+(G.rkey||"")+"|"+(RG?RG.cur|0:0); if(!k) return old;
   if(PREG.eve!==k){ if(mark){ PREG.eve=k; PREG.rk=rk; } return true; } return PREG.rk===rk; }
@@ -102,7 +103,7 @@ function keep(G,R,rdef){
     var rd=rdef||null;
     KEPT={ photos:[], R:R, ri:G.ri, key:rd?rd.key:(G.rkey||""), label:rd?rd.label:"", kind:rd?rd.kind:"", year:G.year, ready:false, started:false, moments:null, cbs:[], err:null, n:R.n|0, used:[], idx:G.round&&G.round.races&&rd?G.round.races.indexOf(rd):-1, lr:G.last&&rd&&G.last.key===rd.key?G.last:null, G:G, eve:eveKey(G) };
     dayAdd(G,KEPT);
-    if(isSmall(G)) prepOne(KEPT,G,false);   /* (a race of the smaller class is looked through at once, also when it was skipped: the big class's first show plays its finish and its biggest play) */
+    if(isSmall(G)){ prepOne(KEPT,G,false); if(!EARLY.K||EARLY.K.eve!==KEPT.eve) EARLY={ K:KEPT, done:false }; }   /* (once an evening: its first small race) */   /* (a race of the smaller class is looked through at once, also when it was skipped: the big class's first show plays its finish and its biggest play) */
   }catch(e){ KEPT=null; }
   return KEPT;
 }
@@ -364,7 +365,7 @@ function post(G,ms,o){
   /* N5: the conversation over the pictures (show-talk.js): the result, the interview, the round in the points, the wrap; a fast game (or a day the people skipped) keeps the old short show */
   var endR=(!G.round||!!G.round.done)&&long&&!brief;
   if(MX.ShowTalk&&MX.ShowTalk.plan&&!fast&&!shortDay&&!one){ try{ MX.ShowTalk.plan("post",G,segs,{ brief:brief, endRound:endR, kind:kind, ri:Kp.ri, label:label, where:c.city||c.venue||"", ms:ms, slot:long&&!!(MX.InterviewUI&&MX.Interviews&&MX.Interviews.wanted&&MX.Interviews.wanted(G)) }); }catch(e){} }
-  if(!segs.len&&MX.ShowFormats&&MX.ShowFormats.short&&!fast&&!shortDay&&!one) try{ MX.ShowFormats.short(G,segs,"post",{ label:label, ms:ms }); }catch(e){}   /* (2026-12-28: a show between two races: 60 to 120 s, never in the order of the last one) */
+  if(!segs.len&&MX.ShowFormats&&MX.ShowFormats.short&&!fast&&!shortDay&&!one&&!brief) try{ MX.ShowFormats.short(G,segs,"post",{ label:label, ms:ms }); }catch(e){}   /* (2026-12-28: a show between two races: 60 to 120 s, never in the order of the last one) */
   return segs;
 }
 
@@ -385,6 +386,7 @@ function noteEnd(G,why){ var k=dayKey(G); if(DAY.key!==k){ DAY.key=k; DAY.n=0; D
 function lastBackBig(b){ return b&&b.length; }
 /* the look back of a pre-race show: the race before this one. The same day (same track): clips of its own record (V.clip with rec); another place: the stills taken while its show played, else its facts in words */
 function lookBack(G,ri,long,fast){
+  var E=EARLY.K; if(E&&!EARLY.done&&!isSmall(G)&&otherCls(E,G)){ EARLY.done=true; return earlyBack(G,E); }
   var P=KEPT; if(!P||!P.R) return null;   /* (the race that was kept last = the one just before this one) */
   if(otherCls(P,G)) return earlyBack(G,P);   /* (the other class of this evening: its own names, its own clips) */
   if(P.G&&DYM()&&P.G!==G&&P.G.sid!==G.sid&&P.eve!==eveKey(G)) return null;
@@ -508,6 +510,7 @@ function pre(G,ri,race,o){
   var DK=o.mv&&!sh&&!startOfDay&&!firstOfRound?day(G).filter(function(Kp){ return Kp.ready&&Kp.R&&Kp.moments&&Kp.moments.length&&Kp.rows&&Kp.rows.length; }):[];
   if(DK.length){   /* THE LOOK BACK MOVES: where we are (short), every race of today in its biggest plays, the men to watch in their best play of today, the gate */
     var done0={}; segs.push({ k:"title", ph:"race", ms:3800, tag:"COMING UP", big:label||"Next race", small:where, eyebrow:eyebrow, venue:true, ids:[], scene:pickOf(["air","high","lap","crowd"],G.year+"|"+ri+"|"+cur+"|w","pre:") });
+    var E0=EARLY.K; if(E0&&!EARLY.done&&!isSmall(G)&&otherCls(E0,G)){ EARLY.done=true; earlyBack(G,E0).forEach(function(x){ segs.push(x); }); }   /* (the big class's first show after a race decided at once: the small class's race first, once) */
     var bk=backToday(G,DK,long); if(bk[0]) bk[0].first=1; bk.forEach(function(x){ done0[reelKey(x.K,x.m)]=1; segs.push(x); });
     if(kind!=="heat") watchToday(G,DK,ids,long?3:2,done0).forEach(function(x){ segs.push(x); });
     segs.push({ k:"spot", ms:3400, tag:"AT THE GATE", big:(race&&race.n?race.n:ids.length)+" riders", small:label+" \u00b7 "+(c.city||c.venue||""), ids:[], cam:"gate", cv:+pickOf(["0","1","2"],G.year+"|"+ri+"|"+cur+"|g","pre:gate") });

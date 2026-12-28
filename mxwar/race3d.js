@@ -70,7 +70,7 @@ import {startRoad,clearGate,closing,inner,evenStep,joinOn,overLap} from "./r3d-s
 import {evenOne,soften} from "./r3d-even.js"; import {askOf,ahead,softly} from "./r3d-short.js";   /* N1: lap one by a speed plan a bike can ride */
 import {rideable,berms,ridden,hollows} from "./r3d-rideable.js"; import {createLineOne} from "./r3d-lineone.js";   /* N1: the line at the end of lap 1 is no step */
 import {straighten,gradual} from "./r3d-straight.js";   /* N1: a traced straight that swings from side to side is drawn out; a bend begins and ends gradually */
-import {pull,lipFree,grip} from "./r3d-gas.js"; import {crest,hop} from "./r3d-mound.js";   /* N1: gas and brakes grow and fade */ import {createStart} from "./r3d-zip.js";   /* N1: the field plans its start together */
+import {pull,lipFree,grip} from "./r3d-gas.js"; import {crest,hop} from "./r3d-mound.js"; import {hold as edgeHold,E0,EB} from "./r3d-edge.js";   /* N1: gas and brakes grow and fade */ import {createStart} from "./r3d-zip.js";   /* N1: the field plans its start together */
 import "./engines.js";   /* which engine each man rides (MXWar.Eng): the engine sounds (mxsound.js) and the drawn bike follow it */
 import {createFlight} from "./r3d-flight.js";   /* brief 118: the flight over the campground (or the track) before the first race of a round */
 /* brief 60 (2026-12-21): the round's lap time re-fits the course's speeds only within these bounds of its own natural lap (was 0.87 .. 1.15): the quicker race pace (beat.js PACE_SX / PACE_MX) is mostly met by quicker straights, corners and accelerations (course.js TOPCAP) instead of by squeezing the jump arcs */
@@ -1247,16 +1247,18 @@ function create0(host,hooks){
       else if(dtM>0){
         const sw=sl&&startMode, cm=!sw&&!gP&&!blk&&!r.lu&&!r.ct&&!r.lab&&r.lp&&!r.lp.fin, am=gP?6:Math.min(cz>0||sw?6:cm?2.6:4,steer(r.v||0)), vmax=gP?Math.min(4.5,0.25+0.7*Math.max(0,r.v||0)):Math.min(sw?6:cz>0?4.5:cm?1.7:3.2,0.15+(sw?0.3*clamp(1-fr.k*r.lat,0.4,1):0.42)*Math.max(0,r.v||0)),   /* (cm, N1: on a straight, nobody against him: calm hands) */   /* (sw, brief 91: the start's edges come in at up to 5 m/s: the outside riders steer in with them) */
           jp=!sw&&!gP&&!blk&&!r.ct&&!r.onStart&&!(r.crashPlan&&r.crashPlan.D-r.D<50)&&LN.aim(C,r,BIKE.WB),   /* (N1: the last metres before a lip: he steers for the place where he comes down) */ n=Math.max(1,Math.ceil(dtM*120)), h=dtM/n, v0=r.vl||0, jk=1-Math.exp(-25.7*h);
+        const soft=!r.onStart&&!gP&&!r.air, bE=soft?EB*clamp(C.bank[Math.round(r.s/C.ds)%C.N]||0,0,1):0, eL=E0+(fr.k>0?bE:0), eR=E0+(fr.k<0?bE:0), vE=Math.min(6,0.6+0.6*Math.max(0,r.v||0));   /* (N1: the edge of the road, the berm at its outside: r3d-edge.js) */
         let lat=r.lat, vl=v0, aS=r.al?r.alS||0:0;   /* (N1: aS (r.alS): the pull across the track grows and fades (4 hundredths of a second, all three steps tuned to it: he comes to his line without swinging over it): it used to jump from one side to the other in one picture) */
         for(let q=0;q<n;q++){ let ac=0;
-          { const e=target-lat, vd=Math.sign(e)*Math.min(vmax,Math.abs(e)*2.86,Math.sqrt(2*am*0.6*Math.abs(e))), aa=r.air?1.2:am; ac=jp?clamp((r.av-vl)/Math.max(0.05,r.at-q*h),-4.5,4.5):clamp((vd-vl)*8.57,-aa,aa); }   /* (in the air only a little body english sideways) */
+          { const e=target-lat, vd=Math.sign(e)*Math.min(vmax,Math.abs(e)*2.86,Math.sqrt(2*am*0.6*Math.abs(e))), aa=r.air?1.2:am; ac=jp?clamp((r.av-vl)/Math.max(0.05,r.at-q*h),-4.5,4.5):clamp((vd-vl)*8.57,-aa,aa); if(soft) ac=edgeHold(ac,vl,lat,ia-0.15,ib+0.15,eL,eR,vE); }   /* (in the air only a little body english sideways) */
           aS+=(ac-aS)*jk; vl+=aS*h; lat+=vl*h; }
         r.al=(vl-v0)/dtM; r.alS=aS; r.vl=vl; r.lat=lat;
       }
       /* hard limits: the track's edge; a fallen rider or bike level with him */
       const vSide=r.onStart?Math.min(6,0.3+0.35*Math.max(0,r.v||0)):Math.min(6,0.6+0.6*Math.max(0,r.v||0));   /* (brief 74: the fastest a hard limit moves him sideways, 6 m/s at most and less when slow; the bike is drawn pointing that way: r.vlD below) */
       { const lim=dt>0&&(r.init||r.rem)?Math.max(0.02,vSide*dtM):99;   /* back inside the track's edge (and the inside of a hairpin): quickly, never in one jump */
-        if(r.lat<ia-0.15){ r.lat+=Math.min(ia-0.15-r.lat,lim); if(r.vl<0) r.vl=0; } else if(r.lat>ib+0.15){ r.lat-=Math.min(r.lat-ib-0.15,lim); if(r.vl>0) r.vl=0; } }
+        const fre=!r.onStart&&!gP&&r.init&&!r.rem, eA=fre?Math.min(ia-0.15,Math.max(0.1-hw,fr.k<-1/40?2.2+1/fr.k:-9)):ia-0.15, eB=fre?Math.max(ib+0.15,Math.min(hw-0.1,fr.k>1/40?1/fr.k-2.2:9)):ib+0.15;   /* (N1: he brakes for the edge himself, above: the wall is the edge itself, and the tightest a bike can turn where he is) */
+        if(r.lat<eA){ r.lat+=Math.min(eA-r.lat,lim); if(r.vl<0) r.vl=0; } else if(r.lat>eB){ r.lat-=Math.min(r.lat-eB,lim); if(r.vl>0) r.vl=0; } }
       if(blk){ /* the fallen riders and bikes level with him: one merged no-go stretch each (never pushed from one onto the other), left on the
          nearest side, at most 6 m/s sideways (no jump: the soft line above has already steered him round from 22 m out) */
         const hzOf=m=>{ const hz=[]; for(let q=0;q<blk.length;q++){ const v=blk[q]; if(v[3]>-2.2&&v[3]<2.4) hz.push([v[2]-m,v[2]+m]); }

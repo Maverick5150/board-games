@@ -50,7 +50,7 @@
   /* brief 95 B: the rivalries (mxwar/rivals.js), as above */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/rivals.js") < 0) t.splice(j + 1, 0, "../mxwar/rivals.js"); } })();
   /* number 15: the rider interviews (mxwar/words-15.js, interviews.js, interview-ui.js; the phones never load them), as above */
-  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/interviews.js") < 0) t.splice(j + 1, 0, "../mxwar/words-15.js", "../mxwar/interviews.js", "../mxwar/interview-ui.js"); } })();
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/interviews.js") < 0) t.splice(j + 1, 0, "../mxwar/words-15.js", "../mxwar/voices28.js", "../mxwar/interviews.js", "../mxwar/interview-ui.js"); } })();
   /* the programme's look (mxwar/show-look.js: one family of TV graphics for the shows and the interviews), right after show-ui.js */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/show-ui.js"); if (j >= 0 && t.indexOf("../mxwar/show-look.js") < 0) t.splice(j + 1, 0, "../mxwar/show-look.js"); } })();
   /* N4: the clock of men who are not racing (mxwar/fightclock.js): FIGHT in the timing, after time.js; the phones never load it (the TV prints the words) */
