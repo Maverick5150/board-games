@@ -82,8 +82,10 @@ function plan(P,r,C,Co,J,dt){
   const run=()=>{ xt=hit(null); if(xt<0) return false; P.w0=w0;
   for(let it=0;it<3;it++){ const L=Math.max(0.3,xt-x0), T=L/vx, thT=thOn(gw(J.a+xt+HW),gw(J.a+xt-HW))+e, mx=AMAX*T*T/5.77;
     /* a lip that kicks the back up harder than he can answer in the air: he answered it on the lip (the gas as the rear leaves it), up to the rate a smooth lip gives (wn); only what is
-       left after that shows (a landing the race calls good is never a nose-first slap from a kick) */
-    let w=w0; const nd=thT-(th0+w0*T); if(Math.abs(nd)>mx) w=clamp(w0+(nd-mx*Math.sign(nd))/T,Math.min(w0,wn),Math.max(w0,wn));
+       left after that shows (a landing the race calls good is never a nose-first slap from a kick). (The physicist of jumps, 2026-12-28: and a good one that leaves a rounded top turning
+       down with it, faster than he can stop in a short hop, he holds flatter on the lip, down to no turn at all: a slow man who soaked a rhythm top came down in the dip behind it 7 degrees nose
+       down on a face rising 3 to 7, the rear tyre 20 to 40 cm up when the front one met it, Glendale 435 m and 451 m, 21 of their 45 good landings) */
+    let w=w0; const nd=thT-(th0+w0*T); if(Math.abs(nd)>mx) w=clamp(w0+(nd-mx*Math.sign(nd))/T,Math.min(w0,wn),Math.max(w0,wn,GOOD[H.k]?0:wn));
     P.w0=w; P.xt=xt; P.L=L; P.thT=thT; P.dl=clamp(thT-(th0+w*T),-mx,mx); P.hh=(H.h||0)*Math.min(1,T*T/0.25); P.wd=(GOOD[H.k]?-WD*w:0)*T; ends(P);   /* (a good landing: he also takes half the turn out of it, so the front does not slap the slope) */
     if(it===2) break; const x1=hit(x=>thAt(P,x)); if(!(x1>=0&&x1<xt-0.1)) break; xt=x1; }
     /* (second team) WHAT LIES UNDER THE FLIGHT IS CLEARED: the arc clears it by 10 cm, but the hanging tyres of a bike turned as planned can sink lower (the front one onto the next mound's face in a
@@ -182,11 +184,14 @@ export function leapStep(r,C,Co,aF,aR,gF,gR,vgF,vgR,dt,v,kg,axle,free){
    used to be chosen by the arc that would end there, but the flight he really flies must clear the lip's own rounded top first and then ends further on: at Anaheim it ended in the flat a metre and a
    half before the next mound and the front wheel went into that mound's face (6 to 10 m/s across the dirt, one landing in ten of the slow ones). Now every place is tried with the flight he would
    really fly (fl: race3d.js flightOf), and the one whose landing runs most with the dirt, under the rear tyre and under the whole bike, is his. g: the dirt, metres from the lip */
+/* (the physicist of jumps, 2026-12-28: dirt that rises into his flight counts twice what falls away under it: in a rhythm lane the slow ones came down on the next mound's face, the rear tyre
+   30 to 40 cm up when the front one met it (Glendale 435 m and 451 m, 22 of the 23 good landings there that came down front first); now they single it, on the back of the mound they can reach) */
+const FACE=x=>x>0?2*x:-x;
 export function leapNear(A,v,to,g,fl){
   const ya=g(0); if(!(to>5)||!(v>3)||(g(to)-ya)/to+G*to/(2*v*v)<A.tan+0.13) return to;
   let best=to, bc=1e9;
   for(let u=to;u>=2;u-=0.5){ const p=fl(u); if(!p||!(p.d>1)) continue;
-    const d=p.d, dn=Math.atan(p.tan-G*d/(p.v*p.v)), aR=Math.atan((g(d+0.3)-g(d-0.3))/0.6), aC=Math.atan((g(d+WB)-g(d))/WB), c=Math.max(Math.abs(aR-dn),Math.abs(aC-dn))+0.012*Math.abs(to-d);
+    const d=p.d, dn=Math.atan(p.tan-G*d/(p.v*p.v)), aR=Math.atan((g(d+0.3)-g(d-0.3))/0.6), aC=Math.atan((g(d+WB)-g(d))/WB), c=Math.max(FACE(aR-dn),FACE(aC-dn))+0.012*Math.abs(to-d);
     if(c<bc-0.002){ bc=c; best=u; } }
   return best; }
 /* THE WHOOPS' WAY IN AND OUT (second team; race3d.js ride(): rs = the skim line under this wheel as it was, g = its dirt, s = its place, off = where it sits on the bike, v = his speed).
