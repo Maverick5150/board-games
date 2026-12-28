@@ -125,14 +125,14 @@
   .mk-stand .bg-player.is-turn::before{top:-.55rem}
   .mk-top{position:relative; min-width:0; min-height:2.6rem; display:grid; place-items:center; text-align:center}
   .mk-turn{display:flex; align-items:center; justify-content:center; gap:.5rem; max-width:100%; margin:0; font:400 var(--fs-xl)/1.1 var(--font-display); color:var(--text-1); white-space:nowrap}
-  .mk-turn #mkTurnT{overflow:hidden; text-overflow:ellipsis}
+  .mk-turn #mkTurnT{overflow:hidden; text-overflow:ellipsis; padding-bottom:.16em; margin-bottom:-.16em}   /* room below the clip for the tails of g, p and y (the layout is unchanged) */
   .mk-turn .mk-sw{width:1.25rem; height:1.25rem}
   .mk-banner{position:absolute; inset:0; z-index:6; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.05rem; border-radius:var(--r-md); padding:0 .75rem;
     background:linear-gradient(180deg,#3a1e0c,#180c04); box-shadow:inset 0 0 0 1.5px var(--gold-200), 0 .6rem 1.6rem rgba(0,0,0,.55);
     text-align:center; pointer-events:none; opacity:0; visibility:hidden; overflow:hidden}
   .mk-banner.is-on{opacity:1; visibility:visible}
-  .mk-banner b{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 var(--fs-xl)/1.1 var(--font-display); color:#ffe6a8}
-  .mk-banner span{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fw-ui-strong) var(--fs-micro)/1.2 var(--font-ui); color:#f6e9cf}
+  .mk-banner b{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 var(--fs-xl)/1.1 var(--font-display); color:#ffe6a8; padding-bottom:.16em; margin-bottom:-.16em}
+  .mk-banner span{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fw-ui-strong) var(--fs-micro)/1.2 var(--font-ui); color:#f6e9cf; padding-bottom:.12em; margin-bottom:-.12em}
   .mk-banner span:empty{display:none}
   .mk-banner.is-win{background:linear-gradient(180deg,#543a0a,#1e1404)}
   .mk-banner.is-calm{background:linear-gradient(180deg,#241810,#0e0a08); box-shadow:inset 0 0 0 1px var(--line-2), 0 .5rem 1.2rem rgba(0,0,0,.45)}
@@ -158,7 +158,7 @@
   .mk-frame[data-turn="0"] .mk-store[data-sd="0"], .mk-frame[data-turn="1"] .mk-store[data-sd="1"]{box-shadow:inset 0 calc(var(--cs) * .07) calc(var(--cs) * .14) rgba(0,0,0,.85), 0 0 0 calc(var(--cs) * .045) var(--ring)}
   .mk-cup.is-from{box-shadow:inset 0 calc(var(--cs) * .07) calc(var(--cs) * .14) rgba(0,0,0,.85), 0 0 0 calc(var(--cs) * .05) rgba(255,246,196,.65)}
   .mk-cup.is-to, .mk-store.is-to{box-shadow:inset 0 calc(var(--cs) * .07) calc(var(--cs) * .14) rgba(0,0,0,.85), 0 0 0 calc(var(--cs) * .06) #fff6c4, 0 0 calc(var(--cs) * .3) rgba(255,236,150,.7)}
-  .mk-cup.is-sel, .mk-cup.is-hover{box-shadow:inset 0 calc(var(--cs) * .07) calc(var(--cs) * .14) rgba(0,0,0,.85), 0 0 0 calc(var(--cs) * .07) #fff6c4, 0 0 calc(var(--cs) * .4) rgba(255,236,150,.85); transform:translateY(calc(var(--cs) * -.03))}
+  .mk-cup.is-sel, .mk-cup.is-hover{box-shadow:inset 0 calc(var(--cs) * .07) calc(var(--cs) * .14) rgba(0,0,0,.85), 0 0 0 calc(var(--cs) * .07) #fff6c4, 0 0 calc(var(--cs) * .4) rgba(255,236,150,.85); margin-top:calc(var(--cs) * -.03)}   /* the lift is a margin, not a transform: with a transform the phone's touch went to the board around the picked house, so the second tap (sow) did nothing */
   .mk-cup.is-land, .mk-store.is-land{outline:calc(var(--cs) * .05) dashed #fff6c4; outline-offset:calc(var(--cs) * .04)}
   .mk-cup.is-cap, .mk-store.is-cap{box-shadow:inset 0 0 calc(var(--cs) * .3) rgba(255,90,60,.7), 0 0 0 calc(var(--cs) * .07) #ff9f7a, 0 0 calc(var(--cs) * .4) rgba(255,120,80,.8)}
   .mk-cup.is-bad, .mk-store.is-bad{box-shadow:inset 0 0 calc(var(--cs) * .3) rgba(120,120,255,.6), 0 0 0 calc(var(--cs) * .06) #b9b9ff}
@@ -171,7 +171,7 @@
   .mk-frame.is-narrow .mk-plate span{display:none}
   .mk-frame.is-narrow .mk-plate i{width:calc(var(--cs) * .2); height:calc(var(--cs) * .2)}
   .mk-plate i{flex:none; width:calc(var(--cs) * .13); height:calc(var(--cs) * .13); border-radius:50%; background:var(--ring)}
-  .mk-plate span{min-width:0; overflow:hidden; text-overflow:ellipsis}
+  .mk-plate span{min-width:0; overflow:hidden; text-overflow:ellipsis; padding-bottom:.2em; margin-bottom:-.2em}   /* "Peggy" kept its g and y tails */
   .mk-hn{position:absolute; left:calc(var(--cs) * -.06); top:calc(var(--cs) * -.06); z-index:2; display:none; place-items:center; min-width:calc(var(--cs) * .3); padding:.05em .2em; border-radius:999px; background:rgba(24,12,4,.9);
     box-shadow:inset 0 0 0 1px rgba(255,230,180,.45); font:700 max(.9rem,calc(var(--cs) * .2))/1.1 var(--font-ui); color:#fff3d2; pointer-events:none}
   .mk-frame[data-turn="0"] .mk-cup[data-sd="0"] .mk-hn, .mk-frame[data-turn="1"] .mk-cup[data-sd="1"] .mk-hn{display:grid}
@@ -190,7 +190,7 @@
   .mk-frame[data-lay="tall"] .mk-store{display:flex; align-items:center; gap:calc(var(--cs) * .12); width:calc(var(--cs) * var(--pw) * .58); height:calc(var(--cs) * .95); padding:0 calc(var(--cs) * .3) 0 calc(var(--cs) * .12); border-radius:calc(var(--cs) * .475);
     left:calc(var(--cs) * .15); top:calc(var(--cs) * .12)}
   .mk-frame[data-lay="tall"] .mk-store[data-side="own"]{left:calc(var(--cs) * (var(--pw) * .42 - .15)); top:calc(var(--cs) * 3.33)}
-  .mk-frame[data-lay="tall"] .mk-store .mk-plate{position:static; flex:0 1 46%; min-width:0; height:calc(var(--cs) * .5); padding:0 calc(var(--cs) * .12); border-radius:calc(var(--cs) * .25)}
+  .mk-frame[data-lay="tall"] .mk-store .mk-plate{position:static; flex:0 1 auto; min-width:46%; max-width:56%; height:calc(var(--cs) * .5); padding:0 calc(var(--cs) * .12); border-radius:calc(var(--cs) * .25)}   /* a long name widens its plate a little (the seeds give way); board.js makes it smaller before it is cut */
   .mk-frame[data-lay="tall"] .mk-store svg{position:static; flex:1 1 0; min-width:0; height:100%; width:auto}
   .mk-frame[data-lay="tall"] .mk-store .mk-n{position:static; transform:none; flex:none; min-width:calc(var(--cs) * .6); height:calc(var(--cs) * .6); font-size:max(1.1rem,calc(var(--cs) * .38)); border-radius:calc(var(--cs) * .3)}
   .mk-frame[data-lay="tall"] .mk-dir{position:absolute; display:flex; align-items:center; height:calc(var(--cs) * .95); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font:var(--fw-ui) .75rem/1.2 var(--font-ui); color:#f6e9cf; opacity:.9; pointer-events:none}
@@ -255,7 +255,7 @@
     font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
   .mk-final li.is-lead{box-shadow:inset 0 0 0 1.5px var(--gold-200)}
   .mk-final .bg-token{width:1.6rem; height:1.6rem; font-size:var(--fs-micro); flex:none}
-  .mk-final .mk-fn{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .mk-final .mk-fn{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-bottom:.16em; margin-bottom:-.16em}
   .mk-final .mk-fc{flex:none; font-variant-numeric:tabular-nums; color:var(--text-2)}
   .mk-final .mk-fr{flex:none; min-width:1.2rem; font-weight:800; color:var(--accent-text)}
   html[data-tv] .mk-final{width:min(100%,24rem)}
