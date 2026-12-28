@@ -255,8 +255,8 @@ function aim(S,cx,cy,cz,my){ const E=S.env, p=S.p, w=S.w, q=S.q, m0=MASS[PEL], m
   E.dirt(cx,cz,S.dd); const h=cy-S.dd[0]-0.55, tr=(my+Math.sqrt(Math.max(0,my*my+2*G*Math.max(0,h))))/G; if(tr<0.10) return;
   rot(q,4,0,1,0,0); const ux=O[0], uy=O[1], uz=O[2], hl=Math.hypot(ux,uz); let nx, nz;
   if(hl>0.2){ nx=uz/hl; nz=-ux/hl; } else { const d=E.kick.dw, k=Math.hypot(d[0],d[2]); if(k<1e-3) return; nx=d[0]/k; nz=d[2]/k; if(nz*ux-nx*uz>0){ nx=-nx; nz=-nz; } }
-  const l=ox*nx+oz*nz, d=Math.atan2(hl,uy), A=Math.acos(clamp(E.aimY,-1,1)), p1=A-d, p2=2*PI-A-d, ph=Math.abs(p1/tr-l)>8.4*tr&&Math.abs(p2/tr-l)<Math.abs(p1/tr-l)?p2:p1;
-  const dl=clamp(clamp(ph/tr,-2,7)-l,-14*DT,14*DT), tw=ox*ux+oy*uy+oz*uz, dt=clamp(clamp(tw,-3,3)-tw,-20*DT,20*DT); S.aimN+=dl;
+  const l=ox*nx+oz*nz, d=Math.atan2(hl,uy), A=Math.acos(clamp(E.aimY,-1,1)), p1=A-d, p2=2*PI-A-d, ph=E.twMax==null&&Math.abs(p1/tr-l)>8.4*tr&&Math.abs(p2/tr-l)<Math.abs(p1/tr-l)?p2:p1;   /* (over the front (twMax) he never goes for a whole turn he cannot finish: he spreads out and slows it) */
+  const dl=clamp(clamp(ph/tr,-2,7)-l,-14*DT,14*DT), tw=ox*ux+oy*uy+oz*uz, tm=E.twMax!=null?E.twMax:3, dt=clamp(clamp(tw,-tm,tm)-tw,-20*DT,20*DT); S.aimN+=dl;   /* (twMax: a man thrown out over the front stays square to the dirt he dives at, his hands out in front: no twist onto his back on the way down, r3d-crash.js) */
   spin(S,cx,cy,cz,nx*dl+ux*dt,uy*dt,nz*dl+uz*dt); }
 /* a turn (ax, ay, az rad/s more) of all of him about his middle */
 function spin(S,cx,cy,cz,ax,ay,az){ const p=S.p, v=S.v, w=S.w; for(let b=0;b<NB;b++){ const i=b*3, rx=p[i]-cx, ry=p[i+1]-cy, rz=p[i+2]-cz; v[i]+=ay*rz-az*ry; v[i+1]+=az*rx-ax*rz; v[i+2]+=ax*ry-ay*rx; w[i]+=ax; w[i+1]+=ay; w[i+2]+=az; } }
