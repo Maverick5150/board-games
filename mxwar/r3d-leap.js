@@ -149,7 +149,9 @@ export function hopOn(r){ const P=r.jLP; return !!(P&&P.on===2&&P.J&&P.J.free&&P
    (reb: the damper takes it all again before the spring could run out of travel; faceOn: none where the next face comes up under him first), so the second bounces stay as few
    as they were without it (Pittsburgh, Anaheim 1 and Daytona 117 in 60 s, 111 without it; 154 before reb and faceOn held it).
    Never in the whoops, at the gate or on the start (leapStep's free is off there). The dust, the clods and the knees are told how hard the tyre REALLY came down (P.imp, m/s square to the
-   dirt), not only what the race made of the jump: a perfect jump onto flat dirt lands hard */
+   dirt), not only what the race made of the jump: a perfect jump onto flat dirt lands hard, and a good one that the slope met softly throws little dirt and hardly bends his
+   knees (a mistake still lands at least as hard as the race says). Over a race that is less dirt than before, not more: Anaheim 1, 40 s, a camera beside one rider, triangles
+   median 148.8k live, 143.8k now, draw calls the same (39, 48 at most) */
 const RZ=[0.55,0.04,0.38], RT=1.2, RX=TRAVEL-SAG+0.02, RV=0.06;   /* rebound damping ratio at 0 m/s, less a m/s, at least; s at most it lasts; the drawn spring's length past which the damper takes it all again, and the s of rise its speed still carries */
 function sink(A,m){ m=clamp(m||0,0,5); A.zr=Math.max(RZ[2],RZ[0]-RZ[1]*m); A.zn=m>=4?2:1; A.zt=RT; A.zp=-1; }
 /* (no return where a face comes up under the bike before the first return is over, RF s at his pace: a rhythm lane, the next jump right after a landing. Up a face
@@ -187,7 +189,7 @@ export function leapStep(r,C,Co,aF,aR,gF,gR,vgF,vgR,dt,v,kg,axle,free){
     const lz=x>=P.xm-0.25, tF=P.cF&&(lz&&kF<0||lF<0.05), tR=P.cR&&(lz&&kR<0||lR<0.05);   /* (before the landing a tyre that brushes a top is taken by its spring as it is drawn: wheelExt; the flight goes on) */
     if(!tF&&!tR&&!stuck&&x<P.xt+6){ F.y=yF; F.v=vF; B.y=yR; B.v=vR; F.fly=B.fly=1; F.lo=B.lo=null; return true; }
     /* a tyre is on the dirt: from the state of the last frame both ends go on as springs (the one still up falls free till it touches) */
-    P.on=3; P.now=1; P.imp=Math.max(tF?vgF-F.v:0,tR?vgR-B.v:0,0); P.hq=Math.max(P.hq,Math.min(9,P.imp)); if(!faceOn(r,C,Co,v)){ sink(F,P.imp); sink(B,P.imp); } }
+    P.on=3; P.now=1; P.imp=Math.max(tF?vgF-F.v:0,tR?vgR-B.v:0,0); P.hq=GOOD[J.H&&J.H.k]?clamp(P.imp,0.7,9):Math.max(P.hq,Math.min(9,P.imp)); if(!faceOn(r,C,Co,v)){ sink(F,P.imp); sink(B,P.imp); } }
   const sub=Math.max(1,Math.ceil(dt/(1/120))), h=dt/sub;
   for(let k=0;k<sub;k++){ axle(F,null,gF,vgF,h,v,kg); axle(B,null,gR,vgR,h,v,kg); }
   return true;
