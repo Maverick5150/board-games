@@ -54,6 +54,7 @@ ASSETS3D.push("./r3d-lady-b.js");   // the woman reporter of the interviews (tea
 const ASSETSF = ["./assets/fonts/barlowcondensed-600-latin.woff2", "./assets/fonts/barlowcondensed-700-latin.woff2"];
 const once = l => { const seen = new Set(); return l.filter(u => { const k = new URL(u, self.location).href; if (seen.has(k)) return false; seen.add(k); return true; }); };
 ASSETS.push("./quali.js", "./fantasy.js");   // fix49: qualifying and the fantasy top five (the model)
+ASSETS.push("./raceday.js");   // both classes every race day (MXWar.Day)
 ASSETS.push("./places.js");   // fix61: the real places, for the announcers
 ASSETS.push("./show-talk.js");   // N5: the talk of the shows (the booth's segment mapping, the conversation plan)
 ASSETS.push("./race-show.js");   // the long pre-game and post-game shows of a round (a line of its own)
