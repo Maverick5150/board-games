@@ -446,7 +446,7 @@
         case "idle": shown = false; setShow(); say("Ready: this phone draws the next race", "ready"); break;
       }
     }
-    function phoneHd() { try { if (/[?&]film=1080\b/.test(GL.location.search)) return true; if (/[?&]film=720\b/.test(GL.location.search)) return false; var d = GL.devicePixelRatio || 1, sw = Math.max(GL.screen.width, GL.screen.height) * d; return sw >= 1900 && (navigator.hardwareConcurrency || 4) >= 6 && (navigator.deviceMemory || 4) >= 4; } catch (e) { return false; } }
+    function phoneHd() { try { var qs = GL.location.search; try { if (GL.parent && GL.parent !== GL) qs += GL.parent.location.search; } catch (e) { } if (/[?&]film=1080\b/.test(qs)) return true; if (/[?&]film=720\b/.test(qs)) return false; var d = GL.devicePixelRatio || 1, sw = Math.max(GL.screen.width, GL.screen.height) * d; return sw >= 1900 && (navigator.hardwareConcurrency || 4) >= 6 && (navigator.deviceMemory || 4) >= 4; } catch (e) { return false; } }
     function setLevel(l) { level = l; try { localStorage.setItem(LKEY, String(l)); } catch (e) { } }
 
     /* ---- the line of truth, the delay, how well the phone holds it (once a second) ---- */
@@ -513,7 +513,7 @@
     function stop() { stopped = true; clearInterval(iv); clearTimeout(connT); send({ k: "bye" }); var P = pc; pc = null; setTimeout(function () { try { if (P) P.close(); } catch (e) { } }, 100); try { if (V) V.dispose(); } catch (e) { } }
     document.addEventListener("visibilitychange", function () { var h = document.hidden; send({ k: "vis", v: h ? 0 : 1 }); if (V && E.built) setShow(); if (!h && (!r || r.readyState !== "open") && V) connect(); });
     GL.addEventListener("pagehide", function () { send({ k: "vis", v: 0 }); });
-    var D = GL.MXDraw = { signal: signal, stop: stop, copy: useCopy, out: null, get V() { return V; }, clock: function () { return { C: ctl.C, T: ctl.T, ct: ctl.ct, slope: ctl.slope, lead: lead(), age: now() - ctl.at }; }, race: function () { return E; }, level: function () { return { level: level, scale: scale, fps: fps }; } };
+    var D = GL.MXDraw = { film: function () { return { level: level, top: top, w: LEVELS[level].w, q: LEVELS[level].q, tvHd: tvHd, tvH264: tvH264, phoneHd: phoneHd(), bps: bps, fromStore: fromStore }; }, signal: signal, stop: stop, copy: useCopy, out: null, get V() { return V; }, clock: function () { return { C: ctl.C, T: ctl.T, ct: ctl.ct, slope: ctl.slope, lead: lead(), age: now() - ctl.at }; }, race: function () { return E; }, level: function () { return { level: level, scale: scale, fps: fps }; } };
 
     /* ---- the game's own files: the list the TV loads, without the voices, the music and the TV's screen ---- */
     var L = (GL.PartyGames && PartyGames.get(ID) || { files: { tv: [] } }).files.tv.filter(function (u) { return !/voice|booth|mxsound|mxmusic|announce|picker|history|intensity|games\/mxwar/.test(u); });
