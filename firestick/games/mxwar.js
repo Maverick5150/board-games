@@ -740,7 +740,7 @@
         }
       } catch (e) { bad("unreadable: " + String(e && e.message || e)); }
       if (errs && errs.length) bad("does not add up: " + errs[0]);
-      return { G: G, ann: obj(sn.ann) && sn.ann.v === 1 ? sn.ann : null, at: obj(sn.at) && PANELS.test(String(sn.at.k)) ? { k: String(sn.at.k), sim: sn.at.sim ? 1 : 0 } : null, ms0: +sn.ms0 > 0 ? +sn.ms0 : 0 };
+      return { G: G, day: obj(sn.day) ? sn.day : null, ann: obj(sn.ann) && sn.ann.v === 1 ? sn.ann : null, at: obj(sn.at) && PANELS.test(String(sn.at.k)) ? { k: String(sn.at.k), sim: sn.at.sim ? 1 : 0 } : null, ms0: +sn.ms0 > 0 ? +sn.ms0 : 0 };
     }
     /* the lobby settings of a season (an old save kept none): its year, length and rules */
     function cfgOf(G) {
@@ -1364,11 +1364,15 @@
 
     /* ---- brief 120: save and continue. The host asks for the season whenever it writes (a moment after save(), at once for Save and quit); `where` = the panel the TV shows between two races, so a
        continued evening opens on the same screen; a race whose flag has fallen but whose results are not up yet counts as its results. True = this is a continued season: G is there, no sign-up ---- */
+    /* ---- BOTH CLASSES EVERY RACE DAY (mxwar/raceday.js = MX.Day, brief DAY): the small class races first (the 125s, the Lites ...), then the premier class. The companion seasons live in DAY.D; while a small race is on, the variable G IS
+       its season (every screen and every race routine reads G), DAY.home is the person's season, and everything that belongs to the person or to the season (the save, the career book, the phones' me / season / fantasy) goes through homeG() ---- */
+    var DAY = { D: null, home: null, on: false, d: null, off: false, prepT: 0 };
+    function homeG() { return DAY.on && DAY.home ? DAY.home : G; }
     var where = { k: "" }, back = null, ms0 = 0;   /* ms0: the host's play clock when THIS season began: a season handed on has its own minutes in the record book, as on the solo page */
-    function whereNow() { return !G || G.race ? null : ui.rc ? { k: "results", sim: 0 } : where.k ? { k: where.k, sim: where.sim ? 1 : 0 } : null; }
-    var cont = H.saveable({ gv: SAVEV, text: function () { return SAVE.text({ G: G }); },
-      snapshot: function () { return G ? { v: SAVEV, G: G, ann: booth ? booth.state() : back ? back.ann : null, at: whereNow(), ms0: ms0 } : null; },   /* (the live season: the host turns it into text at once) */
-      cfg: function () { var c = clean(cfg); if (G) { c.series = G.series; c.sid = G.sid; } return c; },   /* a season handed on to the next year comes back as that year */
+    function whereNow() { return DAY.on || !G || G.race ? null : ui.rc ? { k: "results", sim: 0 } : where.k ? { k: where.k, sim: where.sim ? 1 : 0 } : null; }
+    var cont = H.saveable({ gv: SAVEV, text: function () { return SAVE.text({ G: homeG() }); },
+      snapshot: function () { var Gh = homeG(); return Gh ? { v: SAVEV, G: Gh, day: dayPack(), ann: booth ? booth.state() : back ? back.ann : null, at: whereNow(), ms0: ms0 } : null; },   /* (the HOME season always, and the day's companions beside it) */   /* (the live season: the host turns it into text at once) */
+      cfg: function () { var c = clean(cfg), Gh = homeG(); if (Gh) { c.series = Gh.series; c.sid = Gh.sid; } return c; },   /* a season handed on to the next year comes back as that year */
       restore: function (sn) { var r = SAVE.unpack(sn, n); G = r.G; back = r; ms0 = r.ms0; if (r.at) where = r.at; } });
 
     /* ---- the season file ---- */
@@ -1740,7 +1744,7 @@
         stats.records = (stats.records || 0) + (ok ? 1 : 0);
       } catch (e) { stats.errors.push("record: " + (e && e.message || e)); }
     }
-    function save(now) { if (!G) return; try { if (MX.Journal) MX.Journal.keep(G); } catch (e) { }   /* mxann4: the career book (the people's seasons on this TV), as the phone page keeps it */
+    function save(now) { if (!G) return; try { if (MX.Journal) MX.Journal.keep(homeG()); } catch (e) { }   /* mxann4: the career book (the people's seasons on this TV), as the phone page keeps it */
       stats.saves++; H.turnDone(now === true); }   /* (the host writes: at most every 1.5 s, one text of the season) brief 107: a season that is over and not yet continued stays saved (the champion's panel comes back with the same buttons) */
     /* the TV goes to sleep, or the page is left: written now, up to this moment of the race (else the last save is up to 12 s old) */
     function onHide(ev) { if (H.live() && !H.isOver() && (document.hidden || ev.type === "pagehide")) save(true); }
