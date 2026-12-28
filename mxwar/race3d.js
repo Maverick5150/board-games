@@ -1221,7 +1221,7 @@ function create0(host,hooks){
     // [/hook:relod]
     if(CAMS.shot){ if(world.ctx.skyMesh) world.ctx.skyMesh.position.copy(cam.position); if(LOOK.shadows) LOOK.fitShadow(cam,CAMS.target); }   /* the sky follows the lens; the shadow box follows the action */
     phonePieces();   /* number 33 */
-    LOOK.frame(cam,CAMS.target,dt,tw,subjectDist());   /* the camera-relative lights (rim, kick) and the depth of field's focus (r3d-look.js) */
+    LOOK.face=ladyWant&&ivOn();   /* (the reporter's face fills the picture: no grainy corner shading on her skin) */ LOOK.frame(cam,CAMS.target,dt,tw,subjectDist());   /* the camera-relative lights (rim, kick) and the depth of field's focus (r3d-look.js) */
     tags();
     // [hook:sound]
     if(dt>0&&MX.Engine&&rollT<0){ ENG.clock=dtP; MX.Engine.frame(ENG); }   /* the bikes' engines (mxsound.js MXWar.Engine): once a frame, with this frame's state; they never touch the race */
@@ -1926,13 +1926,13 @@ function create0(host,hooks){
   const ladyWarm=()=>ladyBP||(ladyBP=import("./r3d-lady-b.js").then(m=>m.createLady({THREE:THREE,lite:LO})).then(o=>ladyB=o,e=>{ try{ console.warn("mxwar: the reporter",e); }catch(x){} return null; }));
   const ladyIn=()=>{ if(ladyWant&&ladyB&&(!reporterObj||ladyMine)&&reporterObj!==ladyB){ V.interviewReporter(ladyB); ladyMine=true; } };
   V.interview=function(sp){ const k=rs.findIndex(r=>r.seat===sp.seat); if(k<0||!C||!R) return false;
-    LOOK.face=ladyWant=!!sp.lady; if(ladyWant){ ladyWarm(); ladyIn(); } else if(ladyMine){ V.interviewReporter(null); ladyMine=false; }
+    ladyWant=!!sp.lady; if(ladyWant){ ladyWarm(); ladyIn(); } else if(ladyMine){ V.interviewReporter(null); ladyMine=false; }
     const go=m=>{ if(!m) return false; if(!INTV) INTV=m.createInterview({THREE:THREE,scene:scene,gy:gyOf,lo:LO}); if(reporterObj) INTV.reporterObj=reporterObj;
       const su=((sp.setup|0)%m.SETUP_NAMES.length+m.SETUP_NAMES.length)%m.SETUP_NAMES.length, h0=(sp.seed|0)>>>0, pk=stagePick(m.WHERE_OF(su),h0), ext=[]; const ord=[]; for(let i=0;i<N;i++) if(i!==k) ord.push(i); ord.sort((a,b)=>((h0*2654435761+a*40503)>>>0)%9973-((h0*2654435761+b*40503)>>>0)%9973); for(let q=0;q<Math.min(2,ord.length);q++) ext.push({i:ord[q]}); const repI=ord.length>2?ord[2]:-1;
       const spec=Object.assign({i:k,x:pk.x,z:pk.z,y:pk.y,cx:pk.cx,cz:pk.cz,skin:0,seed:1,id:"x",voice:0,setup:su,ext:ext,rep:repI>=0?{i:repI}:null},sp);
       intShot=sp.shot||"close"; intT0=T; intLen=sp.len||20; intLevel=0; intTalk=false; intTone=0; intAsk=0; intKey=""; INTV.start(spec); INTV.camera(intShot,0); return true; };
     if(intMod) return go(intMod); const my=++ivTok; import("./r3d-interview.js").then(m=>{ intMod=m; if(my===ivTok) go(m); },()=>{}); return null; };   /* (skipped before the file was there: the stage is not put up afterwards) */
-  V.interviewStop=function(){ ivTok++; LOOK.face=false; if(INTV&&INTV.on){ try{ if(SHOW&&SHOW.on) SHOW.stop("stop"); }catch(e){} INTV.stop(); R.force=-1; } };
+  V.interviewStop=function(){ ivTok++; if(INTV&&INTV.on){ try{ if(SHOW&&SHOW.on) SHOW.stop("stop"); }catch(e){} INTV.stop(); R.force=-1; } };
   V.interviewSay=function(level,talking,tone,ask,key){ intLevel=level||0; intTalk=!!talking; if(tone!=null) intTone=tone|0; intAsk=ask?1:0; if(key!=null) intKey=String(key); };   /* the booth: 0..1 how loud his voice is, whether he is speaking, how he feels (0 plain 1 glad 2 down 3 telling a move 4 shrug), whether the reporter is asking, the key of what he tells (what his hands do) */
   V.interviewShot=function(n){ ladyIn(); intShot=n==="wide"||n==="set"?"wide":n==="react"?"react":n==="two"?"two":n==="lady"?"lady":"close"; };
   /* the woman reporter (from a file, set by the lead): V.interviewReporter(obj) with obj={root,update?,hand?}; V.interviewLady() says whether she stands there (the two-shot and her close shot exist only then) */
