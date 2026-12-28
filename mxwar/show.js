@@ -281,9 +281,9 @@ var TAG={ finish:"The finish", near:"Close finish", lead:"The lead", pass:"A pas
 function story(ms,G,Kp,long,fast,sd){
   var R=Kp.R, hum={}; (G.humans||[]).forEach(function(h){ hum[h]=1; });
   var isH=function(s){ return s>=0&&R.r[s]&&hum[R.r[s].id]; };
-  var cnt=long?(fast?3:5):(fast?2:4); if(sd) cnt=2; if(long&&!fast&&!sd&&!G.one&&(!G.round||G.round.done)) cnt=8;   /* N5: the last race of a round: the long post-game show has the room (about four minutes) */
+  var cnt=long?(fast?3:5):(fast?2:4); if(sd) cnt=2; if(long&&!fast&&!sd&&!G.one&&(!G.round||G.round.done)) cnt=MX.RaceShow?10:8;   /* N5: the last race of a round: the long post-game show has the room (about four minutes) */
   var cands=ms.map(function(m){ var c={}; for(var k in m) c[k]=m[k]; var s=m.score; if(m.seen&&m.k!=="finish"&&m.k!=="win"&&!m.first) s-=(m.k==="near"?60:34); c.rank=s; return c; });
-  var fm=null, nears=[], chosen=[], capK={ fall:2, pass:2, lead:2, battle:1, holeshot:1, lastlap:1 }, nk={};
+  var fm=null, nears=[], chosen=[], capK=cnt>=10?{ fall:3, pass:3, lead:2, battle:2, holeshot:1, lastlap:1 }:{ fall:2, pass:2, lead:2, battle:1, holeshot:1, lastlap:1 }, nk={};   /* (2026-12-28: the long post-game of a round has room for more of the race: race-show.js) */
   cands.forEach(function(m){ if(m.k==="finish"||m.first) fm=fm||m; });
   cands.filter(function(m){ return m.k==="near"&&m.gap<0.5&&m.place<=9; }).sort(function(a,b){ return a.gap-b.gap; }).forEach(function(m){ if(nears.length<2&&!nears.some(function(x){ return Math.abs(x.tm-m.tm)<2500; })) nears.push(m); });   /* (two men within half a second at the line: the clip from the line is always in the show: the live picture may have missed it) */
   var rest=cands.filter(function(m){ return m.k!=="finish"&&m.k!=="near"&&m.k!=="win"&&!m.first; }).sort(function(a,b){ return b.rank-a.rank||a.tm-b.tm; });
@@ -339,7 +339,7 @@ function post(G,ms,o){
   var nxt=tail||(nx&&nx.label?"Next: "+nextWords(G,nx,Kp):"");
   if(one&&long) nxt="";
   if(nxt){ segs.push({ k:"next", ms:names?Math.max(3600,Math.min(5400,2200+names.length*300)):(long?2800:2200), tag:"NEXT", big:nxt, small:"", names:names, m:null, nk:(nx&&nx.label)||"" }); }   /* (nk: the next race's own label, which the booth reads to say what comes next: a place with "Motocross" in its name must not read as a moto) */
-  fit(segs,long?(fast?52000:((!G.round||G.round.done)&&!one?118000:70000)):(fast?36000:60000));
+  fit(segs,long?(fast?52000:((!G.round||G.round.done)&&!one?(MX.RaceShow&&!shortDay?150000:118000):70000)):(fast?36000:60000));
   /* N5: the conversation over the pictures (show-talk.js): the result, the interview, the round in the points, the wrap; a fast game (or a day the people skipped) keeps the old short show */
   if(MX.ShowTalk&&MX.ShowTalk.plan&&!fast&&!shortDay&&!one){ try{ var RG1=G.round, endRound=!RG1||!!RG1.done; MX.ShowTalk.plan("post",G,segs,{ endRound:endRound&&long, kind:kind, ri:Kp.ri, label:label, where:c.city||c.venue||"", slot:long&&!!(MX.InterviewUI&&MX.Interviews&&MX.Interviews.wanted&&MX.Interviews.wanted(G)) }); }catch(e){} }
   return segs;
@@ -487,11 +487,12 @@ function pre(G,ri,race,o){
     pat.forEach(function(L){ var part=byL[L]; if(!part||!part.length) return; if(L==="W"&&prevL==="B") part[0].ph="fwd"; prevL=L; part.forEach(function(x){ segs.push(x); }); });
   }
   if(o.flown&&firstOfRound){ var kept=segs.filter(function(x){ return !(x.k==="title"&&x.ph!=="back"||x.tag==="THE PLACE"||x.tag==="THE CROWD"||x.tag==="AT THE GATE"); }); if(kept.length>=2){ segs=kept; segs.forEach(function(x){ x.endGame=false; }); segs[segs.length-1].endGame=true; } }   /* (the flight over the place came just before: the riders only, then the gate) */
-  if(firstOfRound) fit(segs,o.flown?38000:46000); else if(!startOfDay&&!DK.length) fit(segs,long?44000:34000);
+  var longGame=firstOfRound&&MX.RaceShow&&!fast&&!sh&&!one;   /* (2026-12-28: the long pre-game, race-show.js, keeps every card of the day: the talk decides how long each one is) */
+  if(firstOfRound&&!longGame) fit(segs,o.flown?38000:46000); else if(firstOfRound) fit(segs,300000); else if(!startOfDay&&!DK.length) fit(segs,long?44000:34000);
   try{ if(MX.Show){ MX.Show.progFirst=!!firstOfRound; MX.Show.skipGate=false; } }catch(e){}
   segs.raceLabel=label;
   /* N5: the conversation over the pictures (show-talk.js): the pre-game of a round is about five minutes of the place, the season, the qualifying, the picks and the rivals; a pre-race show gets its field */
-  if(MX.ShowTalk&&MX.ShowTalk.plan&&!fast&&!sh&&!one&&(firstOfRound||!startOfDay)){ try{ MX.ShowTalk.plan("pre",G,segs,{ first:firstOfRound, kind:kind, ri:ri, label:label, where:c.city||c.venue||"", venue:c.venue||c.city||"" }); }catch(e){} }
+  if(MX.ShowTalk&&MX.ShowTalk.plan&&!fast&&!sh&&!one&&(firstOfRound||!startOfDay)){ try{ MX.ShowTalk.plan("pre",G,segs,{ first:firstOfRound, kind:kind, ri:ri, label:label, where:c.city||c.venue||"", venue:c.venue||c.city||"", race:race, flown:!!o.flown }); }catch(e){} }
   return segs;
 }
 
