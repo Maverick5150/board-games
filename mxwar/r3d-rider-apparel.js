@@ -218,6 +218,10 @@ ${HELM_FS_PAINT}
   #ifndef MX_APPAREL_HELMET
    if(apCW>0.0){ c*=1.0+uClothG.y*apCN.z*apCW*(1.0-0.35*apMk); apKn*=0.07*uClothG.z*(1.0-smoothstep(0.00045,0.0009,mpp))*(1.0-apMk); }
   #endif
+  #ifdef MX_APPAREL_HELMET
+  if(part<8.5||part>9.5)
+  #endif
+  { float wmx=max(c.r,max(c.g,c.b)), wL=dot(c,vec3(0.30,0.60,0.10)), wS=1.0-smoothstep(0.18,0.50,(wmx-min(c.r,min(c.g,c.b)))/max(wmx,1e-4)); if(wL>0.2) c*=mix(1.0,(0.2+0.17*(wL-0.2))/wL,wS); }   /* (verdict 6: white cloth and shells as a camera takes them: under the sun 0.83, not burnt out: the folds show; colours keep theirs, the lens too) */
   diffuseColor.rgb=c;
 }
 #endif

@@ -144,14 +144,14 @@ function make(X){
     var r=A.race, s=st(), rows, i, x, best=99, hum=false; if(!r||!s) return 1;
     if(PAST[k]){
       if(closing()) return 0;   /* the last two laps are the race's own */
-      var big=r.isFinal, n=s.told[k]|0, all=s.told.all|0, id=cd&&cd.subj&&cd.subj[0];
-      if(k==="colour") return n>=(big?5:2)?0:1;
-      if(all>=(big?6:2)||n>=(k==="venue"||k==="series"?1:k==="place"?2:big?3:1)) return 0;
+      var big=r.isFinal, n=s.told[k]|0, all=s.told.all|0, id=cd&&cd.subj&&cd.subj[0], mn=(r.len|0)*(r.lapS||0)/60, xl=mn>8?Math.floor((mn-8)/2.5):0;   /* (2026-12-27) a long race (a 20 minute moto) has room for more than a heat: one more look back for every 2.5 minutes over 8 */
+      if(k==="colour") return n>=(big?5:2)+xl?0:1;
+      if(all>=(big?6:2)+xl||n>=(k==="venue"||k==="series"?1:k==="place"?2:big?3:1)+(xl>>1)) return 0;
       if(id!=null&&(s.who[id]|0)>=1) return 0;   /* one look back at a man a race is enough */
       return 1;
     }
     if(!closing()) return k==="crash"&&(s.told.crash|0)>=5?0.2:k==="top5"&&A.now-(s.told.top5At||-1e9)<120000?0.12:k==="points"&&((s.told.points|0)>=4||A.now-(s.told.pointsAt||-1e9)<90000)?0.1:1;   /* (a review: the top three read 12 times in a Main, the points 16 times: the order every 2 minutes at most, the points 4 times a race) */
-    if(k==="pack"||k==="stats"||k==="points") return k==="points"&&r.isFinal?0.6:0;
+    if(k==="pack"||k==="stats"||k==="points") return k==="points"&&r.isFinal?0.6:k==="pack"&&A.tk&&A.tk.relax?0.6:0;   /* (2026-12-27: the last resort before a silence (relax): a real fight in the pack rather than 14 s of nothing on the last lap of a moto) */
     if(k==="top5") return 0.25;
     if(k==="recap") return 2;
     if(k==="you") return 1.4;
