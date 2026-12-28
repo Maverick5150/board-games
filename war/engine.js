@@ -283,7 +283,7 @@ function newGame(opts,players,seed){
   for(i=0;i<54*o.nd;i++){ G.kn.push(K_UNKNOWN); G.kt.push(0); }
   G.dealer=rint(G,n);
   deal(G); refill(G); trackLead(G);
-  log(G,nm(G,G.dealer)+" deals "+buildDeck(o).length+" cards"+(o.nd>1?" ("+o.nd+" decks shuffled together)":"")+", one at a time.","deal");
+  log(G,nm(G,G.dealer)+(nm(G,G.dealer)==="You"?" deal ":" deals ")+buildDeck(o).length+" cards"+(o.nd>1?" ("+o.nd+" decks shuffled together)":"")+", one at a time.","deal");
   if(G.kitty.length) log(G,G.kitty.length===1?"One card is left over: it goes to the winner of the first war.":G.kitty.length+" cards are left over: they go to the winner of the first war.","deal");
   if(G.aside.length) log(G,G.aside.length+" left-over card"+(G.aside.length>1?"s are":" is")+" set aside.","deal");
   startBattle(G);

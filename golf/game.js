@@ -892,7 +892,7 @@ function paintControls(){
       var tp=G.discard.length?G.discard[G.discard.length-1]:-1;
       evT=nHumans()>1?poss(a):"Your turn";
       evS="Draw the top card of the stock"+(tp>=0&&legalHas({t:"draw",s:a,from:"discard"})?", or take the "+sn(tp)+" from the discard pile":"")+".";
-      goL="Draw a card"; goC="Tap the stock or the discard pile"; hOk="Draw";
+      goL="Draw a card"; goC=onTV()?"Pick the stock or the discard pile":"Tap the stock or the discard pile"; hOk="Draw";
     } else {
       var held=G.drawn, disc=G.from==="discard";
       if(T.sel>=0){

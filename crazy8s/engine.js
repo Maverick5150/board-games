@@ -329,7 +329,8 @@ function startRound(G,ev,dealer){
   ev.push({k:"deal",round:G.round,dealer:dealer,first:G.cur,per:G.per});
   burs.forEach(function(b){ ev.push({k:"bury",id:b}); });
   ev.push({k:"start",id:id});
-  log(G,"Round "+G.round+": "+nm(G,dealer)+" deals "+G.per+" cards each and turns up the "+shortName(id)+".","deal",dealer);
+  var you=nm(G,dealer)==="You";   // "You deal ... and turn up", never "You deals"
+  log(G,"Round "+G.round+": "+nm(G,dealer)+(you?" deal ":" deals ")+G.per+" cards each and "+(you?"turn":"turns")+" up the "+shortName(id)+".","deal",dealer);
   if(G.o.start==="apply"&&isSpecialStart(G,id)){
     if(rank(id)===8){ G.ph="name"; log(G,nm(G,dealer)+" names the suit for the 8.","name",dealer); }
     else { G.cur=effect(G,dealer,id,ev); G.first=G.cur; }

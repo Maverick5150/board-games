@@ -355,7 +355,8 @@ function startHole(G,ev,dealer,rule){
   G.fp={rule:G.hole===1?G.fp0.rule:rule,dealer:dealer,first:G.first,rounds:G.hole===1?G.fp0.rounds:[]};
   ev.push({k:"deal",hole:G.hole,dealer:dealer,first:G.first,per:G.cells,peek:pc});
   if(o.start==="turn") ev.push({k:"start",card:topOf(G)});
-  if(!G.nolog) log(G,"Hole "+G.hole+": "+nm(G,dealer)+" deals "+G.cells+" cards each"+(o.start==="turn"?" and turns up the "+shortName(topOf(G))+".":"."),"deal",dealer);
+  var you=nm(G,dealer)==="You";   // "You deal ... and turn up", never "You deals"
+  if(!G.nolog) log(G,"Hole "+G.hole+": "+nm(G,dealer)+(you?" deal ":" deals ")+G.cells+" cards each"+(o.start==="turn"?(you?" and turn up the ":" and turns up the ")+shortName(topOf(G))+".":"."),"deal",dealer);
   ev.push({k:"turn",s:G.ph==="peek"?needList(G)[0]:G.cur});
 }
 /* a card from the stock for the seat to act (reshuffling the discards but the top card when the stock is empty): the card id, or -1 */

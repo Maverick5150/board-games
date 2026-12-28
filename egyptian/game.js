@@ -408,7 +408,7 @@ function platesOk(rects,g,W,H){
 }
 /* the biggest pile (a fan of F cards, the challenge chip above, the pile line and the banner below) that fits in the middle of the plates */
 function fitPile(rects,W,H,rem,tv,F,chalH,infoH,banH,dy){
-  var cx=W/2, cy=H/2+(dy||0), gap=rem*.25, hi=Math.floor(rem*(tv?8:clamp(W/(rem*4),4.8,7))), lo=Math.floor(rem*2), cw, r;   // big cards (the CEO, 2026-12-27: "They should be bigger")
+  var cx=W/2, cy=H/2+(dy||0), gap=rem*.25, hi=Math.floor(rem*(tv?8:clamp(W*.36/rem,4.8,9))), lo=Math.floor(rem*2), cw, r;   // big cards (the CEO, 2026-12-27: "They should be bigger")
   for(cw=hi;cw>=lo;cw-=2){
     var ch=cw*1.42, fw=cw*(1+(F-1)*.34), fh=ch*1.16, rw=Math.max(fw*.8,rem*(tv?10.5:10)), total=chalH+fh+infoH+banH, y0=cy-total/2;
     var bw=Math.max(rw,Math.min(W*.94,rem*(tv?14:11)));   // the banner's band is kept free this wide
@@ -668,7 +668,7 @@ function syncControls(){
   else {
     var who=nm(need);
     if(G.phase==="play"){
-      if(isHuman(need)) st=cfg.auto?(nh>1?who+": your card is coming":"Your card is coming"):(nh>1?who+": ":"")+(tvk?"move to Play and press OK":"tap Play, or your own stack");
+      if(isHuman(need)) st=cfg.auto?(nh>1?who+": your card is coming":"Your card is coming"):(nh>1?who+": ":"")+(tvk?(nh>1?"move to Play and press OK":"Move to Play and press OK"):(nh>1?"tap Play, or your own stack":"Tap Play, or your own stack"));
       else st=who+" plays next";
       if(G.chal) st+=" · "+nm(G.chal.s)+"'s "+faceWord(G.chal.id)+": "+G.chal.left+(G.chal.left===1?" chance":" chances")+" left";
     } else if(G.phase==="collect") st=nm(G.col.s)+(G.col.why==="challenge"?" wins the challenge":" takes the pile");

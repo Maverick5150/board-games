@@ -872,7 +872,7 @@ function paintControls(){
       var cs=legalHas({t:"draw",s:a,from:"stock"}), cd=legalHas({t:"draw",s:a,from:"discard"});
       evT=nHumans()>1?poss(a):"Your turn";
       evS=cs?"Draw the top card of the stock"+(cd?", or take the "+sn(top)+" from the discard pile":"")+".":"The stock is empty: take the "+sn(top)+" from the discard pile.";
-      goL=cs?"Draw from the stock":"Take the "+sn(top); goC=cs?(cd?"or tap the discard pile":""):"from the discard pile"; goOn=!busy&&(cs||cd); hOk="Draw";
+      goL=cs?"Draw from the stock":"Take the "+sn(top); goC=cs?(cd?(onTV()?"or pick the discard pile":"or tap the discard pile"):""):"from the discard pile";   /* the TV has no taps */ goOn=!busy&&(cs||cd); hOk="Draw";
       row2=true; pileOn=cs&&cd; pileL="Take the "+sn(top)+" from the pile"; pileC=PB.pileWords(G,a);
     } else {
       var you=youish(a), nmz=you?"You":nm(a);
