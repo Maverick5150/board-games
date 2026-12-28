@@ -156,6 +156,10 @@ void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.
     bool gone=f<S.y*fr-0.001||f>S.z+0.001; p+=n*vol*smoothstep(0.0,0.45,f); if(S.w>0.5&&f<0.3) p.y-=0.010*(1.0-smoothstep(0.0,0.6,abs(ca)))*(1.0-f/0.3);
     if(S.w>1.5&&f<0.36){ float k=pow(1.0-f/0.36,1.6), bk=smoothstep(0.35,-0.5,ca); p.y-=0.17*k*bk; p.x-=0.030*k*bk*smoothstep(-0.2,-0.9,ca); p.z*=1.0+0.25*k*bk*(1.0-abs(ca)); }   /* (her hair loose: it falls behind the ears and the neck to the shoulders) */
     if(gone) p=hc+(p-hc)*0.86; }
+  if(z==16.0){ float sh=p.z>0.0?1.0:-1.0, zc=sh*${SHZ.toFixed(3)}, e=mod(sh>0.0?iR.z:iQ.z,3.0), t=max(smoothstep(1.25,1.75,e)*1.30,sh>0.0&&kd>0.5?1.10:0.0)*smoothstep(0.815,0.785,p.y);   /* (2026-12-28: the fingers close into a fist while the elbow is bent (arms folded, hands on the hips, a phone up) and round what the right hand holds; straight they stood out of a folded arm like sticks) */
+    if(t>0.0){ float c=cos(0.5*sh), s=sin(0.5*sh), ct=cos(t), st=sin(t); vec3 q=vec3((p.x-0.006)*c-(p.z-zc)*s,p.y-0.800,(p.x-0.006)*s+(p.z-zc)*c), m=vec3(n.x*c-n.z*s,n.y,n.x*s+n.z*c);
+      q=vec3(q.x,-sh*q.z*st+q.y*ct,q.z*ct+sh*q.y*st); m=vec3(m.x,-sh*m.z*st+m.y*ct,m.z*ct+sh*m.y*st);
+      p=vec3(0.006+q.x*c+q.z*s,q.y+0.800,zc-q.x*s+q.z*c); n=vec3(m.x*c+m.z*s,m.y,-m.x*s+m.z*c); } }
   if(z!=3.0&&z!=8.0&&z!=13.0) p=shapeP(p,z,j,B);
   if(z==13.0){ float tag=floor(aJ.w+0.5); p.y=0.03+iD.x; vAl=0.36*(1.0-aJ.z);
     if(tag>0.5){ bool lf=tag==1.0||tag==3.0; float h=lf?iL.x:iL.y, k=lf?iL.z:iL.w, g=lf?iG.z:iG.w; p.y+=g; if(tag<2.5){ p.x+=0.43*sin(h)+0.41*sin(h-k); vAl=0.62*(1.0-aJ.z)*(1.0-smoothstep(0.0,0.10,iD.z-g-legH(h,k))); } else { p.x+=0.43*sin(h); vAl=0.60*(1.0-aJ.z)*(1.0-smoothstep(0.02,0.09,iD.z-g-0.43*cos(h))); } } }
@@ -249,4 +253,4 @@ export function crewMat(U,q){ const lo=!!(q&&(q.lo||(q.texMax||2048)<=512)), map
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(0.022,0.022,0.021)*tapeW; if(vCU.z>2.5) totalEmissiveRadiance+=vec3(0.46,0.53,0.66)*vCU.x; { vec3 vv=normalize(vViewPosition), up=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); float rim=pow(1.0-clamp(abs(dot(normal,vv)),0.0,1.0),3.0)*(0.35+0.65*clamp(dot(normal,up)+0.3,0.0,1.0)); totalEmissiveRadiance+=vec3(0.060,0.061,0.064)*rim*(1.0-step(0.5,vFl.x))*vAl; }");   /* (the tape sends the floodlight back toward the lens; a thin rim of light on the edges that face up) */
     lambertPeople(sh);
     const upd=()=>{ RD.value=map.userData.ok?1:0; }; upd(); m.userData.rdy=upd; };
-  m.userData.sheet=map; m.userData.RD=RD; m.customProgramCacheKey=()=>"mx-crew9"; return m; }
+  m.userData.sheet=map; m.userData.RD=RD; m.customProgramCacheKey=()=>"mx-crew10"; return m; }
