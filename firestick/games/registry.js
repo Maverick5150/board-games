@@ -41,6 +41,8 @@
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/announce-lines.js"); if (j >= 0 && t.indexOf("../mxwar/places.js") < 0) t.splice(j, 0, "../mxwar/places.js"); } })();
   /* number 39: racecraft and the form of the day (mxwar/racecraft.js), as above; the phones never load it */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/racecraft.js") < 0) t.splice(j + 1, 0, "../mxwar/racecraft.js"); } })();
+  /* both classes every race day: mxwar/raceday.js (MXWar.Day) loads right after the season */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/raceday.js") < 0) t.splice(j + 1, 0, "../mxwar/raceday.js"); } })();
   /* number 19: the riders' style traits (mxwar/styles.js) load before racecraft.js, as above */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/racecraft.js"); if (j >= 0 && t.indexOf("../mxwar/styles.js") < 0) t.splice(j, 0, "../mxwar/styles.js"); } })();
   /* number 19: the rider card (mxwar/rcard.js; the phones load it and the traits too, for the card they open from a name) */
