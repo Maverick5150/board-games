@@ -383,16 +383,18 @@ export function handsOfMan(o,G,e,lst,bent){
   if(bent>0.02){ kr="WAIST"; pr="hip"; wr=Math.max(wr,Math.min(1,bent*1.5)); kl="WAIST"; pl="hip"; wl=1; }
   o[0]=kl; o[1]=kr; o[2]=pl; o[3]=pr; o[4]=wl; o[5]=wr; return o; }
 
+/* HOW FAR THE HELMET SITS DOWN ON HIS SHOULDERS (m along the neck), c = the chest's up against the head's up (1: upright and looking ahead, 0.75: the head bent back over the bars) */
+export function neckIn(c){ const t=Math.max(0,Math.min(1,(c-0.80)/0.185)); return 0.014+0.028*t*t*(3-2*t); }
 /* ---------------- THE INTERVIEW MICROPHONE: where its round head belongs (2026-12-28, the owner: "the microphone is going into the writer's face, like it's going inside of their face. It shouldn't do that.") ----------------
    The reporter aimed at a guessed mouth 8 cm in front of the middle of his head: inside the helmet; she held the ball 17.5 cm from that point toward herself, so standing beside him it ended in the chin bar.
    This is the place found on the head that is DRAWN (J as poseJoints in r3d-rider-pose.js reads it: the neck half way between the chest's and the head's turns): the ball's middle 13 cm in front of the chin bar's
    front (0.270 m ahead of the rest head's line, the ball at 0.400; its 2.5 cm round head 10.5 cm off the bar), 4 cm under his mouth, 3 cm toward the reporter; it turns, nods and laughs with his head. (hx, hz: where she stands.) */
-const MIC=[0.388,0.040,0.030], MQ=new Float64Array(18), MH=new Float64Array(4);
+const MIC=[0.388,0.040,0.030], MQ=new Float64Array(27), MH=new Float64Array(4);
 function qMat(q,k,o,b){ const x=q[k], y=q[k+1], z=q[k+2], w=q[k+3]; o[b]=1-2*(y*y+z*z); o[b+1]=2*(x*y-w*z); o[b+2]=2*(x*z+w*y); o[b+3]=2*(x*y+w*z); o[b+4]=1-2*(x*x+z*z); o[b+5]=2*(y*z-w*x); o[b+6]=2*(x*z-w*y); o[b+7]=2*(y*z+w*x); o[b+8]=1-2*(x*x+y*y); }
 export function micSpot(J,hx,hz,out){
   if(!J) return null; const sg=J[10]*J[14]+J[11]*J[15]+J[12]*J[16]+J[13]*J[17]<0?-1:1; let l=0; for(let k=0;k<4;k++){ MH[k]=J[10+k]+sg*J[14+k]; l+=MH[k]*MH[k]; } l=1/(Math.sqrt(l)||1); for(let k=0;k<4;k++) MH[k]*=l;
-  qMat(J,10,MQ,0); qMat(MH,0,MQ,9); const nx=J[7]+MQ[0]*0.008+MQ[1]*0.27, ny=J[8]+MQ[3]*0.008+MQ[4]*0.27, nz=J[9]+MQ[6]*0.008+MQ[7]*0.27;   /* (the neck: the chest's joint plus its turn of the rest neck) */
-  const hx0=nx+MQ[9]*0.004+MQ[10]*0.08, hy0=ny+MQ[12]*0.004+MQ[13]*0.08, hz0=nz+MQ[15]*0.004+MQ[16]*0.08; qMat(J,14,MQ,0);   /* (the head's joint, then the head's own turn) */
+  qMat(J,10,MQ,0); qMat(MH,0,MQ,9); qMat(J,14,MQ,18); const nk=neckIn(MQ[1]*MQ[19]+MQ[4]*MQ[22]+MQ[7]*MQ[25]), nl=0.27-0.35*nk, hl=0.08-0.65*nk, nx=J[7]+MQ[0]*0.008+MQ[1]*nl, ny=J[8]+MQ[3]*0.008+MQ[4]*nl, nz=J[9]+MQ[6]*0.008+MQ[7]*nl;   /* (the neck: the chest's joint plus its turn of the rest neck) */
+  const hx0=nx+MQ[9]*0.004+MQ[10]*hl, hy0=ny+MQ[12]*0.004+MQ[13]*hl, hz0=nz+MQ[15]*0.004+MQ[16]*hl; qMat(J,14,MQ,0);   /* (the head's joint, then the head's own turn) */
   const sd=(hx-hx0)*MQ[2]+(hz-hz0)*MQ[8]<0?-1:1, a=MIC[0], b=MIC[1], c=MIC[2]*sd;
   out[0]=hx0+MQ[0]*a+MQ[1]*b+MQ[2]*c; out[1]=hy0+MQ[3]*a+MQ[4]*b+MQ[5]*c; out[2]=hz0+MQ[6]*a+MQ[7]*b+MQ[8]*c; return out; }
 
