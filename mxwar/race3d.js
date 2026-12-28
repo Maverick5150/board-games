@@ -176,6 +176,7 @@ function create0(host,hooks){
   V.focus=function(st){ try{ return CAMS.focus(st); }catch(e){ return false; } };
   V.tearLog=function(){ return CAMS.tearLog(); }; V.tearInfo=function(){ return CAMS.tearInfo(); }; V.tearGo=function(i){ return CAMS.tearGo(i); };   /* (E5: the tear-offs in the picture, for the tests and the shows) */
   V.camLog=function(){ return CAMS.dirLog.slice(); }; V.camLogClear=function(){ CAMS.clearLog(); }; V.camStory=function(){ return CAMS.story(); };
+  V.storyReady=function(id){ return CAMS.storyReady(id); }; V.voiceStart=function(id){ CAMS.voiceStart(id); }; V.crashOn=function(){ const s=CAMS.shot; return !!(s&&(s.type==="crash"||s.why==="crash"||s.why==="yellow")); }; V.shotAge=function(){ const s=CAMS.shot; return s?s.t:99; }; V.replaying=function(){ return CAMS.replaying(); }; V.canSeat=function(seat){ return CAMS.canSeat(seat); }; V.see=function(seat,hide){ return CAMS.see(seat,hide); }; V.seeAll=function(hide){ const o=[]; CAMS.seeAll(o,hide); return o.map((v,i)=>[rs[i].seat,v]); };   /* E1 (v131): who is in the live picture (the tests; the announcers ask the same: r3d-cams.js seeIdx) */
   V.camModes=function(){ return CAMS.modes(); }; V.camMode=function(m){ return CAMS.mode(m); }; V.camNext=function(){ return CAMS.nextMode(); }; V.camReplay=function(){ return CAMS.replayNow(); }; V.camState=function(){ return CAMS.state(); };
   /* brief 72 (instant replays): V.replaySet("off" | "some" | "often") -> the setting, V.replayGate(fn) (the page: false while an input is asked or a sheet covers the race),
      V.replayStop() (skip: any control), V.replayLog() (the tests), V.replayInfo() */
@@ -1963,6 +1964,7 @@ function create0(host,hooks){
     return Math.max(y,CAMS.terrainAt(x,z,-1e9),C.kind==="stadium"?-0.16:-1e9); }
   function trackXZ(D,lat,o){ const l=MX.Course.atD(C,Math.max(0,D),o), on=l.onStart, sl=l.s;
     const f=on?MX.Course.startFrame(C,Math.max(0,D),o):MX.Course.frame(C,sl,o);
+    if(!on&&D<C.jEnd){ const x=f.x, z=f.z, k=f.k, ct=Math.cos(f.th), sn=Math.sin(f.th); joinOn(C,D,f); o.px=f.x-Math.sin(f.th)*lat; o.pz=f.z+Math.cos(f.th)*lat; const dx=o.px-x, dz=o.pz-z, la=dz*ct-dx*sn; o.py=surfY(MX.Course.wrap(C,sl+(dx*ct+dz*sn)/Math.max(0.35,1-k*la)),la,f,o.px,o.pz); return o; }   /* (off the start road he rode on the line of joinOn: there he falls and there his bike lies, up to 1.4 m beside the lap's own line; the dirt under it is the lap's) */
     o.px=f.x-Math.sin(f.th)*lat; o.pz=f.z+Math.cos(f.th)*lat; o.py=on?(f.y||0)+0.02:surfY(sl,lat,f,o.px,o.pz); return o; }
   /* polish: the bike and the rider part company (the bike slides off to its side, the rider is thrown further and tumbles the other way:
      the old script left the rider lying under his own bike); both follow the track's curve and stand on the dirt as it is drawn (the
@@ -1973,7 +1975,7 @@ function create0(host,hooks){
   /* number 8 (the CEO: "Each crash must have real body physics"): the rider is a falling body (crashsim.js) that starts from the pose and the speed he is drawn with; it is worked out a few ticks a frame ahead of the picture; then he gets up from where and how he lies (r3d-getup.js).
      The fall's own frame: x along the track from where he goes down (c.D), z across it from c.lat; fallIn() gives it the track's dirt, the way into the world, and what lies in the way. */
   const KK={sw:0,ks:0,kf:0,kh:0,kb:0,kfoot:0,kseat:0,kleft:0,kgl:0,gy:0}, tmpW1={}, tmpW2={}, pbM=new Float64Array(16), nearO=[0,1,2,3].map(()=>({x:0,z:0,hx:0,hz:0,th:0,h:0}));
-  function dirtAt(c,x,z){ let D=c.wD!=null?c.wD:c.D, la=0; for(let it=0;it<3;it++){ const l=MX.Course.atD(C,Math.max(0,D),tmpW1), f=l.onStart?MX.Course.startFrame(C,Math.max(0,D),tmpW1):MX.Course.frame(C,l.s,tmpW1), dx=x-f.x, dz=z-f.z, ct=Math.cos(f.th), sn=Math.sin(f.th), al=dx*ct+dz*sn; la=-dx*sn+dz*ct; if(Math.abs(al)<0.01) break; D+=al/Math.max(0.35,1-(f.k||0)*la); }
+  function dirtAt(c,x,z){ let D=c.wD!=null?c.wD:c.D, la=0; for(let it=0;it<3;it++){ const l=MX.Course.atD(C,Math.max(0,D),tmpW1), on=l.onStart, f=on?MX.Course.startFrame(C,Math.max(0,D),tmpW1):MX.Course.frame(C,l.s,tmpW1); if(!on&&D<C.jEnd) joinOn(C,D,f); const dx=x-f.x, dz=z-f.z, ct=Math.cos(f.th), sn=Math.sin(f.th), al=dx*ct+dz*sn; la=-dx*sn+dz*ct; if(Math.abs(al)<0.01) break; D+=al/Math.max(0.35,1-(f.k||0)*la); }
     c.wD=D; c.wL=la; return trackXZ(D,la,tmpW2).py; }   /* (the dirt under a point of the world near the fall: the point is put back into the track's own distance and side; the last one is where the next search starts) */
   function fallIn(i,r,c,hw0,dt){
     const key=raceKey(), lp=c.lap||lapNo, h=k=>CR.hash01(key,r.seat,lp,"fall"+k), out=c.kind==="out", posts=[];
