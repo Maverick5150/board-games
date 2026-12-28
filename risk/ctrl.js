@@ -151,13 +151,20 @@ function create(cfg){
     if(!el) return;
     if(BG.focus&&BG.focus.enabled) BG.focus.set(el); else { try{ el.focus({preventScroll:true}); }catch(e){ try{ el.focus(); }catch(e2){} } }
   }
-  function bt(label,a,o){ o=o||{}; return '<button type="button" class="bg-btn '+(o.pri?"bg-btn--primary pri":"bg-btn--secondary")+'" data-a="'+a+'"'+(o.dis?" disabled":"")+'>'+(o.icon?ico(o.icon):"")+'<span>'+label+'</span></button>'; }
+  function bt(label,a,o){ o=o||{}; return '<button type="button" class="bg-btn '+(o.pri?"bg-btn--primary pri":"bg-btn--secondary")+'" data-a="'+a+'"'+(o.dis?" disabled":"")+(o.aria?' aria-label="'+o.aria+'"':"")+'>'+(o.icon?ico(o.icon):"")+'<span>'+label+'</span></button>'; }
   function shead(eyebrow,title,sub,id){ return '<div class="bg-sheet__grip" aria-hidden="true"></div><div class="rk-shead"><span class="bg-eyebrow bg-eyebrow--accent">'+eyebrow+'</span><h2 class="bg-sheet__title" id="'+id+'">'+title+'</h2>'+(sub?'<p class="bg-sheet__sub">'+sub+'</p>':"")+'</div>'; }
   function opt(a,label,desc,detail,o){ o=o||{};
     return '<button type="button" class="bg-sheet__option'+(o.best?" is-best":"")+'" data-a="'+a+'"'+(o.dis?" disabled":"")+'>'+(o.icon?ico(o.icon):"")+'<span class="bg-sheet__text"><span class="bg-sheet__label">'+label+'</span>'+
       (desc?'<span class="bg-sheet__desc">'+desc+'</span>':"")+(detail?'<span class="bg-sheet__detail">'+detail+'</span>':"")+'</span>'+ico("chevron")+'</button>'; }
   function stepper(k,n,label){ return '<div class="rk-step bg-stepper" role="group" aria-label="'+label+'"><button type="button" class="bg-stepper__btn" data-a="'+k+':-1" aria-label="One fewer">'+ico("minus")+'</button><output class="bg-stepper__val" aria-live="polite">'+n+'</output><button type="button" class="bg-stepper__btn" data-a="'+k+':1" aria-label="One more">'+ico("plus")+'</button></div>'; }
   function armies(n){ return n+" "+(n===1?"army":"armies"); }
+  /* the log shows whole lines, the newest kept: where its box clips (the TV's panel) and the lines wrap, the oldest go first (the newest was
+     hidden under a line cut in half) */
+  function fitLog(l){
+    if(!l||getComputedStyle(l).overflowY==="visible") return;
+    for(var li=l.firstElementChild; li&&li.nextElementSibling&&l.scrollHeight>l.clientHeight+1; li=li.nextElementSibling) li.style.display="none";
+    if(li&&l.scrollHeight>l.clientHeight+1) li.style.display="none";   // no room even for the newest: nothing rather than half a line
+  }
 
   /* ------------ board taps ------------ */
   function tap(t){
@@ -349,7 +356,7 @@ function create(cfg){
             sh={kind:"shift",html:shiftSheet(sp,ta,tb,mxA,mxB,keepTxt)};
             acts+=bt("End attacks","endAttack"); break;
           }
-          if(shiftable) acts+=bt("Shift armies ("+esc(MP.names[sp.a])+" / "+esc(MP.names[sp.b])+")","shopen",{icon:"swap"});
+          if(shiftable) acts+=bt("Shift armies","shopen",{icon:"swap",aria:"Shift armies between "+esc(MP.names[sp.a])+" and "+esc(MP.names[sp.b])});   // the pair is in the result above and in the sheet: with it the button ran out of the panel
           if(V.noAttack){ stat="You reinforced this turn, so no attacking."; acts+=bt("Continue","endAttack",{pri:1,icon:"check"}); break; }
           if(S.src==null){ stat="<b>Attack</b> — "+tapW()+" one of your territories (2+ armies) to attack from, or end your attacks."; V.terr.forEach(function(t,i){ if(t.o===V.me&&t.a>=2&&E.targetsFrom(V,i).length) marks.mine[i]=1; }); }
           else if(S.tgt==null){ stat="<b>Attack from "+esc(MP.names[S.src])+"</b> ("+V.terr[S.src].a+") — "+tapW()+" a highlighted enemy territory."; marks.sel=S.src; E.targetsFrom(V,S.src).forEach(function(i){ marks.tgt[i]=1; }); acts+=bt("Cancel","acancel",{icon:"close"}); }
@@ -379,7 +386,7 @@ function create(cfg){
     s.innerHTML=(seat?'<span class="rk-dot" aria-hidden="true"></span>':ico("trophy"))+'<span class="rk-stat__txt">'+stat+'</span>';
     var ka=fkey(root);
     $("rkacts").innerHTML=acts;
-    $("rklog").innerHTML=(V.log||[]).slice(-3).map(esc).join("<br>");
+    $("rklog").innerHTML=(V.log||[]).slice(-3).map(function(t){ return "<div>"+esc(t)+"</div>"; }).join(""); fitLog($("rklog"));
     var cardsN=V.myCards.length, bk=cardsN+"|"+V.o.mode+"|"+onTV();
     if(bk!==S.barKey){ S.barKey=bk;   // the toolbar is redrawn only when it changes, so the D-pad focus on it is never lost
       $("rkbar").innerHTML='<button type="button" class="bg-btn bg-btn--secondary bg-btn--sm" data-a="cards">'+ico("cards")+'<span>Cards ('+cardsN+')</span></button>'+

@@ -771,12 +771,15 @@ function contOffer(){
   ui.cont=false; if(G) return false;
   let a=null; try{ a=Saves.get?Saves.get("risk","auto"):null; }catch(e){ a=null; }
   const d=a&&a.data; if(!d||!d.G||d.G.over||!d.G.players) return false;
-  const t=d.stats&&d.stats.turns;
-  ui.cont=true; $("resumeBtn").style.display="block"; $("resumeLabel").textContent="Continue"; syncStart();
-  const sub=$("resumeSub"), box=sub.parentNode, tn=t?"Turn "+t:"Setting up";   // the longest line that fits the half-width button
+  const t=d.stats&&d.stats.turns, tn=t?"Turn "+t:"Setting up";
   const pl=d.G.players[d.G.turn]||{}, who=pl.human&&d.G.players.filter(x=>x.human).length===1?"Your turn":(pl.name||"")+(pl.human?"'s turn":" to play");
-  for(const line of [tn+" · "+(Saves.when&&a.ts?Saves.when(a.ts):who),tn+" · "+who,tn]){ sub.textContent=line; if(!box.clientWidth||sub.scrollWidth<=box.clientWidth) break; }
+  ui.contLines=[tn+" · "+(Saves.when&&a.ts?Saves.when(a.ts):who),tn+" · "+who,tn];
+  ui.cont=true; $("resumeBtn").style.display="block"; $("resumeLabel").textContent="Continue"; syncStart(); contFit();
   focusTV($("resumeBtn")); return true;
+}
+function contFit(){   // the longest line that fits the half-width button
+  const sub=$("resumeSub"), box=sub.parentNode;
+  for(const line of ui.contLines||[]){ sub.textContent=line; if(!box.clientWidth||sub.scrollWidth<=box.clientWidth) break; }
 }
 // the new game is dealt before the map comes back, so the map never shows the old game for a moment and the new turn's pulse is not late
 $("startBtn").addEventListener("click",()=>{ Sound.skip(); closeWin(); $("winBox").classList.remove("show"); startGame(); showSetup(false); armBack(); });
@@ -1158,6 +1161,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   if(B.icon) document.querySelectorAll("[data-icon]").forEach(el=>{ if(!el.querySelector("svg")) el.insertAdjacentHTML("afterbegin",B.icon(el.getAttribute("data-icon"))); });
   const hub=hubHref(); ["homeBtn","backHub","winHome"].forEach(id=>{ const a=$(id); if(a) a.setAttribute("href",hub); });   // TV: keeps ?tv=1
   saveBar.refresh(); deviceCopy(); drawSetup();
+  if(ui.cont&&!G){ contFit(); focusTV($("resumeBtn")); }   // TV: a saved game waits on Continue
   if(G){ ui.strip=""; refresh(); }
   document.addEventListener("bgui:tv",()=>{ deviceCopy(); drawSetup(); if(board&&board.setFocusable) board.setFocusable(onTV()); if(G){ ui.strip=""; refresh(); } });
   pulseWatch(); document.addEventListener("bgui:stage",pulseWatch);
