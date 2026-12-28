@@ -114,7 +114,6 @@ function rgb(c,k){ k=k==null?1:k; return "rgb("+Math.round(clamp(c[0]*k,0,1)*255
 function rgba(c,a){ return "rgba("+Math.round(clamp(c[0],0,1)*255)+","+Math.round(clamp(c[1],0,1)*255)+","+Math.round(clamp(c[2],0,1)*255)+","+a+")"; }
 /* linear light -> the number in the picture */
 const enc=x=>x<=0.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-0.055;
-
 /* ======================================================================================================================== */
 /* k2: THE BODY BUILDER. buildPerson(G, who, T, LITE) builds one person from his table T (k3: MECH, k4: BOSS) in the pose in which he stands (arms already folded, tablet already held); the movement (k6) only adds small turns.
    Everything that belongs to one person is in his table: measures, loft rows, joints, shapes (functions), clothes, folds, hair, props, paint, habits. This file only knows how a head, a shirt, an arm, a hand, a trouser leg, a shoe are skinned.
@@ -376,7 +375,6 @@ function reshape(T,LITE){
         for(let i=0;i<=NA;i++){ const an=i/NA*TAU, q1=ad(k)*Math.cos(an)+as(k), q0=aw(k)*Math.sin(an), d0=[0,1,2].map(q=>u[q]*q1+o[q]*q0), d=go3(d0,F.u,-0.9*Math.max(0,dot3(d0,F.u)-lerp(CD,0.060,sst(0.006,0.040,Math.abs(e))))), l=Math.hypot(d[0],d[1],d[2]), dv=[d[0]/l,d[1]/l,d[2]/l], w=win*sst(-0.05,-0.60,dot3(dv,F.u)), r=w>0?lerp(l,hitIn(E,F.c[0],F.c[1],F.c[2],dv[0],dv[1],dv[2],0.090),w):l; reset(G,row[i],go3(F.c,dv,r),dv,uv("arm",i/NA,(s-s0)/(Lt-s0)),[[B("arm"+X),1-wF],[B("fore"+X),wF*(1-wH)],[B("hand"+X),wF*wH]],[dk,dk*lerp(0.90,1,dk),dk*lerp(0.86,1,dk)]); } });
       const i0=G.I.length; G.skin(R); G.orient(i0); G.smooth(a0,i0,0); } };
   return {drop,reset,trim,compact,sleeves,elbows}; }
-
 /* ======================================================================================================================== */
 /* k3: THE MECHANIC (who 0). A made-up man of about 38, 1.80 m, 82 kg: team cap, short hair, short beard, tanned skin, laugh lines; team work shirt (short sleeves, collar, buttons, chest pockets), dark grey work trousers with leg pockets, belt, black work boots, a workshop rag over his right shoulder; arms folded.
    Everything that is his stands in this file. All places: [a, y, f] in metres (a = to his own right, y = up from the ground, f = forward); in head.* the origin lies between his ear canals (head.at).
@@ -721,7 +719,6 @@ function MECH(LITE,seed){
     /* the small move of the folded arms: every now and then they settle a little higher or lower with a breath */ limbs:thumbLifts() };
   return T;
 }
-
 /* ======================================================================================================================== */
 /* k4: THE TEAM MANAGER (who 1). A made-up woman of about 45, 1.70 m, normal build: dark brown hair, loose, down to the collar, with a thin parting left of the middle, falling over both ears in locks that end at different heights, light skin, a calm, friendly face; team polo shirt, dark blue jeans, belt, light trainers, a radio headset round her neck; the left hand (with a watch) holds a tablet against her front, the right one is in the front pocket.
    Everything that is hers stands in this file. All places: [a, y, f] in metres (a = to her own right, y = up from the ground, f = forward); in head.* the origin lies between her ear canals (head.at).
@@ -1056,7 +1053,6 @@ function gripHand(K,TB,WT){ const {G,LITE,B,uv}=K, h=K.hands[-1], H=h.H, D=h.D, 
     for(const x of [WT.at+WT.w/2,WT.at-WT.w/2]) S.push(cols.map(i=>{ const [p,n]=at(i,x,0.0016); return G.v(p,n,uv("dark",0.5,0.5),W1,SK.rubber,TAG.prop,[0.80,0.80,0.84]); })); G.skin(S); G.orient(i1);
     const i2=G.I.length, ib=NA/2, b0=Math.floor(ib), b1=Math.ceil(ib), pa=at(b0,WT.at,0), pb=at(b1,WT.at,0), n=nrm3(mix3(pa[1],pb[1],0.5)), c=mix3(pa[0],pb[0],0.5), x=nrm3(sub3(h.t2,n.map(e=>e*dot3(h.t2,n)))), y=cross3(n,x), NC=LITE?9:14, P=(o,r)=>{ const id=[]; for(let i=0;i<=NC;i++){ const an=i/NC*TAU, ca=Math.cos(an), sa=Math.sin(an), d=[0,1,2].map(k=>x[k]*ca*WT.r[0]*r+y[k]*sa*WT.r[1]*r); id.push([go3([c[0]+d[0],c[1]+d[1],c[2]+d[2]],n,o),nrm3(d),ca,sa]); } return id; };
     const lo=P(0.0006,1), hi=P(0.0072,0.95), rim=(L,m)=>L.map(e=>G.v(e[0],e[1],uv("light",0.5,0.5),W1,SK.metal,TAG.prop,[m,m,m*1.02])); G.skin([rim(lo,0.20),rim(hi,0.42)]); const top=hi.map(e=>G.v(e[0],nrm3([0,1,2].map(k=>n[k]+0.25*e[1][k])),uv("watch",0.5+0.5*e[2],0.5-0.5*e[3]),W1,SK.plastic,TAG.prop)), m=G.v(go3(c,n,0.0076),n,uv("watch",0.5,0.5),W1,SK.plastic,TAG.prop); for(let i=0;i<NC;i++) G.tri(m,top[i],top[i+1]); G.orient(i2); } }
-
 /* ======================================================================================================================== */
 /* k5: what both people share after they are built: the shade of the hollows and the light of the sky baked into the vertices, the painting tools and the relief of the cloth, the three.js mesh, the worker, the material, the TV crew's lamp (40 % of the reporter's). */
 const now0=()=>typeof performance!=="undefined"?performance.now():0;
@@ -1224,7 +1220,7 @@ function assemble(THREE,D){ const LITE=!!D.lite, T=[MECH(LITE,D.seed),BOSS(LITE,
   const tex=new THREE.DataTexture(new Uint8Array(D.px.buffer),AW,AH,THREE.RGBAFormat); tex.flipY=true; tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=LITE?2:8; tex.generateMipmaps=true; tex.minFilter=THREE.LinearMipmapLinearFilter; tex.magFilter=THREE.LinearFilter; tex.needsUpdate=true;
   const ge=new THREE.BufferGeometry(); ge.setAttribute("position",BA(D.P,3)); ge.setAttribute("normal",BA(D.N,3)); ge.setAttribute("uv",BA(D.U,2)); ge.setAttribute("color",BA(D.C,3)); ge.setAttribute("skinIndex",BA(D.SI,4)); ge.setAttribute("skinWeight",BA(D.SW,4)); ge.setAttribute("aSurf",BA(D.S,4)); ge.setAttribute("aVis",BA(D.V,4)); ge.setIndex(BA(D.I,1)); ge.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1,0),1e4);
   const LU={ lampA:{value:new THREE.Vector4(0,1,0,0)}, lampB:{value:new THREE.Vector4(0,1,0,0)}, gain:{value:new THREE.Vector2(1,1)}, team:{value:new THREE.Vector3(0.02,0.09,0.50)} }, mat=crewMaterial(THREE,tex,LITE,LU), mesh=new THREE.SkinnedMesh(ge,mat), lamp=crewLamps(THREE,LU,bones,LITE);
-  mesh.name="mx-crew-both"; mesh.frustumCulled=false; root.add(mesh); mesh.bind(skel,new THREE.Matrix4()); mesh.castShadow=!LITE; mesh.receiveShadow=false; mesh.onBeforeRender=lamp;   /* (their own shade is worked out already: the shadow map would lay blots on them) */
+  mesh.name="mx-crew-both"; mesh.renderOrder=0.6; mesh.frustumCulled=false; root.add(mesh); mesh.bind(skel,new THREE.Matrix4()); mesh.castShadow=!LITE; mesh.receiveShadow=false; mesh.onBeforeRender=lamp;   /* (their own shade is worked out already: the shadow map would lay blots on them) */
   return { root,bones,skel,tex,ge,mat,mesh,LU,T }; }
 
 /* ---------------- the material ---------------- */
@@ -1247,7 +1243,7 @@ const CENT=`#if __VERSION__ >= 300
 #define mxCent
 #endif
 `;
-function crewMaterial(THREE,tex,lite,LU){ const K=LAMP, C=THREE.ShaderChunk, inside=s=>CENT+s.replace("varying vec3 vNormal","mxCent varying vec3 vNormal").replace("varying vec3 vColor","mxCent varying vec3 vColor"), m=new THREE.MeshStandardMaterial({map:tex,vertexColors:true,roughness:1,metalness:0,envMapIntensity:0.15}); m.alphaToCoverage=true; m.blending=THREE.CustomBlending; m.blendSrc=THREE.OneFactor; m.blendDst=THREE.ZeroFactor; m.blendSrcAlpha=THREE.OneFactor; m.blendDstAlpha=THREE.OneMinusSrcAlphaFactor; /* (colour as always, but the picture behind the canvas never shows through the thin ends of the hair) */ m.polygonOffset=true; m.polygonOffsetFactor=0.3; m.polygonOffsetUnits=0;   /* (triangles seen edge-on step back a little: none of them shines through from behind at a single point. Measured with tools/prof/edge.py: more makes the shirt shine through the rag, none at all is worse too) */
+function crewMaterial(THREE,tex,lite,LU){ const K=LAMP, C=THREE.ShaderChunk, inside=s=>CENT+s.replace("varying vec3 vNormal","mxCent varying vec3 vNormal").replace("varying vec3 vColor","mxCent varying vec3 vColor"), m=new THREE.MeshStandardMaterial({map:tex,vertexColors:true,roughness:1,metalness:0,envMapIntensity:0.15}); m.alphaToCoverage=true; m.blending=THREE.CustomBlending; m.blendSrc=THREE.OneFactor; m.blendDst=THREE.ZeroFactor; m.blendSrcAlpha=THREE.OneFactor; m.blendDstAlpha=THREE.OneMinusSrcAlphaFactor; /* (colour as always, but the picture behind the canvas never shows through the thin ends of the hair) */ m.polygonOffset=true; m.polygonOffsetFactor=0.3; m.polygonOffsetUnits=0;   /* (triangles seen edge-on step back a little: none of them shines through from behind at a single point. Measured: more makes the shirt shine through the rag, none at all is worse too) */
   m.onBeforeCompile=sh=>{ sh.uniforms.mxLampA=LU.lampA; sh.uniforms.mxLampB=LU.lampB; sh.uniforms.mxGains=LU.gain; sh.uniforms.mxTeam=LU.team;
     sh.vertexShader=sh.vertexShader.replace("#include <common>",`#include <common>
 ${CENT}attribute vec4 aSurf; mxCent varying vec4 vSurf;
@@ -1316,7 +1312,6 @@ vec3 mxWhite( const in vec3 c, const in float k ) { return mix( c, vec3( dot( c,
 	if( vSurf.z > 0.5 ) { float mxLu = dot( outgoingLight, vec3( 0.3, 0.6, 0.1 ) ); outgoingLight = mix( outgoingLight, mxLu * vec3( 1.06, 0.98, 0.94 ), 0.36 * ( 1.0 - smoothstep( 0.03, 0.62, mxLu ) ) ); }   // (the steep film curve makes dark skin orange: in the shade it gets duller and browner)
 	gl_FragColor = vec4( outgoingLight, diffuseColor.a );`).replace("#include <lights_physical_pars_fragment>",pd).replace("#include <lights_physical_fragment>",C.lights_physical_fragment.replace("material.roughness += geometryRoughness;","material.roughness += min( geometryRoughness, 0.18 );")); };   /* (the last: on an outline the normal jumps from point to point; without a limit the shine goes out there at single points) */
   m.customProgramCacheKey=()=>"mx-crew-1"+(lite?"-lo":""); return m; }
-
 /* ======================================================================================================================== */
 /* k6: how they stand and move, and createCrew. The numbers of each person (which leg carries, how far the hip goes out, how often he blinks and nods, where he looks) stand in his table: T.pose (k3, k4). Nothing is allocated in a frame; every start time and size comes from the seeded rng, so nothing runs in step.
    He is built in the pose in which he stands (arms folded, tablet held); a bone's turn here is always a turn away from that. Model axes: x = forward, y = up, z = his right. */
@@ -1382,7 +1377,7 @@ function mover(THREE,w,bones,T,seed){
    bind(): back to the pose in which they were built; dispose(): takes them out of the scene and gives the memory back */
 export async function createCrew(o){ o=o||{}; const THREE=o.THREE, T0=now0(), opt={lite:!!o.lite,seed:o.seed||7}; let D=null, how="page";
   if(o.worker!==false&&typeof Worker!=="undefined"&&typeof OffscreenCanvas!=="undefined"&&typeof document!=="undefined"){ try{ D=await viaWorker(opt); how="worker"; }catch(e){ D=null; } }
-  if(!D) D=await buildCrew(opt);
+  if(!D){ if(o.early) return null; D=await buildCrew(opt); }   /* (o.early: during the last lap they are made beside the race or not yet) */
   const A=assemble(THREE,D), M=[mover(THREE,0,A.bones,A.T[0],opt.seed),mover(THREE,1,A.bones,A.T[1],opt.seed)], at=[[0,0,-1,0],[0,0,1,0]], V=()=>new THREE.Vector3(), rider=[V(),V()], lady=[V(),V()], mate=[V(),V()], seen={r:[2.4,1.6,0],l:[2.8,1.56,-0.6]}; let warned=0, still=true;
   const to=(v,p,q)=>{ const c=Math.cos(p[3]), s=Math.sin(p[3]), x=q[0]-p[0], z=q[2]-p[2]; return v.set(c*x+s*z,q[1]-p[1],c*z-s*x); };                               // from the world into his own space
   const tall=[A.T[0].head.at[1],A.T[1].head.at[1]], mt=[0,0,0], info={ name:"crew", tris:D.I.length/3, calls:1, verts:D.n, bones:A.bones.length, how, work:D.work, parts:D.parts, count:D.count, tags:D.tag, texMB:+(AW*AH*4*1.33/1048576).toFixed(1), ms:0 };
