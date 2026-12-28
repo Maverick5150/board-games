@@ -9,8 +9,6 @@
   "C||Tempers are boiling over! ~{aLast}! ~{bLast}!"
  ],
  "fight_swing": [
-  "C||Swings and misses!",
-  "C||Nobody lands much!",
   "C||Somebody get in there!",
   "C||Pushing and shoving!"
  ],
@@ -34,17 +32,17 @@
   "A||Security had to step in between these two last time."
  ],
  "fight_eric": [
-  "A||Nobody is hurt, ~and that's what matters.",
   "A|blood|These two have not liked each other for a while.",
   "A||Nobody wins one of these. ~The officials will deal with it.",
   "A||Racers carry a lot of adrenaline. ~It spills over sometimes.",
   "A||Good work by security. ~That could have gone on.",
-  "A||Tempers run hot after a race like that.",
-  "A||He'll have a sore hand, ~and a long talk with the officials."
+  "A||Tempers run hot after a race like that."
  ]
 }, META={"fight_start": {"p": "N", "t": "T1", "ttl": 6, "story": "fight"}, "fight_swing": {"p": "N", "t": "T1", "ttl": 4, "story": "fight"}, "fight_security": {"p": "N", "t": "T1", "ttl": 5, "story": "fight"}, "fight_apart": {"p": "N", "t": "T1", "ttl": 6, "story": "fight"}, "fight_after": {"p": "N", "t": "T1", "ttl": 8, "story": "fight"}, "fight_memory": {"p": "N", "t": "T1", "ttl": 14, "story": "fight"}, "fight_eric": {"p": "N", "t": "T1", "ttl": 10, "story": "fight"}};
   MX.Words11={events:EVENTS,meta:META};
   if(MX.AnnounceRec&&typeof MX.AnnounceRec.add==="function") MX.AnnounceRec.add(EVENTS,META);
+  else if(MX.Words&&typeof MX.Words.add==="function") MX.Words.add(EVENTS,META);
+  else if(root.document&&root.document.readyState==="loading"&&root.document.addEventListener) root.document.addEventListener("DOMContentLoaded",function(){ if(MX.Words&&typeof MX.Words.add==="function") MX.Words.add(EVENTS,META); });   /* (this file loads before words.js on both pages: the lines go in once the page's scripts are all there) */
   else if(typeof module!=="undefined"&&module.exports){ try{ var R=require("./announce-rec.js"); if(R&&typeof R.add==="function") R.add(EVENTS,META); }catch(e){} }
   if(typeof module!=="undefined"&&module.exports) module.exports=MX.Words11;
 })(typeof window!=="undefined"?window:globalThis);

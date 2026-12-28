@@ -129,7 +129,7 @@ function create(o){
       if(!line.interrupt&&typeof o.cutReady==="function"&&now()-w0<wmax){ var ok=true; try{ ok=o.cutReady(line.id); }catch(e){ ok=true; } if(!ok){ setTimeout(go,40); return; } }
     try{
       got=V.speak(line.text,{who:line.who,say:line.say,tier:tier,interrupt:line.interrupt,priority:line.pri,ttl:line.ttl,line:ln,energy:S.energy==="calm"?null:S.energy,
-        onStart:function(){ onAir=line; try{ if(typeof o.onVoice==="function") o.onVoice(line.id); }catch(e){} try{ if(A) A.lineStart(id,now()); }catch(e){} if(fl) fallDuck(fl,line.est||1800); roar(S.energy,tier,line.est); },
+        onStart:function(){ onAir=line; try{ if(typeof o.onVoice==="function") o.onVoice(line.id); }catch(e){} try{ if(A) A.lineStart(id,now()); }catch(e){} try{ if(MX.RaceShow&&MX.RaceShow.line) MX.RaceShow.line(line); }catch(e){} if(fl) fallDuck(fl,line.est||1800); roar(S.energy,tier,line.est); },
         onEnd:function(){ fin(); }});
     }catch(e){ got=null; }
     if(got==null) setTimeout(fin,0);
