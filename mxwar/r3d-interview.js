@@ -96,8 +96,9 @@ export function createInterview(env){
   /* ---------------- what he does ---------------- */
   /* the gestures (hand goals in the frame of his shoulders: forward, right, up; r = +1 his right hand) */
   const REST=[[0.03,-0.23,-0.50],[0.03,0.23,-0.50]], HIP=[[0.0,-0.31,-0.42],[0.0,0.31,-0.42]];
-  const TONE_G={ 0:["nod","hip","track","wipe","pass"], 1:["fist","pass","chest","nod","bottle"], 2:["shrug","down","wipe","hip","bottle"], 3:["pass","track","pass","hip","jump"], 4:["shrug","nod","hip","track"] };
-  const KEY_G=[[/^(s_|start|hole)/,["track","pass","nod"]],[/^(took_lead|pass|l_pass|battle|l_push|l_out)/,["pass","pass","jump"]],[/^fall/,["down","track","shrug","wipe"]],[/^(win|c_win|l_held)/,["fist","chest","nod","bottle"]],[/^(dnf|l_lost|passed)/,["shrug","down","hip"]],[/^(t_whoops|t_ruts|t_rough)/,["track","shrug"]]];
+  const TONE_G={ 0:["nod","hip","track","nod","pass"], 1:["fist","pass","chest","nod","bottle"], 2:["shrug","down","nod","hip","bottle"], 3:["pass","track","pass","hip","jump"], 4:["shrug","nod","hip","track"] };
+  const KEY_G=[[/^(s_|start|hole)/,["track","pass","nod"]],[/^(took_lead|pass|l_pass|battle|l_push|l_out)/,["pass","pass","jump"]],[/^fall/,["down","track","shrug","nod"]],[/^(win|c_win|l_held)/,["fist","chest","nod","bottle"]],[/^(dnf|l_lost|passed)/,["shrug","down","hip"]],[/^(t_whoops|t_ruts|t_rough)/,["track","shrug"]]];
+  /* (the tester: no "wipe": the hand went to his brow, over the goggles of a helmet he wears, and hid his face for two seconds of the close shot) */
   const DUR={nod:1.6,hip:2.6,track:2.4,wipe:2.0,pass:2.4,fist:2.2,chest:2.0,bottle:3.2,shrug:2.0,down:2.4,jump:2.6,look:1.2};
   function pickGesture(){ let L=null; for(const q of KEY_G) if(q[0].test(key)){ L=q[1]; break; } if(!L||(gi&1)) L=TONE_G[tone]||TONE_G[0]; const g=L[gi%L.length]; gi=(gi*5+3+((hash(spec.id+"|"+Math.floor(t*3))>>>3)%7))>>>0; return g; }
   const _h=[0,0,0], _hd=[0,0,0], _v3=new THREE.Vector3();
@@ -112,7 +113,7 @@ export function createInterview(env){
       case "jump": { const q=sst(0.1,0.8,u); tr=[0.38,0.22,-0.28+0.58*q+k]; tl=[0.38,-0.22,-0.28+0.58*q+k]; lean=-0.04*e; pitch=-0.08*e; break; }
       case "track": { tr=[0.56,0.16+0.10*sg,0.0]; tl=baseL; twist=0.55*e*sg; look=0.5*e*sg; break; }
       case "wipe": { tr=[0.20,0.04,0.30+0.03*Math.sin(t*9)]; tl=baseL; pitch=0.18*e; break; }
-      case "fist": { tr=[0.28,0.15,0.34+k]; tl=baseL; lean=-0.05*e; pitch=-0.12*e; break; }
+      case "fist": { tr=[0.14,0.30,0.32+k]; tl=baseL; lean=-0.05*e; pitch=-0.12*e; break; }   /* (the tester: beside his head, not in front of his goggles: the close shot lost his face) */
       case "chest": { tr=[0.22,0.07,-0.16+k]; tl=[0.0,-0.31,-0.40]; pitch=0.12*e; break; }
       case "shrug": { tr=[0.30,0.40,-0.30+0.05*e]; tl=[0.30,-0.40,-0.30+0.05*e]; tilt=0.07*e*sg; pitch=0.10*e; lean=-0.03*e; break; }
       case "down": { tr=[0.20,0.12,-0.45]; tl=baseL; pitch=0.35*e; look=0.2*e*sg; break; }
@@ -165,7 +166,7 @@ export function createInterview(env){
     /* the mechanic watches him; the crew walk by; a few fans raise a hand now and then and wave */
     if(MECH){ MECH.hy=0.25*Math.sin(t*0.4+MECH.ph); MECH.lean=0.02*Math.sin(t*0.6+MECH.ph); }
     for(const w of WALK){ const tt=t*w.sp*0.8+w.ph, wrap=(tt%14)/14, b=(w.dir>0?-6+12*wrap:6-12*wrap), p=wp(w.a,b), q=w.p; q.x=p[0]; q.z=p[1]; q.y=gyF(p[0],p[1]); q.th=Math.atan2(w.dir>0?RR[1]*camSide:-RR[1]*camSide,w.dir>0?RR[0]*camSide:-RR[0]*camSide); q.v=1.4*w.sp; q.gait=t*w.sp*4.2+w.ph; const s=Math.sin(q.gait); q.aP=0.1-0.55*s; q.bP=0.1+0.55*s; q.aE=0.3; q.bE=0.3; q.hy=0.3*Math.sin(t*0.5+w.ph); }
-    for(const f of FANS){ const ph=t*1.0+f.ph, q=f.p; q.hy=0.35*Math.sin(ph*0.7); const up=f.kind?sst(0.15,0.55,Math.sin(ph*0.33)):0; q.aP=lerp(0.1+0.04*Math.sin(ph*0.9),2.45+0.08*Math.sin(ph*5.3),up); q.aA=lerp(0.12,0.30+0.22*Math.sin(ph*5.3),up); q.aE=lerp(0.25,0.55+0.25*Math.sin(ph*5.3+1),up); q.bP=0.1; q.bA=0.12; q.bE=0.25; }
+    for(const f of FANS){ const ph=t*1.0+f.ph, q=f.p; q.hy=0.35*Math.sin(ph*0.7); const up=f.kind?sst(0.40,0.80,Math.sin(ph*0.33)):0; q.aP=lerp(0.1+0.04*Math.sin(ph*0.9),2.0+0.06*Math.sin(ph*5.3),up); q.aA=lerp(0.12,0.55+0.16*Math.sin(ph*5.3),up); q.aE=lerp(0.25,1.25+0.28*Math.sin(ph*5.3+1),up);   /* (the tester: an arm straight up read as a stick: the upper arm out to the side, the elbow bent, the hand waving by the head, and less often) */ q.bP=0.1; q.bA=0.12; q.bE=0.25; }
     if(CR) CR.frame(t);
     for(const e of I.ext){ const m=e.m; m.breath=0.3+0.2*Math.sin(t*0.2); m.goal(0,0.0,-0.31,-0.42); m.goal(1,0.0,0.31,-0.42); m.look=0.3*Math.sin(t*0.23+e.i); m.step(dt,t); e.J=m.J; }
   };
