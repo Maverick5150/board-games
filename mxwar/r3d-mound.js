@@ -13,8 +13,9 @@ function moundOf(C,K,A){ if(A.md) return A.md; const d=A.b-A.a, g=u=>K.ground(C,
   const th=K.frame(C,A.a+c,F).th; for(let x=0.5;x<=14;x+=0.5){ let q=K.frame(C,A.a+c+x,F).th-th; while(q>Math.PI) q-=2*Math.PI; while(q<-Math.PI) q+=2*Math.PI; if(Math.abs(q)>0.35){ M.room=Math.max(3.5,x); break; } }
   if(M.room<99){ let v=14; while(v>5.5&&far(C,K,M,v)>M.room) v-=0.25; if(v<14) M.vC=v; } return M; }
 /* how far a man flies off its top at the pace v (m) */
-function far(C,K,M,v){ const vz=M.up*v, e=vz-clamp(vz-1.15*v*M.av,1.5,3.2), t=e/v; let x=0.5; while(x<30&&M.h+x*t-G*x*x/(2*v*v)>K.ground(C,M.a+M.c+x,0)) x+=0.25; return x; }
+export function far(C,K,M,v){ const vz=M.up*v, e=vz-clamp(vz-1.15*v*M.av,1.5,3.2), t=e/v; let x=0.5; while(x<30&&M.h+x*t-G*x*x/(2*v*v)>K.ground(C,M.a+M.c+x,0)) x+=0.25; return x; }
+export const ahead=(r,C,K)=>on(r,C,K);
 const on=(r,C,K)=>{ const as=C.arcs; if(!as||r.air||r.onStart||r.rem||r.crash) return null; for(let i=0;i<as.length;i++){ const A=as[i], u=K.wrap(C,r.s-A.a); if(u<26&&u>0.8){ const M=moundOf(C,K,A); if(M.on&&u>M.u0&&u<M.c+0.3) { M.u=u; return M; } } } return null; };
 export function crest(r,C,K,v){ const M=on(r,C,K); if(!M||M.vC>90) return 99; return Math.sqrt(M.vC*M.vC+12*Math.max(0,M.c-0.4-M.u)); }
 export function hop(r,C,K,v){ const M=on(r,C,K); return M?far(C,K,M,Math.max(5,v))/Math.max(5,v):0; }
-export const _mound=moundOf, _far=far;
+export const _mound=moundOf, _far=far;   /* ahead: the mound he is riding at just now (null: none), M.c - M.u = the way to its top; far: how long he flies off it (m) */

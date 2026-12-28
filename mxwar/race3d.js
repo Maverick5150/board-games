@@ -58,7 +58,7 @@ import {createLanes} from "./r3d-lanes.js";   /* N1: the lane a rider holds besi
 import {airLean,lipLean,offLean,sway,swayLean} from "./r3d-lean.js";   /* N1: how he leans over a jump and into the landing */
 import {createSolid,steer} from "./r3d-solid.js";   /* N1: two bikes never stand in the same place */
 import {leapStep,leapOn,leapLand,leapAim,leapNear,whoopIn,hopOn} from "./r3d-leap.js";   /* 2026-12-27: in the air the bike is one body, and it comes down on both wheels */
-import {createLines,seamS} from "./r3d-lines.js";   /* 2026-12-26: every rider his own line through every turn */
+import {createLines,seamS,tail as lineTail} from "./r3d-lines.js";   /* 2026-12-26: every rider his own line through every turn */
 import {crispBegin} from "./r3d-crisp.js";   /* crystal clear surfaces: the tier the lettering pictures are drawn for */
 import {createPile} from "./r3d-pile.js";   /* 2026-12-27: past a fall on the ground: slow, round it, never over anybody */
 import {createLineup} from "./r3d-lineup.js";   /* the men in the line: a foot on the ground, their heads, hands and own moments (the audit of the start) */
@@ -1090,6 +1090,7 @@ function create0(host,hooks){
         if(ct){ const o2=rs[ct.o]; if(T>ct.end||r.crash||!o2||o2.gone||o2.crash||!ct.c.P||(!rs[ct.c.f].crashPlan&&!rs[ct.c.f].crash)) r.ct=null; else { tl=touchLeft(ct.c); const pl0=ct.c.P.pile; if(tl<(pl0?6.5:C.kind==="outdoor"?3.4:2.6)) hb=Math.min(pl0||C.kind==="outdoor"?SBMAX:4.8,(o2.sb||0)+(ct.c.f===r.k?1:-1)*(apart(rs[ct.c.f].Dl-rs[ct.c.g].Dl)-ct.c.want)); } }
         const Lf=2.15+0.05*Math.max(0,r.v||0), kr=(r.fr&&r.fr.k)||0, sb0=r.sb||0, vr=Math.max(0,r.vi!=null?r.vi:(r.v||0));   /* nose to tail: the footprint (2 m) and a gap that grows with the speed (0.9 m at 15 m/s); more round a tight turn (the bikes are turned against each other) */
         r.qV=null; let Tf=0, nA=null, nd=1e9; if(plan&&!r.air&&!r.onStart){ for(let q=0;q<C.arcs.length;q++){ const A=C.arcs[q], u=MX.Course.wrap(C,A.a-(r.s||0)); if(u<14) Tf=Math.max(Tf,(A.b-A.a)/Math.max(4,vr)); if(u<nd){ nd=u; nA=A; } } Tf=Math.max(Tf,hop(r,C,MX.Course,vr)); }   /* a take-off within 14 m: the flight's time (a flight keeps its speed, so the plan covers it before the lip) */
+        const vlP=plan&&!r.rem&&r.Dlp!=null?clamp((r.Dl-r.Dlp)/dtP,0,40):0;
         for(let b=0;b<ordA.length;b++){ if(b===a||(!live&&b>a)) continue; const o=ordA[b]; if(o.crash) continue;   /* (a placement frame: only against the riders already placed) */
           if(r.ct&&r.ct.o===o.k&&tl<(r.ct.c.P&&r.ct.c.P.pile?3:1.9)) continue;   /* (brief 98: these two do not keep their distance) */
           const oD=b<a?o.D:o.Dq, lead=apart(oD-r.Dq);   /* (o.D: placed this frame; o.Dq: where he was drawn last frame) */
@@ -1100,8 +1101,9 @@ function create0(host,hooks){
           if(plan){ const vo=b<a?Math.max(0,(o.D-o.Dp)/dtP):Math.max(0,o.vi!=null?o.vi:(o.v||0)), gap=ah-Lp+sb0, gp=gap-0.15-0.03*vr-Math.max(0,vr-vo)*Tf;   /* his speed as drawn; the free road to his tail as drawn; less a margin and what a flight ahead would close */
             let vs=gp>0?vo+Math.sqrt(8*gp):vo+gp/0.35, qv=vo, qg=gp;
             if(b<a&&o.qV!=null&&!o.ex){ const g2=gp+Math.max(0,o.qD-oD), v2=g2>0?o.qV+Math.sqrt(8*g2):o.qV+g2/0.35; if(v2<vs){ vs=v2; qv=o.qV; qg=g2; } }   /* (N1, step 6: HE LOOKS PAST THE MAN AHEAD: that one has to slow down for somebody himself (o.qV, o.qD: to what speed, where). Each braked only when the one before him already did, the fourth in the row at 2.5 g) */
-            if(vs<vS){ vS=vs; vB=vo; r.qV=qv; r.qD=r.Dl-sb0+qg; } if(Lq>0.001&&sb0<Lq-ah) inside=Math.max(inside,Lq-ah-sb0); } }   /* the fastest he can be and still slow (4 m/s^2) to his speed at his tail; closer, slower than him (the gap opens) */
-        const vlP=plan&&!r.rem&&r.Dlp!=null?clamp((r.Dl-r.Dlp)/dtP,0,40):0, vP=!plan||!LIVE||r.ct&&tl<4&&sb0<7?-1:PIL.speed(r,vlP,vr,sb0,vS,vB,inside,dtP,nA&&nd<4+1.2*vr&&!r.prl?1.04*nA.vx*(C.rate||1):0,Math.min(99,((r.fT||1e15)-LIVE.ct)/1000,r.livePlan&&r.livePlan.h0!=null?(r.livePlan.h0-LIVE.ct)/1000:99));   /* (past a fall he has a speed plan of his own, and no 6 m limit: r3d-pile.js) */
+            const bh=lead<-0.3; if(bh) vs=Math.max(vs,0.75*vlP);   /* (N1, step 14: NOBODY STANDS STILL FOR A MAN BEHIND HIM. The race had the one behind ahead already, so the one in front waited for him; he could not get by, there was a bike in his way: four men stood in Columbus' first hairpin for two seconds, two of them in each other. He eases off a little and rides on, the other finds his way beside him) */
+            if(vs<vS){ vS=vs; vB=vo; r.qV=qv; r.qD=r.Dl-sb0+qg; } if(!bh&&Lq>0.001&&sb0<Lq-ah) inside=Math.max(inside,Lq-ah-sb0); } }   /* the fastest he can be and still slow (4 m/s^2) to his speed at his tail; closer, slower than him (the gap opens) */
+        const vP=!plan||!LIVE||r.ct&&tl<4&&sb0<7?-1:PIL.speed(r,vlP,vr,sb0,vS,vB,inside,dtP,nA&&nd<4+1.2*vr&&!r.prl?1.04*nA.vx*(C.rate||1):0,Math.min(99,((r.fT||1e15)-LIVE.ct)/1000,r.livePlan&&r.livePlan.h0!=null?(r.livePlan.h0-LIVE.ct)/1000:99));   /* (past a fall he has a speed plan of his own, and no 6 m limit: r3d-pile.js) */
         if(vP>=0){ r.nF=nF; r.sbv=vlP-vP; sb=sb0+r.sbv*dtP; r.vlS=vlP; r.jG=false; r.jT=null; }
         else if(plan){
           r.nF=nF;
@@ -1125,7 +1127,7 @@ function create0(host,hooks){
           r.vlS=r.rem?null:vl;
           if(sb0<0) vt=vl-Math.min(-4*sb0,(r.jG?Math.min(0.7,0.08+0.6*(-sb0)):Math.min(1.5,0.15+2*(-sb0)))+0.9*Math.max(0,-sb0-2.2)); else if(r.jG&&r.jT==null) r.jG=false;   /* (ahead of his schedule after a drop: back onto it gently) */
           if(cz<=0&&sb0>need){ const ex=sb0-need; vt=vl+Math.min(ex>4?2.6:1.8,0.2+ex*1.5,4*ex,spare(r,vl,nA,nd)); }   /* catching up: gently (1.8 m/s faster than the clock, 2.6 m/s when far back) */
-          { const nw=Math.max(9,0.85*vr); if(nA&&nd<nw&&vr>4&&!(r.crashPlan&&r.crashPlan.A===nA)&&r.mst!=="fin"&&!r.rem&&!w1){ const rt=C.rate||1; if(!r.jN||r.jN.A!==nA||r.jN.lap!==r.lapN){ const tl=nd/Math.max(5,vr); r.jN=jumpHow(r,nA,nA.vx*rt,tl+(nA.b-nA.a)/(nA.vx*rt)); r.jN.lap=r.lapN; const vn=nA.vx*rt; r.jN.vF=jumpPlan(r,nA,r.jN,vn,0.92,1.08).v; }
+          { const nw=Math.max(9,0.85*vr); if(nA&&nd<nw&&vr>4&&!(r.crashPlan&&r.crashPlan.A===nA)&&r.mst!=="fin"&&!r.rem&&!w1){ const rt=C.rate||1; if(!r.jN||r.jN.A!==nA||r.jN.lap!==r.lapN){ const tl=nd/Math.max(5,vr); r.jN=jumpHow(r,nA,nA.vx*rt,tl+(nA.b-nA.a)/(nA.vx*rt)); r.jN.lap=r.lapN; const vn=nA.vx*rt, pF=jumpPlan(r,nA,r.jN,vn,0.92,1.08); r.jN.vF=pF.v; r.jN.dF=(pF.dx||0)+pF.d; }
               const w=1-sstep(1.5,nw,nd), dv=Math.min(clamp(r.jN.vF-vl,-0.16*vl,0.12*vl),(sb0+1.9)*nA.vx*rt/(nA.b-nA.a))*w; if(dv<-0.1) vt=Math.min(vt,vl+dv); else if(dv>0.1&&cz<=0&&!r.ct){ r.jG=true; if(sb0>-0.9) vt=Math.max(vt,vl+dv); } } }   /* (number 17: he sets his speed for this jump) */
           if(r.jT!=null){ const u=T-r.jT; if(!(u>=0&&u<1.5)) r.jT=null; else if(!r.air&&cz<=0&&!r.ct&&!w1){ const w=1-sstep(0.55,1.35,u); if(r.jmv<0) vt=Math.min(vt,vl+r.jmv*w); else if(r.jmv>0){ r.jG=true; const g=Math.min(r.jmv*w*clamp((sb0+2.2)/0.8,0,1),spare(r,vl,nA,nd)); if(g>0.02) vt=Math.max(vt,vl+g); } } }   /* (number 17: out of a perfect landing he gains, out of a bad one he has to build his speed again) */
           if(r.yl>0&&!r.air){ if(sb0<r.yl-0.05) vt=Math.min(vt,vl-Math.min(1.8,0.3+(r.yl-sb0)*1.4)); else if(sb0<r.yl+0.5) vt=Math.min(vt,vl); }   /* (the blue flag: he shuts the gas for a moment and lets him go: r3d-lines.js) */
@@ -1756,7 +1758,7 @@ function create0(host,hooks){
     /* (number 17) his flight: along the ramp, at the speed he came with (a little of it is the bike's pop off the lip), down where gravity takes him */
     { const H=(r.jN&&r.jN.A===A&&r.jN.lap===r.lapN?r.jN:null)||(mode==="race"&&r.mst!=="fin"&&!r.rem?jumpHow(r,A,v,d/v):{A:A,k:"good",sd:1,e:0,h:0,y:0,pop:0,q:0.5,sev:0,mv:0,hit:0,T1:null,u:0.45,g:0}), vn=clamp(v,0.55*A.vx*rt,1.3*A.vx*rt), p=jumpPlan(r,A,H,vn,0.99,1.01); r.jN=null;   /* (17b: the speed he HAS, not the one the jump was built for: he was shot forward at the lip (40 to 59 km/h in a tenth of a second on lap 1) and braked in the air) */
       const dx=p.dx||0; J=r.jF={A:A,a:A.a+dx,d:p.d,ya:p.ya,tan:p.tan,v:p.v,H:H}; r.jDone=A; H.hit=Math.max(0,p.v*((gAt(dx+p.d+0.4)-gAt(dx+p.d-0.4))/0.8-(p.tan-G*p.d/(p.v*p.v)))); H.d=p.d; H.dd=d; if(mode==="race"&&r.mst!=="fin") r.jH=H;
-      if(!r.onStart&&!r.rem&&r.fr){ const sl=MX.Course.wrap(C,A.a+dx+p.d), hw1=MX.Course.frame(C,sl,tmpO).hw-0.7, l0=r.lat||0; lipLean(r,C,MX.Course,sl,Math.max(0.15,(p.d+BIKE.WB/2-0.5)/Math.max(3,p.v)),LEANGAIN); flyPath(r,C,MX.Course,r.s,l0,sl,PIL.land(sl,LN.land(C,sl,p.d,r,clamp(l0+clamp((r.vl||0)*p.d/p.v*0.5,-0.8,0.8),-hw1,hw1)),hw1)); } }   /* (hit: how fast the wheels meet the dirt, across it, m/s) */
+      if(!r.onStart&&!r.rem&&r.fr){ const sl=MX.Course.wrap(C,A.a+dx+p.d+lineTail(A)), hw1=MX.Course.frame(C,sl,tmpO).hw-0.7, l0=r.lat||0; lipLean(r,C,MX.Course,sl,Math.max(0.15,(p.d+BIKE.WB/2-0.5)/Math.max(3,p.v)),LEANGAIN); flyPath(r,C,MX.Course,r.s,l0,sl,PIL.land(sl,LN.land(C,sl,p.d,r,clamp(l0+clamp((r.vl||0)*p.d/p.v*0.5,-0.8,0.8),-hw1,hw1)),hw1)); } }   /* (hit: how fast the wheels meet the dirt, across it, m/s) */
     const x=MX.Course.wrap(C,s-J.a); return x<=J.d?arcY(J,x):null;
   }
   // [/hook:motion]

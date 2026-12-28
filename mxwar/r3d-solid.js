@@ -19,9 +19,9 @@ const TOP=1.15;                      /* m: a leaned bike reaches over with its r
 export const steer=v=>1+v*v/2.2, aside=v=>Math.min(2.8,0.1+0.3*v+0.08*v*v);
 /* o = {apart(d), line(r) = how much of the setback the finish line has taken back (0..1)} */
 export function createSolid(o){
-  let N=0, F=0, LE=null, box=0, SP=null, SF=null, BT=null, X=null, Z=null, HC=null, HS=null, LC=null, LS=null, KL=null, DA=null, DL=null, MA=null, ML=null, LO=null, HI=null, WA=null, WL=null, ACT=null, PZ=null, PI=null, PJ=null, PL=null, PS=null, PD=null, OR=null, nx=0, nz=0, T0=0;
+  let N=0, F=0, LE=null, box=0, SP=null, SF=null, BT=null, X=null, Z=null, HC=null, HS=null, LC=null, LS=null, KL=null, DA=null, DL=null, MA=null, ML=null, LO=null, HI=null, WA=null, WL=null, ACT=null, PZ=null, PI=null, PJ=null, PL=null, PS=null, PD=null, PG=null, OR=null, nx=0, nz=0, T0=0;
   function size(n){ N=n; const f=()=>new Float64Array(n); SP=new Float32Array(n*n); SF=new Int32Array(n*n); BT=new Float32Array(n*n).fill(-9); X=f(); Z=f(); LE=f(); HC=f(); HS=f(); LC=f(); LS=f(); KL=f(); DA=f(); DL=f(); MA=f(); ML=f(); LO=f(); HI=f(); WA=f(); WL=f(); ACT=new Uint8Array(n); PZ=new Uint8Array(n);
-    const m=n*12; PI=new Uint8Array(m); PJ=new Uint8Array(m); PL=new Float64Array(m); PS=new Float64Array(m); PD=new Float64Array(m); OR=new Uint16Array(m); }
+    const m=n*12; PI=new Uint8Array(m); PJ=new Uint8Array(m); PL=new Float64Array(m); PS=new Float64Array(m); PD=new Float64Array(m); PG=new Float64Array(m); OR=new Uint16Array(m); }
   /* the free way between the two bodies as they stand now (below 0: inside each other), and the direction from j to i (nx, nz) */
   function sep(i,j){ const ux=HC[i], uz=HS[i], vx=HC[j], vz=HS[j], rx=X[i]-X[j], rz=Z[i]-Z[j], c=ux*vx+uz*vz, d=ux*rx+uz*rz, e=vx*rx+vz*rz, q=1-c*c;
     let s=q>1e-4?clamp((c*e-d)/q,-HA,HA):0, t=clamp(e+s*c,-HA,HA); s=clamp(t*c-d,-HA,HA); const px=rx+s*ux-t*vx, pz=rz+s*uz-t*vz, l=Math.hypot(px,pz);
@@ -45,12 +45,12 @@ export function createSolid(o){
     for(let i=0;i<n;i++) if(ACT[i]) for(let j=i+1;j<n;j++){ if(!ACT[j]) continue; const a=rs[i], b=rs[j], dD=o.apart(a.D-b.D); if(dD>5||dD<-5) continue; const dl=a.lat-b.lat; if(dl>3.4||dl<-3.4) continue; if(a.onStart&&b.onStart&&T<2.5&&!(a.pm&&b.pm)&&!(a.zp&&b.zp)||a.ct&&a.ct.o===j||b.ct&&b.ct.o===i) continue;   /* (on the start road too, from the moment they are under way: in the first turn, a half circle of 7 m in the old stadiums, men stood inside each other) */
       const q=i*n+j, s=sep(i,j), sb=box; if(s>2.6) continue; let lo; if(SF[q]===F-1){ const p=SP[q]; lo=p>0?p-Math.min(Math.sqrt(2*AN*p),p/Math.max(dt,0.1))*dt:Math.min(p+clamp(0.3-2.4*p,0.3,1.1)*dt,0); } else lo=s>0?s:Math.min(s+0.4*dt,0);
       if(sb<-0.15){ const d=dD<0?i:j, r=rs[d], v=(r.D-r.Dp)/dt, vp=r.vS!=null?r.vS:v; MA[d]=Math.min(MA[d],-Math.max(0,Math.min(v*0.85,v-(vp-BRD/KL[d]*dt)))*dt); }
-      if(np<mx){ PI[np]=i; PJ[np]=j; PL[np]=lo; PS[np]=sb; PD[np]=dD>0?a.D:b.D; OR[np]=np; np++; } }
+      if(np<mx){ PI[np]=i; PJ[np]=j; PL[np]=lo; PS[np]=sb; PD[np]=dD>0?a.D:b.D; PG[np]=dD; OR[np]=np; np++; } }
     if(!np){ for(let i=0;i<n;i++) if(ACT[i]) rs[i].vS=(rs[i].D-rs[i].Dp)/dt; return; }
     for(let p=1;p<np;p++){ const x=OR[p], d=PD[x]; let q=p-1; while(q>=0&&PD[OR[q]]<d){ OR[q+1]=OR[q]; q--; } OR[q+1]=x; }   /* front to back: what the man ahead gives reaches everybody behind him in the same picture */
     for(let t=0;t<6;t++){ let mv=false;
       for(let p=0;p<np;p++){ const x=OR[p], i=PI[x], j=PJ[x], v=PL[x]-sep(i,j); if(v<=0.0004) continue; mv=true;
-        const ai=(LC[i]*nx+LS[i]*nz)*KL[i], aj=-(LC[j]*nx+LS[j]*nz)*KL[j], bi=-LS[i]*nx+LC[i]*nz, bj=LS[j]*nx-LC[j]*nz, g0=0.22*clamp(1+PS[x]/0.12,0,1), gi=ai<-g0?-ai:0, gj=aj<-g0?-aj:0;   /* (g: braking makes room only for the one who has the other in front of him; two who rub bars side by side make it sideways alone: the leader of the field, a man at each elbow, braked from 30 to 15 km/h for it in Daytona's first turn) */
+        const ai=(LC[i]*nx+LS[i]*nz)*KL[i], aj=-(LC[j]*nx+LS[j]*nz)*KL[j], bi=-LS[i]*nx+LC[i]*nz, bj=LS[j]*nx-LC[j]*nz, g0=0.22*clamp(1+PS[x]/0.12,0,1), dg=PG[x], gi=ai<-g0?-ai*clamp((0.7-dg)/0.4,0,1):0, gj=aj<-g0?-aj*clamp((0.7+dg)/0.4,0,1):0;   /* (g: braking makes room only for the one who has the other in front of him; two who rub bars side by side make it sideways alone: the leader of the field, a man at each elbow, braked from 30 to 15 km/h for it in Daytona's first turn. Step 14: and never the one who IS ahead (dg, m): two men turned in a hairpin, the front one's tail against the other's front wheel: by the shape alone braking him made room, so the man with the free road ahead was braked to a walk by the one behind him, both stood wedged for a second and the pack stood behind them: Columbus) */
         const q=WA[i]*gi*gi+WL[i]*bi*bi+WA[j]*gj*gj+WL[j]*bj*bj; if(q<1e-3) continue; const k=v/q; give(i,gi,bi,k,1); give(j,gj,bj,k,1); }
       if(!mv) break; }
     for(let i=0;i<n;i++){ if(!ACT[i]) continue; const r=rs[i], a=DA[i], l=DL[i], f=r.fr;
