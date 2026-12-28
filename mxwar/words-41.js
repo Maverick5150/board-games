@@ -1354,3 +1354,21 @@
 "A|fol ask q8|Tired arms. The pace is dropping all over the field."]
   },{recOnly:1});
 })();
+/* (2026-12-28) the tear-off shot: the strip has just come off his goggles (announce.js tearCheck). Said only once they are recorded */
+(function(){
+  var W=(typeof window!=="undefined"?window:globalThis).MXWar; if(!W||!W.Words) return;
+  W.Words.add({
+"tear_off": [
+"C||Rips off a tear-off! Clean goggles!",
+"C||There goes a tear-off. Now he can see again!",
+"C||Hand off the bar, tear-off gone, hand back on.",
+"C||{last1}, ~Pulls a strip off his goggles. Clear view!",
+"C||{last1}, ~Tears one off! Fresh lens!",
+"A||That lens was packed with dirt. He had to do it.",
+"A||You only carry so many of those tear-offs. That's one gone.",
+"A||He waited for a calm piece of track to do that. Smart.",
+"A||When you follow somebody that close, you eat his dirt.",
+"A||You can't hit a line you can't see. Good time to clean up.",
+"A||{last1}, ~Just cleaned his goggles. Watch him go to work now."]
+  },{recOnly:1,"tear_off":{"p":"N","t":"T1","ttl":3,"rank":20}});
+})();
