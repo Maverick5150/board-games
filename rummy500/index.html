@@ -261,6 +261,9 @@
   html[data-tv] .tzact{right:.5rem; bottom:.35rem}
   html[data-tv] #pilesRow{flex:none; gap:1rem; margin-top:0; padding:.5rem .5rem .25rem}
   html[data-tv] #stock{--cw:5rem; font-size:1.4rem}   /* "36 left": a number read from the sofa */
+  html[data-tv] #stock .pc{margin-bottom:0}
+  .rm-sn{padding:.12em .5em; border-radius:var(--r-pill); background:rgba(6,10,28,.92); box-shadow:0 0 0 2px #e7ca90; font:var(--fw-ui-strong) 1.6rem/1.1 var(--font-ui); font-variant-numeric:lining-nums; color:#f4e3b8; text-shadow:none}   /* the stock's count on its back (TV) */
+  html[data-tv] #meldsArea .tz .meld{padding-top:calc(var(--mcw,32px)*.05); padding-bottom:calc(var(--mcw,32px)*.05); margin-top:calc(var(--mcw,32px)*.03); margin-bottom:calc(var(--mcw,32px)*.03)}   /* a thinner frame above and below: the zone's height goes to the cards */
   html[data-tv] .rm-log{font-size:1.25rem}   /* four short lines; the column has room for them at 15 px */
   html[data-tv] #legend .bg-player__meta{font-size:1.2rem; white-space:normal; overflow:visible}   /* "0 pts · 16 cards" wraps rather than losing its end */
   html[data-tv] #dscBtn{margin-left:.25rem}
@@ -1060,7 +1063,8 @@ function render(){
   renderTableCtl(human,vh0);
   if(maNew) fitTable();
   // stock + discard
-  put($("stock"),UI.backHTML({label:G.stock.length?"":"EMPTY",cls:G.stock.length?"":"dead",attrs:'id="stockCard"'+tvAttrs("The stock")})+`${G.stock.length} left`);
+  const sn=onTV()&&G.stock.length;   // the TV: the count stands on the back (as in the other card games), so its line of height goes to the melds
+  put($("stock"),UI.backHTML({label:G.stock.length?(sn?`<span class="rm-sn">${G.stock.length}</span>`:""):"EMPTY",cls:G.stock.length?"":"dead",attrs:'id="stockCard"'+tvAttrs(sn?"The stock, "+G.stock.length+" cards left":"The stock")})+(sn?"":`${G.stock.length} left`));
   if(put($("discard"),G.discard.length?G.discard.map((c,i)=>UI.cardHTML(c,{cls:(pileFrom!=null&&i>=pileFrom?"pf ":"")+(flashCards[c.id]?"flash":""),attrs:`data-i="${i}"`+tvAttrs(R.cardLabel(c))})).join(""):`<span class="none">Discard pile is empty</span>`)) $("discard").scrollLeft=1e5;   // the newest card in view (only when the pile changed: the scroll forces a layout)
   // hand
   const vh=viewerHand(), hd=$("hand");
