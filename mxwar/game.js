@@ -3082,7 +3082,7 @@ function iniText(full){ var k=full.indexOf(" ("), head=k>=0?full.slice(0,k):full
 /* the TV's sheets are one screen: when a long list (22 riders, two injuries) is taller than it, the rows get tighter, then the chips (never a title scrolled out of sight) */
 function fitTV(box){
   if(!box||!onTV()) return;
-  function go(){ box.classList.remove("is-t1","is-t2"); var k=0; while(box.scrollHeight>box.clientHeight+1&&k<2){ k++; box.classList.add("is-t"+k); } }
+  function go(){ box.classList.remove("is-t1","is-t2","is-t3"); var k=0; while(box.scrollHeight>box.clientHeight+1&&k<3){ k++; box.classList.add("is-t"+k); } }   /* (is-t3: the whole TV, index.html) */
   go(); if(window.requestAnimationFrame) requestAnimationFrame(go);
 }
 function fitCond(root){
