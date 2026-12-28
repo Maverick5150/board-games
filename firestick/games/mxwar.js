@@ -1635,11 +1635,11 @@
         if (rows) {
           var T = MX.Time, pre = rc.phase === "gate" || rc.tm.k === 0;
           var sn = shortsOf(rc);   /* mxfix1: [10] the compact board's gap ("+2.09", "+1:10.3"), [11] the short name (art.js shortNames, the same rule as everywhere) */
-          tw = rows.map(function (r) { var c = T.towerCells(r), Rx = riderOfS(r.s); return [r.s, r.place, Rx.plate, Rx.name, pre ? "" : c.gap, c.tag, pre ? "" : c.last, r.fl ? 1 : 0, A.mk(Rx.bike), Rx.id === redId() ? 1 : 0, pre ? "" : c.short, sn[r.s] || ""]; });
+          tw = rows.map(function (r) { var c = T.towerCells(r), Rx = riderOfS(r.s); return [r.s, r.place, Rx.plate, Rx.name, pre ? "" : c.gap, c.tag, pre ? "" : (r.lastK === 1 && c.last ? "L1 " : "") + c.last, r.fl && r.lastK === r.bestK ? 1 : 0, A.mk(Rx.bike), Rx.id === redId() ? 1 : 0, pre ? "" : c.short, sn[r.s] || ""]; });
           rows.forEach(function (r) { if (r.fl) fl = "#" + riderOfS(r.s).plate + " " + T.fmtLap(r.best); });
           var mr = s >= 0 ? rows.filter(function (r) { return r.s === s; })[0] : null;
           if (mr) { var mc = T.towerCells(mr), yy = youK[s] || null; myPlace = mr.place;
-            you = { place: mr.place, of: rows.length, gap: pre ? "" : mc.gap, tag: mc.tag, last: mr.last != null ? T.fmtLap(mr.last) : "", best: mr.best != null ? T.fmtLap(mr.best) : "", fl: mr.fl ? 1 : 0, int: pre || mr.int == null ? null : mr.int,
+            you = { place: mr.place, of: rows.length, gap: pre ? "" : mc.gap, tag: mc.tag, last: mr.last != null ? T.fmtLap(mr.last) : "", l1: mr.last != null && mr.lastK === 1 ? 1 : 0, best: mr.best != null ? T.fmtLap(mr.best) : "", fl: mr.fl ? 1 : 0, int: pre || mr.int == null ? null : mr.int,
               line: noCards(yy ? yy.line : pre ? T.RULES : ""), why: yy ? yy.reasons.filter(function (q) { return !!noCards(q.text); }).slice(0, 4).map(function (q) { return [noCards(q.text), Math.abs(q.sec) >= 0.05 ? (q.sec > 0 ? "+" : "-") + T.secText(q.sec) : "", q.sec > 0.04 ? 1 : q.sec < -0.04 ? -1 : 0]; }) : [] }; }
         }
         var bt4 = !!(rc.tm && rc.tm.v === 4), lenNow = bt4 ? (rc.tm.L || rc.o.len) : rc.o.len, lapNow = rows && rows[0] && bt4 && !(rc.phase === "gate") ? Math.max(1, Math.min(rows[0].lap | 0, lenNow)) : Math.min(Math.max(ui.lap, 1), rc.o.len);   /* (brief 70: the phone's lap box is the leader's lap on the track now, the same as the TV's head) */
@@ -1847,7 +1847,7 @@
       { var ctv = cutNow(), cel = $("mxpCut"), crt = ctv && ctv.rule ? ctv.rule : ""; if (cel) { if (cel.textContent !== crt) cel.textContent = crt; cel.hidden = !crt; } }   /* the advance rule in one line above the tower */
       if (sig !== TWK.ord) { TWK.ord = sig; for (i = 0; i < n; i++) tw.appendChild(TWK.els[rows[i].s].li); }
       for (i = 0; i < n; i++) {
-        r = rows[i]; e = TWK.els[r.s]; c = T.towerCells(r); if (pre) { c.gap = ""; c.last = ""; }
+        r = rows[i]; e = TWK.els[r.s]; c = T.towerCells(r); if (pre) { c.gap = ""; c.last = ""; } else if (r.lastK === 1 && c.last) c.last = "L1 " + c.last;   /* (lap 1 starts at the gate: it never counts as a best lap, so it is marked, not read as faster than the fastest lap) */
         var R = riderOfS(r.s), k = kOfId(R.id), card = ui.lastCards[r.s], out = c.tag === "out" || c.tag === "pits";
         var cls = (k >= 0 ? " is-me" : "") + (k >= 0 && ui.need.indexOf(r.s) >= 0 && !ui.intents[r.s] && !machine(k) ? " is-need" : "") + (out ? " is-out" : "") + (r.status === "down" ? " is-down" : "") + (c.tag === "fight" ? " is-fight" : "") + (r.fl && r.lastK === r.bestK ? " is-fl" : "") + (mk && mk.win === r.s ? " is-win" : "") + (mk && mk.fight && mk.fight.indexOf(r.s) >= 0 ? " is-fight" : "") + (TWK.short && TWK.short[r.s] ? " is-short" : "") + (rvR && rvR.mark[r.s] ? " is-rival" : "");
         var cl = cm[i + 1]; if (cl) cls += " is-cut" + (cl.to === "next" ? " is-cut2" : "");
