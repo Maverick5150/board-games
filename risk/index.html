@@ -301,6 +301,9 @@
   html[data-tv] .rk-cards .rkcard .cs img{max-width:7rem; max-height:3.9rem}
   html[data-tv] .rk-cards .rkcard .cf svg:not(.bg-ico){width:3.2rem; height:3.2rem}
   html[data-tv] .rk-sbtns, html[data-tv] .rk-pick{gap:1.5rem}
+  html[data-tv] .rk-pick{column-gap:1rem}   /* "All 165" stays on the row of the stepper and Min: a second row ran the move-in panel past the screen and cut its title in half */
+  html[data-tv] #rkMove .bg-sheet__grip{display:none}   /* a panel at the side, worked by the remote: nothing to drag, and the room goes to the content */
+  html[data-tv] .rk-cards.rkcards{margin-left:calc(-1 * var(--focus-room)); margin-right:calc(-1 * var(--focus-room))}   /* the room the focus ring needs, as the buttons below have it (the old .rkcards margin took it away): five cards fit on one row, so the sheet needs no scrolling and its title stays in view */
   html[data-tv] .rk-bonus{gap:.75rem 1.5rem}
   /* TV toasts in game sit in the right-hand column (over the log at worst), never on the map */
   html[data-tv] body:not(.rk-in-setup) .bg-toast{left:calc(100vw - var(--gutter) - 13rem); max-width:25rem}
