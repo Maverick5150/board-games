@@ -143,6 +143,7 @@ function pre(G,segs,info){
   /* the race's own part after the pre-game: the lap from the air was the track's picture, the men of the pre-game are not shown twice */
   rest=rest.filter(function(s){ if(L.length&&s.tag==="THE TRACK"&&s.cam==="venue") return false; if(s.cam==="rider"&&s.ids&&s.ids[0]&&shown[s.ids[0]]) return false; return true; });
   segs.length=0; out.concat(rest).forEach(function(s){ segs.push(s); });
+  PREF.order=out; PREF.spare=more.slice(9).map(function(x){ return x.id; }); PREF.stops=st;
   return true;
 }
 
@@ -183,14 +184,20 @@ var D=null, PREF=null;
 function seatOf(id){ var r=D&&((D.api&&D.api.race)||(D.G&&D.G.race)); if(!r||!r.r||id==null) return -1; for(var s=0;s<r.r.length;s++) if(r.r[s].id===id) return s; return -1; }
 function pen(k){ try{ return MX.Show&&MX.Show.memPen?MX.Show.memPen("pre:"+k,0,"pre"):0; }catch(e){ return 0; } }
 /* the B-roll of the place: the scene used least in this show and the last shows */
+function outdoors(){ var F=null; try{ F=MX.PreShowView&&MX.PreShowView.feats?MX.PreShowView.feats():null; }catch(e){ F=null; } return !!(F&&F.kind&&F.kind!=="stadium"); }
 function bpic(kind){
-  var L; if(kind==="crowd") L=[{k:"crowd",v:0,key:"crowd|0",mk:"crowd"},{k:"crowd",v:1,key:"crowd|1",mk:"crowd"}];
+  var out=outdoors(), L; if(kind==="crowd") L=out?[{k:"venue",scene:"high",v:0,key:"high|0",mk:"fans"},{k:"venue",scene:"high",v:1,key:"high|1",mk:"fans"}]:[{k:"crowd",v:0,key:"crowd|0",mk:"crowd"},{k:"crowd",v:1,key:"crowd|1",mk:"crowd"}];   /* (outdoors there are no stands beside the gate: the people along the fences, from above) */
   else if(kind==="crew") L=[{k:"venue",scene:"crew",v:0,key:"crew|0",mk:"crew"},{k:"venue",scene:"crew",v:1,key:"crew|1",mk:"crew"},{k:"gate",v:1,key:"gate|1",mk:"gate1"}];
   else if(kind==="gate") L=[{k:"gate",v:0,key:"gate|0",mk:"gate0"},{k:"gate",v:1,key:"gate|1",mk:"gate1"},{k:"gate",v:2,key:"gate|2",mk:"gate2"},{k:"venue",scene:"line",v:0,key:"line|0",mk:"line"}];
-  else L=[{k:"venue",scene:"air",v:0,key:"air|0",mk:"air"},{k:"venue",scene:"high",v:0,key:"high|0",mk:"high"},{k:"venue",scene:"high",v:1,key:"high|1",mk:"high"},{k:"venue",scene:"line",v:1,key:"line|1",mk:"line"},{k:"venue",scene:"crowd",v:0,key:"vcrowd|0",mk:"crowd"},{k:"gate",v:2,key:"gate|2",mk:"gate2"},{k:"venue",scene:"crew",v:1,key:"crew|1",mk:"crew"}];
-  var best=null, bs=1e9; L.forEach(function(p,i){ if(!fresh(p)) return; var sc=pen(p.mk)+((hs(D.seed+"|"+D.n+"|"+p.key)%100)/100); if(sc<bs){ bs=sc; best=p; } });
+  else L=[{k:"venue",scene:"air",v:0,key:"air|0",mk:"air"},{k:"venue",scene:"high",v:0,key:"high|0",mk:"high"},{k:"venue",scene:"high",v:1,key:"high|1",mk:"high"},{k:"venue",scene:"line",v:1,key:"line|1",mk:"line"},{k:"venue",scene:"crowd",v:0,key:"vcrowd|0",mk:"crowd",nout:1},{k:"gate",v:2,key:"gate|2",mk:"gate2"},{k:"venue",scene:"crew",v:1,key:"crew|1",mk:"crew"}];
+  var best=null, bs=1e9; L.forEach(function(p,i){ if(!fresh(p)) return; if(p.nout&&out) return; if(kind==="venue"&&kept(p,out)) return; var sc=pen(p.mk)+((hs(D.seed+"|"+D.n+"|"+p.key)%100)/100); if(sc<bs){ bs=sc; best=p; } });
   return best?copy(best):lapFill();
 }
+/* the shots a later card of this show is made for (the crowd for the fans, the crew for the bikes, the gate for the start): not used up before it */
+function kept(p,out){ var o=PREF&&PREF.order, i=o?o.indexOf(D.seg):-1, cam=p.mk==="crowd"||out&&p.scene==="high"?"crowd":p.mk==="crew"?"crew":/^gate/.test(p.mk||"")?"gate":"", j; if(!cam||i<0) return false;
+  for(j=i+1;j<o.length;j++) if(o[j].cam===cam) return true; return false; }
+/* a rider of the field the show has not named, at the gate: the last picture of a card about the start when the gate's own shots are used */
+function spare(){ var L=PREF&&PREF.spare||[], i; for(i=0;i<L.length;i++){ var p=riderPic(L[i]); if(p) return p; } return null; }
 function riderPic(id){ var s=seatOf(id); if(s<0||D.seen["rider|"+s]) return null; var v=hs(D.seed+"|"+s)%3; return { k:"rider", seats:[s], v:v, key:"rider|"+s+"|"+v, id:id }; }
 /* the footage a picture shows: every take of it (a rider's picture is his three takes; the crane over the gate ends on the line from the front): never the same footage twice in a show */
 function fids(p){ if(!p||p.lap) return []; if(p.k==="rider") return ["rider|"+p.seats[0]]; if(p.k==="pair") return ["pair|"+p.seats[0]+"|"+p.seats[1],"rider|"+p.seats[1]];
@@ -198,9 +205,9 @@ function fids(p){ if(!p||p.lap) return []; if(p.k==="rider") return ["rider|"+p.
 function fresh(p){ var f=fids(p); for(var i=0;i<f.length;i++) if(D.seen[f[i]]) return false; return true; }
 function pairPic(a,b){ var sa=seatOf(a), sb=seatOf(b); if(sa<0||sb<0) return riderPic(sa>=0?a:b); var p={ k:"pair", seats:[sa,sb], key:"pair|"+sa+"|"+sb, id:a }; if(fresh(p)) return p; p={ k:"pair", seats:[sb,sa], key:"pair|"+sb+"|"+sa, id:b }; if(fresh(p)) return p; return riderPic(a)||riderPic(b); }
 /* a flight over a stretch of the track no picture of this show has flown yet (the pictures carry the talk when the place's own shots are used up) */
-function lapFill(){ var F=null; try{ F=MX.PreShowView&&MX.PreShowView.feats?MX.PreShowView.feats():null; }catch(e){ F=null; } var L=F&&F.L; if(!L) return null; var best=null, bd=-1, b, j;
-  for(b=0;b<16;b++){ var x=(b+0.5)*L/16, d=1e9; for(j=0;j<D.flown.length;j++){ var dd=Math.abs(D.flown[j]-x); dd=Math.min(dd,L-dd); if(dd<d) d=dd; } if(d>bd){ bd=d; best=x; } }
-  if(best==null||bd<45) return null; return { k:"venue", scene:"lap", s0:best, v:0, key:"lap|"+Math.round(best/30), lap:1 }; }
+function lapFill(mind){ var F=null; try{ F=MX.PreShowView&&MX.PreShowView.feats?MX.PreShowView.feats():null; }catch(e){ F=null; } var L=F&&F.L; if(!L) return null; var best=null, bd=-1, b, j;
+  for(b=0;b<32;b++){ var x=(b+0.5)*L/32, d=1e9; for(j=0;j<D.flown.length;j++){ var dd=Math.abs(D.flown[j]-x); dd=Math.min(dd,L-dd); if(dd<d) d=dd; } if(d>bd){ bd=d; best=x; } }
+  if(best==null||bd<(mind||32)) return null; return { k:"venue", scene:"lap", s0:best, v:0, key:"lap|"+Math.round(best/30), lap:1 }; }
 function lapPic(sg,off){ var x=sg.sec; if(!x) return null; var s0=x.s0+(off||0); return { k:"venue", scene:"lap", s0:s0, v:0, key:"lap|"+Math.round(s0/30), lap:1 }; }
 function play(p,sg,ms){
   var V=D.V; if(!p||!V||!V.pre) return false;
@@ -217,7 +224,7 @@ function play(p,sg,ms){
 function firstPic(sg){
   if(sg.sec) return lapPic(sg,0);
   if(sg.cam==="rider"&&sg.ids&&sg.ids[0]) return riderPic(sg.ids[0])||bpic("venue");
-  if(sg.cam==="crowd") return bpic("crowd"); if(sg.cam==="crew") return bpic("crew"); if(sg.cam==="gate") return bpic("gate");
+  if(sg.cam==="crowd") return bpic("crowd"); if(sg.cam==="crew") return bpic("crew"); if(sg.cam==="gate") return bpic("gate")||spare();
   return bpic("venue");
 }
 /* the post-game: a clip of the race behind the talk (the man a sentence names: a moment of his the show has not shown, his finish, or a lap of his ride) */
@@ -250,10 +257,11 @@ function lowerOf(G,R,c){ var m=c.m||c, t=""; try{ t=MX.Show.lower(G,R,m).l2||"";
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 function rolling(sg){ return !!(sg&&sg.roll&&sg.talk&&sg.k!=="points"&&sg.k!=="slot"); }
 function seg(V,G,api,sg,el,kind){
-  if(!D||!D.on||D.el!==el){ off(null,true); D={ on:true, V:V, G:G, api:api, el:el, kind:kind, used:{}, seen:{}, flown:[], clips:[], seg:null, pic:null, cl:null, n:0, si:-1, seed:(G&&G.year||"")+"|"+(G&&G.ri|0)+"|"+kind, conv:[], log:[] }; if(kind==="pre"&&PREF&&PREF.flown) D.seen.air=1;   /* (the flight was the place from the air: not again) */ D.tm=setInterval(tick,400); }
+  if(!D||!D.on||D.el!==el){ off(null,true); D={ on:true, V:V, G:G, api:api, el:el, kind:kind, used:{}, seen:{}, flown:[], clips:[], seg:null, pic:null, cl:null, n:0, si:-1, seed:(G&&G.year||"")+"|"+(G&&G.ri|0)+"|"+kind, conv:[], log:[] }; if(kind==="pre"&&PREF&&PREF.flown) D.seen.air=1; if(kind==="pre"&&PREF&&PREF.stops) PREF.stops.forEach(function(x){ D.flown.push(x.s0,x.s0+60,x.s0+120); });   /* (the lap's own stops are kept for their cards) */   /* (the flight was the place from the air: not again) */ D.tm=setInterval(tick,400); }
   D.seg=sg; D.si++; D.segT=Date.now(); D.cl=null; D.rm0=0; D.q=[];
   if(sg.conv&&D.conv.indexOf(sg.conv)<0) D.conv.push(sg.conv);
-  if(kind==="pre"){ if(!sg.rs||!sg.talk||!V||!V.pre||sg.k==="clip"||sg.k==="photo") return false; D.pic=null; var fp=firstPic(sg); return play(fp,sg,sg.sec?Math.min(12000,sg.ms||10500):fp&&fp.k==="rider"?10500:8200); }
+  if(kind==="post"&&sg.k==="clip"&&sg.m&&sg.m.t0!=null) D.clips.push([sg.m.t0,sg.m.t1]);   /* (a moment the highlights show is not rolled again behind the talk) */
+  if(kind==="pre"){ if(!sg.rs||!sg.talk||!V||!V.pre||sg.k==="clip"||sg.k==="photo") return false; D.pic=null; var fp=firstPic(sg)||lapFill(18)||spare(); return play(fp,sg,sg.sec?Math.min(12000,sg.ms||10500):fp&&fp.k==="rider"?10500:8200); }
   return false;
 }
 function tick(){
