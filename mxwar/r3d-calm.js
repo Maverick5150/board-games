@@ -45,6 +45,7 @@ export function createMemory(){
       if(B.fall||meet(cr,B.r)) return false;
       for(let q=k-1;q>=0;q--){ const X=H[q]; if(X.wide||X.fall) continue; if(T-X.T1>=CALM.ABA) break; if(meet(cr,X.r)) return true; }
       return false; },
+    also(i){ const e=H[H.length-1]; if(e&&e.r.indexOf(i)<0) e.r.push(i); },   /* (the shot on the screen takes another rider) */
     seen(i,T,X){ for(let q=H.length-1;q>=0;q--){ const e=H[q]; if(T-e.T1>=X) break; if(e.r.indexOf(i)>=0) return true; } return false; },   /* (was rider i in a shot that ended less than X s ago, a fall's shot too) */
     sinceWide(){ let k=0; for(let i=H.length-1;i>=0;i--){ if(H[i].wide) return k; k++; } return k; },
     last(){ return H.length?H[H.length-1]:null; },
