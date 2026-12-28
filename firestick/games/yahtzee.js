@@ -165,7 +165,7 @@
      seat on turn, or null), on (a person may tap: never on the TV)} */
   function sheetModel(D, o) {
     o = o || {};
-    var m = { cur: o.cur != null ? o.cur : D.cur, view: o.view == null ? -1 : o.view, how: o.how || "full", fit: !!o.fit, newCell: o.newCell || null, prev: null,
+    var m = { cur: o.cur != null ? o.cur : D.cur, view: o.view == null ? -1 : o.view, how: o.how || "full", fit: !!o.fit, two: !!o.two, newCell: o.newCell || null, prev: null,
       players: D.card.map(function (x, s) { return { tot: D.tot[s], cols: colsOf(D, s) }; }) };
     if (o.cells && D.cur >= 0 && !D.over) m.prev = { seat: D.cur, on: !!o.on, cells: o.cells };
     return m;
@@ -293,7 +293,7 @@
     '.yz-df.is-blank { fill: rgba(246, 239, 217, .1); stroke: rgba(246, 239, 217, .35); stroke-dasharray: 7 6; }',
     '.yz-dp circle { fill: #0b2733; }',
     Q + ".yzt{display:grid;grid-template-columns:minmax(19rem,36rem) var(--cardw,46rem);justify-content:center;gap:1rem;width:min(100%,82rem);margin-inline:auto;height:calc(100vh - 10.75rem);min-height:0;--cardw:46rem}",
-    Q + ".yzt-left{position:relative;display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:.7rem;min-width:0;min-height:0}",
+    Q + ".yzt-left{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);gap:.7rem;min-width:0;min-height:0}",   /* the column never grows past its share (a long line under the name ends in "...") */
     Q + ".yzt-meta{display:flex;flex-wrap:wrap;gap:.4rem}",
     Q + ".yzt-chip{display:inline-flex;align-items:center;padding:.12rem .7rem;border-radius:var(--r-pill);background:rgba(4,20,27,.88);box-shadow:inset 0 0 0 1.5px rgba(97,200,227,.45);font:var(--fw-ui-strong) var(--fs-micro)/1.35 var(--font-ui);color:#e8f6fb;white-space:nowrap}",
     Q + ".yzt-chip--v{background:var(--accent-paper);box-shadow:inset 0 0 0 1.5px var(--accent-bright)}",
@@ -301,7 +301,7 @@
     Q + ".yzt-turn .bg-token{flex:none;width:3rem;height:3rem;font-size:var(--fs-lg)}",
     Q + ".yzt-turn div{min-width:0}",
     Q + ".yzt-turn b{display:block;font:400 var(--fs-xl)/1.1 var(--font-display);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-    Q + ".yzt-turn div > span{display:block;font:var(--fw-ui) var(--fs-micro)/1.3 var(--font-ui);color:#cfe9f3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    Q + ".yzt-turn div > span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font:var(--fw-ui) var(--fs-micro)/1.25 var(--font-ui);color:#cfe9f3;overflow:hidden}",   /* a long line wraps to a second line */
     Q + ".yzt-tray{position:relative;display:grid;gap:.5rem;padding:.7rem .8rem .8rem;border-radius:var(--r-lg);background:radial-gradient(120% 120% at 50% 30%,var(--yz-felt-lite) 0%,var(--yz-felt) 58%,var(--yz-felt-deep) 100%);box-shadow:inset 0 0 0 2px rgba(97,200,227,.4),0 .5rem 1.2rem rgba(0,0,0,.42)}",
     Q + ".yzt-dice{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.4rem;padding-top:.95rem;align-items:end}",
     Q + ".yzt-slot{position:relative;display:grid;justify-items:center;gap:.1rem;min-width:0}",
@@ -320,7 +320,7 @@
     Q + ".yzt-cue.is-bad b{color:#ffb3a6;text-shadow:none}",
     Q + ".yzt-cue.is-calm b{color:#bfe8f5;text-shadow:none}",
     Q + ".yzt-log{align-self:start;margin:0;padding:.3rem .7rem;list-style:none;display:grid;gap:.15rem;border-radius:var(--r-md);background:rgba(4,20,27,.82);box-shadow:inset 0 0 0 1px rgba(97,200,227,.3)}",
-    Q + ".yzt-log li{font:var(--fw-ui) var(--fs-micro)/1.3 var(--font-ui);color:#cfe9f3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    Q + ".yzt-log li{font:var(--fw-ui) var(--fs-micro)/1.25 var(--font-ui);color:#cfe9f3;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}",   /* a long line wraps (paintLog keeps the newest lines that fit) */
     Q + ".yzt-log li:last-child{color:#fff;font-weight:var(--fw-ui-strong)}",
     Q + ".yzt-log li.is-win{color:var(--yz-gold)}",
     Q + ".yzt-log li.is-bad{color:#ffb3a6}",
@@ -578,13 +578,30 @@
         cw = NC === 1 ? 0 : 2.95; W = 46; room = W - cells * (NC === 1 ? 4.4 : 2.95) - .5;
         how = room >= 19.5 ? "inline" : "off"; lw = how === "inline" ? Math.min(22, room) : Math.max(9, Math.min(13, room));
       } else { cw = { 5: 2.6, 6: 2.3, 7: 2.0, 8: 1.8 }[n] || 1.8;   /* the card stays under about 53rem so the dice and the turn banner keep 23rem on the left */ lw = 8.6; how = "off"; W = lw + cells * cw + .8; }
-      return { W: W, how: how, lw: lw, cw: cw, f: cells <= 3 ? "var(--fs-lg)" : cells <= 6 ? "var(--fs-md)" : cells <= 12 ? "var(--fs-sm)" : "var(--fs-micro)", dense: NC > 1 && n > 4 };
+      var L = { W: W, how: how, lw: lw, cw: cw, f: cells <= 3 ? "var(--fs-lg)" : cells <= 6 ? "var(--fs-md)" : cells <= 12 ? "var(--fs-sm)" : "var(--fs-micro)", dense: NC > 1 && n > 4, two: false };
+      /* big words from the couch: one to three score columns get the two-page card (upper section left, lower section right: rows twice as tall), the text as big as it fits;
+         more columns stay on one page, the text again as big as it fits. fitTv tries the list (sheet.js Sheet.fit) */
+      /* first every size with nothing under 16 px (the TV's smallest text, 1.3334 rem), then, if none fits, the smaller sizes with the small words at 86 % of the row's size */
+      var F = [2.1, 2, 1.9, 1.8, 1.7, 1.6, 1.5, 1.4, 1.3, 1.2, 1.1, 1, .9, .8], list = [], k, p;
+      function fl(f, pass) { return (pass ? Math.min(1.3334, f * .86) : 1.3334).toFixed(4) + "rem"; }
+      /* up to six score columns (six players, or Triple Yahtzee for two) the two-page card: the rows twice as tall; four to six columns get a wider card and try narrower columns */
+      var two = cells <= 6, many = cells >= 4, CW = many ? ["2.6em", "2.4em", "2.2em", "2em"] : [NC > 1 ? "2.5em" : { 1: "4.2em", 2: "3em", 3: "2.5em" }[n] || "2.5em"], q;
+      for (p = 0; p < 2; p++) for (k = two ? 0 : 3; k < F.length; k++) {
+        if (p === 0 && F[k] < 1.3 || p === 1 && F[k] * .86 >= 1.3334) continue;
+        if (two) {
+          if (n === 1 && NC === 1 && F[k] >= 1.6) list.push({ f: F[k] + "rem", floor: fl(F[k], p), cw2: CW[0], how: "short", two: true });
+          for (q = 0; q < CW.length; q++) list.push({ f: F[k] + "rem", floor: fl(F[k], p), cw2: CW[q], how: "off", two: true });
+        } else { if (how === "inline") list.push({ f: F[k] + "rem", floor: fl(F[k], p), how: "inline" }); list.push({ f: F[k] + "rem", floor: fl(F[k], p), how: "off" }); }
+      }
+      if (two) { L.W = many ? 52 : 48; L.two = true; L.dense = false; }
+      L.list = list;
+      return L;
     }
     function buildCard() {
       var el = $("yzCard"), st = el.style, tv = $("yzt");
       LAY = tvLayout();
       spec = { version: O.version, cats: CATS, nCols: NC, players: G.players.map(function (p) { return { name: p.name, seat: 1 }; }), ubAt: E.UPPER_AT, ubVal: E.ubValue(O), ybVal: E.YB, showYb: O.version !== "yatzy" && !!O.yBonus };
-      st.setProperty("--ys-f", LAY.f); st.setProperty("--ys-cw", LAY.cw ? LAY.cw + "rem" : "0px"); st.setProperty("--ys-lw", LAY.lw + "rem"); st.setProperty("--ys-rowh", "0px");
+      st.setProperty("--ys-f", LAY.f); st.setProperty("--ys-cw", LAY.cw ? LAY.cw + "rem" : "0px"); st.setProperty("--ys-lw", LAY.lw + "rem"); st.setProperty("--ys-rowh", "0px"); st.setProperty("--ys-nmin", "1.3334rem");   /* names and Triple's column numbers: 16 px and more */
       tv.style.setProperty("--cardw", LAY.W + "rem"); tv.classList.toggle("is-c3dense", LAY.dense);
       sheet = SH.render(el, spec, {});
       sheet.heads.forEach(function (h, s) { h.el.style.setProperty("--seat", hex(s)); });
@@ -592,8 +609,8 @@
       if (g.ResizeObserver) { if (fitObs) fitObs.disconnect(); fitObs = new g.ResizeObserver(fitSoon); fitObs.observe(el); }
       fitSoon();
     }
-    /* the card never clips: the host's top and bottom bars leave the card less height than the solo page has, so if any row's content is taller than its row, the sheet font steps down (never up) and, at the last step, the tight class lowers the box rows; checked after the build, on every size change of the card */
-    var FONTS = ["var(--fs-lg)", "var(--fs-md)", "var(--fs-sm)", "var(--fs-micro)"], fitObs = null, fitT = 0;
+    /* the card never clips: the host's top and bottom bars leave the card less height than the solo page has; the biggest text that fits is found (Sheet.fit) after the build and on every size change of the card */
+    var fitObs = null, fitT = 0;
     function rowsClipped() {
       var el = $("yzCard"), rs = el ? el.querySelectorAll(".ys-r") : [], i;
       for (i = 0; i < rs.length; i++) if (rs[i].offsetParent !== null && rs[i].scrollHeight > rs[i].clientHeight + 2) return true;
@@ -601,10 +618,14 @@
     }
     function fitTv() {
       fitT = 0; if (!H.live() || !sheet) return;
-      var el = $("yzCard"), k = FONTS.indexOf(LAY.f), guard = 0;
+      var el = $("yzCard");
       if (!el || el.clientHeight < 40) return;
-      while (k >= 0 && k < FONTS.length - 1 && guard++ < 4 && rowsClipped()) { k++; LAY.f = FONTS[k]; el.style.setProperty("--ys-f", LAY.f); stats.fitSteps++; }
-      if (!el.classList.contains("is-tight") && rowsClipped()) { el.classList.add("is-tight"); stats.fitTight = true; }   // once tight, it stays tight until the card is built again (no flip-flop)
+      if (SH.fit && LAY.list && LAY.list.length) {
+        var c = SH.fit(sheet, el, LAY.list, sheetModel(DB, { cur: curSeat(), view: -1, how: LAY.how, fit: true, newCell: null, cells: previewMap(), on: false }));
+        if (c) { LAY.f = c.f; LAY.how = c.how; LAY.two = !!c.two; LAY.pick = LAY.list.indexOf(c); stats.fitSteps = LAY.pick; stats.fitTight = rowsClipped(); }
+        return;
+      }
+      if (rowsClipped() && !el.classList.contains("is-tight")) { el.classList.add("is-tight"); stats.fitTight = true; }
     }
     function fitSoon() { if (!fitT) fitT = setTimeout(fitTv, 60); }
     function specNames() { G.players.forEach(function (p, s) { if (spec.players[s].name !== p.name) spec.players[s].name = p.name; }); }
@@ -623,7 +644,7 @@
     function curSeat() { return fpShow || DB.over ? -1 : DB.cur; }
     function paintCard() {
       specNames();
-      sheet.update(sheetModel(DB, { cur: curSeat(), view: -1, how: LAY.how, fit: true, newCell: newCell, cells: previewMap(), on: false }));
+      sheet.update(sheetModel(DB, { cur: curSeat(), view: -1, how: LAY.how, fit: true, two: LAY.two, newCell: newCell, cells: previewMap(), on: false }));
       names();
     }
     function turnSeat() { return DB.over || fpShow ? -1 : DB.cur; }
@@ -643,8 +664,12 @@
       $("yzTurnS").textContent = sub;
     }
     function paintLog() {
-      var l = $("yzLog"), k = n >= 7 ? 2 : n >= 5 ? 3 : 4, show = logLines.slice(-k), h = show.map(function (x) { return '<li class="' + (x.k === "win" ? "is-win" : x.k === "bad" ? "is-bad" : "") + '">' + esc(x.t + (x.s ? " · " + x.s : "")) + "</li>"; }).join("");
-      if (l._h !== h) { l._h = h; l.innerHTML = h; }
+      var l = $("yzLog"), k = n >= 7 ? 2 : n >= 5 ? 3 : 4, show = logLines.slice(-k), h = show.map(function (x) { return '<li class="' + (x.k === "win" ? "is-win" : x.k === "bad" ? "is-bad" : "") + '">' + esc(x.t + (x.s ? " · " + x.s : "")).replace(/(\d) (?=\d)/g, "$1\u00a0") + "</li>"; }).join("");   /* the dice of a roll stay on one line */
+      if (l._h !== h) {
+        l._h = h; l.innerHTML = h;
+        var col = l.parentNode, bot = col && col.getBoundingClientRect ? col.getBoundingClientRect().bottom : 0;   /* the oldest lines go when the wrapped ones would run past the column */
+        while (bot && l.children.length > 1 && l.getBoundingClientRect().bottom > bot + 1) l.removeChild(l.firstChild);
+      }
     }
     function statusLine() {
       if (G.over) return "Game over";
@@ -897,7 +922,7 @@
     stats.pub = function () { return { DB: DB, real: publicOf(G) }; };
     stats.cardText = function () { var o = {}; Object.keys(sheet.rows).forEach(function (id) { o[id] = sheet.rows[id].cells.map(function (cs) { var q = cs.map(function (c) { return c && c.v ? c.v.textContent : ""; }); return NC === 1 ? q[0] : q; }); }); return o; };
     stats.sheet = function () { return sheet; };
-    stats.layout = function () { return LAY; };
+    stats.layout = function () { return LAY; }; stats.sheet = function () { return sheet; };
 
     // ---- start: the table, who goes first, then the moves ----
     buildDice(); buildCard(); sync();

@@ -1110,6 +1110,7 @@ function create(o){
   function tplTags(id){ var i=String(id).indexOf("#"), P=i>0?parse(String(id).slice(0,i)):[], x=P[+String(id).slice(i+1)]; return x?x.tags:[]; }
   function tplRole(id){ var i=String(id).indexOf("#"), P=i>0?parse(String(id).slice(0,i)):[], x=P[+String(id).slice(i+1)]; return x?x.role:""; }
   function tplText(id){ var i=String(id).indexOf("#"), P=i>0?parse(String(id).slice(0,i)):[], x=P[+String(id).slice(i+1)]; return x?x.text:""; }
+  function kcFocus(){ try{ var f=memFocus(); return f&&f.length?seatId(f[0]):null; }catch(e){ return null; } }
   function eligible(tp,ctx){
     if(tp.card&&!o.cards) return false;   /* no card talk (see parse) */
     var e=era(), Gs=A.G;
@@ -1117,7 +1118,9 @@ function create(o){
       if(ok===false) return false; if(ok===true) continue;
       if(t==="hand"||t==="shout"||/^L[0-3]$/.test(t)) continue;   /* mxann4: a marker (the line names the other voice), not a condition: render() keeps such lines apart. brief 71: "shout" marks a line written to be SHOUT (short, a shout first, a "!"): render() prefers them for a major call */
       if(SERIES[t]){ if(!Gs||Gs.series!==t) return false; continue; }
+      if(t.slice(0,3)==="kc_"){ var CW=MX.ClassWords; if(!CW||!CW.ok(t,ctx,Gs,A,kcFocus)) return false; continue; }   /* class2: the smaller class's lines (words-class.js) */
       if(!ctx.tags[t]) return false; }
+    if(MX.ClassWords&&!MX.ClassWords.can(tp.text,Gs,A.race,tp.tags)) return false;
     return true;
   }
   /* the template with its slots filled: the caption (c), the speech form (s) and the pieces (parts: literal text and slots, raw, for a
@@ -1329,6 +1332,7 @@ function create(o){
     /* a crash call heard: the lap on screen as it was called is the lap the talk names later (the review: never the rider's own lap count) */
     if(it.crashRefs&&role==="C") it.crashRefs.forEach(function(x){ if(x.calledLap==null) x.calledLap=lapNo(); if(REC&&(out.parts||[]).some(function(p){ return p.rid!=null&&p.rid===seatId(x.s); })) x.heard=1; });   /* (heard: the call named him; "They touch! They're both down!" names nobody) */
     A.said[fnv(out.text)]=A.now; if(++A.saidN%40===0) pruneSaid();
+    if(MX.ClassWords&&out.tpl){ var kt=tplTags(out.tpl); MX.ClassWords.note(tplText(out.tpl),A.G,A.race,kt); }
     if(it.ev==="holeshot"&&A.race){ A.race.hsCalled=true; if(REC) dropQ(function(x){ return x.ev==="gate_drop"; }); }   /* (number 28: nobody is "off" after the first turn) */
     if(A.race) (A.race.usedT=A.race.usedT||{})[out.tpl]=1;
     var low=out.text.toLowerCase(); HYPE.forEach(function(h){ if(low.indexOf(h)>=0) A.hype[h]=A.now; });
@@ -1987,6 +1991,7 @@ function create(o){
   /* ---- 10. history (EARLIER seasons only: data/history.js read as of this round's date) ---- */
   function hbook(){
     var H=HIST(), Gs=A.G, rc=(A.race&&A.race.rc)||roundCtx(); if(!H||!Gs||!rc||!rc.cal) return null;
+    if(Gs.tier) return null;   /* class2: the history book is the premier class's; a smaller-class season never reads it (a premier champion "won here" would be said about the wrong class) */
     var date=String(rc.cal.date||""), key=Gs.sid+"|"+date; if(A.hb&&A.hb.key===key) return A.hb;
     var ok={}, S=H.s;
     H.seasons.forEach(function(x,i){ if(date&&x[4]&&x[4]<date&&x[0]!==Gs.sid&&x[2]<=Gs.year) ok[i]=1; });
@@ -2965,7 +2970,7 @@ function create(o){
       if(ev==="color_technique"){ var sec=curSection(); if(sec){ var sw=secWords(sec); if(sw){ t["section:"+sw.type]=1; sl.section=sw.n; c.story={kind:"section",section:sw.type}; } } return c; }
       if(ev==="idle_filler"){ sl.n=numV(al.length); if(al[0]) t.lead=1; return c; }
       if(ev==="color_bike"){
-        var Gs=A.G; if(Gs.year>=2006) t.fourstroke=1; if(/^500/.test(String(Gs.cls))) t.fivehundred=1;
+        var Gs=A.G; if(Gs.tier?Gs.year>=2009:Gs.year>=2006) t.fourstroke=1; if(/^500/.test(String(Gs.cls))) t.fivehundred=1;
         var top=al.slice(0,10), cnt={}; top.forEach(function(z){ var n=nameRec(seatId(z.s)); if(n&&n.make) cnt[n.make.c]=(cnt[n.make.c]||0)+1; });
         var best=null, bn=0; for(var m in cnt) if(cnt[m]>bn){ bn=cnt[m]; best=m; }
         if(best&&bn>=3){ t.make=1; sl.make=V(best,sayify(best)); sl.k=numV(bn); c.facts.make=best; c.facts.k=bn; }

@@ -14,8 +14,11 @@ const PI=Math.PI, TAU=PI*2, clamp=(x,a,b)=>x<a?a:x>b?b:x;
 
 /* ---------------- the facts of a year ---------------- */
 const FAM=y=>y<=1976?"A":y<=1979?"B":y<=1981?"C":y<=1985?"D":y<=1991?"E":y<=1999?"F":"G";
+/* 2026-12-27 (K2): the engine of the race's field, drawn: a race whose riders mostly ride four-strokes gets the four-stroke's thick header and long oval silencer, one that mostly rides two-strokes (the 125s, the 250 two-strokes, the 500s) the fat expansion chamber and the short stinger silencer, whatever the year says;
+   null = the year's own rule (four-stroke from 2005), as before. One shape for the whole race: a second shape in the same race would be a second set of meshes and draw calls. */
+let FOUR=null; export function setFour(v){ FOUR=v===true||v===false?v:null; }
 export function bikeFacts(y){ y=y|0; const p=period(y); if(p>4) return null;
-  return {y:y,p:p,fam:FAM(y),twin:y<=1980,air:y<=1981,low:y<=1976,discF:y>=1983,discR:y>=1987,usd:y>=1990,beam:y>=1997,four:y>=2005,guard:y>=1985,pad:y>=1980}; }
+  return {y:y,p:p,fam:FAM(y),twin:y<=1980,air:y<=1981,low:y<=1976,discF:y>=1983,discR:y>=1987,usd:y>=1990,beam:y>=1997,four:FOUR===null?y>=2005:FOUR,guard:y>=1985,pad:y>=1980}; }
 /* the name of the shape in the geometry caches */
 export function bikeTag(y){ const f=bikeFacts(y); return f?"~"+f.fam+(f.twin?(y<=1975?"u":y<=1977?"v":"w"):"m")+(f.discF?1:0)+(f.discR?1:0)+(f.usd?1:0)+(f.beam?1:0)+(f.four?1:0)+(f.guard?1:0):""; }
 /* where the shocks sit (race3d.js setEra): the twin shocks of a year between the swing arm and the seat rail, B.TWIN = their lower eye in the swing arm's frame (r3d-bike.js poseBike lets it ride with the arm); false = one shock, today's place */
