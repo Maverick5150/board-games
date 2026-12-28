@@ -136,13 +136,13 @@ export function crewShape(lv){
 
   /* ================= THE ARMS (in their sleeves: deltoid, biceps, the elbow, the forearm, the cuff) ================= */
   for(const sd of [-1,1]){ begin(); const zc=sd*SHZ, jU=sd<0?3:5, jF=sd<0?4:6;
-    /* (the top of the arm is tilted: its inner side up under the slope of the shoulder, its outer side down, so the deltoid rounds off the shoulder instead of sitting on it as a ball) */
+    /* (the top of the arm is tilted: its inner side up under the slope of the shoulder, its outer side down, so the deltoid rounds off the shoulder instead of sitting on it as a ball; 2026-12-28: tilted further, the slope from the neck runs on over it: a third look still saw toy caps) */
     const tl=t=>(a)=>t*Math.sin(a)*sd;
     const R=keep([
-      {y:1.454,F:0.026,B:0.026,Wo:0.024,Wi:0.024,yo:tl(-0.006)},
-      {y:1.442,F:0.042,B:0.042,Wo:0.040,Wi:0.036,yo:tl(-0.008),k:1},
-      {y:1.420,F:0.051,B:0.050,Wo:0.053,Wi:0.044,yo:tl(-0.006)},   /* (2026-12-28: the sleeve follows the arm: full over the deltoid, narrower down to the elbow, the forearm fuller under it; it was one pipe from the shoulder to the elbow) */
-      {y:1.388,F:0.052,B:0.050,Wo:0.055,Wi:0.046,yo:tl(-0.002)},
+      {y:1.450,F:0.026,B:0.026,Wo:0.024,Wi:0.024,yo:tl(-0.009)},
+      {y:1.440,F:0.042,B:0.042,Wo:0.040,Wi:0.036,yo:tl(-0.013),k:1},
+      {y:1.420,F:0.051,B:0.050,Wo:0.053,Wi:0.044,yo:tl(-0.013)},   /* (2026-12-28: the sleeve follows the arm: full over the deltoid, narrower down to the elbow, the forearm fuller under it; it was one pipe from the shoulder to the elbow) */
+      {y:1.388,F:0.052,B:0.050,Wo:0.055,Wi:0.046,yo:tl(-0.006)},
       {y:1.345,F:0.050,B:0.047,Wo:0.050,Wi:0.045,k:1},
       {y:1.300,F:0.048,B:0.045,Wo:0.045,Wi:0.043},
       {y:1.238,F:0.045,B:0.043,Wo:0.041,Wi:0.040,k:1},
@@ -283,6 +283,9 @@ export function crewShape(lv){
     for(const g of key.values()){ if(g.length<2) continue; let x=0,y=0,z=0; for(const v of g){ x+=N[v*3]; y+=N[v*3+1]; z+=N[v*3+2]; } for(const v of g){ N[v*3]=x; N[v*3+1]=y; N[v*3+2]=z; } }
     for(let v=pt.v0;v<pt.v1;v++){ const l=Math.hypot(N[v*3],N[v*3+1],N[v*3+2])||1; N[v*3]/=l; N[v*3+1]/=l; N[v*3+2]/=l; } }
 
+  /* (2026-12-28) the seat's front between the thighs takes the light as the thighs' fronts do: facing down it lay darker than they, a pouch with an edge (a third look: "a nappy") */
+  for(let v=0;v<P.length/3;v++){ if(J[v*4+1]!==2||J[v*4]!==0||P[v*3]<=0) continue; const w=0.50*sst(0.93,0.84,P[v*3+1]); if(w<=0) continue;
+    N[v*3]+=w*(1-N[v*3]); N[v*3+1]*=1-w; const l=Math.hypot(N[v*3],N[v*3+1],N[v*3+2])||1; N[v*3]/=l; N[v*3+1]/=l; N[v*3+2]/=l; }
   /* ---------------- the shade the body casts on itself: a rough body of round solids, asked along each normal how near it is ---------------- */
   const SD=[];   /* capsules [ax, ay, az, bx, by, bz, r] */
   const cap=(a,b,r)=>SD.push([a[0],a[1],a[2],b[0],b[1],b[2],r]);
@@ -298,6 +301,6 @@ export function crewShape(lv){
     /* (the head is not shaded by the neck: under the jaw a shade of its own below) */
     /* (2026-12-28: nor are the trousers by the hips they wrap: the seat lies inside that solid, its front between the thighs came out black, a dark brief in the picture) */
     const s2=J[v*4]===2?NECK:-1, s3=zone===2?0:-1; let occ=0; for(let k=0;k<4;k++){ const h=H[k], d=sdf(x+nx*h,y+ny*h,z+nz*h,own,s2,s3); occ+=HW[k]*cl((h-d)/h,0,1); }
-    let g=1-0.72*occ; if(zone===17) g*=0.80+0.20*sst(0.0,0.05,y); if(zone===2&&J[v*4]===0) g*=1-0.22*sst(0.88,0.814,y)*sst(0.07,0.0,Math.abs(z)); if(zone===4&&J[v*4]===2) g*=1-0.16*sst(1.585,1.548,y)*sst(0.10,0.02,P[v*3]);   /* (the boot's sole on the dirt; the crotch between the thighs, a little; under the jaw) */
+    let g=1-0.72*occ; if(zone===17) g*=0.80+0.20*sst(0.0,0.05,y); if(zone===2&&J[v*4]===0) g*=1-0.10*sst(0.88,0.814,y)*sst(0.07,0.0,Math.abs(z)); if(zone===4&&J[v*4]===2) g*=1-0.16*sst(1.585,1.548,y)*sst(0.10,0.02,P[v*3]);   /* (the boot's sole on the dirt; the crotch between the thighs, a little; under the jaw) */
     G[v]=cl(g,0.32,1); }
   return {P,N,G,J,W,U,I,tris:I.length/3,verts:P.length/3}; }
