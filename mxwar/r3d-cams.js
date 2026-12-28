@@ -661,6 +661,7 @@ export function createCams(VIEW){
   function protectedNow(pri){
     if(!shot) return false;
     if(shot.type==="crash"&&shot.seq&&pri<9.5) return true;
+    if(shot.why==="crash"&&shot.pri>=9.5&&shot.t<shot.min&&pri<9.5) return true;   /* (E2: the look at a man about to fall, the chase when the crash lens is blocked: no line takes the picture away 0.3 s before he goes down) */
     if(shot.why==="start"&&shot.t<shot.min) return true;
     if(shot.why==="tear"&&shot.t<shot.min&&pri<9.3) return true;   /* (E5: the tear-off shot plays its 3 s: no booth line cuts it) */
     if(shot.why==="holeshot"&&shot.t<shot.min&&pri<9.3) return true;   /* the holeshot shot plays its 4.5 s: no line cuts it */
