@@ -880,8 +880,8 @@ function create(o){
       try{ r.real=RD().realRace(cal,F,kind,r.i)||null; }catch(e){ r.real=null; }
     }
     if(F){ r.olympic=F.overall==="olympic"; r.motos=F.finals?F.finals.races:1; r.tc=!!F.isTC; }
-    if(A.race&&A.race.callLog&&A.race.callLog.length&&A.race.key!==key){ var DL=A.dayLog||(A.dayLog=[]); DL.push({ key:A.race.key, L:A.race.callLog }); if(DL.length>6) DL.shift(); }   /* (what was called live in the races before: the look back says it again over the clip) */
-    A.race=r;
+    if(A.race&&A.race.callLog&&A.race.callLog.length&&(A.race.key!==key||(A.race.sid&&Gs&&A.race.sid!==Gs.sid))&&!A.race.flushed){ var DL=A.dayLog||(A.dayLog=[]); DL.push({ key:A.race.key, L:A.race.callLog }); if(DL.length>6) DL.shift(); }   /* (what was called live in the races before: the look back says it again over the clip) */
+    r.sid=Gs?Gs.sid:null; A.race=r;
     { var bm0=BMM(); if(bm0&&!quiet) bm0.begin(key+"|"+(Gs&&Gs.sid||"")); }   /* number 41: a race: the counter goes on, the shape is drawn */
     if(Gs&&Gs.race&&Gs.rkey===key){ A.R=Gs.race; A.rmap=Gs.rmap?Gs.rmap.slice():(ids?ids.slice():null); }
     else { A.R=null; A.rmap=ids?ids.slice():null; }
@@ -1111,9 +1111,11 @@ function create(o){
   function tplRole(id){ var i=String(id).indexOf("#"), P=i>0?parse(String(id).slice(0,i)):[], x=P[+String(id).slice(i+1)]; return x?x.role:""; }
   function tplText(id){ var i=String(id).indexOf("#"), P=i>0?parse(String(id).slice(0,i)):[], x=P[+String(id).slice(i+1)]; return x?x.text:""; }
   function kcFocus(){ try{ var f=memFocus(); return f&&f.length?seatId(f[0]):null; }catch(e){ return null; } }
+  var DAYBAD=/the first moto of the day|the last one of the day|biggest purse of the night/i;
   function eligible(tp,ctx){
     if(tp.card&&!o.cards) return false;   /* no card talk (see parse) */
     var e=era(), Gs=A.G;
+    if(DAYBAD.test(tp.text)&&Gs&&dayProg()){ var smD=false; try{ smD=!!MX.Day.small(Gs); }catch(x){} if(/first moto of the day/i.test(tp.text)?!smD:smD) return false; }   /* (a day of two classes: the big class's moto one is not the first of the day, the small class's last moto is not the last, its main is not the night's biggest purse) */
     for(var i=0;i<tp.tags.length;i++){ var t=tp.tags[i], ok=eraOK(t,e);
       if(ok===false) return false; if(ok===true) continue;
       if(t==="hand"||t==="shout"||/^L[0-3]$/.test(t)||/^q\d+$/.test(t)) continue;   /* mxann4: a marker (the line names the other voice), not a condition: render() keeps such lines apart. brief 71: "shout" marks a line written to be SHOUT (short, a shout first, a "!"): render() prefers them for a major call */
@@ -2662,12 +2664,27 @@ function create(o){
     };
   }
 
-  /* ---- the two screens before the round (game.js, firestick/games/mxwar.js: booth.phase("quali" | "picks" | "showend", {G})) ----
+  /* ---- BOTH CLASSES ON ONE RACE DAY (raceday.js): ONE announcer, one memory of the lines used (used, recent, said, showRing, usedRn stay shared so nothing repeats), and what belongs to a SEASON (names, hype, who was named,
+     the clinch talk, the ledger of what was said, the night's facts, the rounds, the log of calls) is kept per season and swapped when the season of the race changes: "r5" is another man in the other class. Without MXWar.Day nothing is swapped. ---- */
+  var CB={}, CBF=["names","hype","named","sit","mem","menv","night","rounds","dayLog"];
+  function dayTwoPair(a,b){ try{ var D=MX.Day; return !!(D&&D.cur&&D.small&&(D.small(a)||D.small(b))); }catch(e){ return false; } }
+  function bucketSwap(from,to){
+    var r=A.race; if(r&&r.callLog&&r.callLog.length&&!r.flushed&&(!r.sid||r.sid===from)){ var DL=A.dayLog||(A.dayLog=[]); DL.push({ key:r.key, L:r.callLog }); if(DL.length>6) DL.shift(); r.flushed=true; }
+    var b={}, n=CB[to]; CBF.forEach(function(f){ b[f]=A[f]; }); b.tkr=A.tk.rider; b.tkp=A.tk.pair; CB[from]=b;
+    if(n){ CBF.forEach(function(f){ A[f]=n[f]; }); A.tk.rider=n.tkr; A.tk.pair=n.tkp; }
+    else { A.names={}; A.hype={}; A.named={}; A.sit={party:!!(A.sit&&A.sit.party),lcqSaid:false,redHist:[],redSeen:-1,clinched:false}; A.mem=null; A.menv=null; A.night={key:"",set:{},cur:{}}; A.rounds={}; A.dayLog=[]; A.tk.rider={}; A.tk.pair={}; }
+  }
+  function setG(Gs){ var og=A.G; A.G=Gs; if(A.sid!==Gs.sid){ if(A.sid&&og&&dayTwoPair(og,Gs)) bucketSwap(A.sid,Gs.sid); else A.names={}; A.sid=Gs.sid; } }
+  function withG(Gx,fn){ var og=A.G; if(!Gx||!og||Gx===og||Gx.sid===og.sid) return fn(); setG(Gx); try{ return fn(); } finally{ setG(og); } }
+  function eveKeyOf(Gs){ try{ var D=MX.Day, e=D&&D.cur&&Gs?D.eve(Gs):null; return e&&e.key?String(e.key):""; }catch(x){ return ""; } }
+  function dayProg(){ try{ var D=MX.Day, p=D&&D.cur?D.cur.program():null; return p&&p.some(function(x){ return x&&x.small; })?p:null; }catch(x){ return null; } }
+
+  /* ---- the two screens before the round (game.js, firestick/games/mxwar.js: booth.phase("quali" | "picks" | "showend", {G})) ----  /* ---- the two screens before the round (game.js, firestick/games/mxwar.js: booth.phase("quali" | "picks" | "showend", {G})) ----
      The last race is over: nothing of it is in these lines. Chatter Less: the headline, the person's own time and the two picks; More: one story more. */
   function show61(kind,info){
     var Gs=info&&info.G, prev=null, less=o.chatter==="less";
     if(kind==="showend"){ dropQ(function(x){ return !!x.show&&(!(info&&info.keep)||x.ev==="fan_open"); }); return; }
-    if(Gs&&A.G!==Gs){ A.G=Gs; if(A.sid!==Gs.sid){ A.names={}; A.sid=Gs.sid; } }
+    if(Gs&&A.G!==Gs) setG(Gs);
     if(!A.G||A.G.over) return;
     if(A.race){ if(A.race.ri===A.G.ri&&!A.race.done) return; A.race=null; A.R=null; A.rmap=null; }   /* (a race of this round is under way: the screens are long gone) */
     if(kind==="picks") dropQ(function(x){ return !!x.show&&x.ev==="quali_story"; });
@@ -3080,7 +3097,8 @@ function create(o){
      ================================================================================================================================= */
   function feed(Gs,evs,now,flags){
     if(now!=null) A.now=now;
-    if(Gs){ if(A.G!==Gs){ A.G=Gs; if(A.sid!==Gs.sid){ A.names={}; A.sid=Gs.sid; } } }
+    if(MX.Day&&MX.Day.quiet) return;   /* (a race simulated quietly for the other class of the day is not announced nor remembered) */
+    if(Gs){ if(A.G!==Gs) setG(Gs); }
     evs=evs||[]; flags=flags||{};
     if(A.paused) return;
     if(A.race&&A.race.left&&!A.race.done) A.race.left=false;   /* (a race picked up again) */
@@ -3117,7 +3135,7 @@ function create(o){
   function ensureRace(){
     var Gs=A.G; if(!Gs||!Gs.race) return;
     if(A.race&&A.race.key===Gs.rkey&&A.R===Gs.race) return;
-    if(A.race&&A.race.key===Gs.rkey){ A.R=Gs.race; A.rmap=Gs.rmap.slice(); return; }
+    if(A.race&&A.race.key===Gs.rkey&&(!A.race.sid||A.race.sid===Gs.sid)){ A.R=Gs.race; A.rmap=Gs.rmap.slice(); return; }   /* ("final-1" of the other class of the day is another race) */
     /* a race we did not see start (a reload mid-race): pick it up quietly */
     var RG=Gs.round, r=RG&&RG.races.filter(function(x){ return x.key===Gs.rkey; })[0];
     setupRace(Gs.rkey,r?r.label:"",Gs.race.kind||(r&&r.kind)||"main",Gs.race.n,Gs.rmap,true,Gs.ri);
@@ -3153,6 +3171,8 @@ function create(o){
     A.q=A.q.filter(function(x){ return x.post; }); A.q.forEach(function(x){ x.hard=A.now+8000; x.exp=Math.min(x.exp,x.hard); });
     var r=setupRace(e.key,e.label,e.kind,e.n,e.riders,false,e.ri);
     var rc=r.rc, Gs=A.G, RG=Gs.round, first=!rc.opened;   /* the show opens with the round's first race, watched or simmed (a sim summary never comes before the welcome) */
+    var eveK=eveKeyOf(Gs), prog=eveK?dayProg():null, isSm=!!(prog&&MX.Day.small(Gs)), eveDone=!!(prog&&A.eveOpen&&A.eveOpen.key===eveK);   /* a day of two classes: ONE welcome for the evening, the small class's story lines are its own */
+    if(prog&&!simmed&&!eveDone&&!isSm&&first&&A.eveSmall&&A.eveSmall.key===eveK) eveDone=true;
     if(simmed) r.sim=true;
     var tail=A.q.filter(function(x){ return x.post; }).sort(function(a,b){ return b.id-a.id; })[0], prev=tail||null;
     /* a simmed race's lines are "post" lines (they outlive the sim's own cleanup); a watched race's build-up ends at the gate drop */
@@ -3160,15 +3180,17 @@ function create(o){
     var seq0=A.seq;   /* mxann4: the round's opening lines (marked below): a first race simmed after its call keeps them, as post lines */
     if(first&&!rc.opened){
       rc.opened=true; rc.redBefore=redNow();
-      chain("show_open",{role:"C",ctx:introCtx("show_open")});
+      if(!eveDone) chain("show_open",{role:"C",ctx:introCtx("show_open")});
+      if(prog&&isSm&&!simmed&&!eveDone&&(prog.length>1)&&(MX.Day.eve(Gs)||{}).first){ chain("day_eve",{role:"C",ctx:introCtx("day_eve"),delay:600}); chain("day_eve",{role:"A",ctx:introCtx("day_eve"),delay:500}); }
       /* mxann4: the storylines coming in. Hutch's lead story takes the old show_open line's place (the old line when nothing qualifies); Wes adds
          the second story at Medium and Slow; the person's earlier seasons once a season. A simmed round: the lead story only */
-      if(memOn()){
-        chain("season_story",{role:"A",ctx:storyCtx("lead"),alt:{ev:"show_open",role:"A",ctx:introCtx("show_open")},delay:700});
+      if(memOn()&&!isSm){
+        chain("season_story",{role:"A",ctx:storyCtx("lead"),alt:eveDone?undefined:{ev:"show_open",role:"A",ctx:introCtx("show_open")},delay:700});
         if(!simmed&&o.speed!=="fast"&&o.chatter!=="less"&&!open61(chain)) chain("season_story",{role:"C",ctx:storyCtx("second")});   /* [fix61] open61: the qualifying headline (when the qualifying screen did not say it) or a fact about this real track takes the second story's place */
         if(!simmed) chain("career_note",{role:"any",ctx:careerCtx()});
       }
-      else chain("show_open",{role:"A",ctx:introCtx("show_open"),delay:700});
+      else if(!eveDone) chain("show_open",{role:"A",ctx:introCtx("show_open"),delay:700});
+      if(eveK&&prog) A.eveOpen={ key:eveK };
       if(Gs.series==="smx"&&rc.cal) chain("smx_playoff",{role:"C",ctx:introCtx("smx_playoff")});
       if(RG&&RG.tc) chain("triple_crown",{role:"C",ctx:introCtx("triple_crown")});
       if((Gs.humans||[]).length>=2&&!A.sit.party){ A.sit.party=true; chain("party_welcome",{role:"C",ctx:introCtx("party_welcome")}); chain("party_welcome",{role:"A",ctx:introCtx("party_welcome")}); }
@@ -3177,6 +3199,11 @@ function create(o){
       A.q.forEach(function(x){ if(x.id>seq0) x.opening=true; });
     }
     if(simmed) return;
+    if(prog){   /* the hand-over to the big class, the return of the small one, the last race of the day (words-class.js, day_*) */
+      if(isSm){ if(A.eveBig&&A.eveBig.key===eveK&&r.kind==="moto"){ chain("day_back",{role:"C",ctx:introCtx("day_back"),delay:600}); chain("day_back",{role:"A",ctx:introCtx("day_back"),delay:500}); } A.eveSmall={ key:eveK }; }
+      else { if(A.eveSmall&&A.eveSmall.key===eveK&&A.dayHand!==eveK){ A.dayHand=eveK; chain("day_hand",{role:"C",ctx:introCtx("day_hand"),delay:600}); chain("day_hand",{role:"A",ctx:introCtx("day_hand"),delay:500}); }
+        if(r.kind==="moto"&&(r.motos|0)>1&&(r.i|0)===(r.motos|0)-1){ chain("day_last",{role:"C",ctx:introCtx("day_last"),delay:600}); chain("day_last",{role:"A",ctx:introCtx("day_last"),delay:500}); }
+        A.eveBig={ key:eveK }; } }
     if(RG&&RG.tc&&r.kind==="main"&&r.i>0) chain("triple_crown",{role:"C",ctx:introCtx("triple_crown")});
     var ik="race_intro_"+(r.kind==="qual"?"qual":r.kind);
     /* the first race of the round a person rides in: the analyst always names him in its intro (later races: now and then) */
@@ -4020,6 +4047,7 @@ function create(o){
       if(two) ch("round_wrap",{role:"any",ctx:wrapBudget(wrapCtx("story")),delay:700});
       if(hum) ch("round_wrap",{role:"any",ctx:wrapBudget(wrapCtx("you")),delay:700});   /* the person's night when it waited for his name (the ledger: never twice) */
     }
+    { var ek=eveKeyOf(Gs), pg=ek?dayProg():null; if(pg&&A.eveSmall&&A.eveSmall.key===ek&&!MX.Day.small(Gs)){ ch("day_end",{role:"C",ctx:introCtx("day_end"),delay:900}); ch("day_end",{role:"A",ctx:introCtx("day_end"),delay:600}); } }   /* (two classes, one day: the big class's round is the end of it) */
     A.sit.redHist.push(redA); A.postAfter=after;
   }
   function overallCtx(cls,finals,res){
@@ -4321,20 +4349,27 @@ function create(o){
   function showTalk(seg){
     seg=seg||{}; if(!A.G) return false; if(seg.now!=null) A.now=seg.now;
     if(seg.talk&&seg.talk.length) return showTurns(seg,seg.ph==="pre"?"pre":"post");
+    if(seg.dayEv&&EV[seg.dayEv]){   /* a day of two classes: the hand-over and the look back at the other class have lines of their own (words-class.js); with none recorded the usual line is said */
+      var dph=seg.ph==="pre"?"pre":"post", ci=null, ai=null, dmk=function(){ var f=introCtx(seg.dayEv); return seg.sg?function(){ return withG(seg.sg,f); }:f; };
+      ci=q(seg.dayEv,{role:"C",ttl:Math.max(12,Math.min(40,Math.round((+seg.ms||6000)/1000)+8)),pri:2,rank:40,stg:2,post:dph==="post",build:dph==="pre",followP:1,delay:150,budget:false,ctx:dmk(),showT:1});
+      if(ci){ ci.showT=1; ai=q(seg.dayEv,{role:"A",ttl:10,pri:2,rank:40,stg:2,post:dph==="post",followP:0,delay:400,budget:false,after:ci.id,ctx:dmk(),showT:1}); if(ai) ai.showT=1; tick(A.now); return true; }
+    }
+    if(seg.dayEv){ if(seg.ph==="pre"){ seg.k="back"; } else { seg.k="next"; seg.next="none"; } }
     var hard=seg.clip&&(+seg.ms||0)>0?A.now+(+seg.ms)-1900:null;
-    var rpl=null; if(seg.orig) rpl=replayCalls(seg.orig,seg.ms,hard);
+    var rpl=null; if(seg.orig) rpl=seg.sg?withG(seg.sg,function(){ return replayCalls(seg.orig,seg.ms,hard); }):replayCalls(seg.orig,seg.ms,hard);
     var m=seg.m||seg, ph=(seg.ph==="pre"||seg.show==="pre")?"pre":"post", k=String(seg.k||m.k||""); k=SHOWKIND[k]||k;
     var ev=k==="bridge"?"show_bridge":(k==="back"||k==="forward"||/^game_/.test(k))?"show_"+k:"show_"+ph+"_"+k;   /* (the look back, the way from it to the gate, the pre-game: events of their own) */
     var lastlap=seg.mk==="lastlap"&&ph==="post"&&EV.last_lap_lead; if(lastlap) ev="last_lap_lead";
     if(!EV[ev]) return false;
     var ttl=ph=="post"?Math.max(3,Math.min(40,Math.round((+seg.ms||8000)/1000-1))):Math.max(6,Math.min(40,Math.round(((+seg.ms||8000)/1000)+2)));   /* (the post-race show: a line that cannot begin inside its own clip is dropped, never said over the next one) */
-    var cx=lastlap?lastLapCtx(seg):showCtx(ev,ph,k,m,seg);
+    function mkc(){ var f=lastlap?lastLapCtx(seg):showCtx(ev,ph,k,m,seg); return seg.sg?function(){ return withG(seg.sg,f); }:f; }
+    var cx=mkc();
     var it=q(ev,rpl?{role:"A",ttl:ttl+8,pri:2,rank:40,stg:2,post:ph==="post",build:ph==="pre",followP:0,delay:350,budget:false,after:rpl.id,ctx:cx,showT:1}:{role:"C",ttl:ttl,pri:2,rank:40,stg:2,post:ph==="post",build:ph==="pre",followP:1,delay:150,budget:false,ctx:cx,showT:1});
     if(it){ it.showT=1; if(hard!=null){ it.hard=hard; it.exp=Math.min(it.exp,hard); } }
     var long3=ph==="post"&&it&&(seg.orig||lastlap)&&(+seg.ms||0)>=7000;
     if(long3){   /* N5: a long clip is not quiet in its second half: more turns of the conversation, each only if it can still begin inside the clip */
-      var it3=q(ev,{role:rpl?"C":"A",ttl:3,pri:2,rank:40,stg:2,post:true,followP:0,delay:300,budget:false,due:A.now+Math.round((+seg.ms||8000)*0.5),ctx:lastlap?lastLapCtx(seg):showCtx(ev,ph,k,m,seg),showT:1}); if(it3){ it3.showT=1; if(hard!=null){ it3.hard=hard; it3.exp=Math.min(it3.exp,hard); } }
-      if((+seg.ms||0)>=11000){ var it4=q(ev,{role:rpl?"A":"C",ttl:3,pri:2,rank:40,stg:2,post:true,followP:0,delay:300,budget:false,due:A.now+Math.round((+seg.ms||8000)*0.74),ctx:lastlap?lastLapCtx(seg):showCtx(ev,ph,k,m,seg),showT:1}); if(it4){ it4.showT=1; if(hard!=null){ it4.hard=hard; it4.exp=Math.min(it4.exp,hard); } } } }
+      var it3=q(ev,{role:rpl?"C":"A",ttl:3,pri:2,rank:40,stg:2,post:true,followP:0,delay:300,budget:false,due:A.now+Math.round((+seg.ms||8000)*0.5),ctx:mkc(),showT:1}); if(it3){ it3.showT=1; if(hard!=null){ it3.hard=hard; it3.exp=Math.min(it3.exp,hard); } }
+      if((+seg.ms||0)>=11000){ var it4=q(ev,{role:rpl?"A":"C",ttl:3,pri:2,rank:40,stg:2,post:true,followP:0,delay:300,budget:false,due:A.now+Math.round((+seg.ms||8000)*0.74),ctx:mkc(),showT:1}); if(it4){ it4.showT=1; if(hard!=null){ it4.hard=hard; it4.exp=Math.min(it4.exp,hard); } } } }
     tick(A.now);
     return !!(it||rpl);
   }

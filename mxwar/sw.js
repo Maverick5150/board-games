@@ -53,7 +53,8 @@ ASSETS3D.push("./r3d-lady-b.js");   // the woman reporter of the interviews (tea
 // a repeated address (Cache.addAll fails on a list that names one twice, and the visual pack's list names these files too)
 const ASSETSF = ["./assets/fonts/barlowcondensed-600-latin.woff2", "./assets/fonts/barlowcondensed-700-latin.woff2"];
 const once = l => { const seen = new Set(); return l.filter(u => { const k = new URL(u, self.location).href; if (seen.has(k)) return false; seen.add(k); return true; }); };
-ASSETS.push("./quali.js", "./fantasy.js");   // fix49: qualifying and the fantasy top five (the model)
+ASSETS.push("./quali.js", "./fantasy.js");
+ASSETS.push("./raceday.js");   // both classes every race day (MXWar.Day)   // fix49: qualifying and the fantasy top five (the model)
 ASSETS.push("./places.js");   // fix61: the real places, for the announcers
 ASSETS.push("./show-talk.js");   // N5: the talk of the shows (the booth's segment mapping, the conversation plan)
 ASSETS.push("./racecraft.js");   // number 39: racecraft and the form of the day (the model)
