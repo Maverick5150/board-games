@@ -112,8 +112,7 @@
     });
     return loading[id];
   }
-  function seasonsOf(series, k) { if (MX.Class) return MX.Class.years(IDX, series, k || "p"); return IDX.seasons.filter(function (s) { return s.series === series; }).sort(function (a, b) { return b.year - a.year; }); }
-  function classOf(id) { var si = seasonInfo(id); return MX.Class && si ? MX.Class.key(si) : "p"; }   /* the class of a season (class.js): p premier, s the small class, e / w East / West, m the 250 beside the 500 */
+  function seasonsOf(series) { if (MX.Class) return MX.Class.years(IDX, series, "p");   /* both classes race every day (brief DAY): the year list is the premier class only */ return IDX.seasons.filter(function (s) { return s.series === series; }).sort(function (a, b) { return b.year - a.year; }); }
   function seasonInfo(id) { return IDX.seasons.filter(function (s) { return s.id === id; })[0] || null; }
   function progWords(F) {
     if (!F) return "";
@@ -642,6 +641,7 @@
   function fixSeason(c) {
     if (!LONG[c.series]) c.series = "sx";
     var si = seasonInfo(c.sid);
+    if (si && si.tier && MX.Class) { var bs = MX.Class.baseId(c.sid); if (bs && bs !== c.sid && seasonInfo(bs)) { c.sid = bs; si = seasonInfo(bs); } }   /* a stored small-class id goes to its premier (a running save of a small-class season, G.tier, still opens by its own G) */
     if (!si || si.series !== c.series) { var list = seasonsOf(c.series); c.sid = list.length ? list[0].id : null; }
     c.length = RD.MODE_OF[c.length] || "real";
   }
@@ -816,7 +816,7 @@
   function openYears(api, cfg) {
     var B = BG(); if (!B || !B.picker) { api.toast("The year list didn't load."); return; }
     fixSeason(cfg);
-    var list = seasonsOf(cfg.series, classOf(cfg.sid)), groups = [], byDec = {};
+    var list = seasonsOf(cfg.series), groups = [], byDec = {};
     list.forEach(function (s) {
       var d = Math.floor(s.year / 10) * 10; if (!byDec[d]) { byDec[d] = { head: d + "s", items: [] }; groups.push(byDec[d]); }
       byDec[d].items.push({ id: s.id, name: String(s.year), meta: s.cls + " · " + plural(s.rounds, "round"), desc: "The real calendar and riders", detail: s.riders + " riders", tags: [] });
@@ -1038,7 +1038,6 @@
     var fieldN = F ? RD.fieldSize(F) : 0;
     var ssec = '<section class="ps-sec mxp-ssec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Season</h2></div>' +
       '<div class="bg-seg mxp-seg" role="group" aria-label="Series">' + [["sx", "Supercross"], ["mx", "Motocross"], ["smx", "SMX Playoffs"]].map(function (s) { var on = s[0] === cfg.series; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxs="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
-      (function () { var o = si && MX.Class ? MX.Class.options(IDX, si.series, si.year) : []; return o.length < 2 ? "" : '<div class="bg-seg mxp-seg" role="group" aria-label="Class" id="mxpClass" style="margin-top:.5rem;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))">' + o.map(function (x) { var on = x.id === cfg.sid; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxc="' + esc(x.id) + '" style="white-space:nowrap">' + esc(x.cls) + "</button>"; }).join("") + "</div>"; })() +
       (si ? '<button type="button" class="bg-row aibtn mxp-year" id="mxpYear" aria-label="Season ' + si.year + " " + esc(LONG[si.series]) + '. Choose the year">' +
         '<span class="mxp-ythumb" aria-hidden="true">' + A.track(si.series === "mx" ? "outdoor" : "stadium", "mxpy" + (++pvSeq)) + "<b>" + si.year + "</b></span>" +
         '<span class="bg-row__main"><span class="bg-row__title">' + esc(si.year + " " + LONG[si.series] + " · " + si.cls) + '</span><span class="bg-row__desc">' + esc(plural(si.rounds, "round") + " · " + si.riders + " real riders") + "</span></span>" +
@@ -1076,8 +1075,7 @@
     var avb = el.querySelector("#mxpAnnVoice"); if (avb) avb.onclick = annVoiceNext;   /* (v48) Announcer voice */   /* fix46b: Test voice, and the status line follows the voice engine */
     /* [bcast] */ var cbtn = el.querySelector("#mxpCred"); if (cbtn) cbtn.onclick = bcCredSheet; /* [/bcast] */
     if (api.paintIcons) api.paintIcons(el);
-    Array.prototype.forEach.call(el.querySelectorAll("[data-mxs]"), function (b) { b.onclick = function () { var s = b.getAttribute("data-mxs"); if (s === cfg.series) return; var y = (seasonInfo(cfg.sid) || {}).year, k = classOf(cfg.sid); cfg.series = s; var same = MX.Class ? MX.Class.pick(IDX, s, y, k) : seasonsOf(s).filter(function (x) { return x.year === y; })[0]; cfg.sid = same ? same.id : null; fixSeason(cfg); api.redraw(); }; });
-    Array.prototype.forEach.call(el.querySelectorAll("[data-mxc]"), function (b) { b.onclick = function () { var id = b.getAttribute("data-mxc"); if (id === cfg.sid) return; cfg.sid = id; cfg.one = false; api.redraw(); }; });   /* the Class row (class.js) */
+    Array.prototype.forEach.call(el.querySelectorAll("[data-mxs]"), function (b) { b.onclick = function () { var s = b.getAttribute("data-mxs"); if (s === cfg.series) return; var y = (seasonInfo(cfg.sid) || {}).year; cfg.series = s; var same = seasonsOf(s).filter(function (x) { return x.year === y; })[0]; cfg.sid = same ? same.id : null; fixSeason(cfg); api.redraw(); }; });
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxrough]"), function (b) { b.onclick = function () { var v = b.getAttribute("data-mxrough"); keep(cfg); cfg.over.rough = v; cfg.keep.rough = v; api.redraw(); }; });   /* number 10: Rough stuff */
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxl]"), function (b) { b.onclick = function () { cfg.length = b.getAttribute("data-mxl"); api.redraw(); }; });
     var yb = el.querySelector("#mxpYear"); if (yb) yb.onclick = function () { openYears(api, cfg); };
