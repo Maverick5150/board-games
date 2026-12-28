@@ -887,7 +887,7 @@ function create0(host,hooks){
   /* a timed race (20 minutes + 1 lap) knows its number of laps only when its clock has run out (beat.js tm.Lf): lenLaps, the estimate the race began with, was 1 to 3 laps short in most of them: the flagger waved the white and the
      chequered flag that much too early, the big screen's lap stood still, no replay came any more. Until it is known there are always two more laps to go; then it is the race's own number */
   function realLaps(){ const tm=LIVE&&LIVE.G&&LIVE.G.tm; if(!tm||tm.v!==4) return; const n=tm.fmt&&tm.Lf==null?Math.max(lenLaps,lapNo+2):tm.L; if(n>0) lenLaps=n; }
-  V.setFlag=function(k){ flag=k||null; if(k==="white"&&MX&&MX.InterviewUI&&MX.InterviewUI.on&&MX.InterviewUI.on()) setTimeout(()=>{ if(V.disposed) return; if(LADY.early&&!ladyP&&ladyVoice()) ladyMake().then(mateMake); else mateMake(); },1500); if(flagger){ flagger.grp.visible=true; flagger.setTex(flagT(flag||"green")); } };
+  V.setFlag=function(k){ flag=k||null; if(k==="white"&&MX&&MX.InterviewUI&&MX.InterviewUI.on&&MX.InterviewUI.on()) setTimeout(()=>{ if(V.disposed) return; if(LADY.early&&!ladyP&&ladyVoice()) ladyMake(true).then(()=>mateMake(true)); else mateMake(true); },1500); if(flagger){ flagger.grp.visible=true; flagger.setTex(flagT(flag||"green")); } };
   V.setRed=function(seat){ if(seat===redSeat) return; redSeat=seat; list.forEach(r=>r.red=r.s===seat); if(R) atlasRed(R,list); };
   V.setSpeed=function(){ /* real time only (the CEO, 21:10): Game speed never changes the race */ };
   V.lapDone=function(){};
@@ -2071,8 +2071,8 @@ function create0(host,hooks){
   const LADY={file:"./r3d-lady-b.js",early:true};
   let ladyObj=null, ladyP=null, ladyWant=false, ladyLite=false;
   const ladyVoice=()=>{ try{ return !!(MX.Interviews&&MX.Interviews.ladyOn&&MX.BoothClips&&MX.BoothClips.has&&MX.Interviews.ladyOn({has:MX.BoothClips.has})); }catch(e){ return false; } };   /* (her questions are asked only once her voice is recorded (interviews.js ladyOn): until then she is not made at all) */
-  const ladyMake=()=>{ const tn=QUAL.tierName, lite=tn==="firetv"||tn==="lite"||!!(QUAL.tier&&QUAL.tier.rank===0)||LO; if(ladyObj&&ladyLite!==lite&&!(INTV&&INTV.on)){ if(reporterObj===ladyObj) V.interviewReporter(null); try{ ladyObj.dispose(); }catch(e){} ladyObj=null; ladyP=null; }   /* (both Fire TV steps build her light: the guard can step "firetv" down to "lite"; the picture got cheaper or richer: she is made again) */
-    if(!ladyP){ ladyLite=lite; ladyP=import(LADY.file).then(m=>m.createLady({THREE:THREE,lite:lite})).then(o=>{ ladyObj=o; if(ladyWant&&!(INTV&&INTV.on)) V.interviewReporter(o); return o; },e=>{ try{ console.warn("mxwar: the reporter",e); }catch(x){} return null; }); } return ladyP; };
+  const ladyMake=early=>{ const tn=QUAL.tierName, lite=tn==="firetv"||tn==="lite"||!!(QUAL.tier&&QUAL.tier.rank===0)||LO; if(ladyObj&&ladyLite!==lite&&!(INTV&&INTV.on)){ if(reporterObj===ladyObj) V.interviewReporter(null); try{ ladyObj.dispose(); }catch(e){} ladyObj=null; ladyP=null; }   /* (both Fire TV steps build her light: the guard can step "firetv" down to "lite"; the picture got cheaper or richer: she is made again) */
+    if(!ladyP){ ladyLite=lite; ladyP=import(LADY.file).then(m=>m.createLady({THREE:THREE,lite:lite,early:early===true})).then(o=>{ if(!o){ ladyP=null; return ladyWant?ladyMake():null; } if(V.disposed){ o.dispose(); return null; } ladyObj=o; if(ladyWant&&!(INTV&&INTV.on)) V.interviewReporter(o); return o; },e=>{ try{ console.warn("mxwar: the reporter",e); }catch(x){} return null; }); } return ladyP; };
   V.interview=function(sp){ const k=rs.findIndex(r=>r.seat===sp.seat); if(k<0||!C||!R) return false;
     if(!!sp.lady!==ladyWant) V.interviewWoman(!!sp.lady);
     const go=m=>{ if(!m) return false; if(!INTV) INTV=m.createInterview({THREE:THREE,scene:scene,gy:gyOf,lo:LO}); if(reporterObj) INTV.reporterObj=reporterObj; INTV.peopleObj=mateObj; mateMake();
@@ -2083,6 +2083,7 @@ function create0(host,hooks){
     const lw=ladyWant&&!ladyObj?ladyP:null; if(intMod&&!lw) return go(intMod); const my=++ivTok; Promise.all([intMod||import("./r3d-interview.js"),lw]).then(a=>{ intMod=a[0]; if(my===ivTok){ if(ladyWant&&ladyObj) V.interviewReporter(ladyObj); go(a[0]); } },()=>{}); return null; };   /* (skipped before the file was there: the stage is not put up afterwards) */
   V.interviewStop=function(){ ivTok++; if(INTV&&INTV.on){ try{ if(SHOW&&SHOW.on) SHOW.stop("stop"); }catch(e){} INTV.stop(); R.force=-1; } ivBack(); };
   V.interviewSay=function(level,talking,tone,ask,key){ intLevel=level||0; intTalk=!!talking; if(tone!=null) intTone=tone|0; intAsk=ask?1:0; if(key!=null) intKey=String(key); };   /* the booth: 0..1 how loud his voice is, whether he is speaking, how he feels (0 plain 1 glad 2 down 3 telling a move 4 shrug), whether the reporter is asking, the key of what he tells (what his hands do) */
+  V.interviewMic=function(his){ if(INTV) INTV.to=his?1:0; };   /* whose mouth the microphone goes to now (never called: it follows the voices) */
   V.interviewShot=function(n){ if(ladyWant&&ladyObj&&reporterObj!==ladyObj) V.interviewReporter(ladyObj); if(INTV&&INTV.on&&INTV.people) INTV.people(); intShot=n==="wide"||n==="set"?"wide":n==="react"?"react":n==="two"?"two":n==="lady"?"lady":"close"; };
   /* the woman reporter (from a file, set by the lead): V.interviewReporter(obj) with obj={root,update?,hand?}; V.interviewLady() says whether she stands there (the two-shot and her close shot exist only then) */
   V.interviewReporter=function(o){ reporterObj=o||null; if(INTV) INTV.reporterObj=reporterObj; };
@@ -2092,8 +2093,8 @@ function create0(host,hooks){
   V.ivDebug=function(){ return INTV; };   /* (the test bench only: the stage itself) */
   /* his mechanic and the team's manager, who stand behind him (r3d-iv-people.js, made in a worker as she is): from the white flag on when the interviews are on, else with the first interview; they step in at the next cut */
   let mateObj=null, mateP=null, mateLite=false;
-  function mateMake(){ const lite=LO||!!(QUAL.tier&&QUAL.tier.lo); if(mateP&&(mateLite===lite||(INTV&&INTV.on))) return mateP; if(mateObj){ try{ mateObj.dispose(); }catch(e){} mateObj=null; if(INTV) INTV.peopleObj=null; } mateLite=lite;
-    return mateP=import("./r3d-iv-people.js").then(m=>m.createCrew({THREE:THREE,lite:lite})).then(o=>{ if(V.disposed){ o.dispose(); return null; } mateObj=o; if(INTV) INTV.peopleObj=o; return o; },e=>{ try{ console.warn("mxwar: the mechanic",e); }catch(x){} return null; }); }
+  function mateMake(early){ const lite=LO||!!(QUAL.tier&&QUAL.tier.lo); if(V.disposed) return Promise.resolve(null); if(mateP&&(mateLite===lite||(INTV&&INTV.on))) return mateP; if(mateObj){ try{ mateObj.dispose(); }catch(e){} mateObj=null; if(INTV) INTV.peopleObj=null; } mateLite=lite;
+    return mateP=import("./r3d-iv-people.js").then(m=>m.createCrew({THREE:THREE,lite:lite,early:early===true})).then(o=>{ if(!o){ mateP=null; return INTV&&INTV.on?mateMake():null; } if(V.disposed){ o.dispose(); return null; } mateObj=o; if(INTV) INTV.peopleObj=o; return o; },e=>{ try{ console.warn("mxwar: the mechanic",e); }catch(x){} return null; }); }
   V.interviewState=function(){ return INTV&&INTV.on?{on:true,i:INTV.i,t:T-intT0,kind:INTV.kind,clip:!!(SHOW&&SHOW.on)}:{on:false}; };
   V.interviewDof=function(){ try{ const I=LOOK.post&&LOOK.post.info?LOOK.post.info():null; return !!(I&&I.dof); }catch(e){ return false; } };
   const aftO=[{x:0,z:0,hx:0,hz:0,th:0,h:0}];
