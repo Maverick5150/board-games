@@ -96,6 +96,10 @@ var CSS = [
 ".ys-lt{min-width:0;flex:1 1 auto}",
 ".ys-ico{flex:none;width:1.85em;height:1.85em;color:var(--ys-ink)}",
 ".ys-ln{display:block;min-width:0;font-weight:800;font-size:.86em;letter-spacing:.04em;text-transform:uppercase;line-height:1.15;overflow-wrap:anywhere}",
+".ys-sheet.is-fit.is-c3 .ys-ln{letter-spacing:0;text-transform:none}",   /* the TV, Triple Yahtzee (six score columns or more): in capitals the box names had too little room ("3 of a Kind", not "3 OF A KIND"): they stay 16 px */
+".ys-sheet.is-two.is-fit.is-c3 .ys-sec .ys-r--yb{flex:0 0 auto}",
+".ys-sheet.is-fit.is-c3.is-tight .ys-bx{padding:0;border-width:.1em}.ys-sheet.is-fit.is-c3.is-tight .ys-sec .ys-l{padding-left:.2em;padding-right:.2em}",   /* six narrow score columns: a 16 px "30" fits its box, the box names get the room */
+".ys-sheet.is-fit.is-c3.is-tight .ys-sec .ys-c--sum .ys-v{font-size:max(1em,var(--ys-floor,.875rem));letter-spacing:-.02em}",   /* a total of three figures fits a narrow column at 16 px */   /* its two lines ("Yahtzee / Bonus") take what they need; the other rows share the rest */
 ".ys-ls{display:none}.ys-sheet.how-off .ys-ln.has-short .ys-lf{display:none}.ys-sheet.how-off .ys-ln.has-short .ys-ls{display:inline}",
 ".ys-how{display:block;min-width:0;margin-top:.12em;font-weight:600;font-size:max(.76em,12px);line-height:1.22;color:var(--ys-ink2)}",
 ".ys-sheet.how-off .ys-how{display:none}",

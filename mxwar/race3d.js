@@ -933,7 +933,7 @@ function create0(host,hooks){
     const ee=FC.e; let use=clamp(ee+clamp(FC.debt*0.05,-0.2*ee,0.2*ee),ee*0.8,ee*1.2);
     /* a frame that really was late (a missed vsync): the screen showed the old picture for whole refresh periods, so the picture moves on by whole periods, not by the jittery callback gap (a 50 ms frame is 3 periods) */
     { const P=1/60, k=Math.round(ee/P); if(raw>ee*1.3&&k>=1&&Math.abs(ee-k*P)<0.12*k*P){ const n=Math.max(k+1,Math.round(raw/P)); use=n*P; } }
-    FC.debt=clamp(FC.debt+raw-use,-0.25,0.25); return use;
+    { const a=FC.debt+raw; use=clamp(use,a-0.08,a+0.04); FC.debt=a-use; } return use;   /* (N1: never more than 80 ms behind the real time nor 40 ahead of it, like the race clock below. A picture of 100 ms and three of 30, over and over: the even step stayed at 100, everything in the picture was told two and a half times the time that went by, and every flight was laid for a bike at a third of its speed) */
   }
   /* the race clock the riders are placed on: the game's clock (g, ms) run through the even step */
   function ctFilter(q,g,dt){
