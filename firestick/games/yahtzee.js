@@ -601,7 +601,7 @@
       var el = $("yzCard"), st = el.style, tv = $("yzt");
       LAY = tvLayout();
       spec = { version: O.version, cats: CATS, nCols: NC, players: G.players.map(function (p) { return { name: p.name, seat: 1 }; }), ubAt: E.UPPER_AT, ubVal: E.ubValue(O), ybVal: E.YB, showYb: O.version !== "yatzy" && !!O.yBonus };
-      st.setProperty("--ys-f", LAY.f); st.setProperty("--ys-cw", LAY.cw ? LAY.cw + "rem" : "0px"); st.setProperty("--ys-lw", LAY.lw + "rem"); st.setProperty("--ys-rowh", "0px");
+      st.setProperty("--ys-f", LAY.f); st.setProperty("--ys-cw", LAY.cw ? LAY.cw + "rem" : "0px"); st.setProperty("--ys-lw", LAY.lw + "rem"); st.setProperty("--ys-rowh", "0px"); st.setProperty("--ys-nmin", "1.3334rem");   /* names and Triple's column numbers: 16 px and more */
       tv.style.setProperty("--cardw", LAY.W + "rem"); tv.classList.toggle("is-c3dense", LAY.dense);
       sheet = SH.render(el, spec, {});
       sheet.heads.forEach(function (h, s) { h.el.style.setProperty("--seat", hex(s)); });

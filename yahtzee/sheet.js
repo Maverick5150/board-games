@@ -85,6 +85,8 @@ var CSS = [
 ".ys-sheet.is-solo.is-c1{min-width:0}",
 ".ys-sheet.is-solo.is-c1 .ys-r{grid-template-columns:minmax(0,1fr) minmax(var(--ys-cw,5.5rem),var(--ys-cmax,9rem))}",
 ".ys-sheet.is-solo.is-c1 .ys-h{grid-column:2}",
+/* one card (a phone): the name over the column is never cut; its cell grows to the name's width */
+".ys-sheet.is-solo.is-c1 .ys-r--hd{grid-template-columns:minmax(0,1fr) minmax(var(--ys-cw,5.5rem),max-content)}.ys-sheet.is-solo.is-c1 .ys-h{padding-left:.5em;padding-right:.5em}",
 ".ys-head{position:sticky;top:0;z-index:5;background:var(--ys-paper);margin:0 -.3em;padding:0 .3em}",
 ".ys-r{display:grid;grid-template-columns:var(--ys-lw,9.5rem) repeat(var(--ys-n),minmax(var(--ys-cw,0px),var(--ys-cmax,1fr)));position:relative;min-width:0;min-height:calc(var(--ys-rowh,2.75rem) + 1px);border-top:1px solid var(--ys-rule);--ys-lbg:var(--ys-paper)}",
 ".ys-sec{margin:.4em 0 .2em;border:.15em solid var(--ys-rule);border-radius:.4em;background:var(--ys-paper)}",
@@ -190,7 +192,7 @@ var CSS = [
 ".ys-sheet.is-two .ys-r--band .ys-bf{display:none}.ys-sheet.is-two .ys-r--band .ys-l span:last-child{display:none}",
 ".ys-sheet.is-two .ys-r--band .ys-l{padding:.3em .45em;letter-spacing:.03em}",
 ".ys-sheet.is-two .ys-bh .ys-nm{font-weight:700;letter-spacing:-.01em}",
-".ys-sheet.is-two .ys-bh{grid-column:span var(--ys-cols);position:relative;display:flex;align-items:center;justify-content:center;gap:.25em;min-width:0;padding:.42em .15em .18em;font-weight:800;font-size:max(.8em,var(--ys-floor,.875rem));color:var(--ys-bandtx);border-left:.12em solid rgba(247,241,222,.4)}",
+".ys-sheet.is-two .ys-bh{grid-column:span var(--ys-cols);position:relative;display:flex;align-items:center;justify-content:center;gap:.25em;min-width:0;padding:.42em .15em .18em;font-weight:800;font-size:max(.8em,var(--ys-floor,.875rem),var(--ys-nmin,0px));color:var(--ys-bandtx);border-left:.12em solid rgba(247,241,222,.4)}",
 ".ys-sheet.is-two .ys-bh::before{content:\"\";position:absolute;left:.18em;right:.18em;top:.12em;height:.24em;border-radius:.12em;background:var(--seat,#888)}",
 ".ys-sheet.is-two .ys-bh.is-cur{background:var(--ys-mark);color:var(--ys-ink)}.ys-sheet.is-two .ys-bh .ys-tn{display:none}",   /* the yellow cell marks the turn: the name keeps the room */
 ".ys-sheet.is-two .ys-bh .ys-tn{border-left-color:currentColor}",
@@ -203,7 +205,7 @@ var CSS = [
 ".ys-fill > *{display:none}.ys-sheet.is-two.is-fit .ys-fill.has-title:not(.has-leg) > .ys-title,.ys-sheet.is-two.is-fit .ys-fill.has-title:not(.has-leg) > .ys-sub{display:block}.ys-fill .ys-title{font-size:1.45em}.ys-fill .ys-sub{margin:0;font-size:max(.62em,var(--ys-floor,.875rem))}",
 /* a name too long for its column is written out in full at the foot of the upper page, beside its seat colour */
 ".ys-sheet.is-two.is-fit .ys-fill.has-title.has-leg > .ys-leg{display:grid;grid-template-columns:repeat(var(--ys-legc,1),minmax(0,max-content));justify-content:center;gap:.12em 1.1em;max-width:100%;padding:0 .5em}",
-".ys-lg{display:flex;align-items:center;gap:.4em;min-width:0;max-width:100%;font-weight:800;font-size:max(.86em,var(--ys-floor,.875rem));line-height:1.2;color:var(--ys-ink)}",
+".ys-lg{display:flex;align-items:center;gap:.4em;min-width:0;max-width:100%;font-weight:800;font-size:max(.86em,var(--ys-floor,.875rem),var(--ys-nmin,0px));line-height:1.2;color:var(--ys-ink)}",
 ".ys-lg i{flex:none;width:1.2em;height:.4em;border-radius:.2em;background:var(--seat,#888)}.ys-lg b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}",
 ".ys-sheet.is-two .ys-w{display:none !important}",
 /* four to six columns: the label column is narrow, so a name may take two lines (the sum rows as tall as the boxes, the band's name too) */
@@ -213,7 +215,7 @@ var CSS = [
 ".ys-sheet.is-two .ys-tks{flex-wrap:nowrap;gap:.1em}.ys-sheet.is-two.is-fit .ys-tk{width:calc(var(--ys-cw2,3em) * .26);height:calc(var(--ys-cw2,3em) * .26);border-width:.1em}.ys-sheet.is-two.is-fit .ys-c--yb{padding:.1em .04em}",   /* three ticks fill 78 % of the column */
 ".ys-sheet.is-two .ys-r--band .ys-bc{display:none}",
 ".ys-r--bnum{display:none}.ys-sheet.is-two .ys-r--bnum{display:grid;min-height:0;border-top:0;background:var(--ys-band);color:var(--ys-bandtx);--ys-lbg:var(--ys-band)}.ys-sheet.is-two.is-fit .ys-r--bnum{flex:0 0 auto}",
-".ys-bn{display:flex;align-items:center;justify-content:center;min-width:0;padding:0 0 .12em;font-weight:800;font-size:max(.8em,var(--ys-floor,.875rem));line-height:1.1;border-left:1px solid rgba(247,241,222,.3)}.ys-bn.is-c0{border-left:.12em solid rgba(247,241,222,.55)}",
+".ys-bn{display:flex;align-items:center;justify-content:center;min-width:0;padding:0 0 .12em;font-weight:800;font-size:max(.8em,var(--ys-floor,.875rem),var(--ys-nmin,0px));line-height:1.1;border-left:1px solid rgba(247,241,222,.3)}.ys-bn.is-c0{border-left:.12em solid rgba(247,241,222,.55)}",
 "@media (prefers-reduced-motion: reduce){.ys-c.is-new{animation:none}}",
 "html[data-effects=\"reduced\"] .ys-c.is-new,html[data-motion=\"reduce\"] .ys-c.is-new{animation:none}"
 ].join("\n");
@@ -253,7 +255,7 @@ function render(container, spec, opts) {
     }
     return h + "</div>" + (NC > 1 ? '<div class="ys-r ys-r--bnum" aria-hidden="true"><div class="ys-l"></div>' + nums + "</div>" : "");
   }
-  function legend() { var h = "", k; for (k = 0; k < NP; k++) h += '<span class="ys-lg" data-s="' + k + '"><i></i><b>' + esc(P[k].name) + "</b></span>"; return h; }
+  function legend() { var h = "", k; for (k = 0; k < NP; k++) h += '<span class="ys-lg" data-s="' + k + '" data-seat="' + (P[k].seat || SEATS[k % 8]) + '"><i></i><b>' + esc(opts.label ? opts.label(P[k].name) : P[k].name) + "</b></span>"; return h; }
   function ybRow() {
     return '<div class="ys-r ys-r--sum ys-r--yb" data-r="yb" role="row"><div class="ys-l" role="rowheader"><span class="ys-lt"><span class="ys-ln">Yahtzee Bonus</span><span class="ys-how">✓ for each bonus, SCORE ' + (spec.ybVal || 100) + " per ✓</span></span></div>" +
       cellsOf("yb", function (s, col) { return '<div class="' + cc(s, col, "ys-c--sum ys-c--yb") + '" data-s="' + s + '" data-col="' + col + '" role="cell"><span class="ys-tks"></span><span class="ys-amt"></span></div>'; }) + "</div>";
