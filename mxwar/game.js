@@ -3060,7 +3060,7 @@ function openResults0(e,simmed){
     if(ui.pendRound&&!setupShown()){ setView("season"); setTimeout(function(){ if(ui.pendRound&&!setupShown()&&!sheetUp()) openPodium(); },60); return; }
     ui.pendRound=null; if(!setupShown()){ setView("season"); drive(); } } }});
   fitCond($("resSheet")); fitTV($("resBox"));
-  if(simmed&&!reduced()) $("resSheet").querySelectorAll(".mx-res li").forEach(function(li,i){ if(i<14&&li.animate) try{ li.animate([{opacity:0,transform:"translateX(1.5rem)"},{opacity:1,transform:"none"}],{duration:sp(260),delay:dl(i*55),easing:"ease-out",fill:"backwards"}); }catch(x){} });
+  if(simmed&&!reduced()) $("resSheet").querySelectorAll(".mx-res li").forEach(function(li,i){ if(li.animate) try{ li.animate([{opacity:0,transform:"translateX(1.5rem)"},{opacity:1,transform:"none"}],{duration:sp(260),delay:dl(Math.min(i,14)*55),easing:"ease-out",fill:"backwards"}); }catch(x){} });   /* (the tester: rows 15 and on stood there at once while 7 to 14 were still coming: a table with a hole; now the last ones come in together after the 14th) */
   function go(fn){ return function(){ sheetClose($("resBox"),"go"); if(!ui.pendRound) annLeave(); fn(); }; }   /* (the results are closed: that race is not talked about any more) */
   var n1=$("resNext"), s1=$("resSim"), se=$("resSeason");
   if(n1) n1.addEventListener("click",go(function(){ if(ui.pendRound) openPodium(); else enterRace(); }));
