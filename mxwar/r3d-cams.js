@@ -660,6 +660,7 @@ export function createCams(VIEW){
   function applyStory(){
     const st=story; if(!st||st.applied||!shot||mode!=="auto"||VIEW.mode!=="race") return;
     if(VIEW.T>st.until){ story=null; return; }
+    if(VIEW.fight&&VIEW.fight.on&&VIEW.finished) return;   /* (the fist fight after the flag owns the picture (number 11): no story cuts it) */
     if(VIEW.T<st.applyAt) return;
     let c=storyShot(st); if(!c){ st.applied=true; return; }
     const pk=x=>x.victim!=null&&x.subj>=0?pairKey(x.subj,x.victim):null, kk=pk(shot);
