@@ -4515,7 +4515,7 @@ function create(o){
   /* (2026-12-28) Adam and Eric together: the whole exchanges (exchanges.js), asked by emit2, prepare, cutOK, tick, talk and the call's follow-up */
   var CF=null; try{ CF=MX.CallFlow&&MX.CallFlow.attach({A:A,ev:function(ev){ return EV[ev]||null; },rank:function(ev){ var E=EV[ev]; return E&&E.rank!=null?E.rank:50; },prepare:prepare,tplText:tplText,tplTags:tplTags,rows:function(){ return liveRows(); },pass:function(e){ var r=A.race; if(!TMm()||!r||!r.gated||e.t==null||screenAt(e.t)<A.now-1500) return null; var it=q("track_pass",{ctx:trackPassCtx(e,e.lap,e.t),due:Math.max(A.now,screenAt(e.t)+400),ttl:5,pri:2,subj:[e.a],story:"pass",followP:0}); if(it){ it.passPos=e.pos; it.passD=e.d; } return it; }})||null; }catch(e){ CF=null; }   /* (2026-12-28) the flow of the call (callflow.js) */
   var XC=null; try{ XC=MX.Exchanges&&MX.Exchanges.attach({A:A,o:o,rec:function(){ return REC; },T:TMm,clock:rclock,rows:liveRows,lapsKnown:lapsKnown,nextBigAt:nextBigAt,seat:seatId,rider:rider,human:isHumanSeat,
-    pic:PIC,mem:BMM,rnd:rnd,trend:trendOf,setStory:setStory,say:function(l){ say(l); },dropQ:dropQ,resolveAfter:resolveAfter,emit:emit,told:recTold})||null; }catch(e){ XC=null; }
+    pic:PIC,mem:BMM,rnd:rnd,trend:trendOf,setStory:setStory,say:function(l){ say(l); },dropQ:dropQ,resolveAfter:resolveAfter,emit:emit,told:recTold,want:function(st){ if(onStory) onStory(st); }})||null; }catch(e){ XC=null; }
   /* the booth must never break the game: a bug in here is swallowed (and logged once), the race goes on. create({debug:true}) throws instead
      (the tests). */
   var warned=false;

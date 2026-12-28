@@ -180,8 +180,12 @@ function attach(api){
     var lead=ph[0]||null, done=lead?Math.floor(lead.pr):0, Lt=null;
     try{ if(api.lapsKnown()) Lt=R.tm.Lf>0?R.tm.Lf:(!R.tm.fmt&&R.tm.L>0?R.tm.L:null); }catch(e){ Lt=null; }
     SN={cl:cl,R:R,k:R.tm.k,rows:rows,ph:ph,dn:dn,lead:lead,done:done,frac:lead?lead.pr-done:0,Lt:Lt,left:Lt!=null?Lt-done:null,gc:{},n:rows.length};
+    SN.over=!!r.flagged||rows.some(function(x){ return x.ft!=null||x.status==="fin"; });   /* (the winner is across the line: no more talk about the racing) */
+    /* a race on the clock ("30 minutes and two laps"): until the clock runs out the laps are not known; reckoned from the clock and the leader's pace so far */
+    var fm=R.tm.fmt; if(Lt==null&&fm&&fm.min>0&&lead){ var pr0=lead.pr, avg=pr0>=0.5?cl/pr0:(R.tm.p>0?R.tm.p*1000:0); if(avg>0){ var rr=(fm.min*60000-cl)/avg, fr=pr0-Math.floor(pr0), nn=rr>=1-fr?Math.floor(rr-(1-fr))+1:0; SN.leftE=nn+1+(fm.plus|0); SN.LtE=done+SN.leftE; } }
     return SN;
   }
+  function lf(S){ return S.left!=null?S.left:(S.leftE!=null?S.leftE:null); }   /* the laps left (with the one ridden now), known or reckoned from the clock */
   /* how far b is behind a on the track (s): the time since a was where b is now */
   function gapOf(S,a,b){ if(!a||!b) return null; if(a.pr<b.pr){ var x=a; a=b; b=x; } var ta=null; try{ ta=T().timeAt(A.R,a.s,b.pr); }catch(e){ ta=null; } return ta==null?null:Math.max(0,Math.round(S.cl-ta)/1000); }
   function gp(S,i){ if(i in S.gc) return S.gc[i]; var v=S.ph[i]&&S.ph[i-1]?gapOf(S,S.ph[i-1],S.ph[i]):null; S.gc[i]=v; return v; }
@@ -195,6 +199,7 @@ function attach(api){
     H.push({c:c,o:o,g:gs,done:S.done}); while(H.length&&c-H[0].c>75000) H.shift(); while(ST.P.length&&c-ST.P[0].c>90000) ST.P.shift();
     if(!ST.lap1&&S.done>=1) ST.lap1={all:o.slice()};
     if(!ST.at20&&c>=20000) ST.at20=o.slice();   /* (the order just after the start: who started badly) */
+    if(ST.t1At==null){ var tm1=A.R&&A.R.tm; if(tm1&&tm1.t1>0&&S.lead&&S.done===0&&S.lead.pr>=tm1.t1) ST.t1At=c; }   /* (when the leader went through the first turn) */
   }
   function passesSince(c0,maxPos){ return ST.P.filter(function(p){ return p.c>=c0&&(maxPos==null||p.pos<=maxPos); }); }
   /* every sample of the last sec seconds passes fn (and they cover that time) */
@@ -251,8 +256,8 @@ function attach(api){
     mud_start:function(c){ var S=c.S; if(!S||S.done>0||!S.lead) return null; if(c.ev&&c.ev!=="holeshot") return null; var n=0; for(var i=1;i<S.ph.length&&i<12;i++){ var gg=gapOf(S,S.lead,S.ph[i]); if(gg!=null&&gg<=3) n++; } return n>=5?{riders:[S.lead.s]}:null; },
     /* the small class (125 / 250 / Lites) in its first two laps: three bikes within 1.5 s in the top six */
     small_class:function(c){ var S=c.S; if(!S||S.done>1||S.ph.length<4) return null; if(c.ev&&c.ev!=="holeshot") return null; for(var i=0;i+2<Math.min(6,S.ph.length);i++){ var gg=gapOf(S,S.ph[i],S.ph[i+2]); if(gg!=null&&gg<=1.5) return {riders:[S.ph[i].s,S.ph[i+1].s,S.ph[i+2].s]}; } return null; },
-    /* the first lap: five places or more changed hands in the top ten in the last 8 s */
-    lap_one_wild:function(c){ var S=c.S; if(!S||S.done>0||c.ev) return null; var n=passesSince(S.cl-8000,10).length; return n>=5?{riders:S.ph.slice(0,4).map(function(x){ return x.s; })}:null; },
+    /* the first lap, the leader through the first turn: five places or more changed hands in the top ten in the last 8 s, all of them after the first turn (2026-12-28: before it, the start straight's order is no "wild first lap") */
+    lap_one_wild:function(c){ var S=c.S; if(!S||S.done>0||c.ev||ST.t1At==null) return null; var n=passesSince(Math.max(S.cl-8000,ST.t1At),10).length; return n>=5?{riders:S.ph.slice(0,4).map(function(x){ return x.s; })}:null; },
     /* a big name (top three of the points, or of the year when there are none yet) 8th or worse on the first two laps, still riding, not after a fall of his, and he was that far back after the start too */
     bad_start:function(c){ var S=c.S, r=A.race; if(!S||S.done>1||c.ev||!r||!r.hsCalled||S.ph.length<12) return null; var lim=Math.max(8,Math.round(S.ph.length/3));
       for(var i=lim-1;i<S.ph.length;i++){ var s=S.ph[i].s; if(!bigName(s)||fellSince(s,-1)) continue; var p0=ST.at20?ST.at20.indexOf(s)+1:0; if(p0>=lim) return {riders:[s]}; } return null; },
@@ -262,7 +267,7 @@ function attach(api){
     lead_early_fight:function(c){ var S=c.S; if(!S||c.ev||S.done>2||S.ph.length<2) return null; var g1=gp(S,1), a=S.ph[0].s, b=S.ph[1].s; if(g1==null||g1>0.6) return null;
       if(!held(S,6,function(h){ return h.o[0]===a&&h.o[1]===b&&h.g[0]!=null&&h.g[0]<=1.0; })) return null; return {riders:[a,b]}; },
     /* from lap 3 on, not on the last two laps: second within 0.7 s now, the same two within 1.2 s for 15 s */
-    fight_lead:function(c){ var S=c.S; if(!S||c.ev||S.done<2||(S.left!=null&&S.left<3)||S.ph.length<2) return null; var g1=gp(S,1), a=S.ph[0].s, b=S.ph[1].s; if(g1==null||g1>0.7) return null;
+    fight_lead:function(c){ var S=c.S; if(!S||c.ev||S.done<2||(lf(S)!=null&&lf(S)<3)||S.ph.length<2) return null; var g1=gp(S,1), a=S.ph[0].s, b=S.ph[1].s; if(g1==null||g1>0.7) return null;
       if(!held(S,15,function(h){ return h.o[0]===a&&h.o[1]===b&&h.g[0]!=null&&h.g[0]<=1.2; })) return null; return {riders:[a,b]}; },
     /* the answer to the call of a new leader (not the last lap's): the new leader leads on the track now, the old one did not fall */
     pass_lead:function(c){ var S=c.S, s=c.subj; if(!S||c.ev!=="lead_change"||!S.lead||(s!=null&&S.lead.s!==s)) return null; var p=passesSince(S.cl-8000,1).filter(function(x){ return x.a===S.lead.s; })[0];
@@ -270,9 +275,9 @@ function attach(api){
     /* a pass called, and the one passed had passed this same rider in the 45 s before */
     answer_back:function(c){ var S=c.S; if(!S) return null; var p=lastPass(c,S); if(!p) return null; var back=ST.P.some(function(x){ return x.a===p.d&&x.d===p.a&&x.c<p.c-300&&x.c>=p.c-45000; }); return back?{riders:[p.a,p.d]}:null; },
     /* the gap from second to the leader came down 0.4 s or more over the last laps at the line, and is 0.8 to 3 s now (not there yet), laps 3 to the one before the last */
-    closing:function(c){ var S=c.S; if(!S||c.ev||S.done<2||(S.left!=null&&S.left<2)||S.ph.length<2) return null; var g1=gp(S,1); if(g1==null||g1<0.8||g1>3) return null; var tr=trend(S,S.ph[0],S.ph[1]); return tr&&tr.kind==="closing"?{riders:[S.ph[1].s,S.ph[0].s]}:null; },
+    closing:function(c){ var S=c.S; if(!S||c.ev||S.done<2||(lf(S)!=null&&lf(S)<2)||S.ph.length<2) return null; var g1=gp(S,1); if(g1==null||g1<0.8||g1>3) return null; var tr=trend(S,S.ph[0],S.ph[1]); return tr&&tr.kind==="closing"?{riders:[S.ph[1].s,S.ph[0].s]}:null; },
     /* from lap 3, not near the end: the leader 2.5 s or more clear, no two of the top ten within 0.6 s, no pass in the top ten for 20 s, no fall for 20 s */
-    quiet:function(c){ var S=c.S; if(!S||c.ev||S.done<2||(S.left!=null&&S.left<3)||S.ph.length<3) return null; var g1=gp(S,1); if(g1==null||g1<2.5) return null;
+    quiet:function(c){ var S=c.S; if(!S||c.ev||S.done<2||(lf(S)!=null&&lf(S)<3)||S.ph.length<3) return null; var g1=gp(S,1); if(g1==null||g1<2.5) return null;
       for(var i=1;i<Math.min(10,S.ph.length);i++){ var gg=gp(S,i); if(gg!=null&&gg<0.6) return null; } if(passesSince(S.cl-20000,10).length||evs(S.cl-20000,S.cl,"crash").length) return null; return {riders:[S.ph[0].s]}; },
     /* a rider of the top eight ran wide or lost his line in the last 3 s (the race model's "wide"), and stayed up */
     mistake:function(c){ var S=c.S; if(!S) return null; var w=evs(S.cl-3000,S.cl+200,"wide"), top={}; S.ph.slice(0,8).forEach(function(x){ top[x.s]=1; }); for(var i=w.length-1;i>=0;i--){ var e=w[i]; if(top[e.s]&&!fellSince(e.s,e.t-500)) return {riders:[e.s]}; } return null; },
@@ -294,7 +299,7 @@ function attach(api){
     /* a fall call: a rider of the top twelve, not the leader, not in the first turn's pile, with somebody within 1.5 s behind him as he went down */
     fall_other:function(c){ var S=c.S, f=lastFall(c,S); if(!f||f.pile) return null; var p=placeAt(f.s,f.t-400); if(p==null||p<2||p>12) return null; var h=sampleAt(f.t-400); if(!h) return null; var k=h.o.indexOf(f.s); return k>=0&&k<h.g.length&&h.g[k]!=null&&h.g[k]<=1.5?{riders:[f.s]}:null; },
     /* a rider of the top fifteen who went down gets going again, now (up to 2.5 s after), with three laps or more to go */
-    back_up:function(c){ var S=c.S; if(!S||c.ev||(S.left!=null&&S.left<3)) return null; var cr=evs(S.cl-20000,S.cl,"crash"); for(var i=cr.length-1;i>=0;i--){ var e=cr[i]; if(e.kind!=="remount"||!(e.up>0)||S.cl<e.up||S.cl>e.up+2500) continue; var p=placeAt(e.s,e.t-400); if(p!=null&&p<=15&&S.ph.some(function(x){ return x.s===e.s; })) return {riders:[e.s]}; } return null; },
+    back_up:function(c){ var S=c.S; if(!S||c.ev||(lf(S)!=null&&lf(S)<3)) return null; var cr=evs(S.cl-20000,S.cl,"crash"); for(var i=cr.length-1;i>=0;i--){ var e=cr[i]; if(e.kind!=="remount"||!(e.up>0)||S.cl<e.up||S.cl>e.up+2500) continue; var p=placeAt(e.s,e.t-400); if(p!=null&&p<=15&&S.ph.some(function(x){ return x.s===e.s; })) return {riders:[e.s]}; } return null; },
     /* a pass called, made up the inside (the race model's kind "inside" or "under") */
     pass_inside:function(c){ var t=lastTry(c); return t&&t.res===1&&(t.kind==="inside"||t.kind==="under")?{riders:[t.a,t.d]}:null; },
     /* a pass called, made round the outside */
@@ -317,17 +322,18 @@ function attach(api){
     comeback:function(c){ var S=c.S; if(!S||S.done<3||!ST.lap1) return null; var ps=passesSince(S.cl-10000,12); for(var i=ps.length-1;i>=0;i--){ var s=ps[i].a, p1=ST.lap1.all.indexOf(s)+1, now=placeOf(S,s); if(!now||now>12||!p1) continue; if(p1>=12&&p1-now>=6) return {riders:[s]}; } return null; },
     /* three places or more gained in the last minute, a pass in the last 8 s, in the top fifteen, laps 2 to half the race */
     charge_begins:function(c){ var S=c.S; if(!S||S.done<1||(S.Lt!=null&&S.done>S.Lt/2)) return null; var ps=passesSince(S.cl-8000,15); for(var i=ps.length-1;i>=0;i--){ var s=ps[i].a, now=placeOf(S,s), then=placeAt(s,S.cl-60000); if(now&&then&&then-now>=3) return {riders:[s]}; } return null; },
-    /* a rider a lap down is just ahead of the leader on the track (he is there in 3 s at most), from lap 3 */
+    /* a rider a lap down is just ahead of the leader on the track (he is there in 1.5 s at most: in the leader's picture), from lap 3 */
     lapped_traffic:function(c){ var S=c.S; if(!S||c.ev||S.done<2||!S.lead) return null; for(var i=1;i<S.ph.length;i++){ var x=S.ph[i], d=S.lead.pr-x.pr; if(d<0.5) continue; var k=Math.ceil(d), dx=x.pr+k-S.lead.pr; if(dx<=0||dx>0.15) continue;
-      var ta=null; try{ ta=T().timeAt(A.R,S.lead.s,x.pr+k); }catch(e){ ta=null; } if(ta!=null&&ta-S.cl>=0&&ta-S.cl<=3000) return {riders:[S.lead.s]}; } return null; },
+      var ta=null; try{ ta=T().timeAt(A.R,S.lead.s,x.pr+k); }catch(e){ ta=null; } if(ta!=null&&ta-S.cl>=0&&ta-S.cl<=1500) return {riders:[S.lead.s]}; } return null; },
     /* a stadium: two of the top eight within 0.5 s, the first of them in the first part of the whoops now */
     whoops:function(c){ var S=c.S, w=whoops(); if(!S||c.ev||!w) return null; for(var i=1;i<Math.min(8,S.ph.length);i++){ var gg=gp(S,i); if(gg==null||gg>0.5) continue; var f=S.ph[i-1].pr-Math.floor(S.ph[i-1].pr); if(f>=w[0]&&f<=w[0]+(w[1]-w[0])*0.35) return {riders:[S.ph[i-1].s,S.ph[i].s]}; } return null; },
-    /* outdoors: half the race or more done, three laps or more to go, no fight for the lead (1 s) */
-    rough_track:function(c){ var S=c.S; if(!S||c.ev||!S.lead||(S.left!=null&&S.left<3)) return null; var half=S.Lt!=null?S.done>=S.Lt/2:S.cl>=15*60000; if(!half) return null; var g1=gp(S,1); return g1==null||g1>1?{riders:[S.lead.s]}:null; },
+    /* outdoors: half the race or more done (its laps, known or reckoned from the clock), three laps or more to go, no fight for the lead (1 s) */
+    rough_track:function(c){ var S=c.S; if(!S||c.ev||!S.lead||(lf(S)!=null&&lf(S)<3)) return null; var half=S.Lt!=null?S.done>=S.Lt/2:S.LtE!=null?S.done>=S.LtE/2:S.cl>=15*60000; if(!half) return null; var g1=gp(S,1); return g1==null||g1>1?{riders:[S.lead.s]}:null; },
     /* a heat or a last chance whose last spot goes to the main: the riders on it and just behind it within 1.5 s now and for 5 s, from lap 2 */
     last_transfer:function(c){ var S=c.S, r=A.race; if(!S||c.ev||!r||S.done<1) return null; var k=r.cut; if(!(k>=1)||S.ph.length<=k) return null; var a=S.ph[k-1].s, b=S.ph[k].s, gg=gp(S,k); if(gg==null||gg>1.5) return null;
       return held(S,5,function(h){ return h.o[k-1]===a&&h.o[k]===b&&h.g[k-1]!=null&&h.g[k-1]<=2; })?{riders:[a,b],toMain:r.tm>0&&r.cut===r.tm}:null; }
   };
+  Object.keys(SIT).forEach(function(k){ if(/^finish_/.test(k)) return; var f=SIT[k]; SIT[k]=function(c){ return c&&c.S&&c.S.over?null:f(c); }; });   /* (2026-12-28) the winner is across the line: only the finish is talked about */
   function placeOf(S,s){ for(var i=0;i<S.ph.length;i++) if(S.ph[i].s===s) return i+1; return null; }
   function sampleAt(c){ var H=ST.H; for(var i=H.length-1;i>=0;i--) if(H[i].c<=c) return H[i]; return null; }
   function lastPass(c,S){ var s=c.subj; var ps=passesSince(S.cl-6000,12).filter(function(p){ return s==null||p.a===s; }); return ps[ps.length-1]||null; }
@@ -369,10 +375,24 @@ function attach(api){
   /* answers to a call may take one more than the share (a call the race brings is worth more than a quiet moment) */
   function budget(kind){ if(!A.race||!A.race.gated) return true; var cap=ST.cap||3; return (ST.said|0)<(kind==="talk"?cap-1:cap+1); }
   function why(k){ var w=ST.why||(ST.why={}); w[k]=(w[k]|0)+1; return false; }
+  /* the riders the picture must show: both of a fight, else the one it is about (the leader of a quiet race, the man coming through) */
+  var TWO=/^(lead_early_fight|fight_lead|fight_podium|fight_pack|last_corners|last_transfer|whoops)$/;
+  function picOf(riders,sit){ return (riders||[]).slice(0,TWO.test(sit||"")?2:1); }
   function camOK(riders,sit){
     var P=api.pic; if(!P) return true;
     try{ if(P.replaying&&P.replaying()) return false; if(P.crash&&P.crash()&&!/^(fall_|first_turn_crash|back_up)/.test(sit)) return false;
-      if(!riders||!riders.length) return true; var q=P.reach(riders); return q>=2||(q>0&&(!P.age||P.age()>=2.9)); }catch(e){ return true; }
+      riders=picOf(riders,sit); if(!riders.length) return true; var q=P.reach(riders); return q>=2||(q>0&&(!P.age||P.age()>=2.9)); }catch(e){ return true; }
+  }
+  /* (2026-12-28) the camera first, then the two of them: an exchange about riders the picture does not show asks for them and waits up to 3 s for the cut
+     (and 0.9 s after it), as the commentator's own talk does; a fall's, the start's and the finish's take the picture they have; one said in place of a call never waits */
+  function picHold(it,cut){
+    var x=it.xch, P=api.pic, rs=picOf(x&&x.riders,x&&x.sit), r=A.race;
+    if(!P||!rs.length||cut||!r||!r.gated||r.flagged||A.q.indexOf(it)<0||/^(fall_|first_turn|back_up|finish_|gate_|holeshot)/.test(x.sit)) return 0;
+    var q=2, rp=false; try{ rp=!!(P.replaying&&P.replaying()); q=P.reach(rs); }catch(e){ return 0; }
+    if(q>=2) return it.picW&&P.age&&P.age()<0.9?1:0;
+    if(!it.picW){ if(q<1||rp||typeof api.want!=="function") return -1; it.picW=A.now; it.exp=A.now+3000;
+      try{ api.want({kind:STORY[x.sit]||"line",riders:rs,at:A.now,until:A.now+3000+(x.ms||msOf(x.id)),want:true,pri:it.pri}); }catch(e){} return 1; }
+    return A.now<it.exp-300?1:-1;
   }
 
   /* ----- an exchange as a queue item ----- */
@@ -442,6 +462,8 @@ function attach(api){
   function emit(it,cut){
     var x=it&&it.xch, T0=x&&turnsOf(x.id); if(!T0||!clip(x.id)||!inMem(x.id)||!on()) return false;
     if(it.check&&!it.check()) return false;
+    var ph=picHold(it,cut); if(ph>0){ it.due=A.now+250; return "wait"; } if(ph<0){ why("e-unseen"); return false; }
+    if(it.picW&&!room(A.now,msOf(x.id))) return why("e-room");   /* (it waited for its picture: the next important call must still be far enough) */
     var ms=msOf(x.id), last=T0[T0.length-1], lw=last.w==="A"?"b":"a", r=A.race;
     var line={id:"L"+(++A.id),who:"D",name:"",role:"D",text:T0[0].t,say:T0.map(function(u){ return u.t; }).join(" "),   /* (say: all of it, the voice's watchdog reckons the length from it; the caption shows one turn at a time) */pri:it.pri,interrupt:!!cut,ev:"exchange",tpl:"xch "+x.id,lap:r?r.lap:0,race:r?r.key:null,at:A.now,est:ms+60,
       ttl:Math.max(1000,it.exp-A.now),facts:{named:[],ev:"exchange",sit:x.sit},words:T0.map(function(u){ return u.t; }).join(" ").split(/\s+/).length,tier:"T1",lv:1,parts:null,follow:false,
@@ -467,7 +489,7 @@ function attach(api){
 
   /* ----- every tick: the race's memory, the turns file, and the clips the race may want next (decoded ahead, one at a time) ----- */
   function tick(){
-    var r=A.race; if(r&&r.gated&&!r.sim&&r!==ST.rObj){ ST.rObj=r; var G=A.G, rk=sid()+"|"+(G?G.rs+"|"+(r.ri!=null?r.ri:G.ri):"")+"|"+r.key; if(rk!==ST.raceKey){   /* (once a race: after the main the season is already on its next round) */ ST.raceKey=rk; ST.H=[]; ST.P=[]; ST.lap1=null; ST.at20=null; ST.said=0; ST.sits={}; ST.cap=capOf(r); if(MEM.k!==rk){ MEM.k=rk; MEM.n++; memSave(); } } }
+    var r=A.race; if(r&&r.gated&&!r.sim&&r!==ST.rObj){ ST.rObj=r; var G=A.G, rk=sid()+"|"+(G?G.rs+"|"+(r.ri!=null?r.ri:G.ri):"")+"|"+r.key; if(rk!==ST.raceKey){   /* (once a race: after the main the season is already on its next round) */ ST.raceKey=rk; ST.H=[]; ST.P=[]; ST.lap1=null; ST.at20=null; ST.t1At=null; ST.said=0; ST.sits={}; ST.cap=capOf(r); if(MEM.k!==rk){ MEM.k=rk; MEM.n++; memSave(); } } }
     loadTurns(); hookVoice();
     if(!on()) return;
     var S=snap(); if(S) sample(S);

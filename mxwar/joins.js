@@ -83,5 +83,5 @@
     }
     return true;
   }
-  var J = MX.Joins = { fit: fit, lineOK: lineOK, lowEnd: lowEnd, stats: function () { return { lines: st.lines, joins: st.joins, moved: st.moved, gain: st.gain, low: st.low }; }, _edges: null };
+  var J = MX.Joins = { fit: fit, lineOK: lineOK, lowEnd: lowEnd, stats: function () { return { lines: st.lines, joins: st.joins, moved: st.moved, gain: st.gain, low: st.low }; }, _measure: measure, _edges: null };
 })(typeof window !== "undefined" ? window : this);
