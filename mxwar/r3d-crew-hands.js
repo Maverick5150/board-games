@@ -109,8 +109,8 @@ const KT=[["REST","DEF"],["POLE","POLE"],["CAMH","CAMH"],["CAMR","CAMR"],["CAML"
 /* the arm as it stands (r3d-crew.js: the six ways to stand about, the cards' arms) */
 function armKind(P,A,E,T){ if(T>1.9) return K.BACK; if(T>1.15&&E>1.45) return A>0.6?K.HIP:K.FOLD; if(T>0.3&&T<0.7&&E<0.7&&P<0.06) return K.POCKET; return K.REST; }
 /* both hands of p: what the arms do (r3d-crew.js live(): p.hx, the hint of what he does now), what the right hand holds wins */
-/* hx: 1 open (waves them in, holds them back), 2 claps, 3 grips (a bike's bars), 4 points, 5 talks with one hand, 6 on the thighs, 7 films with the phone, 8 reads it, 9 the left up, 10 pushes, 11 holds a man flat, 12 and 15 an arm round a man, the other at his arm, 13 the starter's board, 14 holds a man's arm */
-const HX=[null,[K.OPEN,K.OPEN],[K.CLAP,K.CLAP],[K.GRIP,K.GRIP],[-1,K.POINT],[-1,K.OPEN],[K.THIGH,K.THIGH],[-1,K.PHONE],[K.REST,K.PHONE],[K.OPEN,-1],[K.FLAT,K.FLAT],[K.FLAT,K.FLAT],[K.CUP,K.FLAT],[K.GRIP,-1],[K.CUP,K.CUP],[K.FLAT,K.CUP]];
+/* hx: 1 open (waves them in, holds them back), 2 claps, 3 grips (a bike's bars), 4 points, 5 talks with one hand, 6 on the thighs, 7 films with the phone, 8 reads it, 9 the left up, 10 pushes, 11 holds a man flat, 12 and 15 an arm round a man, the other at his arm, 13 the starter's board, 14 holds a man's arm, 16 looks at his watch, 17 scratches his head */
+const HX=[null,[K.OPEN,K.OPEN],[K.CLAP,K.CLAP],[K.GRIP,K.GRIP],[-1,K.POINT],[-1,K.OPEN],[K.THIGH,K.THIGH],[-1,K.PHONE],[K.REST,K.PHONE],[K.OPEN,-1],[K.FLAT,K.FLAT],[K.FLAT,K.FLAT],[K.CUP,K.FLAT],[K.GRIP,-1],[K.CUP,K.CUP],[K.FLAT,K.CUP],[K.REST,-1],[-1,K.CUP]];
 export function kindsOf(p,o){ const it=p.help===1?0:p.item|0, h=HX[p.hx|0];
   let L=armKind(p.bP,p.bA,p.bE,p.bT), R=armKind(p.aP,p.aA,p.aE,p.aT); if(p.v>0.4) L=R=p.v>2.5?K.RUN:K.REST;
   if(h){ if(h[0]>=0) L=h[0]; if(h[1]>=0) R=h[1]; }

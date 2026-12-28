@@ -51,13 +51,13 @@ function posts(C,look,q,ground,avoid,exit){
   try{ for(const d of gateFolk(C,Co,ground,steep)) if(!out.some(o=>Math.hypot(o.x-d.x,o.z-d.z)<1.3)) add(d.k,d.x,d.z,d.th,{s:0,sd:d.sd,fc:d.fc}); }catch(e){}   /* (package 9: never into a man who already stands there) */
   /* (2026-12-27) no two neighbours alike: each man's colour, build, pose and stance differ from the one placed before him (a group of two or three stands within a few metres) */
   let lc=-1, lb=0, lv=0; out.forEach((p,i)=>{ const L2=KC[p.k]?KC[p.k].length:SHIRT.length; let ci=(R()*L2)|0; if(ci===lc) ci=(ci+1)%L2; lc=ci; p.jk=p.fc||p.k==="photo"?1:0; p.c=crewLin(p.fc||(p.k==="usher"?VEST[i%2?2:0]:p.k==="post"?VEST[i%3]:p.k==="crew"?VEST[i%2?0:2]:KC[p.k]?KC[p.k][ci]:SHIRT[ci])); p.tr=p.k==="post"||p.k==="usher"?0:R()<0.45?1:0; p.ph=R()*TAU; p.w=0.7+0.7*R(); p.sc=1; p.sk=(R()*45)|0;
-    p.b=(lb+1+((R()*3)|0))%4; lb=p.b; p.pv=(lv+1+((R()*5)|0))%6; lv=p.pv; p.wt=(i%2?1:-1)*(0.45+0.55*R()); p.kn=0; });
+    p.b=(lb+1+((R()*3)|0))%4; lb=p.b; p.pv=(lv+1+((R()*5)|0))%6; lv=p.pv; p.wt=(i%2?1:-1)*(0.45+0.55*R()); p.wt0=p.wt; p.kn=0; });
   /* (package 9) what each one wears and which of the twelve faces is his: nobody within 10 m has the same face, cap or pose as another */
   out.forEach((p,i)=>{ const near=out.filter((o,j)=>j<i&&Math.hypot(o.x-p.x,o.z-p.z)<10); p.lk=dress(p.fc?"team":p.k,R,near.map(o=>o.lk)); if(p.fc||p.k==="med") p.jk=1; else if(p.k==="photo") p.jk=0;
     /* (repair 12 a) one of the eight on the card sheet, if one of his kind is not already within 10 m: he wears that man's face and clothes and stands as he does on the card (so that the card and the figure are one man) */
     p.cd=-1; if(!p.fc){ const own=near.map(o=>o.cd), pvs=near.map(o=>o.pv), cs=[]; CARDS.forEach((c,ci)=>{ if(c.k===p.k&&(p.k!=="crew"||p.it===12)&&own.indexOf(ci)<0) cs.push(ci); });
       if(cs.length){ const ci=cs[(R()*cs.length)|0], c=CARDS[ci]; let j=p.k==="photo"?0:(R()*2)|0; if(p.k!=="photo"&&c.poses[j].pv>=0&&pvs.indexOf(c.poses[j].pv)>=0) j=1-j;
-        p.cd=ci; p.cj=j; p.c=crewLin(c.c); p.lk=kin(c.lk,i,near.map(o=>o.lk)); p.b=c.b; p.jk=c.jk; p.tr=0; p.sk=0; p.wt=c.poses[j].w; if(p.k==="photo") p.ph=p.ph%PI;   /* (on his card he kneels on the right knee) */ if(c.poses[j].pv>=0) p.pv=c.poses[j].pv; } }
+        p.cd=ci; p.cj=j; p.c=crewLin(c.c); p.lk=kin(c.lk,i,near.map(o=>o.lk)); p.b=c.b; p.jk=c.jk; p.tr=0; p.sk=0; p.wt=c.poses[j].w; p.wt0=p.wt; if(p.k==="photo") p.ph=p.ph%PI;   /* (on his card he kneels on the right knee) */ if(c.poses[j].pv>=0) p.pv=c.poses[j].pv; } }
     if(p.k==="photo"){ const used=near.filter(o=>o.k==="photo").map(o=>o.vr); if(p.cd>=0) p.vr=1; else { p.vr=[0,2,1].find(v=>used.indexOf(v)<0); if(p.vr==null) p.vr=0; } }   /* (package 9: how he shoots and waits, not as the photographer beside him) */
     const FOLD=k=>k==="sec"||k==="med"||k==="crew"||k==="usher"; if(FOLD(p.k)&&p.cd<0){ const used=near.map(o=>FOLD(o.k)?o.pv:-1); for(let t=0;t<6&&used.indexOf(p.pv)>=0;t++) p.pv=(p.pv+1)%6; } }); return eraCrew(out,look&&look.year,crewLin); }
 /* 2026-12-26 (after a fall): THE AIDS: the marshals and medics who come to a man whose race is over (r3d-after.js menOf says where each of them is and what he does at this moment of the race): their poses. aid(k, colour, x, y, z, heading, speed, metres walked, since, what, his number, the clock) -> the figure */
@@ -87,7 +87,7 @@ export function createCrew(C,look,q,opt){
   const HN=HO?crewHands(BUF,24,mat.userData.NH):null, ORD=new Array(MAXN+8).fill(null); if(HN) mesh.add(HN.mesh);   /* (the hands near the lens: one more draw call while somebody is that near; ORD: who is drawn this frame, the near ones written first) */
   /* a person: home, where he is now, his pose (every number is eased toward what he wants) */
   const API={ex:null};   /* (number 13: ex() -> VIEW.exit, who comes to the way out next: r3d-cams.js sets it) */
-  const mk=(d,i)=>({k:d.k,x0:d.x,z0:d.z,th0:d.th,x:d.x,z:d.z,y:0,th:d.th,s:d.s||0,sd:d.sd||1,c:d.c,tr:d.tr||0,ph:d.ph||0,w:d.w||1,v:0,gait:0,cr:0,crT:0,lean:0,tw:0,hy:0,hp:0,aP:0.1,aA:0.12,aE:0.25,bP:0.1,bA:0.12,bE:0.25,fl:0,flT:0,item:d.it!=null?d.it:d.k==="photo"?CAMERA:d.k==="board"?BOARD:d.k==="post"?FLAGS.yellow:0,near:-1,nd:99,sk:d.sk|0,job:null,tx:d.x,tz:d.z,hop:0,wait:0,up:0,i:i,on:true,yG:NaN,r:d.k==="photo"||d.k==="board"?1.6:2.6,see:-1,b:d.b|0,jk:d.jk|0,pv:d.pv|0,wt:d.wt||0,kn:0,lk:d.lk||[0,0],gL:0,gR:0});
+  const mk=(d,i)=>({k:d.k,x0:d.x,z0:d.z,th0:d.th,x:d.x,z:d.z,y:0,th:d.th,s:d.s||0,sd:d.sd||1,c:d.c,tr:d.tr||0,ph:d.ph||0,w:d.w||1,v:0,gait:0,cr:0,crT:0,lean:0,tw:0,hy:0,hp:0,aP:0.1,aA:0.12,aE:0.25,bP:0.1,bA:0.12,bE:0.25,fl:0,flT:0,item:d.it!=null?d.it:d.k==="photo"?CAMERA:d.k==="board"?BOARD:d.k==="post"?FLAGS.yellow:0,near:-1,nd:99,sk:d.sk|0,job:null,tx:d.x,tz:d.z,hop:0,wait:0,up:0,i:i,on:true,yG:NaN,r:d.k==="photo"||d.k==="board"?1.6:2.6,see:-1,b:d.b|0,jk:d.jk|0,pv:d.pv|0,wt:d.wt||0,wt0:d.wt||0,fg:-1,kn:0,lk:d.lk||[0,0],gL:0,gR:0});
   const P=A.map(mk), F=[]; for(const p of P) p.yG=ground(p.x,p.z).y; P.forEach((p,i)=>{ p.cd=A[i].cd!=null?A[i].cd:-1; p.cj=A[i].cj|0; p.fc=A[i].fc||null; p.vr=A[i].vr|0; p.card=0; p.cv=0; p.fu=i%2; });   /* (fu: a marshal holds his flag up, else out in front of him) */
   /* (package 9) the starter at the gate, on his stand (r3d-gatesteel.js gateNow: the box figure there is gone): he faces the riders; while the 30-second board is up its pole is in his left hand above his head, the other
      hand on his hip; at the drop he lets the arm down and turns to watch the field go, clear of it on his stand. He goes down with the gate's steel when the cameras sink it (r3d-cams.js) */
@@ -111,10 +111,11 @@ export function createCrew(C,look,q,opt){
       hL=wh+(0.10+0.55*s-wh)*run; hR=-wh+(0.10-0.55*s+wh)*run; kL=0.12+0.55*Math.max(0,c); kR=0.12+0.55*Math.max(0,-c);
       kL+=(0.28+1.25*Math.pow(Math.max(0,c),1.5)+0.45*sL-kL)*run; kR+=(0.28+1.25*Math.pow(Math.max(0,-c),1.5)+0.45*sR-kR)*run;
       gL=under(p,FX(hL,kL),-1); gR=under(p,FX(hR,kR),1); H=Math.max(LEG(hL,kL)+gL,LEG(hR,kR)+gR)+0.05*run*s*s; }
-    else { const cr=clamp(p.cr,0,0.3), h0=cr*1.62, k0=cr*2.45, sh=0.03*Math.sin(p.ph+k*0.31*p.w), w=p.wt||0, aw=Math.abs(w), kn=Math.max(p.kn||0,clamp((p.cr-0.5)/0.3,0,1)), L=w>0;
-      const hS=0.03+sh+h0, kS=0.05+k0, hX=0.03+0.19*aw+h0*0.9, kX=hX+0.08+k0*0.2; hL=L?hS:hX; kL=L?kS:kX; hR=L?hX:hS; kR=L?kX:kS;
+    else { const cr=clamp(p.cr,0,0.3), h0=cr*1.62, k0=cr*2.45, sh=0.03*Math.sin(p.ph+k*0.31*p.w), w=p.wt||0, aw=Math.max(0.45,Math.abs(p.wt0||w)), kn=Math.max(p.kn||0,clamp((p.cr-0.5)/0.3,0,1)), uL=clamp(0.5+w*1.25,0,1);
+      /* (2026-12-28, "stop making people look like blocks": the weight goes over from one leg to the other now and then (live()), uL the share on the left leg; the hips and knees pass through even between) */
+      const hS=0.03+sh+h0, kS=0.05+k0, hX=0.03+0.19*aw+h0*0.9, kX=hX+0.08+k0*0.2; hL=hX+(hS-hX)*uL; kL=kX+(kS-kX)*uL; hR=hS+(hX-hS)*uL; kR=kS+(kX-kS)*uL;
       gL=under(p,FX(hL,kL),-1); gR=under(p,FX(hR,kR),1);
-      H=Math.min(LEG(L?hL:hR,L?kL:kR)+(L?gL:gR),REACH(L?hR:hL)-0.01+(L?gR:gL));
+      H=Math.min(LEG(hL,kL)+gL,REACH(hR)-0.01+gR)*uL+Math.min(LEG(hR,kR)+gR,REACH(hL)-0.01+gL)*(1-uL);
       if(kn>0.01){ /* down on one knee: the front foot flat, the back knee and its toes on the dirt (the back thigh tilts back as far as it must to put the knee on its ground) */
         const fl=p.ph<PI, hF=1.62, kF=1.35, gF=under(p,FX(hF,kF),fl?-1:1), gB=under(p,0,fl?1:-1), HK=LEG(hF,kF)+gF, hB=-Math.acos(clamp((HK-gB-0.035)/0.43,-1,1)), kB=hB+1.92;
         hL+=((fl?hF:hB)-hL)*kn; hR+=((fl?hB:hF)-hR)*kn; kL+=((fl?kF:kB)-kL)*kn; kR+=((fl?kB:kF)-kR)*kn; H+=(HK-H)*kn; if(fl){ gL=gF; gR=gB; } else { gL=gB; gR=gF; }
@@ -156,8 +157,9 @@ export function createCrew(C,look,q,opt){
     if(p.yG!==p.yG) p.yG=ground(p.x,p.z).y; p.y=p.yG; if(!p.card){ const df=wrap(face-p.th), r=(p.v>0.6?7:p.k==="photo"?3.4:2.2)*dt; p.th=wrap(p.th+clamp(df*Math.min(1,dt*7),-r,r)); }
     const hy0=p.hy, hp0=p.hp, tw0=p.tw, seen=wrap(Math.atan2(dz,dx)-p.th), k6=Math.min(1,dt*7), k3=Math.min(1,dt*3.2), idle=Math.sin(tw*0.43*p.w+p.ph), id2=Math.sin(tw*0.27*p.w+p.ph*2.1); p.hy=E(p.hy,clamp(seen,-1.15,1.15)*(d<60?0.86:0.2)+0.12*id2,k6); p.hp=E(p.hp,clamp(Math.atan2(ty-p.y-1.65,Math.max(1,d)),-0.6,0.6),k3); p.tw=E(p.tw,clamp(seen*0.32,-0.4,0.4),k3);
     const walk=p.v>0.4, sw=Math.sin(p.gait)*Math.min(1,p.v/2);
-    let aP=0.10+0.05*idle, aA=0.045, aE=0.30+0.06*id2, bP=0.08-0.05*idle, bA=0.05, bE=0.34-0.05*id2,   /* (2026-12-27: the arms hang against his sides, the elbows a little bent: 6 degrees out from the wider body was a mannequin's) */
-     lean=0.03+0.02*id2, cr=0, fl=0, kn=0, aT=0, bT=0, cOK=p.cd>=0;
+    const r1=(p.i*0.6180339+p.w*0.37)%1, id3=Math.sin(tw*0.31*p.w+p.ph*3.3+1.1), e0=0.32+0.24*r1;   /* (2026-12-28, "their arms are stiff": each man his own bend at the elbows (18 to 32 degrees), the forearms turned in a little, the left arm not in step with the right) */
+    let aP=0.11+0.04*idle+0.03*r1, aA=0.055+0.02*r1, aE=e0+0.07*id2, bP=0.09-0.04*id3+0.02*r1, bA=0.06, bE=e0+0.04-0.06*id3,   /* (2026-12-27: the arms hang against his sides, the elbows a little bent: 6 degrees out from the wider body was a mannequin's) */
+     lean=0.03+0.02*id2, cr=0, fl=0, kn=0, aT=0.10+0.12*r1, bT=0.10+0.10*(1-r1), cOK=p.cd>=0, acted=0;
     if(p.k==="post"){ const fallen=!!p.job, danger=st&&(st.crash&&d<42); fl=0.55+0.25*idle; if(p.fu){ aP=0.16+0.04*idle; aA=0.08; aE=2.45; } else { aP=0.92+0.04*idle; aA=0.84; aE=1.10; } aT=0; p.side=0;   /* the flag held ready, up (package 9: low, the pole toward the dirt, it read as a stick): half of them hold the pole up from the fist at the shoulder, half hold it out to their right, a little up; either way the cloth hangs from it, above the riders' heads, and reads as a flag */
       const blue=p.bl>0&&!fallen&&!danger&&!walk, col=blue?FLAGS.blue:FLAGS.yellow; if(p.item!==col){ if(p.fl<0.16||fallen||danger) p.item=col; else fl=-0.3; }
       if(blue&&p.item===col){ const t=tw*3.6+p.ph; aT=0; aP=2.05+0.12*Math.sin(2*t+0.6); aA=0.30+0.62*Math.sin(t); aE=0.30+0.16*Math.sin(t+0.8); fl=1.1; bP=0.2; lean=0.12; ST.blue=(ST.blue||0)+1; }
@@ -182,8 +184,24 @@ export function createCrew(C,look,q,opt){
         else if(pv===4){ aP=-0.04; aA=0.11; aE=0.40; aT=0.5; bP=-0.04; bA=0.11; bE=0.42; bT=0.5; }   /* hands in the pockets */
         else { aP=0.30; aA=0.12; aE=1.72; aT=1.30; bP=0.02+0.03*sw2; bA=0.06; bE=0.32; }   /* one arm across, holding the other elbow */
         lean=-0.02+0.03*idle+(pv===3?0.04:0);
-        if(p.cd<0&&crewAct(p,tw,st,d,OKG)){ const Q=ACT; p.hx=Q.hx|0; aP=Q.aP; aA=Q.aA; aE=Q.aE; aT=Q.aT; if(Q.both){ bP=Q.bP; bA=Q.bA; bE=Q.bE; bT=Q.bT; } lean=Q.lean; cr=Q.cr; if(Q.hp<9) p.hp=E(p.hp,Q.hp,k3); } }
+        if(p.cd<0&&crewAct(p,tw,st,d,OKG)){ acted=1; const Q=ACT; p.hx=Q.hx|0; aP=Q.aP; aA=Q.aA; aE=Q.aE; aT=Q.aT; if(Q.both){ bP=Q.bP; bA=Q.bA; bE=Q.bE; bT=Q.bT; } lean=Q.lean; cr=Q.cr; if(Q.hp<9) p.hp=E(p.hp,Q.hp,k3); } }
       else { const w=Math.sin(tw*0.6*p.w+p.ph), dig=w>0.55&&!rk?(w-0.55)/0.45:0, sw=Math.sin(tw*2.4+p.ph)*dig; aP=0.07+0.05*dig+0.11*sw; aE=0.08+0.04*dig; aA=0.05; bP=0.12+0.36*dig+0.08*sw; bE=0.32+0.30*dig; bA=0.05-0.36*dig; lean=0.03+0.13*dig; cr=0.08*dig; if(rk&&d<14){ aP=0.06; aE=0.08; lean=0.02; } cOK=cOK&&dig===0; } }   /* (2026-12-27: the rake or shovel goes with his forearm: the arm nearly straight, the stroke from the shoulder and a bend at the hips, the head on the dirt; the other hand comes across to the pole. It went up level with his shoulder) */
+    /* (2026-12-28, "own small movements, two men never do the same thing at the same moment"): his weight goes over to the other leg now and then (every 9 to 17 s, his own beat), and while no
+       rider comes and his hands are free he does a small thing of his own for 2.5 to 4.5 s in every 15 to 27: looks at his watch, scratches his head, folds his arms, stretches his back, looks round
+       at the people behind him, puts his hands in his pockets, puts them on his hips; each in his own order (the eight men of the photo cards keep their card's stand) */
+    if(p.cd<0&&!walk){ const pw=9+8*((p.i*0.41421)%1), sd=(Math.floor((tw+p.ph*4.1)/pw)&1)?1:-1; p.wt=E(p.wt,sd*Math.abs(p.wt0||0.6),Math.min(1,dt*1.6)); }
+    p.fg=-1;
+    if(!walk&&!(p.hop>0)&&!p.job&&p.help!==1&&!acted&&p.hx===0&&!(p.fx&&p.fx.ph===1)&&!(st&&!st.crash&&st.v>3&&d<40)&&(p.k==="sec"||p.k==="med"||p.k==="usher"||p.k==="crew"&&p.item<12||p.k==="photo"&&fl<0.5)){
+      const per=15+12*((p.i*0.7548777)%1), u=(tw+p.ph*9.7)/per, n=Math.floor(u), f=u-n;
+      if(f<0.17||p.fgO!=null){ const fk=p.fgO!=null?p.fgO:p.item>0?((n+p.i)&1?4:0):(n*5+p.i*3)%7;   /* (a camera in his right hand: only what the left hand or his head can do) */   /* (fgO: a test may ask for one) */ let ty=9, tp=9; p.fg=fk; cOK=false;
+        if(fk===0){ bP=1.0; bA=0.6; bE=1.95; bT=1.3; p.hx=16; ty=-0.30; tp=-0.55; }   /* the watch on the left wrist, the forearm across before his chest */
+        else if(fk===1){ aP=2.15; aA=0.15; aE=1.95+0.10*Math.sin(tw*8.5); aT=0.3; p.hx=17; ty=0.12; tp=-0.18; }   /* scratches his head over the ear */
+        else if(fk===2){ aP=0.30; aA=0.12; aE=1.72; aT=1.30; bP=0.22; bA=0.10; bE=1.98; bT=1.38; }   /* folds his arms */
+        else if(fk===3){ aP=bP=-0.10; aA=bA=0.14; aE=bE=1.40; aT=bT=2.20; lean=-0.08; tp=0.30; }   /* stretches his back, the hands behind it */
+        else if(fk===4){ ty=(p.i&1?1:-1)*1.05; tp=0.05; }   /* looks round at the people behind him */
+        else if(fk===5){ aP=bP=-0.04; aA=bA=0.11; aE=bE=0.40; aT=bT=0.5; }   /* the hands in his pockets */
+        else { aP=bP=-0.18; aA=bA=0.90; aE=bE=1.68; aT=bT=1.40; lean=-0.03; }   /* the hands on his hips */
+        if(ty<9) p.hy=E(hy0,ty,k3); if(tp<9) p.hp=E(hp0,tp,k3); } }
     /* (repair 12 a) standing about as on his card: the pose of the card, settled, is drawn as the card near the lens */
     if(cOK&&(walk||p.hop>0||p.job||p.run===1)) cOK=false; if(cOK){ const Q=CARDS[p.cd].poses[p.cj]; aP=Q.a[0]; aA=Q.a[1]; aE=Q.a[2]; aT=Q.a[3]; bP=Q.b[0]; bA=Q.b[1]; bE=Q.b[2]; bT=Q.b[3]; lean=Q.t[0]; fl=Q.fl; kn=Q.kn?1:0; cr=0; p.side=Q.side||0; p.tw=E(tw0,Q.t[1],k3); p.hy=E(hy0,Q.t[2],k6); p.hp=E(hp0,Q.t[3],k3); }
     if(p.hop>0&&!p.job&&p.k!=="photo"){ bP=1.1; bA=0.7; bE=0.5; bT=0; lean=-0.16; p.hx=9; }
