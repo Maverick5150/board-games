@@ -23,8 +23,8 @@ export function airPick(r,J,o){
   /* the years: nobody scrubbed a jump before the early 2000s (James Stewart made it known); in the nineties the quick ones soaked it up and stayed low with little lean; in the eighties a rider with style threw a whip */
   const y=o.year||2020, eS=y<1990?0.02:y<1996?0.2:y<2003?0.45:1, eA=y<2003?0.6:1, eW=y<1990?0:y<1996?0.6:y<2000?1.0:1;   /* (the old seasons: no scrub and no whip before 1990, r3d-olddays.js era()) */
   const pack=(o.lap1?0.55:1)*(o.near?0.6:1), like=(0.45+0.95*me)*(1.15-0.45*clamp(o.rank,0,1))*(0.55+0.9*bd), pS=T<0.62||bad?0:clamp(0.52*like*sstep(0.62,0.95,T)*pack*eS,0,0.85), pW=T<1.05||bad||!o.big?0:clamp((0.05+0.26*me2*me2)*eW*pack*sstep(1.05,1.35,T),0,0.38);
-  w.k=a<pW?2:a<pW+pS?1:0; w.s=o.near||(Math.abs(r.lean||0)>0.12?(r.lean>0?1:-1):b<0.22+0.56*sd?1:-1);   /* (a man beside him: he leans his way, so the wheels swing away from that man; leaning into a turn on the lip: on into it, never thrown the other way, r3d-flow.js) */
-  if(w.k===1){ w.ro=(0.34+0.50*c)*(0.75+0.25*like)*eA; w.ya=w.ro*(0.28+0.20*e); w.no=-0.05-0.05*e; w.cr=(0.30+0.22*c)*(0.5+1.0*bd); w.tr=0.27; w.tf=0.30; }
+  w.k=a<pW?2:a<pW+pS?1:0; w.s=o.near||(Math.abs(r.lean||0)>0.12?(r.lean>0?1:-1):b<0.22+0.56*sd?1:-1);   /* (a man beside him: he leans his way, so the wheels swing away from that man; leaning into a turn on the lip: on into it, never thrown the other way) */
+  if(w.k===1){ w.ro=(0.34+0.50*c)*(0.75+0.25*like)*eA; w.ya=w.ro*(0.28+0.20*e); w.no=-0.05-0.05*e; w.cr=(0.30+0.22*c)*(0.5+1.0*bd); w.tr=0.38; w.tf=0.36; }
   else if(w.k===2){ w.ro=0.42+0.34*c; w.ya=0.26+0.24*e; w.no=0.02+0.05*e; w.cr=0.10; w.tr=0.42; w.tf=0.36; }
   else { w.ro=(0.03+0.13*c*c)*(T>0.5?1:0.5); w.ya=0.015+0.055*e*e; w.no=(b-0.5)*0.05; w.cr=0.10*c; w.tr=Math.min(0.40,0.45*T); w.tf=Math.min(0.32,0.45*T); }
   if(o.near&&w.k) w.ro*=0.6; const f=clamp((T-0.06)/(w.tr+w.tf+0.05),0.3,1); w.ro=Math.min(0.80,w.ro*f); w.ya*=f; w.T=T; return w; }

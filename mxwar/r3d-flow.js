@@ -9,28 +9,37 @@
      - (N1, 20:40) the way is the way of the WEIGHT of man and bike, r.e0 beside the tyres at the lip and r.e1 at the touch (r3d-lean.js lipLean, called before): the tyres stand f.g beside it, which goes evenly from the one to the other.
      - THE SPEED ALONG THE TRACK JUMPED: where a rider is drawn is the model's distance less the setback (the room he leaves the man ahead), and the setback braked and let go at
        once (nothing to 5 or 7 m/s^2 in one picture) and caught up at 5 m/s^2 on top of his schedule's own pull out of a turn (12 m/s^2 drawn, Anaheim). Now its pull and brake are
-       eased in and out, and catching up uses only what the engine has left (sbStep).
+       eased in and out (r3d-gas.js pull), and what he is drawn gaining is never more than the engine gives (engGas).
      - A FLIGHT CHANGED SPEED AT THE LIP AND IN THE AIR: it was laid at its own speed, not the one he had (19% slower than he came, Budds Creek), and a rider who had come in a little
        ahead of his place was stopped dead in the air at 2.2 m (15 to 13 m/s in one picture). The flight is now laid at the speed he has on the lip (lipV), and in the air and coming out of
        it he is let be ahead of his place (up to 9 m) until he is back on the dirt, where he hands it back braking, eased like any other (race3d.js: the floors of the setback).
      - A SCRUB WAS THROWN THE WRONG WAY: its side was the rider's own chance, whatever the turn; half of the scrubs and whips off a lip in a bend laid the bike over against the turn (a 60 degree
        swing of the lean in 0.3 s, Budds Creek). A bike that leans into a turn on the lip now scrubs on into it (r3d-air.js airPick: the side only; what kind, how much and when are as they were).
    fly(r, C, K, s0, l0, s1, l1): at the lip (s0, l0 across) to the landing (s1, l1). on(r, C, K, fr, s): how far across he is at s in the air (null: the flight is over); r.fl.lw = how far across his weight is, r.fl.th: which way he goes at the touch.
-   sbStep(r, sbv, want, lo, hi, dt, inside): the setback's speed this picture (want: what the plan asks of it; lo, hi: its old limits, m/s^2); sbDone(r, sbv) once the plan is through.
+   engGas(r, C, K, u, aS, free): the most the engine lets his setback shrink a second (see there).
    lipV(r, v0): the speed a flight is laid at (v0: the course's own). No allocation per picture.
    cornerGrip(c): once, when a course is made (race3d.js shapeOf): the turns of the lap's own speed plan ridden at what the dirt holds (see there).
    laneV(r, C, K): each picture, the most the lane he rides lets him have (see there). */
 const FA={}, FB={};
 function clamp(x,a,b){ return x<a?a:x>b?b:x; }
 
+const holder=()=>({x0:0,z0:0,vx:0,vz:0,ex:0,ez:0,s0:0,S:0,l0:0,l1:0,w:0,t:0,e0:0,e1:0,g:0,lw:0,th:0,m:1});
 /* the way through the air: Q(w) = P0 + V w + E w^2 (w 0..1), V along the way he leaves the lip, E what is left to reach the landing (square to V: one even bend) */
 export function fly(r,C,K,s0,l0,s1,l1){
   const S=K.wrap(C,s1-s0); if(!(S>2&&S<70)) return r.fl=null;
   const a=K.frame(C,s0,FA), ax=a.x, az=a.z, at=a.th, ak=a.k||0, b=K.frame(C,s1,FB);
   const e0=r.e0||0, e1=r.e1||0, x0=ax-Math.sin(at)*(l0+e0), z0=az+Math.cos(at)*(l0+e0), x1=b.x-Math.sin(b.th)*(l1+e1), z1=b.z+Math.cos(b.th)*(l1+e1);
-  const vf=Math.max(2,(r.vi!=null?r.vi:(r.v||0))*(1-ak*l0)), ps=Math.atan2(r.vlD!=null?r.vlD:(r.vl||0),vf), h=at+ps, dx=Math.cos(h), dz=Math.sin(h);   /* where the bike is going on the lip, as drawn */
+  const vf=Math.max(2,(r.vi!=null?r.vi:(r.v||0))*(1-ak*l0)), ps=Math.atan2((r.vlD!=null?r.vlD:(r.vl||0))+(r.eV||0),vf), h=at+ps, dx=Math.cos(h), dz=Math.sin(h);   /* where the bike is going on the lip, as drawn (N1, step 6: r.eV: and how fast it is just rolling upright or over: that carries the weight across too; without it the weight's way broke by 8 degrees on every lip behind a bend) */
   const cx=x1-x0, cz=z1-z0, L=Math.max(cx*dx+cz*dz,0.5*Math.hypot(cx,cz));
-  return r.fl={x0:x0,z0:z0,vx:dx*L,vz:dz*L,ex:cx-dx*L,ez:cz-dz*L,s0:s0,S:S,l0:l0,l1:l1,w:0,t:0,e0:e0,e1:e1,g:e0,lw:l0+e0,th:Math.atan2(2*cz-dz*L,2*cx-dx*L)}; }
+  const H=r.flO||(r.flO=[holder(),holder()]), f=H[r.flN=r.flN?0:1];   /* (two for each rider, by turns: nothing is allocated in a race, and a new flight is still another object than the one before it: r3d-lean.js airLean begins his lean anew by that) */
+  f.x0=x0; f.z0=z0; f.vx=dx*L; f.vz=dz*L; f.ex=cx-dx*L; f.ez=cz-dz*L; f.s0=s0; f.S=S; f.l0=l0; f.l1=l1; f.w=0; f.t=0; f.e0=e0; f.e1=e1; f.g=e0; f.lw=l0+e0; f.th=Math.atan2(2*cz-dz*L,2*cx-dx*L); f.m=(1-ak*(l0+e0))/Math.max(0.4,Math.cos(ps)); return r.fl=f; }
+/* a flight is laid at the speed he has on the lip (r.vi, as drawn), within a third of the one the plan would give it: no step at the lip, true gravity all the way; what it puts him ahead of his place he hands back on the dirt (race3d.js) */
+/* (N1) in the air nobody pushes a bike and nobody brakes it: over the GROUND it keeps the speed it left the lip with. Where the road bends under a flight a metre of the lane is more or less ground than it was on the lip (f.m: metres of ground per
+   metre of lane, on his way): he flew the lane's metres at one speed and shot out of the last jump before Columbus' hairpin, 34 km/h on the lip, 54 at the landing. paceOf: by how much the lane's metres go by quicker or slower for him now. What the
+   road asks slowly he may have (3.5 m/s2: nobody sees it, and his flight stays a true parabola). paceAt: once a picture in the air, after on() */
+export function paceOf(r){ return r.air&&r.am0>0?clamp(r.am0/r.am,0.5,1.6):1; }
+export function paceAt(r,dt){ const f=r.fl; if(!f||!(dt>0)||!(r.am0>0)) return; r.am+=(f.m-r.am)*Math.min(1,dt/0.05); const q=3.5/Math.max(4,r.vAir||r.v||0)*dt; r.am0+=clamp(r.am-r.am0,-q,q); }
+export function lipV(r,v0){ const v=r.vi; return v>2&&isFinite(v)?clamp(v,0.7*v0,1.3*v0):v0; }
 
 /* where the way crosses the line square to the track at s: (Q(w) - F).t = 0, a quadratic in w; the root next to the one of last picture */
 export function on(r,C,K,fr,s){ const f=r.fl, u=K.wrap(C,s-f.s0+2)-2; if(u<-0.5||u>f.S) return null;
@@ -40,31 +49,19 @@ export function on(r,C,K,fr,s){ const f=r.fl, u=K.wrap(C,s-f.s0+2)-2; if(u<-0.5|
   else { const D=B*B-4*A*Cc; if(D>=0){ const q=-0.5*(B+(B>=0?Math.sqrt(D):-Math.sqrt(D))), w1=q/A, w2=Math.abs(q)>1e-12?Cc/q:w1; w=Math.abs(w1-f.w)<=Math.abs(w2-f.w)?w1:w2; } }
   if(!isFinite(w)||Math.abs(w-w0)>0.3) w=w0;
   w=clamp(w,-0.1,1.05); f.w=w;
-  const qx=px+f.vx*w+f.ex*w*w, qz=pz+f.vz*w+f.ez*w*w; f.g=f.e0+(f.e1-f.e0)*clamp(w*f.S/Math.max(1,f.S-0.5),0,1); return -qx*st+qz*ct-f.g; }
+  const qx=px+f.vx*w+f.ex*w*w, qz=pz+f.vz*w+f.ez*w*w, hx=f.vx+2*f.ex*w, hz=f.vz+2*f.ez*w, l=-qx*st+qz*ct; f.g=f.e0+(f.e1-f.e0)*clamp(w*f.S/Math.max(1,f.S-0.5),0,1); f.m=(1-(fr.k||0)*l)/Math.max(0.4,(hx*ct+hz*st)/(Math.hypot(hx,hz)||1)); return l-f.g; }
 
-/* the setback's own pull and brake (sbv: how much slower than his schedule he is drawn, m/s). It used to jump to its limit in one picture (nothing to 5 or 7 m/s^2: a kick) and to let go
-   at 5 m/s^2 on top of whatever his schedule pulled (out of a turn 7.5 + 5). Now the change is eased in and out (JRK m/s^3, much quicker when he is already in the bike ahead) and the
-   letting go (he is drawn catching up) is only what the engine has left over his schedule's own pull at this speed (7 m/s^2 low down, 3 at 25 m/s, at least LEFT) */
-const JRK=55, JIN=600, TAU=0.13, LEFT=0.8;
-export function sbStep(r,sbv,want,lo,hi,dt,inside,C,K,free){
-  const u=Math.max(0,r.vi!=null?r.vi:(r.v||0)), aS=Math.max(0,r.aSc||0), rel=Math.min(lo,Math.max(LEFT,Math.max(3,7-0.16*u)-aS));
-  const rd=clamp(want/TAU,-rel,hi), J=inside>0.05?JIN:JRK, a=r.sbA!=null&&r.sbAt===r.sbv?r.sbA:0; let an=a+clamp(rd-a,-J*dt,J*dt);
-  if(C&&dt>0&&r.vdF!=null&&r.vlS!=null){ const x=clamp(((r.sb||0)-XB0)/(XB1-XB0),0,1); let fl=(r.vlS-sbv-r.vdF)/dt-(Math.max(3,7-0.16*u)+EM+XA*x*x*(3-2*x)-hill(C,K,r.s||0)); if(!free) fl=Math.min(fl,0); if(fl>an) an=fl; }   /* (the engine: see below) */
-  r.vdF=null; const n=sbv+an*dt; r.sbA=clamp(an,-15,15); return n; }   /* (vdF: last picture's only: a picture this did not ride, the pile's for one, leaves none) */
-export function sbDone(r,sbv){ r.sbAt=sbv; r.vdF=r.vlS!=null&&!r.air?r.vlS-sbv:null; }
 /* THE ENGINE. His schedule (the lap's speeds times his own pace, which changes from knot to knot) and a catch-up on top of it could ask a bike for 9-15 m/s^2 out of a turn, and up a hill as
-   if it were flat. Now what he is drawn gaining is never more than the engine gives at that speed (7 m/s^2 low down, 3 at 25 m/s, EM over it), less what the hill takes (g times its slope, the
-   course's own dirt over 2 m): where his schedule asks for more he drops a little behind his place and makes it up where the engine has some to spare, over the straight after it. Close to a
-   lip (free false, race3d.js) his schedule's own run at the jump is ridden as it is (the flight is laid from the speed he has there): only what he makes up on top of it is held to the engine.
-   race3d.js passes no course (C null: as before) in the air, at the start, and for a man whose fall or touch is planned.
-   Where the lap's plan is quicker than a bike can be (Anaheim's: every turn ridden at what the dirt holds, every straight at what the engine gives, and still not quite) he would fall further and
-   further behind, to the cap (6 m, race3d.js SBMAX) and its hard catch-up: from XB0 m behind his place he may ask the engine for a little more, up to XA m/s^2 at XB1 m, a gentle catch-up spread
-   over the straight. */
+   if it were flat. engGas: the most his setback may shrink a second (m/s^2, race3d.js gives it to the gas of r3d-gas.js pull) so that what he is drawn gaining along the course is never more
+   than the engine gives at that speed (7 m/s^2 low down, 3 at 25 m/s, EM over it), less what the hill takes (g times its slope, the course's own dirt over 2 m): where his schedule asks for more
+   he drops a little behind his place and makes it up where the engine has some to spare, over the straight after it. Close to a lip (free false) his schedule's own run at the jump is ridden
+   as it is (the flight is laid from the speed he has there): only what he would make up on top of it is held to the engine. Where the lap's plan is quicker than a bike can be (Anaheim's: every
+   turn ridden at what the dirt holds, every straight at what the engine gives, and still not quite) he would fall further and further behind, to the cap (6 m, race3d.js SBMAX) and its hard
+   catch-up: from XB0 m behind his place he may ask the engine for a little more, up to XA m/s^2 at XB1 m, a gentle catch-up spread over the straight.
+   aS: his schedule's own acceleration (race3d.js r.aSc), u: his speed along the course as drawn. No allocation. */
 const EM=0.3, XA=2, XB0=1.5, XB1=4.5;
 function hill(C,K,s){ const N=C.N, ds=C.ds, i=Math.round(K.wrap(C,s)/ds)%N, a=(i+N-2)%N, b=(i+2)%N, q=((C.y[b]+C.F[b])-(C.y[a]+C.F[a]))/(4*ds); return 9.81*q/Math.sqrt(1+q*q); }
-
-/* a flight is laid at the speed he has on the lip (r.vi, as drawn), within a third of the one the plan would give it */
-export function lipV(r,v0){ const v=r.vi; return v>2&&isFinite(v)?clamp(v,0.7*v0,1.3*v0):v0; }   /* (exactly the speed he comes with: no step at the lip; what the flight puts him ahead of his place he hands back on the dirt, race3d.js) */
+export function engGas(r,C,K,u,aS,free){ const x=clamp(((r.sb||0)-XB0)/(XB1-XB0),0,1), g=Math.max(3,7-0.16*Math.max(0,u))+EM+XA*x*x*(3-2*x)-hill(C,K,r.s||0)-aS; return free?Math.max(-6,g):Math.max(0,g); }
 
 /* CORNER GRIP. The lap's own speed plan took turns quicker than dirt holds a bike: at Washougal one bend at 2.2 times what the tyres take across (8 m/s^2 on flat dirt, up to 11 in a berm), at Southwick
    500 half metres of turns over it; drawn, every rider went round as if on rails. Now such a turn is ridden at what the dirt holds, a tenth under it for the riders a little wide of the middle: he brakes
@@ -118,11 +115,11 @@ export function cornerGrip(c){
    the jump sets its own speed). Every point of the course ahead of him within 1.2 s, each at his lane there (C._lg: the squared speed the middle line holds at each point, made once per course).
    A man already LS0..LS1 m behind his place is let have more of the dirt (up to 1+LX times it): never into the cap's hard catch-up. -> m/s along the course, as drawn (99: no turn ahead).
    No allocation per picture. */
-const LB=6, LM=0.92, LX=1, LS0=2, LS1=4.5;
+const LB=6, LM=0.92, LX=1, LS0=2, LS1=4.5, LT=0.15;
 export function laneV(r,C,K){ if(r.onStart) return 99; const N=C.N, ds=C.ds; let P=C._lg;
   if(!P||P.length!==N){ P=C._lg=new Float64Array(N); for(let i=0;i<N;i++){ const k=Math.abs(C.k[i]); P[i]=k<0.02?1e9:(G0+(G1-G0)*clamp(C.bank?C.bank[i]:0,0,GB)/GB)*LM/k; } }
   const v=Math.max(3,r.vi!=null?r.vi:(r.v||0)), lat=r.lat||0, s0=K.wrap(C,r.s||0), i0=Math.floor(s0/ds), n=Math.ceil(Math.max(8,1.2*v)/ds)+1, x=clamp(((r.sb||0)-LS0)/(LS1-LS0),0,1), g=1+LX*x*x*(3-2*x); let m=9801;
-  for(let q=0;q<=n;q++){ const i=(i0+q)%N; if(P[i]>=1e9) continue; const u2=g*P[i]/Math.max(0.5,1-C.k[i]*lat)+2*LB*Math.max(0,(i0+q)*ds-s0-v*TAU); if(u2<m) m=u2; }   /* (v TAU: the easing that follows it, sbStep, lags it by TAU) */
+  for(let q=0;q<=n;q++){ const i=(i0+q)%N; if(P[i]>=1e9) continue; const u2=g*P[i]/Math.max(0.5,1-C.k[i]*lat)+2*LB*Math.max(0,(i0+q)*ds-s0-v*LT); if(u2<m) m=u2; }   /* (v LT: the gas and brakes that follow it, r3d-gas.js pull, lag it by about LT) */
   return Math.sqrt(m); }
 /* close to a lip his speed is his schedule's at the place where he is DRAWN (his own pace on the course's table): a man some metres behind his place would otherwise ride the speed of a
    place further on, round the turn before a lip at the speed it has past it (Anaheim, 4 m back: 27 m/s^2 across) */
