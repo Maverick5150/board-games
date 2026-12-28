@@ -956,16 +956,16 @@ function create0(host,hooks){
        sub-steps); timeScale: tests only (never in the game) */
     const dtRaw=lastT?Math.min(0.5,(t-lastT)/1000):1/60; lastT=t; FC.dtR=dtRaw;
     const dt=Math.min(1.0,frameDt(dtRaw)*(V.timeScale||1));   /* (E4: the frame clock: an even step per drawn frame, see FC) */
-    if(drawHold){ FC.dtR=0; raf=requestAnimationFrame(tick); return; }   /* the warm hold (perf): nothing moves and nothing is drawn until the race's shaders are ready */
+    if(drawHold){ FC.dtR=0; if(C&&R&&LIVE&&mode==="gate") try{ ZP.gate(0.25); }catch(e){} raf=requestAnimationFrame(tick); return; }   /* the warm hold (perf): nothing moves and nothing is drawn until the race's shaders are ready */
     GUARD.frame(dt);
-    const c0=now();
+    const c0=now(); ZP.took=0;
     const off=motion()==="off";
     step(dt);
     if(!off||(stillT+=dt)>=2){ stillT=0; render(); drawnN++; }
     const ms=now()-c0; stats.ms=stats.ms*0.95+ms*0.05; stats.msMax=Math.max(stats.msMax*0.995,ms); stats.frames++;
     stats.ft.push(dt*1000); if(stats.ft.length>120) stats.ft.shift();
     // [hook:perf]
-    if(!off) QUAL.adapt(dt,ms);   /* the adaptive ladder, the benchmark, the riders' level of detail (r3d-quality.js) */
+    if(!off) QUAL.adapt(dt,Math.max(1,ms-ZP.took));   /* the adaptive ladder, the benchmark, the riders' level of detail (r3d-quality.js) */
     // [/hook:perf]
     if(rollT>=0&&(rollT+=dt)>0&&(rollT>rollMax+(FGT.on?40:0)||!EXIT||!(EXIT.left()||FGT.on))){ V.show(false); return; }   /* (number 13: everybody is out: the picture rests under the results) */
     raf=requestAnimationFrame(tick);
