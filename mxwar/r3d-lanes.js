@@ -55,7 +55,7 @@ export function createLanes(o){
       if(EN[q]?near>REL&&ag>REL-0.2:near>ENG&&ag>ENG){ EN[q]=0; continue; }
       if(kM<0) continue;   /* (a bike's length apart all the way: nobody moves; the side they are on is remembered) */
       const f=gd<0||gd===0&&a.k>b.k, z=f?b:a, zi=f?j:i, sm=wrap((z.s||0)+(kM>=KA?clamp(o.apart(DG[zi*NK+(kM&15)]-(z.Dl||0)),0,70):0.36*Math.max(0,z.v||0))), hw=(C.hw[Math.round(sm/C.ds)%C.N]||4)-0.72;   /* (sm: where they meet: the place of the man ahead then) */
-      if(!EN[q]){ SD[q]=f?side(rs,i,j,-ag,sm,hw,kM,0):-side(rs,j,i,-ag,sm,hw,kM,0); EN[q]=1; VT[q]=0; } ND[q]=1;
+      if(!EN[q]){ SD[q]=f?side(rs,i,j,-ag,sm,hw,kM,0):-side(rs,j,i,-ag,sm,hw,kM,0); EN[q]=1; VT[q]=0; } else if(ag<2&&(a.lat-b.lat)*SD[q]<-0.4) SD[q]=-SD[q];   /* (level with each other nobody changes sides: where they are is where they stay. One crossed over in front of the other in a flight, and on the ground the agreed side sent both into each other: they pushed each other to a standstill, the whole tail of the field behind them) */ ND[q]=1;
       if(ag<3.2){ CN[i]++; CN[j]++; if(ag<2.4&&(a.lat-b.lat)*SD[q]<0.92){ a.lu=b.lu=1; } }
       const la=pl(a,i,sm), lb=pl(b,j,sm), s=0.5*clamp(ag/2.5,0,1); if(ON[i]===1){ EL[i]=Math.max(EL[i],Math.min(0,-hw-la)); EH[i]=Math.min(EH[i],Math.max(0,hw-la)); } if(ON[j]===1){ EL[j]=Math.max(EL[j],Math.min(0,-hw-lb)); EH[j]=Math.min(EH[j],Math.max(0,hw-lb)); }
       PL[np]=la-lb; PI[np]=i; PJ[np]=j; PA[np]=ON[i]===2?0:ON[j]===2?1:gd<0?0.5+s:0.5-s; PN[np]=ag<3?1:0; PW[np]=SD[q]; PK[np]=kM; PS[np]=sm; PH[np]=hw; np++; }   /* (PA: i's share of the way: the man behind makes the room) */
