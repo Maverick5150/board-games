@@ -153,6 +153,7 @@ function newSeason(season,index,opts,humans,seed){
       entry:(r.entry||[]).map(function(k){ return "r"+k; }),tm:r.tm?clone(r.tm):null,bn:r.bn,tv:r.tv||null,sd:r.sd||0});   /* mxtimewire: that night's researched races (round.js raceInfo) */
   });
   G.tmv=2;
+  G.dx=1;   /* (2026-12-28, the owner: a season made from now on: a rider of the smaller class is not in the bigger class on a night his region races, raceday.js D.busy) */
   if(!G.cal.length) throw new Error("No rounds to race.");
   if(o.one!=null) for(var q1=0;q1<G.cal.length;q1++) if(G.cal[q1].n===o.one){ G.one=1; G.ri=q1; break; }   /* number 36: one race: the season starts at that round and is over after it */
   /* SMX: the 20 seeds start from the seed points (seed 1 = 25 ... seed 20 = 1); the human riders take the last seeds (20, 19 ...) and the
@@ -197,6 +198,7 @@ function startRound(G){
   var rest=G.roster.filter(function(id){ return !seen[id]&&!(HR&&G.ro&&HR.away(G,id)); });
   rest.sort(function(a,b){ var A=G.riders[a], B=G.riders[b]; return (B.starts|0)-(A.starts|0)||posKey(A)-posKey(B)||G.roster.indexOf(a)-G.roster.indexOf(b); });
   cand=cand.concat(rest);
+  var DY=MX.Day&&MX.Day.cur; if(G.dx&&DY&&DY.busy) try{ var bz=DY.busy(G,G.ri); if(bz) cand=cand.filter(function(id){ return !bz[id]; }); }catch(x){}   /* (both classes on one night: one man rides one of them, raceday.js D.busy) */
   var IJ1=IJ(); if(IJ1&&IJ1.on(G)){ cand=IJ1.keep(G,cand); try{ var nr=IJ1.round(G); if(nr) IJ1.news(G,nr).forEach(function(t){ log(G,t,"inj"); }); }catch(x){} }   /* number 9: the hurt ones are not on the gate (the next ones of the list take their places) */
   var field=full;
   if(G.o.fill==="roster") field=Math.max(Math.min(full,cand.length+H),Math.min(full,Math.max(2,H+2)));

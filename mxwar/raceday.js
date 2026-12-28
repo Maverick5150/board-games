@@ -49,6 +49,23 @@ function create(IDX,load){
   }
   function dayOk(hn){ var key=D.G.sid+"|"+hn.n; if(D.day.key!==key) D.day={key:key,ok:hn.raced===0,mo:1}; return D.day.ok; }   /* (mo, 2026-12-28, the owner: "in real life both classes practise in the morning": a day made from now on has the big class's qualifying before its first race, D.morning; a day saved before goes on as it was) */
   D.morning=function(d){ return !!(d&&d.first&&D.day&&D.day.mo); };
+  /* (2026-12-28, the owner: in 1998 one man rode the 125 Main and a 250 heat on the same night: "a small-class rider of that region is not in the big class on that night", in a season made
+     from now on (season.js G.dx), unless the real entry lists of that night (rounds[].entry of the season files) show him in both. season.js startRound asks for a season of this day (ri: its
+     round): the big class leaves out the small class's riders of that night (its field once that is made or ridden, else that night's real list); the small class fills its field without the big
+     class's riders of that night (its real list, and its field once that is made). The same name is the same man in both files (the packer matched them by the archive's rider page). */
+  function nmOf(Gx,id){ var r=Gx.riders[id]; return r&&r.kind!=="human"?r.name:""; }
+  function namesOf(Gx,L,o){ (L||[]).forEach(function(id){ var n=nmOf(Gx,id); if(n) o[n]=1; }); return o; }
+  function fieldOf(Gx,j){ if(Gx.ri===j&&Gx.round) return Gx.round.entry; var L=null; Gx.results.forEach(function(r){ if(r.ri===j){ L=[]; (r.races||[]).forEach(function(x){ (x.res||[]).forEach(function(id){ L.push(id); }); }); } }); return L; }
+  D.busy=function(Gx,ri){
+    var H=D.G, cal=Gx&&Gx.cal[ri], out={}, keep={}, bz={}, any=false, i, id, n;
+    if(!H||!H.dx||!cal||!Gx.dx) return null;
+    if(Gx===H){ D.comps.forEach(function(c){ for(var k=0;k<c.G.cal.length;k++) if(c.link[k]===cal.n) namesOf(c.G,fieldOf(c.G,k)||c.G.cal[k].entry,out); }); }
+    else { var c=null; D.comps.forEach(function(x){ if(x.G===Gx) c=x; }); n=c?c.link[ri]:null; if(n==null) return null;
+      for(i=0;i<H.cal.length;i++) if(H.cal[i].n===n){ namesOf(H,H.cal[i].entry,out); if(H.ri===i&&H.round) namesOf(H,H.round.entry,out); } }
+    namesOf(Gx,cal.entry,keep);   /* (his own class's real list of that night: he rides it) */
+    for(id in Gx.riders){ n=nmOf(Gx,id); if(n&&out[n]&&!keep[n]){ bz[id]=1; any=true; } }
+    return any?bz:null;
+  };
   function compOf(d){ for(var i=0;i<D.comps.length;i++) if(D.comps[i].k===d.k) return D.comps[i]; return null; }
   function finalsDone(c){ var RG=c.G.round; if(!RG||c.G.over) return 0; var n=0; RG.races.forEach(function(r){ if(r.res&&r.st<0) n++; }); return n; }
   function finalsOf(c){ var G=c.G, cal=G.cal[G.ri]; return cal?finalsOfCal(G,cal):{n:1,label:"Main Event",kind:"main",tc:false}; }
