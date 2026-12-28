@@ -1299,11 +1299,12 @@ function create0(host,hooks){
     fgInfield(dt,racing); fgArmStep(dt); if(FGT.on){ FGT.frame(dt); V.fightFx(1); fgMiles(); if(!FGT.on){ for(const r of rs) r.fx=false; V.fightFx(0); fgEv("end"); } } FGP.update(FGT,dt,R);
     if(!ivOn()) apartPrepare(rs,racing&&!atGate&&!ZP.on?T:0,dt);
     { const v=ivOn(); if(v!==ivWas){ ivWas=v; if(INTV&&INTV.away) INTV.away(!v&&INTV.on); FX.quiet(v); if(LOOK.shade) LOOK.shade.guests=null; ivQuiet(v); if(R&&R.shown) R.shown.fill(0); } }   /* (the interview and a clip under his words take turns: each man is posed where the picture now has him at once, never blended over from the other one: his body flew from the stage to the bike while the clip began) */
+    const dtS=SHOW&&SHOW.on&&racing&&dt>0&&dtP>0&&dtP<dt?Math.max(dt*0.2,dtP):dt;   /* (N1: a clip in slow motion: the men, their springs, their lean, the dirt off their tyres and the blocks go by the clip's own time. They got the picture's: at half pace a man was a man at half his speed, his bike stood nearly upright through a bend he had leaned into at 45 degrees and his flight was laid too low; the lens keeps the picture's time) */
     if(ivOn()) intFrame(dt); else for(let i=0;i<N;i++){ const r=rs[i]; if(!r.fx&&((r.gone&&!r.crash)||!r.fr)){ hideRider(R,i); RST[i].visible=false; continue; }
-      const q=FIN?FIN.time(i):1; if(q===1) rider(i,r,dt,atGate,tw); else { const d0=R.dt; R.dt=d0*q; rider(i,r,dt*q,atGate,tw); R.dt=d0; } }   /* (q: the winner's trick in slow motion, his own time only) */
+      const q0=FIN?FIN.time(i):1, q=q0*(dtS<dt?dtS/dt:1); VDT=q0===1&&LIVE&&racing&&dtP>0?dtP:0; if(q===1) rider(i,r,dt,atGate,tw); else { const d0=R.dt; R.dt=d0*q; rider(i,r,dt*q,atGate,tw); R.dt=d0; } }   /* (q: the winner's trick in slow motion, his own time only) */
     // [hook:fx]
     { const Li=leaderIdx(), Ld=Li>=0?rs[Li]:null, Me=meSeats.length?rs.find(r=>r.seat===meSeats[0]):null; FX.focus(Ld&&Ld.pos?Ld.pos:null,Me&&Me.pos?Me.pos:null); }   /* the leader and the person: where the viewer mostly looks (race state only, never the camera: the frames stay a pure function of the tick) (r3d-fx.js) */
-    FX.step(dt);   /* the particles move on (r3d-fx.js) */
+    FX.step(dtS);   /* the particles move on (r3d-fx.js) */
     // [/hook:fx]
     // [hook:rider]
     /* (brief 99: commit() and the bikes' level of detail now run after the camera is placed: see relod below) */
@@ -1315,7 +1316,7 @@ function create0(host,hooks){
     if(flagger&&flagger.grp.visible) flagger.wave(tw,flag?1:0.05);
     if(marshal&&marshal.grp.visible) marshal.wave(tw*1.2,1);
     if(world.frame){ const Lx=racing?leaderIdx():-1; world.frame(dt,tw,cam,racing?T:null,racing?lapNo:0,lenLaps,Lx>=0&&list[Lx]?list[Lx].num:null,racing?RST:null,Lx,finished||!!(FIN&&FIN.hot())); } if(FIN) FIN.frame(dt,tw); if(!HOMES) HOME.frame(dt,rs,list,0,C,MX.Course,world.ctx&&world.ctx.hf,racing&&C&&C.kind==='outdoor');   /* (number 29) */   /* per-frame work for the surroundings: the crowd, lights, the big screen (race clock, lap, the leader's number) (r3d-world.js buildWorld().frame) */
-    if(world.props) world.props.frame(dt,T,racing?RST:null);   /* brief 93: who touches a block knocks it over; the ones on the move go on (r3d-props.js) */
+    if(world.props) world.props.frame(dtS,T,racing?RST:null);   /* brief 93: who touches a block knocks it over; the ones on the move go on (r3d-props.js) */
     // [/hook:stadium]
     // [hook:cams]
     CAMS.director(dt);   /* which shot next */
@@ -1346,7 +1347,7 @@ function create0(host,hooks){
     LOOK.face=ladyWant&&ivOn();   /* (the reporter's face fills the picture: no grainy corner shading on her skin) */ LOOK.frame(cam,CAMS.target,dt,tw,subjectDist());   /* the camera-relative lights (rim, kick) and the depth of field's focus (r3d-look.js) */
     tags();
     // [hook:sound]
-    if(dt>0&&MX.Engine&&rollT<0){ ENG.clock=dtP; MX.Engine.frame(ENG); }   /* the bikes' engines (mxsound.js MXWar.Engine): once a frame, with this frame's state; they never touch the race */
+    if(dt>0&&MX.Engine&&rollT<0){ ENG.clock=dtP; if(dtS<dt) for(let i=0;i<N;i++) RST[i].v*=dtS/dt; MX.Engine.frame(ENG); }   /* (in slow motion the engines' note falls with the picture, as before) */   /* the bikes' engines (mxsound.js MXWar.Engine): once a frame, with this frame's state; they never touch the race */
     // [/hook:sound]
   }
   /* the depth of field's subject: the rider nearest the middle of the picture within 34 m of the lens (0 = nobody: a wide shot, no blur) */
@@ -1365,6 +1366,7 @@ function create0(host,hooks){
     if(lng&&LOOK.post.setBand) LOOK.post.setBand(bf);
     return best;
   }
+  let VDT=0;   /* (the race clock's step of this picture, 0: the picture's own: see step) */
   /* one rider: speed, the axles (sprung masses on the wheels), the stance, the bike and body matrices */
   function rider(i,r,dt,isGate,tw){
     const fr=r.fr, s=r.s, onStart=r.onStart, fM=MOT.drawn(C,r,fr,tmpM);   /* (the physics audit: the drawn line without the centre-line's zigzags, r3d-motion.js) */
@@ -1380,7 +1382,7 @@ function create0(host,hooks){
     r.wasOn=onStart;
     if(r.seam){ if(dt>0){ const f=Math.exp(-dt/r.seam.T); r.seam.x*=f; r.seam.z*=f; r.seam.h*=f; } if(r.crash||Math.abs(r.seam.x)+Math.abs(r.seam.z)<0.002) r.seam=null; else { x+=r.seam.x; z+=r.seam.z; } }
     { const ao=MOT.ao(r,dt,isGate||!r.init); if(ao&&!r.crash){ x+=nx*ao; z+=nz*ao; } }   /* (the audit of the start: bikes never stand inside each other, drawn only: r3d-apart.js; at a bike's sideways pace: r3d-motion.js) */
-    let v=r.ex?r.exV:r.rem?0:r.init&&dt>0?(r.D-r.Dp)/dt:(isGate?0:MX.Course.vOfD(C,Math.max(0,r.D)));   /* (a remount rides on from a stop: r.rem) */
+    let v=r.ex?r.exV:r.rem?0:r.init&&dt>0?(r.D-r.Dp)/(VDT>0?VDT:dt):(isGate?0:MX.Course.vOfD(C,Math.max(0,r.D)));   /* (a remount rides on from a stop: r.rem; N1: VDT: by the race clock's own step, the one his place went by: after a picture of 0.86 s, told as 0.5, a man at 12 m/s was one of 20, and flew off the lip like one) */
     if(!isFinite(v)||v<0) v=0; r.vp=r.v; r.v=r.init?r.v+(v-r.v)*Math.min(1,dt*10):v; r.vi=v;   /* (r.vi: this frame's own speed, unsmoothed: the jump arcs plan with it) */
     /* (2026-12-26, the lines: how fast he really rides: on the inside of a turn his way is shorter than the lane's, round the outside longer. The brakes, the springs, the gas, the dirt off his tyre and the engine's note follow this speed) */
     { const q=onStart||r.ex||r.rem?1:r.air&&r.wp!=null?(r.fl?clamp(r.fl.m,0.5,1.6):r.wp):clamp(1-fr.k*lat,0.62,1.40); if(r.wp==null||!r.init||!(dt>0)) r.wp=q; else r.wp+=(q-r.wp)*Math.min(1,dt*5); r.vw0=r.vw; r.vw=r.v*r.wp; }
