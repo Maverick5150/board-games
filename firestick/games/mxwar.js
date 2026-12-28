@@ -403,6 +403,11 @@
     Q + ".mxp-suc > span:not(.mxp-tok){display:flex;align-items:center;gap:.35rem;min-width:0;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-2);white-space:nowrap;overflow:hidden}",
     Q + ".mxp-teams{display:flex;flex-wrap:wrap;gap:.35rem .5rem;margin:.1rem 0 0}",
     Q + ".mxp-cnt{font:var(--fw-ui-strong) var(--fs-micro)/1 var(--font-ui);color:var(--text-1)}",
+    /* (2026-12-28, the owner: the riders' list of the sign-up bigger, no big empty room under it: the cards share the panel's height, about 125 px at most, and their
+       letters grow with the room a card has, 15 px at least) */
+    Q + ".mxp-su{height:min(100%,calc(var(--rows,1) * 10.4rem));grid-template-rows:repeat(var(--rows,1),minmax(0,1fr));align-content:stretch;--su-f:clamp(1.25rem,calc(4.4rem / var(--rows,1)),2rem);--fs-sm:var(--su-f);--fs-md:calc(var(--su-f) * 1.1);--fs-micro:max(1.25rem,calc(var(--su-f) * .85))}",
+    Q + ".mxp-su .mxp-suc{align-content:center;padding:.4rem 1rem;column-gap:calc(var(--su-f) * .6)}",
+    Q + ".mxp-su .mxp-tok{width:calc(var(--su-f) * 2.2);height:calc(var(--su-f) * 2.2)}",
     /* the heat line-up before the round's first gate (as mxwar/game.js openLineup): a column per heat, its team counts, its riders */
     Q + ".mxp-lu{display:grid;grid-template-columns:repeat(var(--lu-cols,2),minmax(0,1fr));gap:.6rem 1.5rem;height:100%}",
     Q + ".mxp-lu__col{display:flex;flex-direction:column;gap:.35rem;min-width:0;min-height:0}",
@@ -3044,16 +3049,15 @@
     function renderSignup() {
       if (ui.ph !== "signup") return;
       suHint(); var box = $("mxpSu"); if (!box) return;
-      box.style.setProperty("--cols", String(n > 12 ? 4 : n > 6 ? 3 : n > 2 ? 2 : Math.max(1, n)));
+      var cols = n > 12 ? 4 : n > 6 ? 3 : n > 2 ? 2 : Math.max(1, n); box.style.setProperty("--cols", String(cols)); box.style.setProperty("--rows", String(Math.max(1, Math.ceil(n / cols))));   /* (rows: the cards share the panel's height) */
       box.innerHTML = ui.picks.map(function (p, j) {
         var c = SEATS[j].color, cpu = !H.isPhone(c), tok = esc((p.name.trim().charAt(0) || "?").toUpperCase());
         return '<div class="mxp-suc' + (p.ready ? " is-ready" : "") + '" style="' + H.seatStyle(hex(j)) + '"><span class="mxp-tok" aria-hidden="true">' + tok + "</span><b>" + esc(p.name) + (cpu ? cpuIco() : "") + "</b>" +
           "<span>" + (p.ready ? '<span class="mx-pl" style="' + A.mkStyle(p.bike) + '">' + p.num + "</span>" : "") + (p.bike && p.ready ? '<span class="mx-mk" style="' + A.mkStyle(p.bike) + '">' + esc(p.bike) + "</span>" : "") + (p.ready ? "" : cpu ? "Computer" : H.isAway(c) ? "Away: picked for them" : "Choosing" + (ui.suLeft != null ? " · " + ui.suLeft + " s" : "...")) + "</span></div>";
       }).join("");
-      var t = $("mxpTeams"); if (t) { var cnt = {}; ui.picks.forEach(function (p) { if (p.bike && p.ready) cnt[p.bike] = (cnt[p.bike] || 0) + 1; });   /* (a team shows once it is chosen: the phone may start on another one, the one its rider chose last time) */ t.innerHTML = Object.keys(cnt).map(function (b) { return '<span class="mx-mk" style="' + A.mkStyle(b) + '">' + esc(b) + '</span><span class="mxp-cnt">' + cnt[b] + "</span>"; }).join(" "); }
     }
     async function signup() {
-      var si = seasonInfo(cfg.sid), makes = makesOf(D), taken = {};
+      var makes = makesOf(D), taken = {};
       D.riders.forEach(function (r) { if (r.num != null && r.ns !== "a" && !taken[r.num]) taken[r.num] = r.name + (r.bike ? " (" + r.bike + ")" : ""); });
       ui.su = { year: D.year, series: SHORTS[D.series] + (D.tier ? " " + D.cls : ""), makes: makes, taken: taken };
       ui.picks = SEATS.map(function (s, j) { return { name: H.name(s.color), num: null, bike: makes[j % makes.length], ready: false, err: "" }; });
@@ -3082,8 +3086,8 @@
       }
       var phonesN = SEATS.filter(function (s) { return H.isPhone(s.color); }).length;
       var pr = panel({ kind: "signup", ph: "signup", eyebrow: D.year + " " + LONG[D.series] + " · " + D.cls + " · sign-up", title: "Riders, pick your number and team",
-        sub: esc("On your phones: a team (the makes of " + D.year + ") and a number free that season (the real riders keep theirs). Then the season's real riders fill the gate" + (si ? ": " + si.riders + " of them" : "") + "."),
-        body: '<div class="mxp-su" id="mxpSu"></div><p class="mxp-teams" id="mxpTeams"></p>', buttons: [{ id: "go", label: "Start the season", sub: phonesN ? "It starts by itself when every rider is ready" : "" }],
+        sub: esc("On your phones: a " + D.year + " team and a free number."),   /* (2026-12-28, the owner: one short line instead of a paragraph, no counters per team) */
+        body: '<div class="mxp-su" id="mxpSu"></div>', buttons: [{ id: "go", label: "Start the season", sub: phonesN ? "It starts by itself when every rider is ready" : "" }],
         hint: "Players: pick your number and team on your phones", info: { kind: "signup" } });
       var suEnd = Date.now() + (window.__mxpSuTO || 90000), suIv = setInterval(function () { if (done || ui.ph !== "signup") { clearInterval(suIv); return; } var l = Math.max(0, Math.ceil((suEnd - Date.now()) / 1000)); if (l !== ui.suLeft) { ui.suLeft = l; renderSignup(); } }, 1000);   /* (the audit: a phone that never answers kept "Choosing on the phone..." with no end in sight: the seconds that are left show) */
       renderSignup();
