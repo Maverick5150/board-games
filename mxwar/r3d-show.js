@@ -112,14 +112,16 @@ export function createShow(o){
     const ra=V.rs[P.subj[0]], pa=ra&&ra.pos&&(!ra.gone||ra.crash)?ra.pos:null, as=asp(); let az, ep, dh, size=0;
     eyeOf(P,dt,snap,E,pa);
     if(pa){ const dx=pa.x-E.x, dz=pa.z-E.z; dh=Math.max(1.5,Math.hypot(dx,dz)); az=Math.atan2(dz,dx); const d3=Math.hypot(dh,pa.y-0.05-E.y), hA=1.75/d3;
-      const v=Math.max(clamp(hA/P.fill,P.fmin*PI/180,P.fmax*PI/180),hA/0.5), Hf=2*Math.atan(Math.tan(v/2)*as); let sh2=0;
+      let v=Math.max(clamp(hA/P.fill,P.fmin*PI/180,P.fmax*PI/180),hA/0.5); let sh2=0;
       const rb=P.subj.length>1?V.rs[P.subj[1]]:null, pb=rb&&rb.pos&&(!rb.gone||rb.crash)?rb.pos:null;
+      if(as<1){ const wA=2.3/d3, ab=pb?Math.abs(wr(Math.atan2(pb.z-E.z,pb.x-E.x)-az)):0, need=Math.min(1.6,(ab+wA)*1.2); v=Math.min(Math.max(v,2*Math.atan(Math.tan(need/2)/as)),75*PI/180); }   /* (a phone held upright: the picture is narrow, so the lens widens until the man and his bike, and the other man of the play, fit across it whole) */
+      const Hf=2*Math.atan(Math.tan(v/2)*as);
       if(pb){ const off=wr(Math.atan2(pb.z-E.z,pb.x-E.x)-az); sh2=clamp(off*0.5,-0.13*Hf,0.13*Hf); }
       az+=sh2; ep=Math.atan2(pa.y-0.05-E.y,dh)-0.08*v; size=hA/v;
       if(snap||!FR.on||FR.pass!==CL.pi){ FR.az=az; FR.ep=ep; FR.f=v; FR.on=true; FR.pass=CL.pi; FR.zd=0; } else if(dt>0){ FR.az=wrf(FR.az,az,P.pan,dt); FR.ep=fol(FR.ep,ep,P.pan*1.6,dt); { const dv=v-FR.f; let vt=v; if(Math.abs(dv)>0.003){ const s=dv<0?1:-1; if(FR.zd===0) FR.zd=s; else if(s!==FR.zd) vt=FR.f; } FR.f=fol(FR.f,vt,P.pan*3,dt); } }   /* (E2: inside one shot the lens never zooms in and then out: it drifts one way or stands still) */
       if(dt>0&&CL.phase==="play"){ const Hc=2*Math.atan(Math.tan(FR.f/2)*as), sz=hA/FR.f, xo=Math.abs(wr(Math.atan2(pa.z-E.z,pa.x-E.x)-FR.az))/Hc; ST.n++; ST.sm+=sz; ST.s0=Math.min(ST.s0,sz); ST.s1=Math.max(ST.s1,sz); ST.xm+=xo; ST.x1=Math.max(ST.x1,xo); if(sz<0.25) ST.small++; if(xo>1/6) ST.edge++; } }
     else { dh=Math.max(3,Math.hypot(P.lx-E.x,P.lz-E.z)); const a2=Math.atan2(P.lz-E.z,P.lx-E.x), e2=Math.atan2(P.ly+0.8-E.y,dh); if(!FR.on||FR.pass!==CL.pi){ FR.az=a2; FR.ep=e2; FR.f=0.5; FR.on=true; FR.pass=CL.pi; } else { FR.az=a2; FR.ep=e2; } }
-    const dL=Math.max(3,dh), ay=FR.az; T.set(E.x+Math.cos(ay)*dL,E.y+Math.tan(clamp(FR.ep,-1.2,1.2))*dL,E.z+Math.sin(ay)*dL); RG.fov=clamp(FR.f*R2D,6,60); RG.roll=0; RG.near=0.4; RG.clr=0.7; RG.follow=true; }
+    const dL=Math.max(3,dh), ay=FR.az; T.set(E.x+Math.cos(ay)*dL,E.y+Math.tan(clamp(FR.ep,-1.2,1.2))*dL,E.z+Math.sin(ay)*dL); RG.fov=clamp(FR.f*R2D,6,as<1?75:60); RG.roll=0; RG.near=0.4; RG.clr=0.7; RG.follow=true; }
 
   /* ---------------- the plans: which passes a kind of moment has ---------------- */
   /* a seat -> the rider's index; G: another race of the day, its own men (they may not be on the track yet while the lens is searched) */
@@ -325,14 +327,23 @@ export function createShow(o){
   function prep(sp){ if(!can(sp)) return false; const key=keyOf(sp); if(CL&&CL.key===key) return true; if(NX&&NX.key===key&&NX.tm===tm0()){ if(sp.hurry) NX.hurry=true; return true; } NX=mk(sp); NX.hurry=!!sp.hurry; NX.gen=planOf(NX); NX.pr=new Promise(res=>{ NX.res=res; }); return true; }
   const ready=sp=>{ const key=keyOf(sp); return !!(CL&&CL.key===key||NX&&NX.key===key&&NX.done); };
   function* planOf(c){ const sp=c.sp;
-    const P=yield* planMoment(sp); c.P=P||null; c.done=true; if(P) remember(sp,P); return P; }   /* (the winner: his own two lenses, like a close finish with one man: the live finish show's cameras have a pole in the middle and a tiny man) */
+    const P=yield* planMoment(sp); c.P=P||null; if(P&&P.length&&o.start){ let m=0; for(const p of P) m=Math.max(m,p.from); while(!o.start(sp,m)) yield; }   /* (N1: a moment of the start: the way the field rides it is thought out first, r3d-zip.js) */ c.done=true; if(P) remember(sp,P); return P; }   /* (the winner: his own two lenses, like a close finish with one man: the live finish show's cameras have a pole in the middle and a tiny man) */
   function finish(ok,chain){ if(!CL) return; const c=CL; logPass(); c.phase="done";
     const n=ok&&chain&&NX&&NX.done&&NX.P&&NX.P.length&&NX.tm===tm0()&&!(c.sp.hold||NX.sp.wait)?NX:null, same=!!n&&c.seeked&&tmOf(n.sp)===tmOf(c.sp);   /* (the next play of the same race follows at once: its riders stay on the track, nothing is put back in between) */
     if(c.seeked&&!same) o.seek(false,c.sp.G); CL=null; ST.n=ST.n;
     if(n){ NX=null; CL=n; n.phase="play"; if(!n.pr) n.pr=new Promise(res=>{ n.res=res; }); CAMS.replayCancel("clip"); cut(0); } else if(ok&&V.mode==="race") CAMS.pickShot(true);
     try{ c.res&&c.res(!!ok); }catch(e){} }
   function logPass(){ const c=CL; if(!c||!c.P||!c.P[c.pi]||c.lg===c.pi||c.phase!=="play") return; c.lg=c.pi; const P=c.P[c.pi], sp=c.sp, e=P.eye||{}; LOG.push({show:c.sp.sh||0,vis:P.vis,k:sp.k,tm:sp.tm|0,a:sp.a,d:sp.d,pass:c.pi,of:c.P.length,cam:P.cam,bucket:P.bucket,mode:P.mode,from:P.from|0,to:P.to|0,slow:P.slow,wall:+c.wall.toFixed(2),pix:ST.szN?+(ST.sz/ST.szN).toFixed(3):0,smin:ST.s0<9?+ST.s0.toFixed(3):0,n:ST.n,small:ST.small,x:e.x!=null?+e.x.toFixed(1):null,z:e.z!=null?+e.z.toFixed(1):null,h:e.y!=null?+e.y.toFixed(1):null}); if(LOG.length>400) LOG.shift(); }
-  function cut(i){ const P=CL.P[i]; if(i>0) logPass(); resetPass(); if(i===0) resetSt(); try{ const S=SHOWMEM(); if(S&&S.memUse) S.memUse(P.cam,P.bucket,CL.sp.k); }catch(e){} CL.pi=i; CL.ct=P.from; CL.soon=-1; CL.log.push([i,P.name]); o.seek(true,CL.sp.G,CL.sp); CL.seeked=true; FR.on=false;
+  const downOf=k=>{ const r=V.rs[k]; return !!(r&&(r.crash||r.crashPlan||r.livePlan)); };
+  /* a fall is timed from where the picture's own fall begins (the race view starts it 3 to 42 m before the model's point, as it did live): the wide shot to the moment he goes down, the close one
+     slow from there and back to real time before its cut, the high one after it */
+  function retime(c){ const L=c.P, f=c.fallT, A=L[0], B=L[1]; if(!B) return; A.to=Math.max(f+650,A.from+2000); let t=A.to;
+    { const d=Math.max(2200,Math.min(B.to-B.from,3500)); B.from=t; if(B.slow<1){ B.sa=(t+300)/1000; B.sb=B.sa+1.2; B.to=Math.round((B.sb+0.45)*1000)+500; } else B.to=t+d; t=B.to; }
+    for(let j=2;j<L.length;j++){ const Q=L[j], d=Math.max(2200,Math.min(Q.to-Q.from,3500)); Q.from=t; Q.to=t+d; t=Q.to; } }
+  function cut(i){ const P=CL.P[i]; if(i>0) logPass(); resetPass(); if(i===0) resetSt(); try{ const S=SHOWMEM(); if(S&&S.memUse) S.memUse(P.cam,P.bucket,CL.sp.k); }catch(e){} CL.pi=i;
+    const on=i>0&&P.from>=CL.ct-1200&&P.from<=CL.ct+2500&&(CL.sp.k==="fall"||P.subj.some(downOf));   /* (a man of the play is down, or about to go down: the race runs on across the cut, never back. A seek takes his fall away and draws another one, later and elsewhere, with his bike alone on the road until then: the phone, 2026-12-28) */
+    if(on) P.from=CL.ct; else CL.ct=P.from;
+    CL.soon=-1; CL.log.push([i,P.name]); if(!on){ o.seek(true,CL.sp.G,CL.sp); CL.seeked=true; } FR.on=false;
     CAMS.setShot({type:"show",subj:P.subj[0],pri:99,min:1e9,max:1e9,own:()=>!!CL&&CL.phase==="play",why:"clip",reason:"the show",free:true,rig:rigFrame,cam:null}); }
   /* where the first man really is in the picture the camera drew last (what a test reads: info().fr.ny / nx / pix = the share of the picture's height he stands in) */
   function seenThrough(){ const P=CL.P[CL.pi], ra=P&&V.rs[P.subj[0]], cam=V.cam; if(!ra||!ra.pos||!cam||(ra.gone&&!ra.crash)) return; const m=cam.matrixWorldInverse.elements, Pm=cam.projectionMatrix.elements, p=ra.pos, y0=p.y-0.05;
@@ -349,6 +360,7 @@ export function createShow(o){
     if(CL.phase!=="play"||!(dt>0)) return;
     seenThrough();
     const P=CL.P[CL.pi]; CL.rate=rateOf(P,CL.ct); if(CL.over>0) CL.rate=Math.min(CL.rate,Math.max(0.3,1-CL.over*1.4)); CL.ct+=dt*1000*CL.rate; CL.wall+=dt;
+    if(CL.sp.k==="fall"&&CL.fallT==null){ const r0=V.rs[P.subj[0]]; if(r0&&r0.crash){ CL.fallT=CL.ct; if(CL.pi===0) retime(CL); } }
     if(NX&&!NX.done&&CL.pi+1>=CL.P.length&&CL.soon!==CL.pi&&CL.ct>=P.to-420*CL.rate&&(CL.over||0)<5&&NX.tm===tm0()&&modeOK(NX.sp)&&!CL.sp.hold&&!NX.sp.wait){   /* (the next play's lens is not found yet: this picture runs on, into slow motion, 5 s at most: never a look at the gate between two plays) */
       search(NX,share(dt,12,0.45,60)); if(!NX.done){ CL.over=(CL.over||0)+dt; P.to=Math.max(P.to,CL.ct+430*CL.rate); } }
     if(CL.ct>=P.to-160*CL.rate&&CL.soon!==CL.pi){ CL.soon=CL.pi; try{ GL.document&&GL.document.dispatchEvent(new GL.CustomEvent("mxclipcut",{detail:{pass:CL.pi,of:CL.P.length}})); }catch(e){} }   /* (the page's wipe starts a moment before the cut) */

@@ -64,8 +64,18 @@ var OPEN={
 };
 var EVW={ show_conv:[] }, META={ show_conv:{ p:"N", t:"T1", ttl:12 } };
 Object.keys(OPEN).forEach(function(k){ OPEN[k].forEach(function(l,i){ EVW.show_conv.push(l[0]+"|cv-f"+k+"-"+i+"|"+l[1]); }); });
+/* sentences the long shows run out of (2026-12-28): they wait for their recording (recorded bank only: never the computer voice), then they take their turn with the others */
+var MORE={
+  color_technique:[ "A|sx|In a stadium the track changes every lap. The ruts get deeper, and the lines move.", "A|sx|The tight turns in here reward patience. Square it off, and drive out.", "A|sx|Indoors you can't hide a mistake. Everybody sees it, and it costs you.",
+    "A|mx|Outdoors the track gets rough by the middle of the moto. Picking lines is everything.", "A|mx|On a long outdoor lap, the riders who stay loose save their arms for the end.", "A|section:whoops|Through the whoops you want the bike light, and your weight back.",
+    "A|section:berm|A good berm lets you carry speed. A bad one throws you wide.", "A|section:rhythm|Rhythm sections are where the smart riders find time.", "A|section:tabletop|The tabletop is a chance to pass. Jump it short, and you lose a bike length.",
+    "A|section:start|The first few seconds after the gate decide a lot of races.", "A|section:finish|Over the finish line jump, the riders can hear the crowd.", "A|section:sand|In the sand you stay on the gas and let the bike move under you." ],
+  show_bridge:[ "C||Here's another moment worth a second look.", "C||Let's go back to the race for this one.", "C||Watch this closely.", "C||One more from this race.", "C||Here's another one." ],
+  show_post_next:[ "C||That's all from this race. Thanks for watching with us.", "C||We'll be back for the next one. Don't go far.", "C||That's our look back. The next race is not far away." ],
+  talk_venue:[ "A|countHere|The riders know this place. That helps, but the dirt is new every time.", "A|newHere|A new place means nobody has a head start. Everybody is learning today." ]
+};
 var ADDED=false;
-function words(){ if(ADDED) return; try{ if(MX.Words&&MX.Words.add){ MX.Words.add(EVW,META); ADDED=true; } }catch(e){} }
+function words(){ if(ADDED) return; try{ if(MX.Words&&MX.Words.add){ MX.Words.add(EVW,META); MX.Words.add(MORE,{ recOnly:1 }); ADDED=true; } }catch(e){} }
 words();
 function recorded(role,text){ try{ var B=MX.BoothClips; return !!(B&&B.has&&B.has(role,text)); }catch(e){ return false; } }
 /* the turns of a format's opening exchange: all of them recorded, else none (a half exchange is never said) */
@@ -82,7 +92,7 @@ function shots(k,hi,one){
     case "finish": case "near": return [{ a:-3300, b:-650, slow:1, role:"wide" },{ a:-900, b:900, slow:0.3, sa:-280, sb:260, role:"line" },{ a:600, b:2700, slow:1, role:"exit" }];
     case "win": return [{ a:-4200, b:-1500, slow:1, role:"wide" },{ a:-1700, b:700, slow:0.42, sa:-500, sb:150, role:"close" },{ a:500, b:3600, slow:1, role:"exit" }];
     case "holeshot": return [{ a:-3600, b:-1300, slow:1, role:"high" },{ a:-1500, b:700, slow:0.5, sa:-420, sb:300, role:"close" },{ a:500, b:2700, slow:1, role:"exit" }];
-    case "fall": return [{ a:-2700, b:-450, slow:1, role:"wide" },{ a:-650, b:1900, slow:0.45, sa:-250, sb:850, role:"close" },{ a:1700, b:4300, slow:1, role:"high", tail:1 }];
+    case "fall": return [{ a:-4200, b:-1300, slow:1, role:"wide" },{ a:-1500, b:1900, slow:0.45, sa:-250, sb:850, role:"close" },{ a:1700, b:4300, slow:1, role:"high", tail:1 }];   /* (from 4.2 s before: the race view plans his fall as it did live; r3d-show.js times the shots from where it begins) */
     case "lastlap": return [{ a:-2800, b:-300, slow:1, role:"wide" },{ a:-500, b:2400, slow:1, role:"exit" }];
     case "form": return [{ a:-2600, b:-300, slow:1, role:"wide" },{ a:-500, b:2300, slow:1, role:"near" }];
   }
@@ -336,7 +346,7 @@ function short(G,segs,kind,info){
   return segs;
 }
 
-MX.ShowFormats={ pre:pre, post:post, short:short, shots:shots, wall:wall, choose:choose, OPEN:OPEN, words:words, last:function(kind){ return LAST[kind]||null; }, mem:mem,
+MX.ShowFormats={ pre:pre, post:post, short:short, shots:shots, wall:wall, choose:choose, OPEN:OPEN, MORE:MORE, words:words, last:function(kind){ return LAST[kind]||null; }, mem:mem,
   name:function(id){ return { arrival:"The arrival", track:"The track first", rivals:"Two rivals", title:"Title day", comeback:"The comeback", home:"Your rider", form:"The man in form", order:"The race in order", flag:"From the flag back", three:"Three men, three races", fall:"The fall", unseen:"The battle nobody saw", wire:"Out front", back:"From the back" }[id]||""; } };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.ShowFormats;
 })(typeof window!=="undefined"?window:typeof globalThis!=="undefined"?globalThis:this);

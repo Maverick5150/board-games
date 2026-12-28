@@ -12,7 +12,7 @@
    leapOn(r): this file has the bike (race3d.js leaves out the drawn turn of brief 76 then). leapLand(r): -1 = not ours; 0 = no touch this frame; > 0 = the tyres touched this frame, the impact (m/s):
    the dust, the rider's knees and the landing's sound come at the real touch, once a flight. No allocation per frame: one small object per rider. */
 import {BIKE} from "./r3d-bike-model.js";
-import {clamp,sstep} from "./r3d-util.js";
+import {clamp,sstep} from "./r3d-util.js"; import {soak} from "./r3d-mound.js";
 const G=9.81, SAG=BIKE.SAG, WB=BIKE.WB, HW=BIKE.WB/2, WR=BIKE.WR, TRAVEL=BIKE.TRAVEL, HANG=BIKE.TRAVEL+BIKE.WR;
 /* (second team) THE TYRES WHERE THEY ARE DRAWN: race3d.js puts the bike's middle WR + TRAVEL - SAG over the axle points' mean, and r3d-bike.js hangs the wheels from the frame (the fork along its
    own line, the rear wheel on the swingarm's arc), turned with it; with the nose 27 degrees down the drawn rear tyre hangs 8 cm under the one this file reckoned with, and touched the landing's top
@@ -47,6 +47,12 @@ export function leapAim(A,H,v,to,g){
 const S5=u=>u*u*u*(u*(u*6-15)+10), S5d=u=>30*u*u*(u-1)*(u-1);
 const HE=u=>u*u*u*(-4+u*(7-3*u)), HEd=u=>u*u*(-12+u*(28-15*u));   /* (0 at both ends, its slope 0 then 1, no jerk at either end: how the rate at the touch is set) */
 const arcY=(J,x)=>J.ya+x*J.tan-G*x*x/(2*J.v*J.v), arcD=(J,x)=>J.tan-G*x/(J.v*J.v);
+/* (N1) THE DIRT UNDER ONE FLIGHT IS READ ONCE, every 6 cm from 2.4 m before the lip, and kept while he plans: the rounds below look at it some thousand times for one take-off, on a slow TV most of a picture's time. A tyre rests on the highest of five
+   points (RING, RDROP: every second of these places) -> the same height as gwr() to about a millimetre */
+const GS=0.06, GN=1000, GR=new Float64Array(GN), GT=new Float64Array(GN), RI=RING.map(d=>Math.round(d/GS));
+function readG(Co,C,a,lat){ const s0=a-2.4; GR.fill(NaN); GT.fill(NaN);
+  const raw=i=>{ let y=GR[i]; if(y!==y) y=GR[i]=Co.ground(C,s0+i*GS,lat); return y; }, top=i=>{ let m=GT[i]; if(m!==m){ m=-1e9; for(let k=0;k<5;k++){ const y=raw(i+RI[k])-RDROP[k]; if(y>m) m=y; } GT[i]=m; } return m; };
+  return s=>{ const u=(s-s0)/GS, i=Math.floor(u); return i<4||i>GN-6?gwr(Co,C,s,lat):top(i)+(top(i+1)-top(i))*(u-i); }; }
 /* the plan, once, when the rear wheel leaves the lip */
 function plan(P,r,C,Co,J,dt){
   const F=r.F, B=r.Rr, vx=Math.max(3,r.vi!=null?r.vi:r.v||J.v), x1=Co.wrap(C,r.s-J.a), x0=x1-vx*Math.max(0,dt);   /* (the springs' state is the last frame's: so is its place on the arc) */
@@ -57,7 +63,7 @@ function plan(P,r,C,Co,J,dt){
      face left them), the lip's last push blends in (dv), and it climbs away from the arc evenly (a straight line in time added to a parabola: still a parabola, true gravity: the rider's pop) until at the
      arc's own touch it is the springs' full stroke over it: the hanging tyres then fly over all the arc clears and come down where it comes down */
   /* (the push is read from how fast the bike's middle really rose over the last frame, as it was drawn: on a steep face the springs sit on their stop and their own speed says little) */
-  const lo=(F.y+B.y)/2-arcY(J,x0), dv=clamp((P.vD!=null?P.vD:(F.v+B.v)/2)-arcD(J,x0)*vx,-3.5,3.5), H=J.H||{}, e=(H.e||0)+(GOOD[H.k]?RB:0), lat=r.lat||0, gw=s=>{ let m=-1e9; for(let k=0;k<5;k++){ const y=Co.ground(C,s+RING[k],lat)-RDROP[k]; if(y>m) m=y; } return m; };
+  const lo=(F.y+B.y)/2-arcY(J,x0), dv=clamp((P.vD!=null?P.vD:(F.v+B.v)/2)-arcD(J,x0)*vx,-3.5,3.5), H=J.H||{}, e=(H.e||0)+(GOOD[H.k]?RB:0), lat=r.lat||0, gw=readG(Co,C,J.a,lat);
   /* (2026-12-27, second team: the arc is where his TYRES meet the landing (race3d.js jumpTo picks that place, the tyre that left the lip last meets it first), so the middle comes down half a wheelbase
      further on, over the dirt there, the bike along it: it came down where the tyres should have, the rear tyre half a wheelbase short, on the landing's rounded top: 48 of 199 good landings at
      Anaheim flat. What that asks beyond the arc is his pop at the lip (cr), never more than POP; a free hop's arc is its middle's own) */
@@ -122,12 +128,12 @@ function planFree(P,r,C,Co,dt,gF,gR,vgF,vgR){
   const F=r.F, B=r.Rr; if(F.y+F.v*dt-gF-WR<TRAVEL||B.y+B.v*dt-gR-WR<TRAVEL||P.vD==null) return;   /* (N1: where the wheels are in this picture: down a slope it took a front tyre still on the dirt for one in the air, and the bike went on nose down on it, the back wheel 90 cm up) */
   const v=Math.max(3,r.vi!=null?r.vi:r.v||0); if(v<6) return;
   const vz=Math.min(P.vD,v); if(vz-(vgF+vgR)/2<1) return;   /* (rising off the dirt, not riding over it) */
-  const lat=r.lat||0, sb=(Co.ground(C,r.s+3,lat)-Co.ground(C,r.s+1,lat))/2, vgB=sb*v; let ve=Math.max(vgB+SOAK*(vz-vgB),vz-1.5);   /* (N1: his legs take 1.5 m/s out of it, no more: that goes over within a tenth of a second (dv in plan). At RedBud's brow it was 3 m/s in one picture, every rider was pulled down there) */
+  const lat=r.lat||0, sb=(Co.ground(C,r.s+3,lat)-Co.ground(C,r.s+1,lat))/2, vgB=sb*v; const tk=soak(C,Co,r.s,lat,v,vz); let ve=Math.max(vgB+SOAK*(vz-vgB),vz-tk);   /* (N1: his legs take 1.5 m/s out of it, no more: that goes over within a tenth of a second (dv in plan). At RedBud's brow it was 3 m/s in one picture, every rider was pulled down there) */
   const J=P.FJ||(P.FJ={a:0,ya:0,tan:0,v:1,d:1,H:FREEH,bad:0,free:1});
   J.a=r.s-v*dt; J.ya=(F.y+B.y)/2-HANG+(vz-ve)*clamp((vz-ve)/LEGS,TAU,0.22); J.tan=ve/v; J.v=v;   /* (the way he goes on once his legs have done their part) */
   let d=-1; for(let q=0;q<2;q++){ d=-1; let pc=1; for(let x=0.5;x<30;x+=0.25){ const c=arcY(J,x)-gwr(Co,C,J.a+x,lat); if(c<=0){ d=x-0.25+0.25*pc/Math.max(1e-6,pc-c); break; } pc=c; }
     /* (N1: a hilltop with a long way down behind it: where the landing would be hard he pulls the bike up under him harder: 2.4 m/s at most) */
-    if(q||d<1.2) break; const wl=v*((gwr(Co,C,J.a+d+0.5,lat)-gwr(Co,C,J.a+d-0.5,lat))-arcD(J,d)), v2=Math.max(vgB+SOAK*(vz-vgB),vz-clamp(1.5+(wl-4.5),1.5,2.4)); if(!(v2<ve-0.05)) break; ve=v2; J.ya=(F.y+B.y)/2-HANG+(vz-ve)*clamp((vz-ve)/LEGS,TAU,0.22); J.tan=ve/v; }
+    if(q||d<1.2) break; const wl=v*((gwr(Co,C,J.a+d+0.5,lat)-gwr(Co,C,J.a+d-0.5,lat))-arcD(J,d)), v2=Math.max(vgB+SOAK*(vz-vgB),vz-clamp(tk+(wl-4.5),tk,Math.max(tk,2.4))); if(!(v2<ve-0.05)) break; ve=v2; J.ya=(F.y+B.y)/2-HANG+(vz-ve)*clamp((vz-ve)/LEGS,TAU,0.22); J.tan=ve/v; }
   if(d<1.2) return; J.d=d; plan(P,r,C,Co,J,dt);
 }
 function gwr(Co,C,s,lat){ let m=-1e9; for(let k=0;k<5;k++){ const y=Co.ground(C,s+RING[k],lat)-RDROP[k]; if(y>m) m=y; } return m; }

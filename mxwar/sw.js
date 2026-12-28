@@ -1,5 +1,5 @@
 // Offline cache for Motocross War (the season files data/<series>-<year>.js are cached on first use: every .js the page fetches is stored) (bump VERSION to force update)
-const VERSION = "mxwar-v179";
+const VERSION = "mxwar-v184";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 // [bcast] the music (mxshow S0): mxwar/audio/<pkg>/ (pkg.json + the content-hashed .m4a files) lives in its own cache, filled on first use and KEPT across
 // versions (a new VERSION never re-downloads audio: a changed file has a new name), cache-first; Range requests (the streamed menu tracks) are answered
@@ -43,6 +43,8 @@ ASSETS3D.push("./r3d-lineone.js");   /* N1: the line at the end of lap 1 is no s
 ASSETS3D.push("./r3d-straight.js");   /* N1: outdoors a straight is straight */
 ASSETS3D.push("./r3d-gas.js");   /* N1: gas and brakes grow and fade */
 ASSETS3D.push("./r3d-zip.js");   /* N1: the field plans its start together */
+ASSETS3D.push("./r3d-mound.js");   /* N1: the mound a man did not clear */
+ASSETS3D.push("./r3d-edge.js");   /* N1: the edge of the road */
 ASSETS3D.push("./r3d-motion.js");   // the physics audit: the picture moves like a bike (the drawn line, the back wheel on its line, the wheels' road speed; a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-helmet.js");   // the helmet and goggles of the owner's photographs (r3d-rider-model.js and r3d-rider-apparel.js import it)
 ASSETS3D.push("./r3d-leap.js");   // the leap: in the air the bike is one body, and how it comes down (race3d.js imports it; a line of its own: the list above is synced)
@@ -77,6 +79,7 @@ ASSETS.push("./beat.js");   // mxbeat: the beat model (MXWar.Beat; a line of its
 ASSETS.push("./r3d-crew-body.js", "./r3d-crew-shape.js", "./r3d-crew-acts.js", "./r3d-crew-cards.js", "./art/crew-hi.webp", "./art/crew-lo.webp", "./art/crew-cards.webp");   // package 9: the crew's body, cloth and skin (r3d-crew.js)
 ASSETS.push("./r3d-crowd-cells.js");   // the people in the stands: where each of the 64 is on the sheet (the pictures, art/stand2-*.webp, are fetched when a stadium is built)
 ASSETS.push("./r3d-era.js", "./r3d-era-looks.js", "./r3d-era-bike.js", "./r3d-era-livery.js");   // the older seasons (1974 to 2019): periods and makers' colours, the bikes of their time, their printed graphics
+ASSETS3D.push("./voices28.js", "./homes.js", "./words-28.js");   // voices28: the riders' regional voices (rules, home regions, answer texts; a line of its own, the synced ASSETS3D line is rewritten by sync-view.sh)
 ASSETS3D.push("./r3d-people-light.js");   // the people's own light: the sky round a standing man and the bounce of the sunlit ground (r3d-people.js and the crew read it; a line of its own)
 ASSETS3D.push("./r3d-hand.js");   // the hands package: the glove that is a hand, its fingers bent in the shader (a line of its own)
 
@@ -117,6 +120,7 @@ self.addEventListener("activate", e => {
 // loads on the very next launch instead of up to 10 minutes later (GitHub Pages' HTTP cache time), and a new page never runs
 // with an older script left in the browser's HTTP cache. Old engines that can't copy a request this way just fetch it as before.
 const fresh = req => { try { return new Request(req, { cache: "no-cache" }); } catch (x) { return req; } };
+const busy = res => { if (res && (res.status === 429 || res.status >= 500)) throw new Error("busy " + res.status); return res; };   // the site is overloaded (429, 5xx): the copy kept here is better than an error in place of a page or a script (2026-12-28)
 // [bcast] only a complete, good answer is kept (a 404, a 500 or a partial 206 never goes into a cache) [/bcast]
 const keep = (name, req, res) => { if (res && res.status === 200) { const c = res.clone(); caches.open(name).then(x => x.put(req, c)).catch(() => {}); } return res; };
 // [bcast] the audio: cache-first by URL (the names and the manifest's ?h= carry a content hash); a Range request gets its slice of the cached whole file (206)
@@ -171,7 +175,7 @@ self.addEventListener("fetch", e => {
   const isDoc = e.request.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith(".html") || url.pathname.endsWith(".js") || url.pathname.endsWith(".json");   // [bcast] .json too: a new manifest always loads [/bcast]
   if (isDoc) {
     e.respondWith(
-      fetch(fresh(e.request)).then(res => keep(VERSION, e.request, res))
+      fetch(fresh(e.request)).then(busy).then(res => keep(VERSION, e.request, res))
         .catch(() => caches.match(e.request).then(h => h || (e.request.mode === "navigate" ? caches.match("./index.html") : Response.error())))   // [bcast] only a page falls back to the game page: a script never cached fails as a script (it was handed index.html and threw "Unexpected token '<'") [/bcast]
     );
   } else {
