@@ -881,8 +881,8 @@ if(typeof document==="undefined"&&typeof self!=="undefined"&&typeof WorkerGlobal
    mxSeen: how much of the light from the side d reaches this point (worked out when she was built). How strong each is on her: d the lamps, f the camera's lamp, a the sky, r the light banks behind and above her (a bright edge on hair and shoulders), b the brown light that comes
    up from the dirt: the game's film makes a small step in the light a big one, a face needs small steps. mxCrew: the TV crew's own lamp (its side, its strength), mxGain: the lens's iris; crewLamp below works both out */
 /* the iris: how much light her face should get in the middle (fill) and at least on its dark side (low, as a share of the lit one), how strong the crew's lamp may be, and where the iris aims */
-const IRIS={fill:1.00,low:0.62,lamp:0.90,goal:1.26};
-const LAMP={d:"0.500",f:"0.028",a:"0.330",r:"0.150",b:"0.100"};
+const IRIS={fill:1.00,low:0.48,lamp:0.90,goal:1.26};   /* (low 0.48: the shade side of her face keeps a shape, as under a TV crew's soft lamp; at 0.62 she looked flat and pasted on) */
+const LAMP={d:"0.500",f:"0.028",a:"0.330",r:"0.240",b:"0.100"};   /* (r: the bright edge on her hair and shoulders that sets her off the background) */
 const LIT_V=[`#include <common>
 attribute vec4 aVis; varying vec4 vVis;`,`#include <skinnormal_vertex>
 	vec3 mxV = aVis.xyz;

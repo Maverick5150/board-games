@@ -166,7 +166,7 @@ export function createInterview(env){
       case "jump": { const q=sst(0.1,0.8,u); tr=[0.38,0.22,-0.28+0.58*q+k]; tl=[0.38,-0.22,-0.28+0.58*q+k]; lean=-0.04*e; pitch=-0.08*e; break; }
       case "track": { tr=[0.56,0.16+0.10*sg,0.0]; tl=baseL; twist=0.55*e*sg; look=0.5*e*sg; break; }
       case "wipe": { tr=[0.20,0.04,0.30+0.03*Math.sin(t*9)]; tl=baseL; pitch=0.18*e; break; }
-      case "fist": { tr=[0.28,0.15,0.34+k]; tl=baseL; lean=-0.05*e; pitch=-0.12*e; break; }
+      case "fist": { tr=[0.24,0.24,0.14+k]; tl=baseL; lean=-0.05*e; pitch=-0.12*e; break; }   /* (the fist beside his helmet with the elbow bent, not a straight arm up over it) */
       case "chest": { tr=[0.22,0.07,-0.16+k]; tl=[0.0,-0.31,-0.40]; pitch=0.12*e; break; }
       case "shrug": { tr=[0.30,0.40,-0.30+0.05*e]; tl=[0.30,-0.40,-0.30+0.05*e]; tilt=0.07*e*sg; pitch=0.10*e; lean=-0.03*e; break; }
       case "down": { tr=[0.20,0.12,-0.45]; tl=baseL; pitch=0.35*e; look=0.2*e*sg; break; }
@@ -236,7 +236,7 @@ export function createInterview(env){
     for(const f of FANS){ const q=f.p, ph=t+f.ph, S=STAND[f.kind], r=((f.no*73+joy*151+29)%97)/97, u=((f.no*31+joy*17+7)%23)/23, d=t-joyT-0.7*u, on=d>0&&d<1.5+1.9*(1-u), clap=on&&r<(joy?0.34:0.60), fist=on&&!clap&&r<(joy?0.46:0.80);
       for(let i=0;i<8;i++) AIM[i]=S[i]; AIM[0]+=0.03*Math.sin(ph*0.8); AIM[4]+=0.03*Math.sin(ph*0.7+1);
       if(clap){ const c=0.20*Math.max(0,Math.sin(t*12.5+f.ph*3))-0.18; AIM[0]=AIM[4]=0.65; AIM[1]=AIM[5]=c; AIM[2]=AIM[6]=1.0; AIM[3]=AIM[7]=0.6; }
-      else if(fist){ const w=Math.sin(t*7.5+f.ph); AIM[0]=2.30+0.16*w; AIM[1]=0.20; AIM[2]=0.85-0.35*w; AIM[3]=0; }
+      else if(fist){ const w=Math.sin(t*7.5+f.ph); AIM[0]=1.95+0.22*w; AIM[1]=0.34; AIM[2]=1.50-0.30*w; AIM[3]=0.2; }   /* (a fist pumped with the elbow bent, at the height of the head: not a straight arm up, as if he hailed a taxi) */
       const k=t<0.12?1:Math.min(1,dt*(clap||fist?16:5)); for(let i=0;i<8;i++) q[ARMS[i]]+=(AIM[i]-q[ARMS[i]])*k;
       let see=Math.atan2(M.z-q.z,M.x-q.x)-q.th; see-=Math.round(see/(2*PI))*2*PI; const aside=sst(0.90,0.97,Math.sin(ph*0.43*q.w+f.no)), k3=t<0.12?1:Math.min(1,dt*3.2);
       q.hy+=(clamp(see,-1.05,1.05)*0.86+0.08*Math.sin(ph*0.9)+aside*(f.no&1?0.7:-0.7)-q.hy)*k3; q.lean=0.02+0.02*Math.sin(ph*0.6)+(f.kind===5?0.06:0); } }
@@ -250,7 +250,7 @@ export function createInterview(env){
   function pairShot(kind,u){ const bx=M?M.x:anchor.x, bz=M?M.z:anchor.z, dx=repS.x-bx, dz=repS.z-bz, dl=Math.hypot(dx,dz)||1, ux=dx/dl, uz=dz/dl; let nx=-uz, nz=ux; if(nx*E1[0]+nz*E1[1]<0){ nx=-nx; nz=-nz; }
     const mx=(bx+repS.x)/2, mz=(bz+repS.z)/2, y0=I.y, sw=t, sx=0.010*Math.sin(sw*1.31)+0.005*Math.sin(sw*2.9+1), sy=0.007*Math.sin(sw*1.07+2), asp=I.aspect||1.78, port=asp<1.2;
     if(kind==="two"){ const d=2.7, fov=port?2*Math.atan((0.95/asp)/d)*180/PI:30; out.eye[0]=mx+nx*d-ux*0.55+sx; out.eye[1]=y0+1.42+sy; out.eye[2]=mz+nz*d-uz*0.55+sx*0.6; out.target[0]=mx-ux*0.10; out.target[1]=y0+(port?1.62-0.95/asp*0.35:1.38); out.target[2]=mz-uz*0.10; out.fov=fov; }
-    else { const d=2.0, fov=port?2*Math.atan((0.46/asp)/d)*180/PI:24; out.eye[0]=repS.x+nx*d+ux*0.35+sx; out.eye[1]=y0+(port?1.5:1.47)+sy; out.eye[2]=repS.z+nz*d+uz*0.35+sx*0.6; out.target[0]=repS.x; out.target[1]=y0+(port?1.52-(0.46/asp)/3:1.42); out.target[2]=repS.z; out.fov=fov; }   /* (her eyes on the upper third) */
+    else { const d=2.0, fov=port?2*Math.atan(0.47/d)*180/PI:24; out.eye[0]=repS.x+nx*d+ux*0.35+sx; out.eye[1]=y0+(port?1.5:1.47)+sy; out.eye[2]=repS.z+nz*d+uz*0.35+sx*0.6; out.target[0]=repS.x; out.target[1]=y0+(port?1.39:1.42); out.target[2]=repS.z; out.fov=fov; }   /* (on a phone held upright as on the TV: her head and shoulders down to the hips (0.92 to 1.86 m), not head to knees) */   /* (her eyes on the upper third) */
     return out; }
   I.camera=function(shot,u){ if(!I.on) return null; let nm=shot==="set"?"wide":shot; if((nm==="two"||nm==="lady")&&!I.hasLady()) nm=nm==="two"?"close":"react"; if(nm==="two"||nm==="lady"){ curShot=nm; I.repOn=false; I.isWide=false; return pairShot(nm,u); } const S=SHOTS[nm]||SHOTS.close; curShot=nm; I.repOn=!!RP&&S===SHOTS.close&&!I.hasLady(); I.isWide=S===SHOTS.wide; const sw=t; u=clamp(u||0,0,1);
     /* the hand-held breath: a few millimetres and a quarter of a degree, three slow waves each */
@@ -258,7 +258,7 @@ export function createInterview(env){
     const push=S===SHOTS.wide?0.0:0.14*u, bx=M?M.x:anchor.x, bz=M?M.z:anchor.z, y0=I.y;
     const ea=S.a-push, eb=S.b*camSide; let fov=S.fov, aimH=S.aimH, eyeH=S.eye;
     /* a phone held upright (the page is taller than wide): the rider's helmet and chest in the upper 60 % of the picture, his words under him; the lens widens until his shoulders fit */
-    if(I.aspect<1.2&&S!==SHOTS.wide){ const d=Math.hypot(S.a,S.b), halfW=0.56, halfV=halfW/I.aspect; fov=2*Math.atan(halfV/d)*180/PI; aimH=2.06-halfV; eyeH=Math.min(eyeH,aimH+0.2); }   /* (the tester: a hand's breadth over the helmet; at 1.90 the frame's top edge cut it) */
+    if(I.aspect<1.2&&S!==SHOTS.wide){ const d=Math.hypot(S.a,S.b), rc=S===SHOTS.react, halfV=rc?0.70:0.555; fov=2*Math.atan(halfV/d)*180/PI; aimH=(rc?2.03:2.00)-halfV; eyeH=Math.min(eyeH,aimH+0.2); }   /* (upright phone: his helmet with a hand's breadth over it down to the hips (0.89 to 2.00 m), as the TV frames him (it was his whole body); his reaction, seen past his shoulder, a little wider (0.63 to 2.03 m) */   /* (the tester: a hand's breadth over the helmet; at 1.90 the frame's top edge cut it) */
     out.eye[0]=bx+E1[0]*ea+RR[0]*eb+sx; out.eye[1]=y0+eyeH+sy; out.eye[2]=bz+E1[1]*ea+RR[1]*eb+sx*0.6; out.eye[1]=Math.max(out.eye[1],gyF(out.eye[0],out.eye[2])+0.5);   /* (never in the dirt: the low phone lens stood in a mound) */
     out.target[0]=bx+RR[0]*S.aimB*camSide+lx; out.target[1]=y0+aimH+ly; out.target[2]=bz+RR[1]*S.aimB*camSide+lx*0.4;
     out.fov=fov; return out; };
