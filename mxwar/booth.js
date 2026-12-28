@@ -127,7 +127,7 @@ function create(o){
     if(line.units&&recOn()) try{ MX.BoothClips.warm(line); }catch(e){}   /* number 28: the packs of this line are loaded while it waits in the queue */
     try{
       got=V.speak(line.text,{who:line.who,say:line.say,tier:tier,interrupt:line.interrupt,priority:line.pri,ttl:line.ttl,line:ln,energy:S.energy==="calm"?null:S.energy,
-        onStart:function(){ onAir=line; try{ if(A) A.lineStart(id,now()); }catch(e){} if(fl) fallDuck(fl,line.est||1800); roar(S.energy,tier,line.est); },
+        onStart:function(){ onAir=line; try{ if(A) A.lineStart(id,now()); }catch(e){} try{ if(MX.RaceShow&&MX.RaceShow.line) MX.RaceShow.line(line); }catch(e){} if(fl) fallDuck(fl,line.est||1800); roar(S.energy,tier,line.est); },
         onEnd:function(){ fin(); }});
     }catch(e){ got=null; }
     if(got==null) setTimeout(fin,0);

@@ -36,7 +36,10 @@ function keep(G,R,rdef){
   return KEPT;
 }
 function last(){ return KEPT; }
-function forget(){ KEPT=null; }
+function forget(){ if(PART&&PART.more&&KEPT){ PART.more=false; return; } KEPT=null; }   /* (2026-12-28: between the two interview parts of a long post-game the race is kept) */
+/* the long post-game asks its interviews in two parts (race-show.js, show-ui.js): part 0 the winner, part 1 the other men; null = all of them at once */
+var PART=null;
+function part(p){ PART=p&&p.i!=null?{ i:p.i|0, more:!!p.more }:null; }
 function isBig(){ var Kp=KEPT; return !!Kp&&(Kp.kind==="main"||!!Kp.fin||!!Kp.roundDone); }
 function humanSeat(G){ var Kp=KEPT, hum={}, i; if(!Kp||!Kp.R) return -1; ((G&&G.humans)||[]).forEach(function(h){ hum[h]=1; }); for(i=0;i<Kp.R.n;i++) if(hum[Kp.R.r[i].id]) return i; return -1; }
 function wanted(G){
@@ -361,7 +364,7 @@ function freshVoice(m,VL,v0,ctx){
   VL.forEach(function(v){ var n=0; Cs.forEach(function(c){ if(canAnswer(ctx,v,c.key)) n+=longList(ctx,v,c.key).length?3:1; }); if(canAnswer(ctx,v,head)) n+=longList(ctx,v,head).length?4:1; if(n>bs||(n===bs&&v===v0)){ bs=n; best=v; } });
   return best; }
 function plan(G,o){
-  o=o||{}; var Kp=KEPT; if(!Kp) return []; if(Kp.plans&&!o.fresh) return Kp.plans; Kp.asked={};
+  o=o||{}; var Kp=KEPT; if(!Kp) return []; if(Kp.plans&&!o.fresh) return cut(Kp.plans); Kp.asked={};
   var R=Kp.R, out=[], S=store(), ctx=newCtx(o);
   try{
     var T=TM(), rows=T.standings(R), winner=rows[0].s;
@@ -390,8 +393,9 @@ function plan(G,o){
     if(ctx.lady&&out.length){ var hv=ladyHand("handover",o,(Kp.key||"")+"|hv"), tb=ladyHand("takeback",o,(Kp.key||"")+"|tb"); if(hv){ out[0].steps.unshift(hv); out[0].ms+=hv.ms; } if(tb){ lp.steps.push(tb); lp.ms+=tb.ms; } out.forEach(function(p){ p.lady=true; }); }   /* (E3: and signs off to the booth) */
     out.repeats=ctx.repeats;
   }catch(e){ Kp.err=String(e&&e.message||e); out=[]; }
-  Kp.plans=out; return out;
+  Kp.plans=out; return cut(out);
 }
+function cut(out){ if(!PART||!out||!out.length) return out; var o=PART.i===0?out.slice(0,1):out.slice(1); o.repeats=out.repeats; o.part=PART.i; return o; }
 /* the interviews were SHOWN (or begun): the sentences and questions are marked heard, once. The UI calls it when a plan starts; the next plan then avoids them (BRIEF-15B 4). */
 function heard(plans){
   if(!plans||plans.heard) return; plans.heard=true; var S=store();
@@ -403,6 +407,6 @@ function heard(plans){
   Object.keys(S.s).forEach(function(v){ var a=S.s[v], lim=(S.vn[v]|0)-400; Object.keys(a).forEach(function(k){ if(a[k]<lim) delete a[k]; }); }); Object.keys(S.q).forEach(function(k){ if(S.q[k]<S.n-100000) delete S.q[k]; });
   persist(); }
 
-MX.Interviews={ voicesFor:voicesFor, ladyName:function(){ return LADY_NAME; }, rateOf:rateOf, ladyOn:ladyOn, ladyReact:function(o,seed){ var A=LADYR, b=null; A.forEach(function(t){ if(!okHas(o&&o.has,"L",t)) return; var h=hashS(seed+"|"+t); if(!b||h<b.h) b={t:t,h:h}; }); return b?b.t:null; }, heard:heard, resetStore:resetStore, store:store, prepare:prepare, keep:keep, last:last, forget:forget, wanted:wanted, plan:plan, memory:memory, talk:talk, voiceOf:voiceOf, headline:headline, candidates:candidates, question:question, answer:answer, K:K, hashS:hashS };
+MX.Interviews={ voicesFor:voicesFor, ladyName:function(){ return LADY_NAME; }, rateOf:rateOf, ladyOn:ladyOn, ladyReact:function(o,seed){ var A=LADYR, b=null; A.forEach(function(t){ if(!okHas(o&&o.has,"L",t)) return; var h=hashS(seed+"|"+t); if(!b||h<b.h) b={t:t,h:h}; }); return b?b.t:null; }, heard:heard, part:part, resetStore:resetStore, store:store, prepare:prepare, keep:keep, last:last, forget:forget, wanted:wanted, plan:plan, memory:memory, talk:talk, voiceOf:voiceOf, headline:headline, candidates:candidates, question:question, answer:answer, K:K, hashS:hashS };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Interviews;
 })(typeof window!=="undefined"?window:globalThis);

@@ -189,6 +189,7 @@ function start(kind,G,api,segs,resolve){
     if(over) return; over=true; clearTimeout(T); clearInterval(capT); st=null;
     try{ if(V&&V.clipStop) V.clipStop(); }catch(e){}
     if(slotOn){ try{ var nwi=MX.InterviewUI&&MX.InterviewUI.NOW; if(nwi&&nwi.skip) nwi.skip(); }catch(e){} slotOn=false; }   /* (N5: Skip during the interview slot ends the interview too) */
+    try{ if(MX.RaceShow) MX.RaceShow.off(V); }catch(e){}
     if(MX.ShowPics) MX.ShowPics.off(V);
     g.removeEventListener("keydown",onKey,true); el.removeEventListener("click",onTap,true); doc.removeEventListener("mxclipcut",onCut);
     eatLater();
@@ -220,7 +221,8 @@ function start(kind,G,api,segs,resolve){
     if(ovl) setTimeout(function(){ if(!over&&segs[i]===seg) main.className="mxs-main is-ovl is-gone"; },2000);   /* (E2: a title is big, short, and gone after 2 s) */
     if(seg.k==="title"&&kind==="pre") $("mxsTop").style.opacity="0"; else $("mxsTop").style.opacity="";
     if(seg.k==="clip"||(seg.k==="next"&&seg.m)){ el.classList.add("is-clip"); }
-    el.classList.remove("is-3d"); if(kind==="pre"&&MX.ShowPics&&seg.k!=="clip"){ MX.ShowPics.seg(V,G,api,seg,el); if(el.classList.contains("is-3d")&&seg.k!=="points"){ setTimeout(function(){ if(!over&&segs[i]===seg){ main.className=main.className+" is-gone"; } },2400); } }   /* number 14-pre: the live 3D picture behind the words (E2: the words go after 2.4 s, the picture stays) */
+    el.classList.remove("is-3d"); var mine=false; try{ mine=!!(MX.RaceShow&&MX.RaceShow.seg(V,G,api,seg,el,kind)); }catch(e){ mine=false; }   /* (2026-12-28: the long shows' own pictures, one for every sentence: race-show.js) */
+    if(kind==="pre"&&MX.ShowPics&&seg.k!=="clip"){ if(!mine) MX.ShowPics.seg(V,G,api,seg,el); if(el.classList.contains("is-3d")&&seg.k!=="points"){ setTimeout(function(){ if(!over&&segs[i]===seg){ main.className=main.className+" is-gone"; } },2400); } }   /* number 14-pre: the live 3D picture behind the words (E2: the words go after 2.4 s, the picture stays) */
     if(kind==="post"&&MX.ShowPics&&MX.ShowPics.post) MX.ShowPics.post(V,G,api,seg,el);   /* (the programme: the winner at his pit behind a table after the race; show-pics.js) */
     if(seg.k==="photo"){ main.style.display="none"; el.classList.add("is-photo"); still.innerHTML='<img class="mxs-ph" alt="" src="'+String(seg.u).replace(/"/g,"")+'">'; }
   }
@@ -237,7 +239,8 @@ function start(kind,G,api,segs,resolve){
     if(i>=segs.length){ end("end"); return; }
     var seg=segs[i]; if(kind==="post"&&seg.k==="clip"&&seg.m) try{ MX.Show.noteShown(seg.m); }catch(e){}
     if(seg.k==="slot"){   /* N5: a place in the running order for the rider interviews (the page's own interview call; nothing there = no time lost) */
-      mark(); var sd=false, fin=function(){ if(sd||over||segs[i]!==seg) return; sd=true; slotOn=false; clearTimeout(T); try{ el.style.visibility=""; }catch(e){} next(); };
+      mark(); try{ if(MX.RaceShow) MX.RaceShow.seg(V,G,api,seg,el,kind); if(MX.Interviews&&MX.Interviews.part) MX.Interviews.part(seg.part!=null?{ i:seg.part, more:!!seg.more }:null); }catch(e){}   /* (2026-12-28: the winner's interview between the highlights and the talk, the other men's later) */
+      var sd=false, fin=function(){ if(sd||over||segs[i]!==seg) return; sd=true; slotOn=false; clearTimeout(T); try{ el.style.visibility=""; }catch(e){} next(); };
       var ok=false; if(api.slot){ try{ el.style.visibility="hidden"; slotOn=true; ok=!!api.slot(seg,fin); }catch(e){ ok=false; } }
       if(!ok){ slotOn=false; try{ el.style.visibility=""; }catch(e){} sd=true; next(); return; }
       T=setTimeout(fin,seg.max||240000); return; }

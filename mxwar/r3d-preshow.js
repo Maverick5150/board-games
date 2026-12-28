@@ -16,6 +16,8 @@ const PI=Math.PI, R2D=180/PI;
 export function createPreshow(o){
   const V=o.view, CAMS=o.cams, V3=THREE.Vector3, GL=typeof window!=="undefined"?window:globalThis, LOGP=[]; setView(V);
   let CL=null;   /* the segment on: {spec, res, takes, ti, t, T (s), end} */
+  /* 2026-12-28: the hard spots of the course for the long shows' lap from the air (race-show.js reads them when it plans the pre-game): the features in lap order and the tightest turn */
+  try{ const M=GL.MXWar=GL.MXWar||{}; M.PreShowView={ feats:()=>{ const C=V.C; if(!C||!C.feats||!(C.L>100)) return null; let bk=-1, bs=null; if(C.k&&C.N) for(let i=0;i<C.N;i+=4){ const a=Math.abs(C.k[i]); if(a>bk){ bk=a; bs=i*(C.ds||C.L/C.N); } } return { L:C.L, kind:C.kind||"", list:C.feats.map(f=>({k:f.k,from:f.from,to:f.to,name:f.name||"",table:!!f.table,big:!!f.big})), berm:bs }; } }; }catch(e){}
   const asp=()=>V.W/Math.max(1,V.H);
   const idxOf=seat=>seat==null||seat<0?-1:V.rs.findIndex(r=>r.seat===seat);
   const vfov=(hfov)=>2*Math.atan(Math.tan(hfov/2)/asp());   /* a horizontal field (radians) -> the vertical one three.js wants */
@@ -44,7 +46,8 @@ export function createPreshow(o){
   function planLap(sp){
     const C=V.C, K=GL.MXWar&&GL.MXWar.Course; if(!C||!K||!(C.L>100)) return null; const SM=S_(), seed=(sp.seed||"")+"|lap"; let b=0, bv=-1e9;
     for(let i=0;i<12;i++){ let h=2166136261; const k=seed+i; for(let q=0;q<k.length;q++){ h^=k.charCodeAt(q); h=Math.imul(h,16777619)>>>0; } const v=(h%1000)/1000*1.2-(SM?SM.memPen("pre:lap",i,"pre"):0); if(v>bv){ bv=v; b=i; } }
-    const len=clamp(((+sp.ms||4200)/1000)*24,70,150), s0=(((b+0.1)*C.L/12)%C.L+C.L)%C.L;
+    if(sp.s0!=null&&isFinite(+sp.s0)) b=clamp(Math.floor((((+sp.s0)%C.L+C.L)%C.L)/C.L*12),0,11);   /* (2026-12-28: the long shows' lap from the air flies over a hard spot it names: race-show.js) */
+    const len=clamp(((+sp.ms||4200)/1000)*24,70,150), s0=sp.s0!=null&&isFinite(+sp.s0)?(((+sp.s0)%C.L)+C.L)%C.L:(((b+0.1)*C.L/12)%C.L+C.L)%C.L;
     return [ {share:1,e0:null,e1:null,t0:null,t1:null,f0:58,f1:54,name:"lap",path:{s0:s0,len:len,h:5.6,ahead:22,b:b}} ]; }
   const tmpA={}, tmpB={};
   function pathAt(k,u,E,T){ const C=V.C, K=GL.MXWar.Course, p=k.path, s=p.s0+p.len*u, f=K.frame(C,K.wrap(C,s),tmpA); E.set(f.x,K.ground(C,K.wrap(C,s),0)+p.h,f.z); const f2=K.frame(C,K.wrap(C,s+p.ahead),tmpB); T.set(f2.x,K.ground(C,K.wrap(C,s+p.ahead),0)+1.0,f2.z); try{ CAMS.safeCam(E,0.8); }catch(e){} }
