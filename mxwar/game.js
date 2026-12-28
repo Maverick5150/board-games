@@ -2055,7 +2055,7 @@ function syncControls(){
   auto.hidden=!hs.length||rc.over;
   skip.hidden=!!rc.over;   /* mxlaps: Skip to the finish on every race (it asks first) */
   var lbl="Flip", sub="";
-  if(gate){ lbl="Drop the gate"; sub=hs.length>1?"then every rider turns a card":"";
+  if(gate){ lbl="Drop the gate"; sub="";   /* (the tester: "then every rider turns a card" stood under it with two riders on the phone: a card word, and new races turn the hands by themselves) */
     if(proc){   /* the button always says what a tap does now (and the status line below says the same): the board is up = drop at once; the show playing by itself (watching, Auto) = skip ahead */
       if(gs&&gs.stage!=="open"){ lbl="Drop now"; sub=""; }
       else if(!peo){ lbl="Start now"; sub="skip the introduction"; } }
