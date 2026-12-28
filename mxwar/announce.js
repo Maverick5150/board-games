@@ -1239,6 +1239,7 @@ function create(o){
   function q(ev,opt){
     var E=EV[ev]; if(!E) return null;
     if(A.showUntil>A.now&&!/^show_/.test(ev)&&!(opt&&opt.showT)) return null;   /* (N5: the talk of the long shows is the show's own) */   /* number 14: while a show speaks the old chain (opening, winner talk) is silent */
+    if(A.fightUntil>A.now&&!/^fight_/.test(ev)) return null;
     if(A.G&&A.G.one&&/^(season_champion|championship_math|red_plate_change|points_update)$/.test(ev)) return null;   /* number 36: one race: no title, no points race */
     opt=opt||{};
     if(A.race&&A.race.hush&&A.now<A.race.hush&&/^(crash_remount|crash_out|crash_pile|multi_crash)$/.test(ev)) return null;   /* number 9: nobody shouts about a fall while a man is hurt on the ground */
@@ -4082,7 +4083,8 @@ function create(o){
       case "sideways": if(r&&!r.gated){ A.q=A.q.filter(function(x){ return !x.build; }); q("board_sideways",{role:"C",ctx:simpleCtx("board_sideways"),build:true,ttl:5}); } break;
       case "podium": break;
       /* [number 11] a fight after the flag: info {ev:"start"|"swing"|"security"|"apart"|"after"|"memory"|"eric", a:"Last", b:"Last"}: the lines are in words-11.js; nothing is said once the race is over unless it is the fight's own line (the stop-after-race rule keeps race talk out) */
-      case "fight": { var fev="fight_"+((info&&info.ev)||""); if(EV[fev]&&A.race&&!(A.G&&A.G.one&&info.ev==="memory")) q(fev,{role:(info.ev==="memory"||info.ev==="eric")&&fev==="fight_eric"?"A":"C",ctx:simpleCtx(fev,function(c){ c.facts.fightA=info.a; c.facts.fightB=info.b; }),ttl:EV[fev].ttl,post:true}); break; }
+      case "fight": { var fev="fight_"+((info&&info.ev)||""); if(info&&info.ev==="start"){ A.fightUntil=A.now+45000; A.q=A.q.filter(function(x){ return /^fight_/.test(x.ev); }); } else if(info&&(info.ev==="eric"||info.ev==="end")) A.fightUntil=info.ev==="end"?0:A.now+9000;   /* number 11: while two men fight after the flag the booth talks of nothing else */
+        if(EV[fev]&&A.race&&!(A.G&&A.G.one&&info.ev==="memory")) q(fev,{role:(info.ev==="memory"||info.ev==="eric")&&fev==="fight_eric"?"A":"C",ctx:simpleCtx(fev,function(c){ c.facts.fightA=info.a; c.facts.fightB=info.b; var ia=info.a!=null?seatId(info.a):null, ib=info.b!=null?seatId(info.b):null; if(ia!=null&&ib!=null){ c.slots.aLast=nameRec(ia).last; c.slots.bLast=nameRec(ib).last; c.facts.named.push(ia,ib); } }),ttl:EV[fev].ttl,post:true}); break; }
       case "quali": case "picks": case "showend": show61(kind,info); break;   /* [fix61] the qualifying screen, the picks screen (both pages), and their end */
       case "pause": pause(); break;
       case "resume": resume(now); break;
