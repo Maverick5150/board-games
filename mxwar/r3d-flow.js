@@ -27,7 +27,8 @@ export function fly(r,C,K,s0,l0,s1,l1){
   const x0=ax-Math.sin(at)*l0, z0=az+Math.cos(at)*l0, x1=b.x-Math.sin(b.th)*l1, z1=b.z+Math.cos(b.th)*l1;
   const vf=Math.max(2,(r.vi!=null?r.vi:(r.v||0))*(1-ak*l0)), ps=Math.atan2(r.vlD!=null?r.vlD:(r.vl||0),vf), h=at+ps, dx=Math.cos(h), dz=Math.sin(h);   /* where the bike is going on the lip, as drawn */
   const cx=x1-x0, cz=z1-z0, L=Math.max(cx*dx+cz*dz,0.5*Math.hypot(cx,cz));
-  return r.fl={x0:x0,z0:z0,vx:dx*L,vz:dz*L,ex:cx-dx*L,ez:cz-dz*L,s0:s0,S:S,l0:l0,l1:l1,w:0,t:0}; }
+  const f=r.flO||(r.flO={x0:0,z0:0,vx:0,vz:0,ex:0,ez:0,s0:0,S:0,l0:0,l1:0,w:0,t:0});   /* (one for each rider, laid anew at every lip: nothing is allocated in a race) */
+  f.x0=x0; f.z0=z0; f.vx=dx*L; f.vz=dz*L; f.ex=cx-dx*L; f.ez=cz-dz*L; f.s0=s0; f.S=S; f.l0=l0; f.l1=l1; f.w=0; f.t=0; return r.fl=f; }
 
 /* where the way crosses the line square to the track at s: (Q(w) - F).t = 0, a quadratic in w; the root next to the one of last picture */
 export function on(r,C,K,fr,s){ const f=r.fl, u=K.wrap(C,s-f.s0+2)-2; if(u<-0.5||u>f.S) return null;
