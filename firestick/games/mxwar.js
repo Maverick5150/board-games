@@ -1153,8 +1153,8 @@
     /* (the CEO, 2026-12-26: "The entire app just shut off on the Fire Stick", in a race his phone was drawing: the phone's film AND a sleeping 3D race of the TV's own were too much for its memory) LEAN = a Fire TV: it keeps ONE of the two:
        its own view is let go when a phone draws, and made again when the phone leaves */
     var LEAN = window.__mxLean != null ? !!window.__mxLean : /AFT[A-Z0-9]*[ ;)]|Fire ?TV/i.test(navigator.userAgent || "");
-    function rest3() { if (!L3) return; try { L3.show(false); } catch (e) { } if (!LEAN) return; var l = L3; L3 = null; lRace = null; lOn = false; genL++; clearTimeout(standT); try { l.dispose(); } catch (e) { } }
-    function eyes() { if (MX.Causes) MX.Causes.eyes = function () { return is3() ? V3 : null; }; }   /* (number 8: the words of a fall follow the picture: the flag's line, the log, the phones) */
+    function rest3() { if (!L3) return; try { if (L3.replayStop) L3.replayStop(); L3.show(false); } catch (e) { } if (!LEAN) return; var l = L3; L3 = null; lRace = null; lOn = false; genL++; clearTimeout(standT); try { l.dispose(); } catch (e) { } }
+    function eyes() { if (MX.Causes) MX.Causes.eyes = function () { return is3() ? V3 : null; }; if (shownFn) try { shownFn("replayEnd"); } catch (e) { } }   /* (and the picture changing hands ends a replay: the view that showed it never says its end, so REPLAY stood over the live race) */   /* (number 8: the words of a fall follow the picture: the flag's line, the log, the phones) */
     function dress(v) { v.injOf = injF; try { var cm = tvCam(); if (cm !== "auto" && v.camMode) v.camMode(cm); } catch (e) { } try { if (lastRp != null && v.replaySet) v.replaySet(lastRp); if (lastGate && v.replayGate) v.replayGate(lastGate); if (lastFlag) v.setFlag(lastFlag); if (lastRed != null) v.setRed(lastRed); } catch (e) { } }
     function farView() { if (!R3) R3 = RM.view(host3, { shown: function (k, i) { if (shownFn && far()) try { shownFn(k, i); } catch (e) { } }, lost: fell }); else if (R3.lost) R3.again(); return R3.lost ? null : R3; }
     /* before a race: the phone when it is there */
@@ -1172,7 +1172,7 @@
     /* the phone's picture is gone (the hook of the far view): the TV's own at once; the race clock never waited for it */
     function fell(why, name) {
       if (/^(slow|dead|late|nopic|error)$/.test(why)) noBack = race;   /* (a phone that could not hold the picture is not taken again in this race, as it says: every new try made a Fire TV throw its own picture away and build it again, a hold card each time; the next race tries it again, lighter. A phone that slept or came back keeps coming back) */
-      if (!far()) return; rTry++; gen3++; prep = false; clearTimeout(standT); V3 = L3 && !L3.lost ? L3 : null; window.__mxpv3 = V3;
+      if (!far()) return; rTry++; gen3++; prep = false; clearTimeout(standT); V3 = L3 && !L3.lost ? L3 : null; window.__mxpv3 = V3; eyes();
       if (RM.say && why !== "off" && why !== "bump") RM.say("The TV draws the picture again: " + (why === "sleep" ? name + "'s phone went to sleep" : why === "slow" ? name + "'s phone was too slow" : name + "'s phone is gone"));
       diag("on", "the phone's picture ended: " + why);
       if (V3 && race && lRace === race && lOn) { st3 = "on"; dress(V3); try { V3.setModel(model, { clock: clock }); V3.resize(); } catch (e) { } released(); setTimeout(function () { if (R3 && !far()) R3.thaw(); }, 250); return; }
