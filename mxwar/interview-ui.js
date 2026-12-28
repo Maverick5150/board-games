@@ -25,7 +25,7 @@ function css(){ if(!doc||doc.getElementById("mxivCss")) return; var s=doc.create
 var CAPS=["Adam","Eric"];
 function who(role,p){ return role==="C"?"Adam":role==="A"?"Eric":role==="L"?(MX.Interviews&&MX.Interviews.ladyName?MX.Interviews.ladyName():"Victoria"):(p&&p.name||""); }
 function kept(){ try{ return MX.Interviews&&MX.Interviews.last&&MX.Interviews.last(); }catch(e){ return null; } }
-function eventTitle(G){ var kd=kept(), nm=kd&&kd.city||"", kind=kd&&kd.kind==="main"?"Main Event":kd&&kd.kind==="moto"?"Moto":"", lab=kd&&kd.label||""; return (nm||"")+(kind?" - "+kind:(lab&&nm?" - "+lab:""))||lab||"The race"; }
+function eventTitle(G){ var kd=kept(), nm=kd&&kd.city||"", kind=kd&&kd.kind==="main"?"Main Event":kd&&kd.kind==="moto"?"Moto":"", lab=kd&&kd.label||"", dc=""; try{ if(MX.Day&&G&&MX.Day.small(G)) dc=MX.Day.nick(G).cls+" "; }catch(e){} return (nm||"")+(kind?" - "+dc+kind:(lab&&nm?" - "+dc+lab:""))||lab||"The race"; }   /* (the smaller class says its class: "Race winner, 125 West Main Event, Los Angeles") */
 function eventSub(G){ var kd=kept(); if(kd&&kd.one) return (kd.year||G.year||"")+" "+(kd.sname||G.seriesName||"")+" - single race"; return (kd&&kd.year||G.year||"")+" "+(kd&&kd.sname||G.seriesName||"")+(kd&&kd.rn!=null&&kd.rounds?" - Round "+kd.rn:""); }
 var SAD=/^(fall|dnf|s_bad|back|passed|l_lost|l_held|t_ruts|t_whoops|t_rough)/, GLAD=/^(win|took_lead|c_win|p2|pass$|l_pass|climb)/, MOVE=/^(pass|battle|l_push|l_out|t_in|t_out|s_hole|alone)/;
 function toneOf(s,p){ var ks=s.ks||[], k=ks.length?String(ks[0]):""; if(SAD.test(k)) return 2; if(MOVE.test(k)) return 3; if(GLAD.test(k)||p.why==="win") return 1; return 0; }

@@ -172,7 +172,7 @@ function start(kind,G,api,segs,resolve){
   var el=mount(kind,api), V=api.V||null, i=-1, T=0, born=Date.now(), over=false, kp=MX.Show.last(), slotOn=false;
   var order=null; try{ var lr=G.last; if(kind==="post"&&lr&&lr.order){ order=lr.order.slice(0,6); order.label="FINAL"; } }catch(e){}
   var prog=$("mxsProg"); prog.innerHTML=segs.map(function(){ return "<i></i>"; }).join("");
-  var where=""; try{ var pst=kind==="post"&&kp; var c=G.cal[pst&&kp.ri!=null?kp.ri:G.ri]||{}; where=(c.city||c.venue||"")+" · "+(pst?kp.label:(segs.raceLabel||"")); where=where.replace(/ · $/,""); }catch(e){}
+  var where=""; try{ var pst=kind==="post"&&kp; var c=G.cal[pst&&kp.ri!=null?kp.ri:G.ri]||{}, dc=MX.Day&&MX.Day.small(G)?MX.Day.nick(G).cls+" ":""; where=(c.city||c.venue||"")+" · "+dc+(pst?kp.label:(segs.raceLabel||"")); where=where.replace(/ · $/,""); }catch(e){}   /* (a race of the smaller class says its class: "Los Angeles · 125 West Main Event") */
   if(kind==="post"&&MX.Photos){ try{ var cc=G.cal[kp&&kp.ri!=null?kp.ri:G.ri]||{}; MX.Photos.begin({key:(kp&&kp.key)||"",venue:cc.venue||cc.city||"",label:kp&&kp.label||"",year:G.year}); }catch(e){} }   /* number 14-pre: this race's stills for the next place's look back */
   $("mxsTop").innerHTML='<b class="mxs-bug">'+(kind==="pre"?"Coming up":"Highlights")+'</b><span class="mxs-where" id="mxsWhere">'+esc(where)+"</span>";
   if(order&&order.length){ $("mxsTick").innerHTML=tickHTML(G,order); $("mxsTick").hidden=false; el.classList.add("has-tick"); }
@@ -190,7 +190,7 @@ function start(kind,G,api,segs,resolve){
   var RL={ q:null, seg:null, used:{}, bad:0, on:false };
   function live1(seg){ return !!(seg.venue||seg.tag==="THE PLACE"||seg.tag==="THE TRACK"||seg.tag==="THE CROWD"||seg.tag==="AT THE GATE"); }
   function reelOK(seg){ return !!(V&&V.clip&&V.clipTake&&MX.Show.reel&&RL.bad<4&&seg&&seg.k!=="clip"&&seg.k!=="slot"&&!(seg.k==="next"&&seg.m)&&!live1(seg)); }
-  function reelPick(seg){ if(RL.q&&RL.seg===seg) return RL.q; var q=null; try{ q=MX.Show.reel(G,kind,seg,RL.used); if(q) MX.Show.reelTake(q,RL.used); }catch(e){ q=null; } RL.q=q; RL.seg=seg; return q; }
+  function reelPick(seg){ if(RL.q&&RL.seg===seg) return RL.q;   /* (seg.G: a segment of the other class of the evening takes its pictures from that class's races) */ var q=null; try{ q=MX.Show.reel(seg&&seg.G||G,kind,seg,RL.used); if(q) MX.Show.reelTake(q,RL.used); }catch(e){ q=null; } RL.q=q; RL.seg=seg; return q; }
   function reelSpec(q){ var m=q.m; return raceOf(q.K,m,{ t0:m.t0, t1:m.t1, tm:m.tm, a:m.a, d:m.d, k:m.k, two:false, slow:1, rec:null, back:0, one:1, cold:m.cold?1:0, hurry:1 }); }
   /* spec -> a promise of the clip: the picture that is on goes on until the new lens is found (1.4 s at most), then the clip takes over in one cut */
   function takeClip(sp,still,then){ return new Promise(function(res){ var t0=Date.now(); sp.hurry=1; try{ V.clipPrep(sp); }catch(e){} (function w(){ if(over||still&&!still()){ res(false); return; } var ok=true, busy=false; try{ ok=!V.clipReady||V.clipReady(sp); }catch(e){} try{ busy=!!V.clipInfo(); }catch(e){}
@@ -202,7 +202,7 @@ function start(kind,G,api,segs,resolve){
     takeClip(reelSpec(q),mine,function(){ if(!RL.q){ var q2=reelPick(seg); if(q2) try{ V.clipPrep(reelSpec(q2)); }catch(e){} } }).then(function(ok){ if(!mine()) return; if(!ok) RL.bad++; if(!reelRun(seg)) RL.on=false; });
     return true; }
   function tagOf(q){ var t=$("mxsWhere"), s=whereOf(q.K); if(t) t.textContent=s; }
-  function whereOf(K){ var c={}; try{ c=G.cal[K.ri]||{}; }catch(e){} return (c.city||c.venue||"")+(K.label?" \u00b7 "+K.label:""); }
+  function whereOf(K){ var c={}, g0=K&&K.G||G, dc=""; try{ c=g0.cal[K.ri]||{}; if(MX.Day&&MX.Day.small(g0)) dc=MX.Day.nick(g0).cls+" "; }catch(e){} return (c.city||c.venue||"")+(K.label?" \u00b7 "+dc+K.label:""); }   /* (a record of the other class: its own calendar and its class, "Los Angeles · 125 West Main Event") */
   var STAT=MX.ShowUI&&MX.ShowUI.stat||{ reel:[] };
   function wipe(cls){ var w=$("mxsWipe"); if(!w||reduced()) return; w.className="mxs-wipe"; void w.offsetWidth; w.className="mxs-wipe "+cls; }
   function onCut(ev){ var d=ev&&ev.detail||{}, nx=segs[i+1]; if(segs[i]&&segs[i].k!=="clip"){ return; } wipe(d.pass+1<d.of||!(nx&&nx.k==="clip")?"is-cut":"is-st"); }   /* (the programme: a hard cut between two angles of a replay, the game's sign between two replays; show-look.js) */

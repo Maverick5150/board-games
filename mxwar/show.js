@@ -102,6 +102,7 @@ function keep(G,R,rdef){
     var rd=rdef||null;
     KEPT={ photos:[], R:R, ri:G.ri, key:rd?rd.key:(G.rkey||""), label:rd?rd.label:"", kind:rd?rd.kind:"", year:G.year, ready:false, started:false, moments:null, cbs:[], err:null, n:R.n|0, used:[], idx:G.round&&G.round.races&&rd?G.round.races.indexOf(rd):-1, lr:G.last&&rd&&G.last.key===rd.key?G.last:null, G:G, eve:eveKey(G) };
     dayAdd(G,KEPT);
+    if(isSmall(G)) prepOne(KEPT,G,false);   /* (a race of the smaller class is looked through at once, also when it was skipped: the big class's first show plays its finish and its biggest play) */
   }catch(e){ KEPT=null; }
   return KEPT;
 }

@@ -887,7 +887,7 @@ function barTitle(){
   if(setupShown()) t=liveGame()?"Paused":ui.result?(G&&G.one?"Race over":"Season over"):cfg.one?"One race":"New season";
   else if(!G) t="New season";
   else if(G.over&&ui.finished===gen) t=G.one?"Race over":"Season over";
-  else if(ui.view==="race"&&ui.rc){ var c=G.cal[Math.min(G.ri,G.cal.length-1)]; t=(c.city||c.venue)+" · "+(ui.label||""); }
+  else if(ui.view==="race"&&ui.rc){ var c=G.cal[Math.min(G.ri,G.cal.length-1)]; t=(c.city||c.venue)+" · "+dayCls()+(ui.label||""); }
   else t=G.year+" · round "+Math.min(G.ri+1,G.cal.length)+" of "+G.cal.length;
   if(e.textContent!==t) e.textContent=t;
 }
@@ -1093,16 +1093,17 @@ function renderSeason(){
   } else {
     var nx=S.next(G), c=nx.round, F=S.calFormat(G,c);
     $("nextEyebrow").textContent="Round "+(G.ri+1)+" of "+n+(c.title?"":" · no points (exhibition)")+(c.mult>1?" · points x"+c.mult:"");
-    $("nextTitle").textContent=(c.city||c.venue)+" · "+nx.label;
+    var dd=dayDueNow();   /* both classes every race day: the smaller class races first, so the card is about its race (the big class's night is told again after it) */
+    $("nextTitle").textContent=(c.city||c.venue)+" · "+(dd?dayRace(dd):nx.label);
     if(MX.TrackPick&&!one) MX.TrackPick.fill($("nextPic"),G.sid,G.ri,!document.documentElement.hasAttribute("data-tv"),G.cal.length);
     var L1=[], L2=[], ex=[];   /* one short line per fact: where and when, how long, what tonight is */
     if(c.venue&&c.city) L1.push(esc(c.venue)); else if(c.venue||c.city) L1.push(esc(c.venue||c.city)); if(c.date) L1.push(esc(fmtDate(c.date)));
     if(nx.n) L2.push(nx.n+" riders"); L2.push(esc(plural(nx.len,"lap"))+(nx.lapS?" · about "+Math.max(1,Math.round(nx.len*nx.lapS/60))+" min":""));
     if(nx.newRound) ex.push((G.series==="mx"?"Today: ":"Tonight: ")+esc(nightWords(F)));
     if(!nx.humanIn&&G.humans.length) ex.push("You are not in this race");
-    var dd=dayDueNow(); if(dd) ex.push(esc(dayLine(dd)));   /* both classes every race day: what comes tonight */
+    if(dd){ L2=[]; ex=[esc(dayLine(dd))]; }   /* (what comes tonight: the small race, then the big class; not the big heat's laps) */
     $("nextSub").innerHTML=[L1.join(" · "),L2.join(" · ")].concat(ex).filter(Boolean).map(function(t){ return '<span class="mx-ln">'+t+"</span>"; }).join("");
-    $("timesBtn").hidden=false;
+    $("timesBtn").hidden=!!dd;   /* (the big class's race times come back with its night: three buttons do not fit the card) */
     var cw=G.carry&&!G.results.length?S.carryWords(G):null;   /* brief 107: the first round of a season handed on: the plate and every person's career, one line each */
     if(cw&&(cw.plate||cw.swap.length||cw.lines.length)) $("nextSub").innerHTML+="<br><b>Last season:</b> "+esc([cw.plate].concat(cw.swap,cw.lines.slice(0,3)).filter(Boolean).join(" "));
     var final=nx.kind==="main"||nx.kind==="moto";
@@ -1164,7 +1165,9 @@ function dayAttach(saved){
     return ok; });
 }
 function dayDueNow(){ if(!DAY||ui.home||ui.dayOff||!G||G.over||G.tier||!DAY.ready) return null; try{ return DAY.due(); }catch(e){ return null; } }
-function dayLine(d){ var b=MX.Day.nick(G), sm=d.cls+(d.sd&&d.k==="w"?" and East":""); return (d.first?(G.series==="mx"?"Today: ":"Tonight: "):"Next: ")+"the "+sm+" "+d.label+", then the "+b.many+"."; }
+function dayLine(d){ var b=MX.Day.nick(G); return (d.first?(G.series==="mx"?"Today: ":"Tonight: "):"Next: ")+"the "+dayRace(d)+", then the "+b.many+"."; }
+function dayRace(d){ return d.cls+(d.sd&&d.k==="w"?" and East":"")+" "+d.label; }   /* "125 West Main Event" */
+var dayClsG=null, dayClsT=""; function dayCls(){ if(!ui.home||!MX.Day) return ""; if(dayClsG!==G){ dayClsG=G; dayClsT=MX.Day.nick(G).cls+" "; } return dayClsT; }   /* (a small race on the screen: its class before the race's name, "125 West Main Event results") */
 function cmpReset(){ ui.rc=null; ui.rmap=null; ui.hs=null; ui.facts={}; ui.you={}; ui.factK=0; ui.twMark=null; TW.key=""; ui.trkKey=null; ui.trk3=null; v3wait={}; v3prep=null; disp=null; ui.order=[]; ui.lastCards={}; ui.bikes={}; ui.pendRound=null; ui.pendSeason=null; ui.lap=0; ui.label=""; ui.lastDone=null; ui.showBusy=false; busy=false; intent=0; skipQ=false; }
 function dayEnter(d){ var Gc=DAY.open(d); if(!Gc) throw new Error("no small race"); ui.home=G; G=Gc; cmpReset(); }
 function dayGo(d){
@@ -1201,7 +1204,8 @@ function dayResume(now){
   ui.view="race"; ui.rc=G.race; ui.rmap=G.rmap?G.rmap.slice():null; ui.lap=0; ui.label=raceLabel();
   setView("race"); setTimeout(function(){ if(ui.home&&G===c.G) drive(); },60);
 }
-function dayChampLine(){ if(!DAY||ui.home||!G||!G.over||G.one) return ""; var c=[]; try{ c=DAY.champs(); }catch(e){ c=[]; } return c.length?c.map(function(x){ return x.cls+" champion: "+x.name; }).join(" · ")+".":""; }
+function dayChampLine(){ if(!DAY||ui.home||!G||!G.over) return ""; var c=[]; try{ c=G.one?dayWinners():DAY.champs(); }catch(e){ c=[]; } return c.length?c.map(function(x){ return x.cls+(G.one?" winner: ":" champion: ")+x.name; }).join(" · ")+".":""; }
+function dayWinners(){ return DAY.comps.map(function(x){ var r=x.G.results[x.G.results.length-1], R=r&&x.G.riders[r.winner]; return R?{cls:MX.Day.nick(x.G).cls,name:R.name}:null; }).filter(Boolean); }   /* (one race: the winner of the smaller class's race of that day) */
 
 function goClick(){
   if(!G||busy||ui.dayWait) return;
@@ -1956,7 +1960,7 @@ function drawTower(){
   drawYou(rows);
   beatTower(rows); beatYou(rows); youFinal(rows);
   { var th=$("towerHead"), tt=pre?"Gate picks":"Timing"; if(th&&th.textContent!==tt) th.textContent=tt; }   /* (on the gate the list is the gate picks, in the order they stand on the gate) */
-  if(tv&&race3D()) $("towerSub").textContent=hud&&!pre&&ui.hudHead?ui.hudHead:n+" riders"+(pre?" · "+lenWords():"");
+  if(tv&&race3D()) $("towerSub").textContent=(dayCls()?dayCls().trim()+" · ":"")+(hud&&!pre&&ui.hudHead?ui.hudHead:n+" riders"+(pre?" · "+lenWords():""));   /* (a race of the smaller class says its class over the timing: "125 West · Lap 3 of 8") */
   hudRows(rows,hud);   /* (the clock is the chip over the picture: not twice) */   /* mxbeat: the clock head, the chase, the beat line, the AUTO chip */
 }
 /* mxfix1: a tower that shows the whole name (one column on a phone: a Supercross race; the TV's standings) shows the short name on a row where the whole name
@@ -3109,7 +3113,7 @@ function openResults0(e,simmed){
   if(boardOpen()) sheetClose($("boardBox"),"go");
   var c=G.cal[e.ri], me=G.humans, order=e.order, rcStats=G.last||{}, rw=resultWords(e,order,me);
   var head='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">Round '+(e.ri+1)+" · "+esc(c.city||c.venue)+(simmed?" · skipped to the finish":"")+'</span>'+
-    '<h2 class="bg-sheet__title" id="resTitle">'+esc(e.label)+" results</h2>"+
+    '<h2 class="bg-sheet__title" id="resTitle">'+esc(dayCls()+e.label)+" results</h2>"+
     '<p class="bg-sheet__sub'+(rw.hot?" mx-winline":"")+'">'+esc(rw.t)+"</p></div>";
   var TX=e.tm||(rcStats&&rcStats.tm)||null, Tt=MX.Time, tmap={}, topT=null;
   if(TX&&Tt){ TX.rows.forEach(function(r){ tmap[r[0]]={laps:r[1],t:r[2],dnf:!!r[3]}; if(topT==null&&!r[3]) topT=r; }); }
@@ -3130,8 +3134,9 @@ function openResults0(e,simmed){
   if(ui.home&&!ui.pendRound){ box.innerHTML='<button class="bg-btn bg-btn--primary bg-btn--lg" id="resNext" type="button">'+esc("Now the "+MX.Day.nick(ui.home).many)+"</button>"; }
   else if(ui.pendRound){ box.innerHTML='<button class="bg-btn bg-btn--primary bg-btn--lg" id="resNext" type="button" data-icon="trophy">The podium</button>'; }
   else if(!G.over){
-    var nx=S.next(G), final=nx.kind==="main"||nx.kind==="moto";
-    if(nx.humanIn||final||cfg.others!=="sim") box.innerHTML='<button class="bg-btn bg-btn--primary bg-btn--lg" id="resNext" type="button">'+esc((nx.humanIn||(final&&!G.humans.length)?"Next: ":"Watch ")+nx.label)+"</button>"+(!nx.humanIn?'<button class="bg-btn bg-btn--secondary bg-btn--lg" id="resSim" type="button">Sim '+esc(nx.label)+"</button>":"");
+    var nx=S.next(G), final=nx.kind==="main"||nx.kind==="moto", dd0=dayDueNow();
+    if(dd0) box.innerHTML='<button class="bg-btn bg-btn--primary bg-btn--lg" id="resNext" type="button">'+esc("Next: the "+dayRace(dd0))+'</button><button class="bg-btn bg-btn--secondary bg-btn--lg" id="resSim" type="button">'+esc("Go to the "+MX.Day.nick(G).many)+"</button>";   /* both classes every race day: the smaller class's race comes next (Moto 2), on the screen or at once, as on the season screen */
+    else if(nx.humanIn||final||cfg.others!=="sim") box.innerHTML='<button class="bg-btn bg-btn--primary bg-btn--lg" id="resNext" type="button">'+esc((nx.humanIn||(final&&!G.humans.length)?"Next: ":"Watch ")+nx.label)+"</button>"+(!nx.humanIn?'<button class="bg-btn bg-btn--secondary bg-btn--lg" id="resSim" type="button">Sim '+esc(nx.label)+"</button>":"");
     else box.innerHTML='<button class="bg-btn bg-btn--primary bg-btn--lg" id="resSim" type="button">Sim '+esc(nx.label)+'</button>';
     box.insertAdjacentHTML("beforeend",'<button class="bg-btn bg-btn--ghost bg-btn--lg" id="resSeason" type="button">Season</button>');
   }
@@ -3145,7 +3150,7 @@ function openResults0(e,simmed){
   function go(fn){ return function(){ sheetClose($("resBox"),"go"); if(!ui.pendRound) annLeave(); fn(); }; }   /* (the results are closed: that race is not talked about any more) */
   var n1=$("resNext"), s1=$("resSim"), se=$("resSeason");
   if(n1) n1.addEventListener("click",go(function(){ if(ui.pendRound) openPodium(); else if(ui.home) dayBack(); else enterRace(); }));
-  if(s1) s1.addEventListener("click",go(function(){ ui.rc=null; simNow(); }));
+  if(s1) s1.addEventListener("click",go(function(){ ui.rc=null; var d1=dayDueNow(); if(d1){ setView("season"); daySkip(d1); return; } simNow(); }));
   if(se) se.addEventListener("click",go(function(){ ui.rc=null; setView("season"); drive(); }));
 }
 function bikeBox(R){ var c=A.mk(R.bike); return '<span class="mx-pod__bike">'+A.bike(c[0],c[0]==="#f2f4f8"?"#183a8c":"#f2f2f6")+"</span>"; }
@@ -3163,10 +3168,10 @@ function podSheet(res){
   var c=G.cal[res.ri], L=S.standings(G), me=G.humans, top=L.length?L[0].pts:0;
   var mine=me.map(function(h){ var p=res.cls.indexOf(h); return p>=0?(me.length>1?G.riders[h].name+" ":"")+ord(p+1)+(me.length>1?"":" place")+(res.pts[h]?", +"+plural(res.pts[h],"pt"):""):null; }).filter(Boolean);   /* (the tester: "you finished 2nd, +22 points" left "points" alone on a line on the TV: "2nd place, +22 pts", as the podium beside it writes it) */
   var psn=onTV()?lastNames(L.slice(0,5)):{};
-  $("podSheet").innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">Round '+(res.ri+1)+" of "+G.cal.length+" · "+esc(c.venue||c.city)+'</span><h2 class="bg-sheet__title" id="podTitle">'+esc((c.city||c.venue)+" podium")+"</h2></div>"+
+  $("podSheet").innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">Round '+(res.ri+1)+" of "+G.cal.length+" · "+esc(c.venue||c.city)+'</span><h2 class="bg-sheet__title" id="podTitle">'+esc((c.city||c.venue)+" "+dayCls()+"podium")+"</h2></div>"+
     '<div class="mx-pod">'+podiumHTML(res.cls,function(id){ return res.pts[id]?"+"+res.pts[id]+" pts":(c.title?"":"exhibition"); })+"</div>"+
     (mine.length?'<p class="mx-line"><b>'+(me.length>1?"Your riders":G.series==="mx"?"Your day":"Your night")+":</b> "+esc(mine.join(" · "))+"</p>":"")+
-    '<ol class="mx-tops"><li class="mx-tops__h" aria-hidden="true">Championship</li>'+L.slice(0,5).map(function(r){   /* (the tester: "you finished 3rd" beside "4 You 35": the list is the season's, its ties broken by the motos; now it says so) */ var R=G.riders[r.id]; return '<li class="'+(me.indexOf(r.id)>=0?"is-me":"")+'"><span class="mx-st__p">'+r.place+"</span>"+plateHTML(R)+'<span class="mx-st__n">'+esc(psn[r.id]||R.name)+'</span><span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.place>1?"-"+(top-r.pts):"")+"</span></li>"; }).join("")+"</ol>"+
+    '<ol class="mx-tops"><li class="mx-tops__h" aria-hidden="true">'+esc(ui.home?dayCls()+"championship":"Championship")+'</li>'+L.slice(0,5).map(function(r){   /* (the tester: "you finished 3rd" beside "4 You 35": the list is the season's, its ties broken by the motos; now it says so) */ var R=G.riders[r.id]; return '<li class="'+(me.indexOf(r.id)>=0?"is-me":"")+'"><span class="mx-st__p">'+r.place+"</span>"+plateHTML(R)+'<span class="mx-st__n">'+esc(psn[r.id]||R.name)+'</span><span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.place>1?"-"+(top-r.pts):"")+"</span></li>"; }).join("")+"</ol>"+
     (ui.home&&G.over&&L.length?'<p class="mx-line"><b>'+esc(MX.Day.nick(G).cls+" champion")+':</b> '+esc(G.riders[L[0].id].name)+"</p>":"")+'<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="podGo" type="button">'+(ui.home?"Now the "+esc(MX.Day.nick(ui.home).many):G.over?"The champion":"Season standings")+"</button></div>";
   /* [bcast] the podium's music (Megasong's finish) plays instead of the old fanfare when the package is on */ if(!(BCM&&BCM.plays())&&!reduced()) Sound.sfx("win"); /* [/bcast] */
   if(!ui.home&&fanDue()) $("podGo").textContent="Fantasy points";   /* fix49 */
