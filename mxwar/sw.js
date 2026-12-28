@@ -1,5 +1,5 @@
 // Offline cache for Motocross War (the season files data/<series>-<year>.js are cached on first use: every .js the page fetches is stored) (bump VERSION to force update)
-const VERSION = "mxwar-v149";
+const VERSION = "mxwar-v156";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 // [bcast] the music (mxshow S0): mxwar/audio/<pkg>/ (pkg.json + the content-hashed .m4a files) lives in its own cache, filled on first use and KEPT across
 // versions (a new VERSION never re-downloads audio: a changed file has a new name), cache-first; Range requests (the streamed menu tracks) are answered
@@ -40,12 +40,14 @@ ASSETS3D.push("./r3d-short.js");   /* N1: nobody loses his time in the air; who 
 ASSETS3D.push("./r3d-rideable.js");   /* N1: the measured ground without its steps */
 ASSETS3D.push("./r3d-lineone.js");   /* N1: the line at the end of lap 1 is no step */
 ASSETS3D.push("./r3d-straight.js");   /* N1: outdoors a straight is straight */
+ASSETS3D.push("./r3d-gas.js");   /* N1: gas and brakes grow and fade */
+ASSETS3D.push("./r3d-zip.js");   /* N1: the field plans its start together */
 ASSETS3D.push("./r3d-motion.js");   // the physics audit: the picture moves like a bike (the drawn line, the back wheel on its line, the wheels' road speed; a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-helmet.js");   // the helmet and goggles of the owner's photographs (r3d-rider-model.js and r3d-rider-apparel.js import it)
 ASSETS3D.push("./r3d-leap.js");   // the leap: in the air the bike is one body, and how it comes down (race3d.js imports it; a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-catch.js");   // a landing under every flight that came down on flat dirt (race3d.js imports it)
 ASSETS3D.push("./r3d-flow.js");   // the motion that is seen: a flight leaves the lip the way the bike goes (a line of its own)
-ASSETS3D.push("./r3d-lady-a.js");   // the lady reporter of the interviews: her own figure (a line of its own)
+ASSETS3D.push("./r3d-iv-people.js");   // the mechanic and the team manager who stand behind the rider in the interview, made by code (a line of its own)
 ASSETS3D.push("./r3d-phone-shadow.js");   // the phone's picture: its soft shadows (r3d-phone-post.js imports it; a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-lady-b.js");   // the woman reporter of the interviews (team B), made by code (a line of its own)
 // mxfix1 (review fix): the race screen's condensed face (index.html "MXW Barlow Condensed", assets/fonts/), offline from the first visit. The install drops
@@ -55,13 +57,15 @@ const once = l => { const seen = new Set(); return l.filter(u => { const k = new
 ASSETS.push("./quali.js", "./fantasy.js");   // fix49: qualifying and the fantasy top five (the model)
 ASSETS.push("./places.js");   // fix61: the real places, for the announcers
 ASSETS.push("./show-talk.js");   // N5: the talk of the shows (the booth's segment mapping, the conversation plan)
+ASSETS.push("./race-show.js");   // the long pre-game and post-game shows of a round (a line of its own)
 ASSETS.push("./racecraft.js");   // number 39: racecraft and the form of the day (the model)
 ASSETS.push("./causes.js");   // brief 98: why a rider goes down (the model, the picture and the words read it)
 ASSETS.push("./injury.js", "./words-9.js");   // number 9: injuries (the model and the words)
 ASSETS.push("./rivals.js");   // brief 95 B: the rivalries (the model and every word)
 ASSETS.push("./boothclips.js", "./announce-rec.js", "./booth-memory.js");   // number 28: the recorded announcers' player (the packs in audio/booth/ are cached when used, by the audio branch below)
 ASSETS.push("./fightclock.js");   // N4: the clock of men who are not racing (FIGHT in the timing)
-ASSETS.push("./fights.js", "./words-11.js", "./r3d-fight.js");   // number 11: a fight after the flag and the security
+ASSETS.push("./fights.js", "./words-11.js");   // number 11: a fight after the flag and the security
+ASSETS.push("./r3d-brawl-plan.js", "./r3d-brawl.js", "./r3d-brawl-cam.js", "./r3d-brawl-look.js");   // the fist fight, second version: its order, the two bodies and the security, its hand-held camera, the heads, helmets and blood
 ASSETS.push("../firestick/mxdraw.html", "../firestick/games/mxwar-remote.js");   // number 32: a phone draws the race for the TV
 ASSETS.push("./r3d-people.js", "./r3d-people-near.js", "./r3d-near-sets.js", "./r3d-folk-sets.js");   // the people: the crowd studio's ninety (r3d-people.js, crowd-atlas.js)
 ASSETS.push("./trackpick.js");   // the track chooser (its pictures, art/tracks/, are fetched when a chooser opens and kept by the worker as they come: not listed here)

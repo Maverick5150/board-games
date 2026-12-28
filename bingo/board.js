@@ -242,6 +242,7 @@
   /* the size of the squares. wide = false: the phone column (one card, or the tickets stacked): American 56-68 px, British 40-46 x 52. wide = true: the box is W x H and k cards share it. */
   function fitCards(o, k, W, H, wide, tv) {
     var uk = is90(o), sc = tv ? clamp(((g && g.innerWidth) || 1920) / 1920, 0.3, 1.2) : 1, minFs = tv ? 21 * sc : 12, cols = 1, rows = k, best = null, c, cw, ch, gapC = 8;
+    var tvFs = tv ? 32 * sc : 0;   // the TV: the numbers at least 16 px (at 960 px wide) where the square has room for two digits
     if (!wide) {
       var avail = Math.max(0, W - 16);
       if (uk) { cw = clamp(Math.floor(avail / 9), 40, 46); return { cw: cw, ch: 52, fs: Math.max(minFs, 20), gap: 0, cols: 1 }; }
@@ -258,10 +259,10 @@
     var cardW2 = (W - (cols - 1) * gapC) / cols, cardH2 = (H - (rows - 1) * gapC) / rows - capH;
     if (uk) {
       cw = clamp(Math.floor((cardW2 - 14) / 9), tv ? Math.round(20 * sc) : 36, tv ? Math.round(70 * sc + 6) : 70); ch = clamp(Math.floor((cardH2 - 14) / 3), tv ? Math.round(26 * sc) : 44, Math.round(cw * 1.5));
-      return { cw: cw, ch: ch, fs: Math.max(minFs, Math.round(Math.min(ch * 0.44, cw * 0.62))), gap: 0, cols: cols };
+      return { cw: cw, ch: ch, fs: Math.max(minFs, Math.min(tvFs, Math.round(Math.min(ch * 0.62, cw * 0.68))), Math.round(Math.min(ch * 0.44, cw * 0.62))), gap: 0, cols: cols };
     }
     c = clamp(Math.floor(Math.min((cardW2 - 14 - 16) / 5, (cardH2 - 14 - 20) / 5.5)), tv ? Math.round(24 * sc) : 44, tv ? Math.round(110 * sc + 6) : 96);
-    return { cw: c, ch: c, fs: Math.max(minFs, Math.round(c * 0.44)), gap: 4, cols: cols };
+    return { cw: c, ch: c, fs: Math.max(minFs, Math.min(tvFs, Math.round(c * 0.62)), Math.round(c * 0.44)), gap: 4, cols: cols };
   }
   function standingsOf(G) { return E.standings(G); }
   var Pure = { ROUNDPEN: ROUNDPEN, CONF_MS: CONF_MS, SPEEDS: SPEEDS, SKILLS: SKILLS, SKILLNAME: SKILLNAME, TXT_SKILL: TXT_SKILL, COLORS: COLORS, SEATNO: SEATNO, COLHEX: COLHEX, VNAME: VNAME, VSHORT: VSHORT, VHOW: VHOW,
@@ -292,13 +293,15 @@
   /* the prize ladder (British): the line, two lines, full house ... with the one being played and the ones won */
   Board.ladder = function (el, V) {
     var o = V.o, show = is90(o) && V.stages.length > 1, h = "";
-    if (show) V.stages.forEach(function (st, k) { var cls = k === V.sg && V.ph === "play" ? " is-now" : (k < V.sg || V.ph !== "play") ? " is-done" : ""; h += '<li class="bn-rung' + cls + '" data-k="' + k + '"><span>' + esc(patName(o, st)) + (cls === " is-now" ? " (now)" : cls === " is-done" ? " (won)" : "") + "</span><b>" + plural(E.pointsOf(o, st), "point") + "</b></li>"; });
+    if (show) V.stages.forEach(function (st, k) { var cls = k === V.sg && V.ph === "play" ? " is-now" : (k < V.sg || V.ph !== "play") ? " is-done" : ""; h += '<li class="bn-rung' + cls + '" data-k="' + k + '"><span>' + esc(patName(o, st)) + (cls === " is-now" ? '<i class="bn-rx"> (now)</i>' : cls === " is-done" ? '<i class="bn-rx"> (won)</i>' : "") + "</span><b>" + plural(E.pointsOf(o, st), "point") + "</b></li>"; });
     if (el._h !== h) { el._h = h; el.innerHTML = h; }
     el.hidden = !show;
+    if (el.parentNode) el.parentNode.classList.toggle("has-lad", show);   // the TV lets the ladder stand for the prize picture (bingo/index.html)
   };
   /* the seat strip: name, colour, how many cards, the lock-out marker in words, the last action */
   Board.seats = function (el, V, X) {
     var o = V.o, uk = is90(o), top = V.standings[0], h = "", noun = uk ? "ticket" : "card", s;
+    el.classList.toggle("is-many", V.n > 4);   // the TV draws 5 to 8 seats one line each (bingo/index.html)
     for (s = 0; s < V.n; s++) {
       var p = V.players[s], cls = "bn-seat", st = "", locked = p.locked && !(V.over || V.ph === "between"), claim = V.cw && V.cw.seats.indexOf(s) >= 0, you = s === V.me;
       if (X.say && X.say[s]) st = "“" + X.say[s] + "”";
@@ -310,7 +313,7 @@
       var lead = top && top.score > 0 && p.pts === top.score;
       if (lead) cls += " is-lead";
       h += '<li class="' + cls + '" data-s="' + s + '" style="--seat:' + COLHEX[p.color] + '"><span class="bg-token" data-seat="' + SEATNO[s] + '" aria-hidden="true">' + esc(initial(X.names[s])) + '</span><span class="bn-sn">' + esc(X.names[s]) + (you ? "" : "") + "</span>" +
-        '<span class="bn-sl">' + plural(p.nc, noun) + " · " + (uk || o.rounds > 1 ? "<b>" + p.pts + "</b> " + (p.pts === 1 ? "point" : "points") : "<b>" + p.wins + "</b> " + (p.wins === 1 ? "win" : "wins")) + '</span><span class="bn-ss">' + esc(st) + "</span></li>";
+        '<span class="bn-sl"><span class="bn-nc">' + plural(p.nc, noun) + " · </span>" + (uk || o.rounds > 1 ? "<b>" + p.pts + "</b> " + (p.pts === 1 ? "point" : "points") : "<b>" + p.wins + "</b> " + (p.wins === 1 ? "win" : "wins")) + '</span><span class="bn-ss">' + esc(st) + "</span></li>";
     }
     if (el._h !== h) { el._h = h; el.innerHTML = h; }
   };
