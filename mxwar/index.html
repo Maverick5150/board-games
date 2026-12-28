@@ -804,6 +804,9 @@
     html:not([data-tv]) #winBox .mx-pod__c[data-p="3"] .mx-pod__step{height:2.2rem}
     html:not([data-tv]) #winBox .bg-win__sub{font-size:var(--fs-sm)}
     html:not([data-tv]) #winBox .bg-win__title{font-size:var(--fs-3xl)}
+    html:not([data-tv]) #winBox #winStats{display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:.35rem}   /* (the tester: four pills in two rows pushed Menu half off a 915-pixel phone: one row) */
+    html:not([data-tv]) #winStats .bg-stat{min-width:0; padding:.3rem .2rem}
+    html:not([data-tv]) #winBox .bg-win__medal{width:7rem; height:5.95rem; margin-bottom:.5rem}   /* (and a smaller trophy: the card's last link fits a 915-pixel phone) */
   }
   @media (orientation: portrait) and (max-width: 36em) and (max-height: 50em){
     /* brief 107 fix: with the browser's bars showing, Next season must be on the screen when the champion opens: a smaller trophy, the buttons right after the list, the stats pills under them */

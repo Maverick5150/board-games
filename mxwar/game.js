@@ -3156,7 +3156,7 @@ function openWin(){
     bN.hidden=false; setBtn(bN,"Race again","play"); bO.hidden=false; bO.textContent="Pick another race"; $("winAgain").hidden=true; } else $("winAgain").hidden=false;
   closeSheets();
   B.win.open($("winBox"),{focus:ch.next||G.one?"#winNext":"#winAgain"});
-  try{ var wl=$("winList"), wm=wl.querySelector(".is-me"), w0=wl.firstElementChild; if(wm&&w0&&wl.scrollHeight>wl.clientHeight+2) wl.scrollTop=Math.max(0,wm.offsetTop-w0.offsetTop-Math.round((wl.clientHeight-wm.offsetHeight)/2)); }catch(e){}   /* (the tester: the phone's list shows four rows; his own 5th place was under them) */
+  try{ var wl=$("winList"), wm=wl.querySelector(".is-me"), w0=wl.firstElementChild; if(wm&&w0&&wm.offsetTop-w0.offsetTop+wm.offsetHeight>wl.clientHeight+1) wl.scrollTop=Math.max(0,wm.offsetTop-w0.offsetTop-Math.round((wl.clientHeight-wm.offsetHeight)/2)); }catch(e){}   /* (the tester: the phone's list shows four rows; his own 5th place was under them) */
   if(B.celebrate) B.celebrate();
   Sound.sfx("win");
   barTitle();
