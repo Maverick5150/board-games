@@ -48,7 +48,15 @@
     function fight() { var rw = rows(); if (!rw) return false; for (var i = 1; i < rw.length && i < 5; i++) { var x = rw[i], y = rw[i - 1]; if (x && y && x.int != null && x.int > 0 && x.int < 0.6 && !x.dnf && !y.dnf && x.status !== "down" && y.status !== "down") return true; } return false; }
     var PW = { R: null, k: -1, lastT: -1e9 };
     function queued(seat) { var q = A.q || []; for (var i = 0; i < q.length; i++) if (q[i] && q[i].ev === "track_pass" && q[i].subj && q[i].subj[0] === seat) return true; return false; }
+    /* (2026-12-28) the riders named in the last 20 s, from the commentator's own note of when each was last named (A.named): measured, a runaway leader
+       was named in four talk lines inside 20 s ("Hill is your leader. / Hill looks calm up there. / Hill has led five laps. / Hill still sets the pace.") */
+    var NH = [], NL = {};
+    function noteNames() {
+      var nm = A.named || {}, k; for (k in nm) if (NL[k] !== nm[k]) { NL[k] = nm[k]; if (nm[k] > A.now - 20000) NH.push([nm[k], k]); }
+      while (NH.length && NH[0][0] < A.now - 20000) NH.shift();
+    }
     function watch() {
+      noteNames();
       var R = A.R, r = A.race, tm = R && R.tm; if (!tm || !Array.isArray(tm.ev) || !r || !r.gated || r.flagged || r.left || r.sim || typeof api.pass !== "function") return;
       if (PW.R !== R) { PW.R = R; PW.k = -1; PW.lastT = -1e9; }
       for (var i = 0; i < tm.ev.length; i++) { var b = tm.ev[i]; if (!b || (b.k | 0) <= PW.k) continue; PW.k = b.k | 0;
@@ -95,6 +103,16 @@
         return A.now - it.due > 150 ? Math.min(g2, 120) : g2;
       },
       watch: watch,
+      /* a talk line (not an answer, not a call) that names a rider already named twice in the last 20 s is not said: another line, or a breath */
+      nameOK: function (ev, ctx, out) {
+        if (!/^talk_/.test(ev || "") || !ctx || ctx.follow || !out || !out.units) return true;
+        var ids = (ctx.facts && ctx.facts.named) || [], i, j, n, has = false;
+        for (i = 0; i < out.units.length; i++) if (out.units[i] && out.units[i].nm) { has = true; break; }
+        if (!has || !ids.length) return true;
+        noteNames();
+        for (i = 0; i < ids.length; i++) { n = 0; for (j = 0; j < NH.length; j++) if (NH[j][1] === String(ids[i])) n++; if (n >= 2) return false; }
+        return true;
+      },
       listOK: function (it) {
         if (!it || it.post || it.follow || !LIST.test(it.ev || "")) return true;
         var qt = quiet(); return !(qt < 7000 && fight()) && !(qt < 4000 && factRun());   /* (a long quiet: the order is better than more silence; measured: 20 s without a word) */

@@ -18,6 +18,11 @@ const PLANS={
   over: {key:"#f2ead8", sh:"#7d8590", f:0.60},
   stad: {key:"#eaf4ff", sh:"#46536e", f:0.10}
 };
+/* L9: THE PHONE'S LIGHT (every tier but the Fire TV's): ONE light makes the picture. A stadium: the nearest corner's lamps lower (36 degrees: a rider's shadow is as long as he and a third more), the opposite corner's a rim of
+   light (18 % of the key; at 60 % it threw no shadow and lit away the key's own); by day a third less shade under the low sun. The light on flat ground stays what it was: the key takes what the others lose.
+   The lights that throw no shadow (the rim, the cool fill behind the lens, the floor's bounce) are cut back the same way */
+export const RACE={el:36,back:0.18,shade:0.66,rim:0.55,kick:0.80,bounce:0.70};
+export function racePlan(p){ if(p.stadium){ p.el=RACE.el; p.back=RACE.back; } else p.f*=RACE.shade; p.race=true; return p; }
 const BY_MOOD={noon:"dry",cu:"dry",hazy:"dry",gold:"eve",after:"eve",over:"over",rain:"grey",dusk:"eve",night:"stad",dome:"stad"};
 const STAD_EL=45, BACK_EL=55;   /* the nearest corner lamp's height and the opposite one's, degrees (45 to 55): the lower key and the higher back light keep the lit side of a rider at twice the shaded side */
 
@@ -44,13 +49,14 @@ export function apply(S,plan,full){
   C1.set(plan.sh); const m=Math.max(C1.r,C1.g,C1.b)||1; C1.multiplyScalar(1/m);   /* the shade's colour, normalised: its strength is the share f */
   hemi.color.copy(C1); C2.set(plan.sh).lerp(C1.set("#6a5034"),0.5); hemi.groundColor.copy(C2);
   if(plan.stadium){
-    const back=0.6, ky=Math.sin(plan.el*Math.PI/180), kc=LUM(sun.color), fcL=kc;
+    const back=plan.back!=null?plan.back:0.6, ky=Math.sin(plan.el*Math.PI/180), kc=LUM(sun.color), fcL=kc;
     backDir(S.SUN,D2); fill.position.copy(D2).multiplyScalar(80); fill.color.set(plan.key);
     const by=D2.y, K=E0/(ky*kc+back*by*fcL+plan.f*LUM(hemi.color)); sun.intensity=K; fill.intensity=K*back; hemi.intensity=K*plan.f; S.amb.intensity=0;
   } else {
     const hy=LUM(hemi.color), K=E0/(sy*LUM(sun.color)+plan.f*hy);
     sun.intensity=K; hemi.intensity=K*plan.f; fill.intensity=0; S.amb.intensity=0;
   }
+  if(plan.race){ S.kick.intensity*=RACE.kick; S.rim.intensity*=RACE.rim; S.bounce.intensity*=RACE.bounce; }
   if(full){ S.kick.intensity*=0.35; }   /* (the cool fill from behind the lens would fill the shade: a third of it) */
 }
 
@@ -65,6 +71,10 @@ export function share(plan,sy){
    THE FACE IN THE SHADE (the lead, 2026-12-27): a man seen from the front with the key across or behind him was black (middle brightness 12 of 255 on the phone at the gate): lamps stand all round a floor and the ground
    throws light back, so the side that looks at the lens and not at the key gets about a quarter of the key (0.08 of its colour = 25 % of what it gives a surface that faces it). */
 const FRONT=0.08;
+/* L9: THE GEAR AND THE BIKES OF THE PHONE'S PICTURE (every tier but the Fire TV's; one set of numbers for riders and bikes, r3d-riders.js, r3d-rider-apparel.js, r3d-bike.js):
+   edge = (how much of the bright edge toward the key light is left, how much of its white, how much of the front's own light, the plastics' lit creases), dirt = (how much of it, how wet, how much of the sky painted plastic mirrors: the sky is drawn darker by day than the light it gives), dirtC = its colour, linear (r3d-look.js: the venue's own soil) */
+export const GEAR={edge:{value:new THREE.Vector4(0.62,0.45,0.80,0.55)},dirt:{value:new THREE.Vector4(1,0,0.8,0)},dirtC:{value:new THREE.Vector3(0.080,0.047,0.026)}};
+export function edgeOf(src,sh){ sh.uniforms.uMxEdge=GEAR.edge; return "uniform vec4 uMxEdge;\n"+src.replace("(mxE*mxL*0.11)","(mxE*mxL*0.11*uMxEdge.x)").replace("vec3(1.0),0.55","vec3(1.0),0.55*uMxEdge.y").replace("("+FRONT.toFixed(3)+"*mxC","("+FRONT.toFixed(3)+"*uMxEdge.z*mxC"); }
 const RIM=`#if NUM_DIR_LIGHTS > 0
 { vec3 mxN=normalize(normal), mxV=normalize(vViewPosition); float mxC=clamp(dot(mxN,mxV),0.0,1.0), mxD=dot(mxN,directionalLights[0].direction), mxE=pow(1.0-mxC,2.6), mxL=smoothstep(0.05,0.6,mxD);
   outgoingLight+=directionalLights[0].color*((mxE*mxL*0.11)*mix(diffuseColor.rgb,vec3(1.0),0.55)+diffuseColor.rgb*(${FRONT.toFixed(3)}*mxC*(1.0-smoothstep(-0.1,0.55,mxD)))); }

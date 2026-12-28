@@ -716,8 +716,7 @@ clock:[
   "C||{clock} to go. ~{p2}, ~{gap} back.",
   "C||The clock says {clock}. ~{p1}, ~leads.",
   "C||We're down to {clock}.",
-  "A||When the clock hits zero, they still have {plus} to go.",
-  "A||The riders read it off the pit board. They know exactly what's left."],
+  "A||When the clock hits zero, they still have {plus} to go."],
 time_up:[
   "C||Time is up. ~Finish this lap, and then {plusMore}.",
   "C||The clock is at zero. ~Finish this lap, and then {plusMore}.",

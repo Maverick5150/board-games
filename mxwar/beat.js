@@ -219,6 +219,7 @@ function init(G,info){
   if(fast&&paceOn(G)&&G.o.falls!=="old"){ fewInit(G,cls,ser,info.form); if(info.hz&&info.hz.length&&G.o.falls!=="plain"){ G.tm.hz=info.hz; if(info.wr) G.tm.wr=info.wr.slice(); if(ser==="mx") firstTurns(G); } }   /* (brief 98: the places of this round's course where a rider can go down, and how worn it is (the share of the round's program at this race's start and end); a race without them (saved before, no course scripts, tests "plain") falls as it did) */   /* (brief 110; info.form: fix49, the riders' form of the round by seat) */
   if(G.tm.P.few&&info.ro&&MX.Rough) MX.Rough.init(G,info.ro);   /* (number 10: rough stuff: the mark tm.ro and the planned take-out, rough.js; a race made without it, or saved before, has no key and rides as it did) */
   if(G.tm.P.few&&info.dmg) G.tm.dmg=1;   /* (number 9: bike damage: a fall may break the bike, the hold is longer by what it costs, and the picture shows exactly that: a race made without it, or saved before, has no key and rides as it did) */
+  if(G.tm.P.few&&info.pv&&MX.Pile) G.tm.pv=1;   /* (2026-12-27: a fall costs the men behind it time, pileup.js; a race made without it, or saved before, has no key and rides as it did) */
   if(G.tm.P.few&&info.rv) G.tm.rv=info.rv;   /* (brief 95 B: the rivals on this gate, [[seat, seat, heat 0..1] ...]; a race made without the rivalries, or saved before, has no key and rides as it did) */
   if(G.tm.P.few&&info.rc&&MX.Craft&&G.o.craft!=="off") MX.Craft.init(G,info.rc);   /* (number 39: racecraft and the form of the day, racecraft.js: tm.rc; a race made without it, or saved before, has no key and rides as it did) */
   if(fast&&G.o&&G.o.fg==="on"){ G.tm.fg=1; var lc=info.lc; if(lc&&lc.T>1000&&lc.q&&lc.q.length>4){ G.tm.lc={ T:lc.T, q:lc.q.slice() }; if(lc.v===2) G.tm.lc.v=2; } else P.K1=FG_K1; }   /* (brief 91: THE GATE START, above; a race saved before has no tm.fg and rides as it did) */
@@ -364,11 +365,13 @@ function funF(pl,t){ var q=pl.fq, T=q.T, rs=pl.rideStart, a=fS(q,pl.S/T), b=fS(q
 function planOf(G,tm,s,S,E,rho,rho1,cr){
   var R=tm.r[s], x0=xAbs(R,tm), t1u=Math.round(tm.t1*U);
   var pl={ s:s, S:S, E:E, x0:x0, rho:rho, rho1:rho1, cr:cr, slow:0, funnel:null, rideStart:S, xRide0:x0, pieces:null, riding:0, xFree:x0, xEnd:x0, v:0 };
+  var cw=tm.pv&&R.ps?MX.Pile.parts(R,S,cr?Math.min(E,cr.tc):E):null, dX=0;   /* (pileup.js: where he rolls slowly past a pile-up in this hand: [[from, to, units a ms], ...]) */
   /* the start funnel: from the gate (0, 0) to turn 1 (R.t1, t1u) in a straight line; the beat pace rides from turn 1 */
   if(R.t1>S&&x0<t1u){
     /* a crash while he is still in his turn-1 funnel ends the funnel there: he goes down on his funnel line, and after the hold he rides at his normal
        pace (the funnel line never moved a rider who was down); writeWindow then sets R.t1 = the crash moment */
-    var fe=cr&&cr.tc>=S&&cr.tc<R.t1&&cr.tc<E?cr.tc:R.t1, fr=tm.lc?1:tm.fq&&R.fr>0?R.fr:0;
+    var fe=cr&&cr.tc>=S&&cr.tc<R.t1&&cr.tc<E?cr.tc:R.t1; if(cw&&cw[0][0]<fe) pl.fc=fe=cw[0][0];   /* (so does the end of a queue) */
+    var fr=tm.lc?1:tm.fq&&R.fr>0?R.fr:0;
     if(fr) pl.fq={ r:fr, T:R.t1, lc:tm.lc||null };
     var lineAt=fr?function(t){ var T=R.t1, g0=S===0?0:fS(pl.fq,S/T); return S===0?Math.round(t1u*fS(pl.fq,t/T)):Math.round(x0+(t1u-x0)*(fS(pl.fq,t/T)-g0)/Math.max(1e-9,1-g0)); }   /* (brief 75: his funnel curve, from where he is) */
       :function(t){ return S===0?Math.round(t1u*t/R.t1):Math.round(x0+(t1u-x0)*(t-S)/(R.t1-S)); };   /* (from where he is; the gate's line when never held) */
@@ -379,6 +382,7 @@ function planOf(G,tm,s,S,E,rho,rho1,cr){
   var cut=function(a,b){ var out=[]; pieces.forEach(function(q){ var p0=q[0], p1=q[1]; if(b<=p0||a>=p1){ out.push([p0,p1]); return; } if(a>p0) out.push([p0,a]); if(b<p1) out.push([b,p1]); }); pieces=out; };
   R.hold.forEach(function(h){ if(h[1]>S&&h[0]<E) cut(h[0],h[1]); });
   if(cr){ if(cr.kind==="out") cut(cr.tc,E); else cut(cr.tc,cr.tc+cr.H); }
+  if(cw){ cw.forEach(function(q){ cut(q[0],q[1]); dX+=q[2]*(q[1]-q[0]); }); pl.cw=cw; pl.dX=dX; }
   pl.pieces=pieces; pl.riding=pieces.reduce(function(a,q){ return a+(q[1]-q[0]); },0);
   if(tm.P.sm===1&&tm.P.RPT>0){   /* SMOOTH RIDING (v36): a rider back on his bike rides away from a stop, his speed rising evenly over RPT ms to his pace (the time the ramp costs him: rloss); he lost no more than that and is never asked to catch it up */
     var rp=tm.P.RPT, ends=R.hold.map(function(h){ return h[1]; }); if(cr&&cr.kind==="remount") ends.push(cr.tc+cr.H);
@@ -387,15 +391,16 @@ function planOf(G,tm,s,S,E,rho,rho1,cr){
   pl.v=speed(tm,Math.max(pl.xRide0,U),rho,rho1); if(pl.xRide0<U) pl.v=speed(tm,pl.xRide0,rho,rho1);
   pl.fw=!!(pl.funnel&&pl.rideStart>=E); if(pl.fw) pl.v=Math.max(1e-9,(pl.xRide0-x0)/(E-S));   /* the whole window on his turn-1 funnel line (his speed is the funnel's) */
   pl.shape={ fw:pl.fw, rideStart:pl.rideStart, pieces:pieces, riding:pl.riding, v:pl.v };
-  pl.xFree=advance(tm,pl.xRide0,pl.riding,rho,rho1); pl.xEnd=pl.xFree;
+  pl.xFree=advance(tm,pl.xRide0,pl.riding,rho,rho1)+dX; pl.xEnd=pl.xFree;
   return pl;
 }
-function freeEnd(tm,pl){ var eff=Math.max(pl.riding*0.5,pl.riding-pl.slow); if(pl.rloss) eff=Math.max(0,eff-pl.rloss); pl.xFree=advance(tm,pl.xRide0,eff,pl.rho,pl.rho1); pl.xEnd=pl.xFree; }
+function freeEnd(tm,pl){ var eff=Math.max(pl.riding*0.5,pl.riding-pl.slow); if(pl.rloss) eff=Math.max(0,eff-pl.rloss); pl.xFree=advance(tm,pl.xRide0,eff,pl.rho,pl.rho1)+(pl.dX||0); pl.xEnd=pl.xFree; }
 /* his path as decided: the turn-1 funnel line (a whole window on it: to the end decided), then linear in riding time to the end decided */
 function planX(pl,t){
   if(t<=pl.S) return pl.x0;
   if(pl.funnel&&t<=pl.rideStart){ var f=pl.fq?funF(pl,t):(t-pl.S)/Math.max(1,pl.rideStart-pl.S); return pl.x0+((pl.fw?pl.xEnd:pl.xRide0)-pl.x0)*f; }
   var done=0; for(var i=0;i<pl.pieces.length;i++){ var p0=pl.pieces[i][0], p1=pl.pieces[i][1]; if(t<=p0) break; done+=Math.min(t,p1)-p0; }
+  if(pl.cw){ var c=pl.xRide0; pl.cw.forEach(function(q){ if(t>q[0]) c+=q[2]*(Math.min(t,q[1])-q[0]); }); return pl.riding>0?c+(pl.xEnd-pl.dX-pl.xRide0)*done/pl.riding:c; }   /* (the metres he creeps are not ridden) */
   return pl.riding>0?pl.xRide0+(pl.xEnd-pl.xRide0)*done/pl.riding:pl.xRide0;
 }
 function doneFrac(pl,t){
@@ -472,13 +477,13 @@ function fewRide(G,tm,P,act,ord,PL,X0,S,E,crash,heldBy,fF,ys,b){
   var rvM=null, prs=null; if(tm.rv&&tm.rv.length){ rvM={}; prs={}; tm.rv.forEach(function(x){ rvM[x[0]*64+x[1]]=rvM[x[1]*64+x[0]]=x[2]; });
     act.forEach(function(a){ var t0=tm.r[a].at, h0=t0&&b<=t0[1]?rvM[a*64+t0[0]]||0:0; if(h0>(prs[t0?t0[0]:-1]||0)) prs[t0[0]]=h0; }); }
   function hot(a,d){ return rvM?rvM[a*64+d]||0:0; }
-  var runs={}; act.forEach(function(a){ runs[a]=!crash[a]&&stateAt(G,a,S)==="run"&&stateAt(G,a,E-1)==="run"; });
+  var runs={}; act.forEach(function(a){ runs[a]=!crash[a]&&!PL[a].cw&&stateAt(G,a,S)==="run"&&stateAt(G,a,E-1)==="run"; });   /* (cw: he creeps past a pile-up: no traffic, he has his turn, pileup.js) */
   for(var i=0;i<ord.length;i++){
     var a=ord[i], pa=PL[a], R=tm.r[a], d0=R.dl||0; if(!(pa.riding>0||pa.fw)||crash[a]){ R.dl=0; R.at=null; continue; }
-    var st0=Math.round(pa.fw?pa.x0:pa.xRide0), xf=Math.round(pa.xFree), adv=Math.max(0,xf-st0), v=Math.max(1e-9,pa.v), ms=1000*v, at=R.at, by=-1, lim=Infinity;
+    var st0=Math.round(pa.fw?pa.x0:pa.xRide0), xf=Math.round(pa.xFree), adv=Math.max(0,xf-st0-(pa.dX||0)), v=Math.max(1e-9,pa.v), ms=1000*v, at=R.at, by=-1, lim=Infinity;
     if(at&&(b>at[1]||!runs[at[0]]||X0[a]-X0[at[0]]>0.12*ms)){ var h1=hot(a,at[0]); R.at=at=null; R.ac=b+(h1>0?Math.round(P.ATC*(1-RVS.c*h1)):P.ATC); }   /* (done, given up, or the man ahead is gone) */
     var g=P.GAP*(P.GV[0]+P.GV[1]*hu(G.cs,a,Math.floor(X0[a]/U/2),317))*ms, ga=at?Math.min(g,0.15*ms):g;
-    for(var j=i-1;j>=0&&j>=i-6;j--){ var d=ord[j], pd=PL[d], sep=X0[d]-X0[a]; if(sep>3*ms) break; if(!runs[d]) continue;
+    for(var j=i-1;j>=0&&j>=i-6;j--){ var d=ord[j], pd=PL[d], sep=X0[d]-X0[a]; if(sep>3*ms) break; if(!runs[d]||pa.cw) continue;
       if(!at&&b>=(R.ac|0)&&sep<1.5*g){ var df=fF[d]/fF[a]-1, q=P.QA[0]+(df>0?P.QA[1]*df:df); q=q<P.QA[2]?P.QA[2]:q>P.QA[3]?P.QA[3]:q; var h2=hot(a,d); if(h2>0) q=Math.min(P.QA[3],q*(1+RVS.q*h2));
         if(hu(G.cs,b,a*64+d,318)<q&&!ys.some(function(y){ return inSection(X0[d],y); })){ R.at=at=[d,b+(h2>0?Math.round(P.ATN*(1+RVS.n*h2)):P.ATN)]; ga=Math.min(g,0.15*ms); if(by>=0){ lim=Infinity; by=-1; j=i; continue; } } }
       if(at&&at[0]===d) continue;
@@ -607,6 +612,7 @@ function beat(G){
   if(P.hv) spreadHolds(G,tm,P,act,crash,S,p*sE*P.C);   /* (fast hands: two riders are never back on their bikes within gapMin of each other) */
   /* ---- the plans; the cruise, the yellow flag and the blue flag take time off the riding ---- */
   var PL={}; act.forEach(function(s){ PL[s]=planOf(G,tm,s,S,E,rho[s],rho1[s],crash[s]); });
+  if(tm.pv&&MX.Pile) MX.Pile.queue(G,act,PL,X0,S,E,crash,planX,function(s){ PL[s]=planOf(G,tm,s,S,E,rho[s],rho1[s],crash[s]); });   /* (pileup.js: who gets to a place where men and bikes lie in this hand has his turn there) */
   if(b>1&&ord.length>1){
     var l1=ord[0], gp=gapAhead[ord[1]], small=n>=22?0:1-n/22, cs=P.CS*(1-P.CSS*small)*p;
     if(gp!=null&&isFinite(gp)&&gp>cs&&!crash[l1]&&!lastLap(Math.floor(X0[l1]/U)+1)){ var cutT=(P.CR+P.CRS*small)*(gp-cs)*(dH/1000)/p; PL[l1].slow+=cutT*1000; ev.push({ e:"cruise", s:l1, t:S, gap:r1(gp), eased:r2(cutT) }); }
@@ -744,15 +750,17 @@ function beat(G){
 /* write rider s's window: the funnel knot, the hold / stop knots, the end position, the line crossings */
 function writeWindow(G,tm,s,pl,ev){
   var R=tm.r[s], S=pl.S, E=pl.E;
-  pl.xEnd=Math.round(Math.max(pl.fw?pl.x0:pl.xRide0,pl.xEnd));
+  pl.xEnd=Math.round(Math.max(pl.fw?pl.x0:pl.xRide0+(pl.dX||0),pl.xEnd));
   var kn=[];
   if(pl.funnel&&!pl.fw&&pl.funnel.end<E) kn.push([pl.funnel.end,pl.xRide0]);
   if(pl.fq&&pl.funnel){ var te=pl.fw?E:Math.min(pl.rideStart,E); for(var tq=S+(pl.fq.lc?lcStep(S):FQ_MS);tq<te-(pl.fq.lc?lcStep(tq):FQ_MS)*0.5;tq+=pl.fq.lc?lcStep(tq):FQ_MS) kn.push([tq,Math.round(planX(pl,tq))]); }   /* (brief 75: his funnel curve as knots) */
   if(pl.funnel&&pl.cr&&pl.cr.tc===pl.funnel.end) R.t1=pl.cr.tc;   /* his funnel ended at his crash */
+  else if(pl.fc!=null) R.t1=pl.fc;   /* (or at the end of a queue: pileup.js) */
   else if(pl.fw&&pl.funnel&&pl.fq){ var xu=pl.funnel.xe, fe1=Math.min(1,E/pl.fq.T), vq=pl.fq.lc?Math.round(tm.t1*U)*Math.max(0.05,(fS(pl.fq,fe1)-fS(pl.fq,fe1-0.02))/0.02)/pl.fq.T:Math.round(tm.t1*U)*Math.max(0.05,(2-pl.fq.r)+2*(pl.fq.r-1)*fe1)/pl.fq.T;   /* (brief 75: held on the start straight = behind his own funnel curve at the window's end: turn 1 later by that much at the curve's speed there) */
     if(pl.xEnd<xu-0.5&&R.t10>0){ var t1m=R.t1+(xu-pl.xEnd)/vq; if(R.t1<=E) t1m=Math.max(t1m,E+(Math.round(tm.t1*U)-pl.xEnd)/vq); t1m=Math.round(t1m); if(t1m>R.t1) R.t1=t1m; } }   /* (held before his turn 1 inside the window: turn 1 after the window) */
   else if(pl.fw&&pl.funnel){ var t1u=Math.round(tm.t1*U); if(pl.xEnd<t1u&&R.t10>0){ var t1n=Math.round(E+(t1u-pl.xEnd)*R.t10/t1u); if(t1n>R.t1) R.t1=t1n; } }   /* held on the start straight: turn 1 later, at his funnel speed */
   pl.pieces.forEach(function(q){ var p0=q[0], p1=q[1]; if(p0>S) kn.push([p0,Math.round(planX(pl,p0))]); if(p1<E) kn.push([p1,Math.round(planX(pl,p1))]); });
+  if(pl.cw){ pl.cw.forEach(function(q){ for(var i=0;i<2;i++) if(q[i]>S&&q[i]<E) kn.push([q[i],Math.round(planX(pl,q[i]))]); }); if(pl.cr) MX.Pile.end(R,pl.cr.tc); }
   kn.sort(function(a,c){ return a[0]-c[0]; });
   var last=-1; kn.forEach(function(k){ var t=k[0], x=k[1]; if(t>S&&t<E&&t!==last){ R.ik.push([Math.round(t),x]); last=t; } });
   R.ik.sort(function(a,c){ return a[0]-c[0]; });

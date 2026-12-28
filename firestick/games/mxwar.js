@@ -378,6 +378,7 @@
     Q + ".mxp-tag--out{background:#8b93a8}",
     Q + ".mxp-tag--k{background:#3a3a44;color:#fff;font-variant-numeric:tabular-nums}",
     Q + ".mxp-tag--dnf{background:#ff9d8a}",
+    Q + "li.is-tight > .mxp-rn{letter-spacing:0;font-size:max(14px,.92em)}" + Q + "li.is-tight > .mxp-tag{padding-left:.22rem;padding-right:.22rem;letter-spacing:0}" + Q + "li.is-tight > .mxp-rt{padding-left:.3rem}",   /* (fitPanel: a name still cut after its initials) */
     Q + ".mxp-tag--cr{background:#ffd21f}",
     Q + ".mxp-tag--pts{background:#9fe0a8}",
     Q + ".mxp-pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:1rem;width:min(100%,46rem);margin:0 auto}",
@@ -1118,7 +1119,7 @@
     try { T = MX.Track ? MX.Track.create(host) : null; } catch (e) { T = null; }
     if (!T) return { ok: false, kind: "none", is3D: function () { return false; }, holding: function () { return false; }, gateWait: function () { return 0; }, flight: function () { return null; }, flightStop: nop, onRelease: nop, prepare: nop, race3D: nop, hold: nop, onShown: nop, focus: nop, onMode: nop, camNext: function () { return null; }, camName: function () { return ""; }, camId: function () { return ""; }, camModes: function () { return []; }, camSet: function () { return null; }, state3D: function () { return "off"; }, setModel: nop, modelOn: function () { return false; }, rows: function () { return null; }, onEvent: nop, setRate: nop, setWait: nop, setTrack: nop, setHole: nop, size: nop, setRiders: nop, pace: nop, gate: nop, gateRect: function () { return null; }, drop: nop, resume: nop, standings: nop, lap: nop, crash: nop, yellow: nop, yellowOn: function () { return false; }, flag: nop, setRed: nop, ready: function () { return -1; }, untilLine: function () { return 0; }, onLap: nop, live: nop, destroy: nop, noHold: nop, running: function () { return false; }, onLive: nop, tick: function () { return 0; }, frameMs: function () { return 0; }, diag: function () { return "3D view: OFF because the race view could not start"; } };
     /* ---- the 3D race on the TV ---- */
-    var V3 = null, st3 = "off", live = false, race = null, model = null, shownFn = null, modeFn = null, relFn = null, dead = false, loadT = 0, LOADMAX = 25000, gen3 = 0, prep = false;
+    var lostHold = false, V3 = null, st3 = "off", live = false, race = null, model = null, shownFn = null, modeFn = null, relFn = null, dead = false, loadT = 0, LOADMAX = 25000, gen3 = 0, prep = false;
     var noHold = false, liveFn = null, wasLive = null;   /* mxbeat: after a beat race's drop the clock never waits for the 3D picture (the CEO's addendum); liveFn hears the clock start / stop (the phones' rings freeze with it) */
     /* fix2: the Party TV's OWN Graphics choice (its lobby row: tvGfx()); the phone game's bg_mxwar_gfx on the same origin (a "Classic 2D" picked on the solo page, or a
        past test) no longer decides the TV's picture */
@@ -1193,13 +1194,14 @@
     var relAt = 0, GATE3D = 1500;
     function gateWait() { return is3() ? Math.max(0, relAt + GATE3D - Date.now()) : 0; }
     function clock() { return T.tick ? T.tick() : T.clock(); }   /* the 2D track's model clock brought up to now: the 3D view asks every frame */
-    var freshT = 0;
+    var freshT = 0, lostT = 0;
     function show() {
-      var a = is3(), hd = holding(), fr = false; try { fr = !!(a && !hd && live && V3.fresh && V3.fresh()); } catch (e) { } if (fr) { clearTimeout(freshT); freshT = setTimeout(function () { if (!dead) show(); }, 90); }   /* (fr: the first pictures of this race are still being drawn: the loading picture stays, never a black screen) */
+      var a = is3(), hd = holding(), fr = false; if (lostHold && (st3 === "failed" || far() || (st3 === "on" && a && !hd))) lostHold = false; if (lostHold) { clearTimeout(lostT); lostT = setTimeout(function () { if (!dead) show(); }, 400); }   /* (L8: the card stays over the race window from the moment the browser takes the 3D away until the picture is back; the clock is not held by it) */
+ try { fr = !!(a && !hd && live && V3.fresh && V3.fresh()); } catch (e) { } if (fr) { clearTimeout(freshT); freshT = setTimeout(function () { if (!dead) show(); }, 90); }   /* (fr: the first pictures of this race are still being drawn: the loading picture stays, never a black screen) */
       T.setLive(live && !document.hidden && !menuUp() && (noHold || !hd && !fr));   /* (fr too: a race picked up again ran on behind its loading card while the TV drew its first pictures: 2 s nobody saw) */ rvLive = live && !dead;
       if (wasLive !== !!T.live) { wasLive = !!T.live; if (liveFn) try { liveFn(wasLive); } catch (e) { } } T.show(live && !a && !(st3 === "loading" && hd)); if (V3) { try { V3.show(live && a); } catch (e) { } }
-      var mn = host3 && host3.parentNode; if (mn && mn.classList) mn.classList.toggle("is-3dhold", !!(live && (hd || fr))); if (mn && live && (hd || fr) && window.MXWar && MXWar.GateHold) { MXWar.GateHold.cal(mn.querySelector(".mxp-v3hold"), race && race.cal || {}, !!race && race.series === "mx", race ? { series: race.series, year: race.year || 0, round: race.round || (race.cal && race.cal.n) || 1 } : null); }
-      var ht = model && model.phase && mn && live && (hd || fr) && mn.querySelector(".mxp-v3hold__t"), hw = model && model.phase === "gate" ? "The riders roll up to the gate" : "Back to the race"; if (ht && ht.textContent !== hw) ht.textContent = hw; if (mn && mn.classList) mn.classList.toggle("is-3dback", !!ht && hw === "Back to the race");   /* (is-3dback: in a race the card has no photo of riders parked at the gate under the live calls, only the drawn place) (the card in the race, while this TV makes its picture again after the phone's ended: it said the riders roll up to the gate) */
+      var mn = host3 && host3.parentNode; if (mn && mn.classList) mn.classList.toggle("is-3dhold", !!(live && (hd || fr || lostHold))); if (mn && live && (hd || fr || lostHold) && window.MXWar && MXWar.GateHold) { MXWar.GateHold.cal(mn.querySelector(".mxp-v3hold"), race && race.cal || {}, !!race && race.series === "mx", race ? { series: race.series, year: race.year || 0, round: race.round || (race.cal && race.cal.n) || 1 } : null); }
+      var ht = model && model.phase && mn && live && (hd || fr || lostHold) && mn.querySelector(".mxp-v3hold__t"), hw = model && model.phase === "gate" ? "The riders roll up to the gate" : lostHold ? "The 3D race is getting ready" : "Back to the race"; if (ht && ht.textContent !== hw) ht.textContent = hw; if (mn && mn.classList) mn.classList.toggle("is-3dback", !!ht && hw === "Back to the race");   /* (is-3dback: in a race the card has no photo of riders parked at the gate under the live calls, only the drawn place) (the card in the race, while this TV makes its picture again after the phone's ended: it said the riders roll up to the gate) */
       if (modeFn) try { modeFn(a); } catch (e) { }
     }
     function apply3() {
@@ -1251,7 +1253,7 @@
     var lowered = false, lostN = 0;
     function gone(v) {
       if (v && far()) { if (L3 === v) { L3 = null; lRace = null; } try { v.dispose(); } catch (e) { } return; }
-      lowered = true; lostN++;
+      lowered = true; lostN++; if (!far()) { lostHold = true; try { show(); } catch (e) { } }
       if (V3 === v) V3 = null; if (L3 === v) L3 = null; if (window.__mxpv3 === v) window.__mxpv3 = null; try { v.dispose(); } catch (e) { }   /* (the dead view goes first, also when no new one is made: its canvas, world and textures) */
       if (dead || lostN > 2) { st3 = "failed"; diag("off", "the TV's graphics chip dropped the 3D picture (WebGL context lost)"); released(); return; }
       st3 = "off"; diag("loading", "the graphics chip dropped the 3D picture: made again, smaller"); released(); show();
@@ -2718,11 +2720,13 @@
       if (kind === "results" || kind === "podium" || kind === "final" || kind === "standings" || kind === "fantasy") Array.prototype.forEach.call(body.querySelectorAll(".mxp-rn"), function (n) {
         var t = n.firstChild, cut = function () { return n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 0.5; };
         if (t && t.nodeType === 3 && n.hasAttribute("data-full")) { t.nodeValue = n.getAttribute("data-full"); n.removeAttribute("data-full"); n.removeAttribute("title"); }
-        n.classList.remove("is-cond"); if (!cut()) return;
+        n.classList.remove("is-cond"); if (n.parentNode) n.parentNode.classList.remove("is-tight"); if (!cut()) return;
         n.classList.add("is-cond"); if (!cut() || !t || t.nodeType !== 3 || !A.initialName) return;
         var full = t.nodeValue, k = full.indexOf(" ("), head = k >= 0 ? full.slice(0, k) : full.replace(/\s+$/, ""), ini = A.initialName(head) + full.slice(head.length);
         if (ini !== full) { n.setAttribute("data-full", full); n.setAttribute("title", full.trim()); t.nodeValue = ini; }
         var ot = cut() && n.parentNode ? n.parentNode.querySelector(".mxp-out") : null, om = ot && /^out, back at round (\d+)$/.exec(ot.textContent); if (om) ot.textContent = "back at round " + om[1];   /* (the name keeps its room: the standings showed "J. Co..." beside "out, back at round 3") */
+        if (cut() && n.parentNode) n.parentNode.classList.add("is-tight");   /* (then slimmer tags beside the name, and the last name alone: 40 riders outdoors showed "B. He..." and "J. Rodri..." beside "crashed") */
+        if (cut() && A.shortName && n.hasAttribute("data-full")) t.nodeValue = A.shortName(head) + full.slice(head.length);
       });
       /* review fix: measured again once the condensed face (mxwar/assets/fonts/) has loaded: a fallback face measured first can take an initial for nothing */
       if ((kind === "results" || kind === "podium" || kind === "final" || kind === "standings") && document.fonts && document.fonts.load) try {
