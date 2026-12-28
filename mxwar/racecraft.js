@@ -181,10 +181,10 @@ function ride(G,tm,P,act,ord,PL,X0,S,E,crash,heldBy,fF,ys,b,ev,stateAt,inSection
   function yel(x){ return ys.some(function(y){ return inSection(x,y); }); }
   function left(a){ return known?Math.max(0,tm.L-X0[a]/U):Math.max(0,(tm.fmt.min*60000-S)/(tm.p*1000)+tm.fmt.plus+0.5); }   /* laps to go (a timed race before its clock is out: about) */
   function tell(a,q,r){ var o=[b,a,q[0],q[2],r,q[4],q[5],q[6]]; C.L.push(o); if(C.L.length>24) C.L.shift(); if(r===1) C.w[a][0]=q[2]+1; else if(r===2) C.w[a][1]=q[2]+1; if(C.v===2&&r<2){ var kn=q[2]===3?"i":q[2]===6?"o":q[2]===4?"u":""; if(kn&&r===1) C.n[kn+"m"]++; } ev.push(C.v===2?{ e:"try", a:a, d:q[0], kind:KIND[q[2]], res:r, t:S, t0:q[4], x:q[5], wait:q[6], tn:q[8]==null?-1:q[8] }:{ e:"try", a:a, d:q[0], kind:KIND[q[2]], res:r, t:S, t0:q[4], x:q[5], wait:q[6] }); }
-  var runs={}, pos={}; act.forEach(function(a){ runs[a]=!crash[a]&&stateAt(G,a,S)==="run"&&stateAt(G,a,E-1)==="run"; }); ord.forEach(function(a,k){ pos[a]=k; });
+  var runs={}, pos={}; act.forEach(function(a){ runs[a]=!crash[a]&&!PL[a].cw&&stateAt(G,a,S)==="run"&&stateAt(G,a,E-1)==="run"; }); ord.forEach(function(a,k){ pos[a]=k; });   /* (cw: he creeps past a pile-up: no traffic, he has his turn, pileup.js) */
   for(i=0;i<ord.length;i++){
     var a=ord[i], pa=PL[a], R=tm.r[a], d0=R.dl||0, br=C.b[a]; if(!(pa.riding>0||pa.fw)||crash[a]){ R.dl=0; R.at=R.sk=R.an=R.gv=null; continue; }
-    var st0=Math.round(pa.fw?pa.x0:pa.xRide0), xf=Math.round(pa.xFree), adv=Math.max(0,xf-st0), v=Math.max(1e-9,pa.v), ms=1000*v, x=X0[a], lf=left(a), end=lf<2.6, lap1=x<U, at=R.at, by=-1, lim=Infinity, d, j;
+    var st0=Math.round(pa.fw?pa.x0:pa.xRide0), xf=Math.round(pa.xFree), adv=Math.max(0,xf-st0-(pa.dX||0)), v=Math.max(1e-9,pa.v), ms=1000*v, x=X0[a], lf=left(a), end=lf<2.6, lap1=x<U, at=R.at, by=-1, lim=Infinity, d, j;
     /* ---- the end of a try ---- */
     if(at){ d=at[0]; var ab=X0[d]-x;
       if(!runs[d]||ab>2.5*ms){ R.at=at=null; R.ac=b+2; }
@@ -201,7 +201,7 @@ function ride(G,tm,P,act,ord,PL,X0,S,E,crash,heldBy,fF,ys,b,ev,stateAt,inSection
       if(!at&&!lap1&&runs[a]&&hu(cs,b,a,475)<qm){ var pl=ahead(tm,x,x+v*2*dH)[0], mk=pl?kindsOf(pl[0]):[]; R.mk=[b,b+1,K.misT[0]+K.misT[1]*hu(cs,b,a,476),mk.length?mk[0]:3]; C.n.w++; ev.push(C.v===2?{ e:"wide", s:a, t:S, kind:KIND[R.mk[3]], press:press?1:0, tn:turnAt(C,x,0) }:{ e:"wide", s:a, t:S, kind:KIND[R.mk[3]], press:press?1:0 }); } }
     /* ---- the traffic: how close he follows, whom he looks at ---- */
     var g0=(K.gap[0]+K.gap[1]*hu(cs,a,Math.floor(x/U/2),317))*(K.gs[tm.ser]||1)*ms, look=hu(cs,b>>1,a,477)<0.22, ga=look?0.55*g0:g0, first=true;
-    for(j=i-1;j>=0&&j>=i-6;j--){ d=ord[j]; var pd=PL[d], sep=X0[d]-x; if(sep>3*ms) break; if(!runs[d]) continue;
+    for(j=i-1;j>=0&&j>=i-6;j--){ d=ord[j]; var pd=PL[d], sep=X0[d]-x; if(sep>3*ms) break; if(!runs[d]||pa.cw) continue;
       if(first&&!at){ first=false; var Rq=tm.r[d], h=hot(a,d), df=fF[d]/fF[a]-1, slip=Rq.mk&&b<=Rq.mk[1]+1, an=R.an&&R.an[0]===d;
         if(sep<K.see*g0||(slip&&sep<1.2*ms)){
           if(!R.sk||R.sk[0]!==d){ var N=K.pat[0]+(K.pat[1]*mB-K.pat[0])*Math.pow(br[0]/100,1.2); N*=0.6+0.8*hu(cs,b,a,478); if(R.cr>0) N*=1.3; if(df>0) N/=1+K.fast*df; N*=1-RVS.q*h; if(lap1) N=K.first[0]+K.first[1]*hu(cs,b,a,479); R.sk=[d,b,b+Math.round(N)]; }

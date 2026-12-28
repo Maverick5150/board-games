@@ -607,9 +607,9 @@ function whyRun(G,ev){
     if(e){ e[4]=b; e[5]=why; } fallNow(G,s,p[5]?"out":"remount",0,-1,-1,p[6],ev,{why:why,o:o,xs:p[2],xf:p[3],dl:why==="contact"&&o>=0?(p[9]|0):0}); });
   tm.pf=keep; }
 function whyFall(G,ev){
-  whyRun(G,ev);
+  whyRun(G,ev); if(G.tm.pv&&MX.Pile) MX.Pile.hit(G,ev,fallNow);   /* (one more goes down over the ones who lie there: pileup.js) */
   var B=BM(), C=CZ(), F=B.FEW, tm=G.tm, b=G.battle+1, e=B.fallDue(G,b), RT=tm.ro&&tm.ro.tk&&!tm.ro.tk.done?tm.ro.tk:null; if(b<3||(!e&&!RT)) return;   /* (number 10: RT = the take-out this race has planned, rough.js) */
-  var S=B.winAt(tm,tm.k+1), dH=B.winLen(tm,b), U=C.U, run=[], X={}, V={}, s, AR=F.ARM*dH, pf=tm.pf||(tm.pf=[]); if(tm.flag!=null) return; for(s=0;s<G.n;s++) if(!G.r[s].out&&!G.r[s].fin&&B.stateAt(G,s,S)==="run"&&B.stateAt(G,s,S-1500)==="run"&&!G.lap.cr.some(function(c){ return c.s===s; })&&!pf.some(function(p){ return p[0]===s||p[4]===s; })) run.push(s);
+  var S=B.winAt(tm,tm.k+1), dH=B.winLen(tm,b), U=C.U, run=[], X={}, V={}, s, AR=F.ARM*dH, pf=tm.pf||(tm.pf=[]); if(tm.flag!=null) return; for(s=0;s<G.n;s++) if(!G.r[s].out&&!G.r[s].fin&&B.stateAt(G,s,S)==="run"&&B.stateAt(G,s,S-1500)==="run"&&!(tm.pv&&MX.Pile&&MX.Pile.slow(tm.r[s],S))&&!G.lap.cr.some(function(c){ return c.s===s; })&&!pf.some(function(p){ return p[0]===s||p[4]===s; })) run.push(s);
   if(run.length<3) return;
   run.forEach(function(x){ X[x]=B.xAt(G,x,S); V[x]=Math.max(1e-9,(X[x]-B.xAt(G,x,S-800))/800); });
   var ord=fewOrder(G,run), W={}; ord.forEach(function(x,k){ W[x]=fewWeight(G,x,k); });
