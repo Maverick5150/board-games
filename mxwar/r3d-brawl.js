@@ -117,19 +117,21 @@ export function createBrawl(o){
     let tx, tz, walkDir=null;
     if(T<0){ const u=sst(-S.pre,0,T), f0=k?S.d/2:-S.d/2; tx=lerp(m.px0,S.ox+S.ux*f0,u); tz=lerp(m.pz0,S.oz+S.uz*f0,u); }
     else { const kv=keysAt(T), gap=kv[0], shift=kv[1], phi=kv[2], c=Math.cos(phi), s=Math.sin(phi), ux=S.ux*c-S.uz*s, uz=S.ux*s+S.uz*c; let off=sgS*gap/2+shift;
-      tx=S.ox+ux*off; tz=S.oz+uz*off;
+      tx=S.ox+ux*off; tz=S.oz+uz*off; m.lux=ux; m.luz=uz;
       /* the punches: his own drive him in, the other man's knock him back */
       let push=0;
       for(const b of PL.blows){ const u=T-b.t; if(u<-0.5||u>1.6) continue; if(b.who===r){ if(!b.air) push-=(b.kind==="hook"||b.kind==="over"||b.kind==="upper"||b.kind==="body"?0.17:0.07)*drive(b,u);   /* (a hook or an overhand is thrown from close: he steps in, the arm still bent when it lands) */ if(b.land===0&&!b.air) push-=0.30*sst(-0.05,0.30,u)*(1-sst(0.55,1.2,u)); } else if(b.land===1||b.land===2) push+=(0.22+0.20*b.pw)*knock(u); else if(b.land===3) push+=0.07*knock(u); }
       for(const w of PL.shove){ const u=T-w.t; if(u<-0.3||u>1.8) continue; if(w.who===r) push-=0.12*sst(-0.25,0.05,u)*(1-sst(0.2,0.7,u)); else push+=0.75*sst(0.0,0.62,u)*(1-sst(0.75,1.4,u)); }
       tx+=ux*sgS*push; tz+=uz*sgS*push;
+      for(const w of PL.hold){ const e=sst(w.t0,w.t0+0.3,T)*(1-sst(w.t1-0.25,w.t1+0.1,T)); if(e>0){ tx+=-uz*sgS*0.09*e; tz+=ux*sgS*0.09*e; } }   /* (in the clinch their heads go side by side, cheek by cheek, never face into face) */
       { const L=lockOf(r); if(L&&L.k!==r&&LKE>0){ const sd=PL.lead[L.k]?1:-1; tx+=-uz*sd*sgS*0.34*LKE; tz+=ux*sd*sgS*0.34*LKE; } }   /* (held in a headlock: pulled in beside the other man's hip: his head under the arm, beside the chest, never in it) */
       /* led off */
       if(T>PL.tWalk){ const e=k===manOf(0)?S.eA:S.eB, dist=ledDist(T-PL.tWalk); tx+=Math.cos(e)*dist; tz+=Math.sin(e)*dist; walkDir=e; } }
     /* the hips follow (critically damped, never faster than a man moves) */
     if(dt>0){ const w=T<0||walkDir!=null?6:9, e=Math.exp(-w*dt); let nx=tx+(m.x-tx+(m.vx+w*(m.x-tx))*dt)*e, nz=tz+(m.z-tz+(m.vz+w*(m.z-tz))*dt)*e; let vx=(nx-m.x)/dt, vz=(nz-m.z)/dt; const sp=Math.hypot(vx,vz), mx=3.2; if(sp>mx){ vx*=mx/sp; vz*=mx/sp; nx=m.x+vx*dt; nz=m.z+vz*dt; } m.vx=vx; m.vz=vz; m.x=nx; m.z=nz; }
     /* where he faces: the other man; walking up or led off: where he goes */
-    let want=Math.atan2(q.z-m.z,q.x-m.x); const spd=Math.hypot(m.vx,m.vz); if(T<0&&spd>0.4) want=Math.atan2(m.vz,m.vx); if(walkDir!=null) want=lerp(want,want+wrap(walkDir-want),sst(PL.tWalk+0.3,PL.tWalk+1.4,T));
+    let want=Math.atan2(q.z-m.z,q.x-m.x); { const L=T>0?lockOf(r):null; if(L&&L.k!==r&&LKE>0&&m.lux!=null) want+=wrap(Math.atan2(-sgS*m.luz,-sgS*m.lux)-want)*LKE; }   /* (held in a headlock: bent double along the line, not at the other man's middle: his head comes out under the arm, beside him) */
+    const spd=Math.hypot(m.vx,m.vz); if(T<0&&spd>0.4) want=Math.atan2(m.vz,m.vx); if(walkDir!=null) want=lerp(want,want+wrap(walkDir-want),sst(PL.tWalk+0.3,PL.tWalk+1.4,T));
     if(dt>0) m.f+=clamp(wrap(want-m.f),-5*dt,5*dt); m.h=m.f;
     const fw=T<0?0:sst(PL.tGuard-0.5,PL.tGuard+0.3,T)*(1-sst(PL.tWalk-0.6,PL.tWalk+0.6,T));   /* (in his fighting stance) */
     const held=m.held>=0&&T>=SEC[m.held].t?sst(SEC[m.held].t,SEC[m.held].t+0.5,T):0;
@@ -171,7 +173,7 @@ export function createBrawl(o){
     /* held from behind and dragged off: leaning in at the other man, straining */
     if(held>0){ const drag=sst(PL.tDrag0,PL.tDrag0+0.6,T)*(1-sst(PL.tDrag1+0.5,PL.tDrag1+1.5,T)); cLean+=0.22*held*(0.6+0.4*drag); crouch+=0.04*held; }
     /* the headlock: the man who has it leans over the other, the man held is bent double, his head under the arm */
-    { const L=lockOf(r); if(L){ if(L.k===r){ cLean+=0.20*LKE; crouch+=0.07*LKE; cY+=-st*0.35*LKE; } else { cLean+=1.05*LKE; lean+=0.42*LKE; crouch+=0.17*LKE; hP+=0.50*LKE; hY+=0; } } }
+    { const L=lockOf(r); if(L){ if(L.k===r){ cLean+=0.38*LKE; crouch+=0.09*LKE; cY+=-st*0.35*LKE; } else { cLean+=1.05*LKE; lean+=0.42*LKE; crouch+=0.17*LKE; hP+=0.50*LKE; hY+=0; } } }
     /* the clinch: the man held has his head pulled down, bent at the waist; the man holding leans on him */
     for(const w of PL.hold){ const e=sst(w.t0,w.t0+0.3,T)*(1-sst(w.t1-0.25,w.t1+0.1,T)); if(e<=0) continue; if(w.who===r){ cLean+=0.10*e; } else { hP+=0.32*e; cLean+=0.22*e; lean+=0.06*e; crouch+=0.03*e; } }
     /* the covered man: chin down */
