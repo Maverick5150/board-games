@@ -276,7 +276,7 @@ function draw(sid,i,o){
         V.setRace(race); var wp=o.live&&V.warm?V.warm():null;
         if(V.stop) V.stop(); if(V.setModel) V.setModel(null); if(V.flightStop) V.flightStop("photo"); if(V.preStop) V.preStop();
         lap("build"); return Promise.resolve(wp).then(nop,nop); }).then(function(){ skip(V);
-        var A=aim(V,{key:keyOf(sid,i),aspect:w/h}); if(!A) throw new Error("no aim"); tm.k=A.k; tm.glare=A.glare; tm.sky=A.sky; tm.out=A.out; tm.edge=A.edge; tm.pit=A.pit; tm.roof=A.closed;
+        var A=aim(V,{key:keyOf(sid,i),aspect:w/h}); if(!A) throw new Error("no aim"); tm.k=A.k; tm.glare=A.glare; tm.sky=A.sky; tm.out=A.out; tm.edge=A.edge; tm.pit=A.pit; tm.roof=A.closed; tm.lens=[A.eye,A.target,A.fov];
         V.camHook=function(){ return {eye:A.eye,target:A.target,fov:A.fov}; }; V.__tsA=A;
         var pr=o.pr||1; if(VW.pr!==pr||VW.sw!==w+"x"+h){ VW.pr=pr; VW.sw=w+"x"+h; if(V.fixPR) V.fixPR(pr); if(V.resize) V.resize(); }
         lap("aim"); return quiet(o.quiet||900,o.maxWait||7000); }).then(function(){
@@ -326,8 +326,10 @@ function canDraw(){
   }catch(e){ return false; }
   return true;
 }
-/* the picture's pixel ratio: the chooser fills the screen; 960 x 540 at 1 to 2 times as many pixels as the screen needs */
-function prOf(){ var d=g.devicePixelRatio||1, W=Math.max(g.innerWidth||960,(g.innerHeight||540)*16/9); return clamp(W*d/960,1,2); }
+/* the picture's pixel ratio: the chooser fills the screen; 960 x 540 at 1 to 2 times as many pixels as the screen needs (a TV: at most 1.5, 1440 x 810: its one frame then needs
+   about as much memory as two of its race's 960 x 540 pictures, not four) */
+function prOf(){ var d=g.devicePixelRatio||1, W=Math.max(g.innerWidth||960,(g.innerHeight||540)*16/9), tv=!!(doc&&doc.documentElement&&doc.documentElement.hasAttribute("data-tv"));
+  return clamp(W*d/960,1,tv?1.5:2); }
 var BUSY=0;
 /* the sharp picture of the i-th round of season sid -> Promise(object URL | null). wanted(): asked before the drawing starts (the chooser has moved on: not drawn) */
 function sharp(sid,i,wanted){
