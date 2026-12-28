@@ -1231,7 +1231,7 @@ function create(o){
           if(!out.c||/undefined|null|NaN|\{|\}/.test(out.c+out.s)) continue;
           if(TR&&!TR.ok(ev,tp,ctx,out,ctx.follow)) continue;   /* truth.js: true this second, or not said */
           var pp=pnPass(ev,tp,ctx,out,lvPreview(ev,tp.id,ctx)>=2); if(pp===false) continue; if(pp) out=pp;   /* mxann4: the person's name, as the rules allow */
-          if(REC){ if(recStand(out)||recLeadClash(ev,tp,ctx)||recUsed(ev,tp)||recListed(tp)||(ctx.follow&&ctx.call&&recEcho(out.c,ctx.call.text))) continue; recJoin(role,out,o.recHas); if(String(out.c).length>84||!recAll(role,out)) continue; recWholeName(role,out); }   /* number 28: a name and its words in one breath where they were recorded together; a unit the recording does not have makes the line give way to another; no recorded line runs over 7 s (12 characters a second) */
+          if(REC){ if(recStand(out)||recLeadClash(ev,tp,ctx)||recUsed(ev,tp)||recListed(tp)||(ctx.follow&&ctx.call&&recEcho(out.c,ctx.call.text))) continue; recJoin(role,out,o.recHas); recPlaceSwap(role,out); if(String(out.c).length>84||!recAll(role,out)) continue; recWholeName(role,out); }   /* number 28: a name and its words in one breath where they were recorded together; a unit the recording does not have makes the line give way to another; no recorded line runs over 7 s (12 characters a second) */
           var heard=A.said[fnv(out.c)];
           if(heard!=null&&now-heard<SAIDMS){ if(PRI[EV[ev].p]>=3&&heard<fbAt&&!ctx.noRep){ fbAt=heard; fb={tpl:tp.id,text:out.c,say:out.s,parts:out.parts,refs:out.refs||[],units:out.units}; } continue; }
           var got={tpl:tp.id,text:out.c,say:out.s,parts:out.parts,refs:out.refs||[],units:out.units};
@@ -1246,6 +1246,12 @@ function create(o){
     }
     return again||near||weak||fb;
   }
+  /* (2026-12-28) a place said again in this race ("In second." for the third time in the order reads): while the race runs, the same place in other words of the recording ("Running second.", "Holding second."), whole phrases as they were recorded */
+  var RECPLW=/^In (second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\.$/, RECPLA=["Running ","Holding ","Runs ","Sits "];
+  function recPlaceSwap(role,out){ var r=A.race, h=r&&r.hu, has=o.recHas, ch=false; if(!h||!out.units||typeof has!=="function"||!r.gated||r.ckSaid||r.flagged) return;
+    out.units.forEach(function(u){ var m=u.nm?null:RECPLW.exec(u.key||u.c), i, a, ok; if(!m||!h[role+"|"+(u.key||u.c)]) return;
+      for(i=0;i<RECPLA.length;i++){ a=RECPLA[i]+m[1]+"."; ok=false; try{ ok=!!has(role,a); }catch(e){ ok=false; } if(ok&&!h[role+"|"+a]){ u.c=u.s=a; delete u.key; ch=true; return; } } });
+    if(ch){ var cp=recCap(out.units); out.c=cp.c; out.s=cp.s; } }
   /* the phrases (units, names left out) said in this race, as they were filled: "That's fifth!" and "That's third!" are two */
   function heardHere(role,out){ var h=A.race&&A.race.hu; if(!h||!out.units) return false; for(var i=0;i<out.units.length;i++){ var u=out.units[i]; if(!u.nm&&h[role+"|"+(u.key||u.c)]) return true; } return false; }
   function noteHere(role,out){ var r=A.race; if(!r||!out.units) return; var h=r.hu||(r.hu={}); out.units.forEach(function(u){ if(!u.nm) h[role+"|"+(u.key||u.c)]=1; }); }
@@ -2899,7 +2905,7 @@ function create(o){
     var fresh1=false, stale=[];
     function staleLine(cd,pre){ var bm=BMM(); if(!bm||!pre.out||!EV[cd.ev]) return false; var tx=tplText(pre.out.tpl), rn=A.usedRn[pre.out.tpl], tr=tx?bm.tierOf(cd.ev,pre.role,tx):0; if(tr<3&&rn!=null&&bm.races()-rn<=2) tr=3; if(tr<3&&(tk.emptyRun|0)>=2&&!(pre.out.refs&&pre.out.refs.length)) tr=3; if(tr<4&&(tk.subjRun|0)>=3&&pre.out.refs&&pre.out.refs[0]&&pre.out.refs[0].id===tk.subjLast) tr=4; if(tr<3&&cd.k==="you"&&youOver()) tr=3; cd.stT=tr; var ag=tx&&bm.ageOf?bm.ageOf(cd.ev,pre.role,tx):99; if(rn!=null) ag=Math.min(ag,bm.races()-rn); cd.stA=ag; cd.stR=tx&&bm.recentOf?bm.recentOf(cd.ev,pre.role,tx):0; return tr>=3; }   /* (a fourth talk line in a row about the same man waits too: a review heard "Hill" eleven times running) */   /* (and a third line in a row that names nobody: a review heard five such fillers in a row) */   /* (or the very template in the last 2 races: a read of places only, "{p4} in fourth, {p5} in fifth", has no phrase the memory ages) */
     function staleOK(cd){ var qt=t-lastEnd(), w=TR&&TR.closing()?(cd.stT>=4?3000:1500):(cd.stT>=4?6400:cd.stA<=2?6000:5500), nc; cd.fitTo=null; if(qt>=w) return true;
-      if(qt>=3500&&(nc=nextDue(t,2))&&nc.due-lastEnd()>6800&&lastEnd()+w>nc.due-1300){ cd.fitTo=nc.due-t-300; return true; } return false; }   /* (2026-12-28) a call is coming, and the pause would run past 7 s before the waiting ends: a line heard lately now, if it ends before the call */   /* (2026-12-28) words of the last two races wait 6 s */   /* a line heard in the last races waits 5.5 s for news (2026-12-27: was 4.5 s; a moto filled every pause with words of the race before), one heard in this race 6.4 s (was 7 s: no pause over 7 s) (the last two laps: 1.5 s and 3 s) */
+      if(qt>=3500&&(nc=nextDue(t,2))&&nc.due-lastEnd()>6800&&nc.due<lastEnd()+w+3000){ cd.fitTo=nc.due-t-300; return true; } return false; }   /* (2026-12-28) a call is coming, and the pause would run past 7 s before the waiting ends: a line heard lately now, if it ends before the call */   /* (2026-12-28) words of the last two races wait 6 s */   /* a line heard in the last races waits 5.5 s for news (2026-12-27: was 4.5 s; a moto filled every pause with words of the race before), one heard in this race 6.4 s (was 7 s: no pause over 7 s) (the last two laps: 1.5 s and 3 s) */
     var held=null;   /* mxann4: the talk lines that would refer to a person talked about in the last PN_REST: tried after the other RACE topics, before the
                         context (the race keeps its share of the talk) */
     function restHeld(pre){ return ((pre&&pre.out&&pre.out.refs)||[]).some(function(x){ var R=rider(x.id); return !!(R&&R.kind==="human"&&pnRest(x.id)); }); }
@@ -2982,7 +2988,7 @@ function create(o){
     if(t-lastEnd()>=(TR?(TR.closing()?3000:6400):1600)){ tk.relax=1; var ok=false; try{ ok=attempt(); }finally{ tk.relax=0; } if(ok) return true; }
     /* (2026-12-27) still nothing after 6.4 s (the last lap of a moto, a fight for the lead the topics leave to each other): the order at the front, which is always true,
        in words heard lately if need be, rather than a silence of 14 s */
-    if(REC&&TR&&t-lastEnd()>=6400&&A.race&&A.race.lap>=1&&!(tk.roAt!=null&&t-tk.roAt<25000)){
+    if(REC&&TR&&t-lastEnd()>=6400&&A.race&&A.race.lap>=1&&!(tk.roAt!=null&&t-tk.roAt<25000&&t-lastEnd()<6700)){   /* (2026-12-28: once every 25 s, unless the pause would pass 7 s) */
       var itR=q("running_order",{pri:0,ctx:function(){ var c=orderCtx("running_order")(); if(c) c.lastResort=true; return c; },ttl:4,budget:false,story:"leader",followP:0});
       if(itR){ itR.talk="order"; var preR=inRace(itR,function(){ return prepare(itR); }); if(preR&&preR.est<=fit){ itR.pre=preR; if(emit(itR)){ tk.roAt=t; return said({k:"top5",race:true},itR); } } drop(itR); }
     }
