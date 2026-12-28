@@ -554,10 +554,10 @@ function endRound(G){
 }
 
 /* both classes every race day (raceday.js): the showdown of the smaller class is ONE race with the same 22 men in both regions' seasons. It is raced in one of them (`from`); this season (G, the other region) takes its result without a Race:
-   the places by NAME, the points as the race paid them (when this round pays: cal.title), the results, the standings and the books filled as endRound does. A rider this season does not know is left out. G must be at that round (nothing under way). */
-function takeRound(G,from){
+   the places by NAME, the points as the race paid them (when this round pays: cal.title), the results, the standings and the books filled as endRound does. A rider this season does not know is left out. G must be at that round (nothing under way). src: that result of `from` (default its last). */
+function takeRound(G,from,src){
   if(!G||!from||G.over||G.round||G.race||!from.results||!from.results.length) return false;
-  var src=from.results[from.results.length-1], cal=G.cal[G.ri]; if(!src||!cal) return false;
+  src=src||from.results[from.results.length-1]; var cal=G.cal[G.ri]; if(!src||!cal) return false;
   var byName={}, id; for(id in G.riders) byName[String(G.riders[id].name).toLowerCase()]=id;
   function map(x){ var R=from.riders[x], k=R?String(R.name).toLowerCase():""; return k&&byName[k]?byName[k]:null; }
   var cls=[], pts={}, wins={}, hs={}, main=[], places={}, races;

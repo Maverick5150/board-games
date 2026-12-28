@@ -85,7 +85,7 @@ function create(IDX,load){
             }
             var link=Gc.cal.map(function(cal){ return linkOf(G,Gc,cal); });
             if(!link.some(function(n){ return n!=null; })) return;   /* a class that shares no day with the home season (the 250 beside the 500 from 1986 on): no companion */
-            D.comps.push({k:o.k,id:o.id,G:Gc,link:link,sig:null,json:null,mir:Gc.results.length});
+            D.comps.push({k:o.k,id:o.id,G:Gc,link:link,sig:null,json:null});
           }catch(e){ /* this class is left out: the day runs without it */ }
         });
         D.comps.sort(function(a,b){ return KORD[a.k]-KORD[b.k]; });
@@ -106,12 +106,11 @@ function create(IDX,load){
     if(ln!=null) return ln<hn.n;
     return String(cal.date)<String(hn.date);
   }
+  /* the East season standing at a showdown with nothing under way takes the West season's result of it; the result is looked up, not remembered (a page saved between the showdown's flag and "Now the 250s" mirrors it at the next look) */
   function mirror(){
-    D.comps.forEach(function(w){
-      if(w.k!=="w"||w.G.results.length<=w.mir) return;
-      var last=w.G.results[w.G.results.length-1], cw=w.G.cal[last.ri]; w.mir=w.G.results.length;
-      if(!cw||!cw.sd) return;
-      D.comps.forEach(function(e){ if(e.k!=="e"||e.G.over||e.G.round||e.G.race) return; var ce=e.G.cal[e.G.ri]; if(ce&&ce.sd&&e.link[e.G.ri]===w.link[last.ri]){ try{ S().takeRound(e.G,w.G); }catch(x){} } });
+    D.comps.forEach(function(e){
+      if(e.k!=="e"||e.G.over||e.G.round||e.G.race) return; var ce=e.G.cal[e.G.ri], ln=e.link[e.G.ri]; if(!ce||!ce.sd||ln==null) return;
+      D.comps.forEach(function(w){ var j=w.k==="w"?w.link.indexOf(ln):-1, src=null; if(j<0||!w.G.cal[j]||!w.G.cal[j].sd||e.G.ri!==e.link.indexOf(ln)) return; w.G.results.forEach(function(r){ if(r.ri===j) src=r; }); if(src){ try{ S().takeRound(e.G,w.G,src); }catch(x){} } });
     });
   }
   function simRound(c){
@@ -120,17 +119,18 @@ function create(IDX,load){
   }
   D.sync=function(){
     if(D.syncing) return D.syncing; D.ready=false; setQ(1);
-    D.syncing=new Promise(function(res){
+    var p=new Promise(function(res){
       function done(){ D.syncing=null; D.ready=true; setQ(-1); res(); }
       function step(){
-        var hn=homeNext(), c=null, i;
+        var hn=homeNext(), c=null, i; mirror();
         for(i=0;i<D.comps.length;i++) if(lies(D.comps[i],hn)){ c=D.comps[i]; break; }
         if(!c){ done(); return; }
         simRound(c).then(function(){ mirror(); setTimeout(step,0); },function(){ D.comps=[]; done(); });
       }
       step();
     });
-    return D.syncing;
+    if(!D.ready) D.syncing=p;   /* (nothing to race: it is done at once and nothing is running; a promise kept here would never be cleared) */
+    return p;
   };
   /* ---------- which small race is due ---------- */
   function needFor(hn,m){ if(hn.final>=0) return hn.final>=hn.P-1?m:Math.min(m,hn.final+1); return hn.P===1?m:Math.min(m,1); }
@@ -143,7 +143,7 @@ function create(IDX,load){
     return {k:c.k,G:c.G,f:f,label:finLabel(fin,f,m),cls:n.cls,nick:n.many,first:hn.raced===0&&f===0&&D.comps.every(function(o){ return o===c||o.G.over||o.link[o.G.ri]!==c.link[c.G.ri]||finalsDone(o)===0||true; }),sd:!!(cal&&cal.sd)};
   }
   D.due=function(){
-    var hn=homeNext(); if(!hn||D.now) return null; if(!dayOk(hn)) return null;
+    var hn=homeNext(); if(!hn||D.now) return null; if(!dayOk(hn)) return null; mirror();
     for(var i=0;i<D.comps.length;i++){
       var c=D.comps[i], G=c.G; if(G.over) continue; var ln=c.link[G.ri]; if(ln!==hn.n||suppressed(c,ln)) continue;
       var fin=finalsOf(c), done=finalsDone(c), need=needFor(hn,fin.n);
