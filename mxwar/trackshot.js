@@ -97,6 +97,24 @@ function glare(L,E,T,fov,asp){
     if(zc>1&&d<D*0.55){ var xc=(dx*rx+dz*rz)/zc/tx, yc=(dx*ux+dy*uy+dz*uz)/zc/ty; if(Math.abs(xc)<1.2&&Math.abs(yc)<1.2) sc+=D*0.55-d; } }
   return sc;
 }
+/* the big screens on a stadium's stands (r3d-stadium-bowl.js keeps their place, size and facing for the glows' shader: uBd, uBn) -> [{c: the middle, n: outward [x, z], hw, hh: half sizes}] */
+function boardsOf(V){ var out=[], u=null, i;
+  try{ V.scene.traverse(function(o){ var m=o.material, q=!u&&m&&m.uniforms; if(q&&q.uBd&&q.uBn&&q.uBd.value&&q.uBn.value&&q.uBd.value.length) u=q; }); }catch(e){ u=null; }
+  if(!u) return out; for(i=0;i<u.uBd.value.length;i++){ var d=u.uBd.value[i], e=u.uBn.value[i]; if(d&&e&&e.w>0.5&&d.w>0&&e.z>0) out.push({c:[d.x,d.y,d.z],n:[e.x,e.y],hw:d.w,hh:e.z}); }
+  return out; }
+/* how much of the picture the backs of those screens fill, where the lens hangs behind one (its steel back, a dark slab in front of the whole stadium) -> 0..1 */
+function backOf(BD,E,T,fov,asp){
+  if(!BD||!BD.length) return 0; var fx=T[0]-E[0], fy=T[1]-E[1], fz=T[2]-E[2], D=Math.sqrt(fx*fx+fy*fy+fz*fz)||1; fx/=D; fy/=D; fz/=D;
+  var rx=-fz, rz=fx, rl=Math.sqrt(rx*rx+rz*rz)||1; rx/=rl; rz/=rl; var ux=-rz*fy, uy=rz*fx-rx*fz, uz=rx*fy, ty=Math.tan(fov*D2R/2), tx=ty*asp, a=0, i, s;
+  for(i=0;i<BD.length;i++){ var b=BD[i]; if((E[0]-b.c[0])*b.n[0]+(E[2]-b.c[2])*b.n[1]<=0) continue;   /* (the lens before it: its face is seen, and lit) */
+    var bx=-b.n[1], bz=b.n[0], x0=1e9, x1=-1e9, y0=1e9, y1=-1e9, cut=false, inF=false;
+    for(s=0;s<4;s++){ var px=b.c[0]+bx*b.hw*((s&1)?1:-1), py=b.c[1]+b.hh*((s&2)?1:-1), pz=b.c[2]+bz*b.hw*((s&1)?1:-1), dx=px-E[0], dy=py-E[1], dz=pz-E[2], zc=dx*fx+dy*fy+dz*fz;
+      if(zc<1){ cut=true; continue; } var xc=(dx*rx+dz*rz)/zc/tx, yc=(dx*ux+dy*uy+dz*uz)/zc/ty; if(Math.abs(xc)<1&&Math.abs(yc)<1) inF=true;
+      if(xc<x0) x0=xc; if(xc>x1) x1=xc; if(yc<y0) y0=yc; if(yc>y1) y1=yc; }
+    if(cut){ if(inF) a+=0.1; continue; }   /* (so near that it reaches past the lens: a slab over the picture's edge) */
+    var cx0=Math.max(-1,x0), cx1=Math.min(1,x1), cy0=Math.max(-1,y0), cy1=Math.min(1,y1); if(cx1>cx0&&cy1>cy0) a+=(cx1-cx0)*(cy1-cy0)/4; }
+  return Math.min(1,a);
+}
 /* the stands' top on one side of a stadium: walking out from the course's middle toward the lens (r3d-stadium-bowl.js bowlY: the seats' height, d = how far out from the floor) ->
    {y: the highest seat or roof edge, d: how far out it is} */
 function rimOf(BY,x0,z0,dx,dz){ var y=0, d=0, t, inB=false; for(t=0;t<420;t+=3){ var b=null; try{ b=BY(x0+dx*t,z0+dz*t); }catch(e){ b=null; } if(!b) break; if(b.y>y){ y=b.y; d=b.d; } if(b.y>0.5) inB=true; else if(inB&&b.d>0) break; } return {y:y,d:d}; }
@@ -172,7 +190,7 @@ function aim(V,o){
     box:stad?[-0.88,0.88,-0.56,0.64]:[-0.86,0.86,-0.60,0.60]};
   /* the side: across the long axis, from one side or the other (the round's own number), turned up to 30 degrees; where floodlights would blind that lens, the next of the
      ten (the other turns, then the other side) that they do not */
-  var L=(stad||speed||look.night)?lampsOf(V):null, s0=(h&1)?1:-1, t0=(h>>>1)%5, best=null, bs=1e9, k, nk=stad?16:10, k0=stad?(h>>>9)%nk:0;
+  var L=(stad||speed||look.night)?lampsOf(V):null, BD=stad?boardsOf(V):null, s0=(h&1)?1:-1, t0=(h>>>1)%5, best=null, bs=1e9, k, nk=stad?16:10, k0=stad?(h>>>9)%nk:0;
   c.up=14+((h>>>13)%4)*5;   /* (an open stadium's lens: 14 to 29 m over its stands' top, by the round) */
   var BY=stad&&V.world&&V.world.ctx&&V.world.ctx.bowlY, DT=0, RY=0;
   if(BY){ for(k=0;k<4;k++){ var rm=rimOf(BY,B.cx,B.cz,k<2?(k?1:-1):0,k<2?0:(k>2?1:-1)); if(rm.d>DT) DT=rm.d; if(rm.y>RY) RY=rm.y; } }   /* (the stands' back edge: as far out as the top of the stands is, on any side; RY: their highest top) */
@@ -189,8 +207,9 @@ function aim(V,o){
   for(k=0;k<nk&&(!ok||SIB);k++){ var q=(k0+k)%nk; c.end=q>=10; c.sd=q<10?(q<5?s0:-s0):(q<13?s0:-s0); c.tn=q<10?((((t0+q)%5)-2)*15)*D2R:((((t0+q)%3)-1)*20)*D2R;   /* (sixteen places round a stadium, ten over a place's long sides: the round's own first; from one end where the sides cannot take in the course) */
     for(j=0;j<PS.length;j++){ c.pit=pit0+PS[j];
       var r=shot(V,c), gl=glare(L,r.eye,r.target,r.fov,asp), sk=BY&&DT>0?skyOf(BY,DT,roof,r.eye,r.target,r.fov,asp):0, ou=edge?outOf(W,cy,hazeOf(F,P,r.eye),r.eye,r.target,r.fov,asp):0;
-      var g=gl+sk*3000+ou*2000+(r.fits?0:1e5*(1+r.over));   /* (a lens that cannot take in the whole course: only if none can, the one that leaves the least out) */
-      r.k=q; r.sky=sk; r.out=ou; r.g=g; r.good=gl<450&&sk<=0.03&&r.fits;   /* (450: a bank of lights at the edge of the picture, its glow and no more; 0.03: a corner of sky at the very top and no more) */
+      var bk=BD&&BD.length?backOf(BD,r.eye,r.target,r.fov,asp):0;   /* (a screen's back before the lens: a dark slab, worse than any glare) */
+      var g=gl+sk*3000+ou*2000+bk*20000+(r.fits?0:1e5*(1+r.over));   /* (a lens that cannot take in the whole course: only if none can, the one that leaves the least out) */
+      r.k=q; r.sky=sk; r.out=ou; r.bk=bk; r.g=g; r.good=gl<450&&sk<=0.03&&bk<0.004&&r.fits;   /* (450: a bank of lights at the edge of the picture, its glow and no more; 0.03: a corner of sky at the very top and no more) */
       if(seen) seen.push(r);
       if(!ok&&g<bs){ bs=g; best=r; }
       if(CS) CS.push(r); else if(r.good) ok=true; } }
