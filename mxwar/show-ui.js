@@ -266,10 +266,10 @@ function start(kind,G,api,segs,resolve){
   /* 2026-12-28, THE LENGTH (the owner: "They're too short"): a show has its length (segs.len: the long ones 4:30 to 5:30, the ones between two races 60 to 120 s). Short of it at its
      spare point (before the result, before the stakes), the spare plays of this race come in (each once); over it, a card that may go (opt) goes. The interview counts as it really was. */
   var LEN=segs.len||null, SPARE=(segs.spare||[]).slice(), SPAT=segs.spareAt||null;
-  function estOf(s){ if(!s) return 0; if(s.k==="slot") return api.slot&&kind==="post"?45000:0; if(s.k==="clip") return s.ms||8000; if(s.talk) return Math.max(s.min||0,Math.min(s.max||30000,(s.talk.length||1)*3300)); return s.ms||4000; }
+  function estOf(s){ if(!s) return 0; if(s.k==="slot") return api.slot&&kind==="post"?45000:0; if(s.k==="clip") return s.ms||8000; if(s.talk) return Math.max(s.min||0,Math.min(s.max||30000,1400+(s.talk.length||1)*1800)); return s.ms||4000; }
   function restEst(j,all){ var t=0; for(var q=j;q<segs.length;q++) if(all||!segs[q].opt||segs[q].spare) t+=estOf(segs[q]); return t; }
   function lenFit(){ if(!LEN||i>=segs.length) return; var el=Date.now()-born;
-    if(SPARE.length&&SPAT&&segs[i]===SPAT){ var need=LEN.min-(el+restEst(i,true)), add=[]; while(need>0&&SPARE.length){ var sp=SPARE.shift(); add.push(sp); need-=estOf(sp); } if(add.length){ Array.prototype.splice.apply(segs,[i,0].concat(add)); prog.innerHTML=segs.map(function(){ return "<i></i>"; }).join(""); STAT.spare=(STAT.spare|0)+add.length; } }
+    if(SPARE.length&&SPAT&&(segs[i]===SPAT||i===segs.length-1&&segs.indexOf(SPAT)<i&&el+estOf(segs[i])<LEN.min-4000)){   /* (at its place, or before the last card when the show came out short all the same) */ var need=LEN.min-(el+restEst(i,true)), add=[]; while(need>0&&SPARE.length){ var sp=SPARE.shift(); add.push(sp); need-=estOf(sp); } if(add.length){ Array.prototype.splice.apply(segs,[i,0].concat(add)); prog.innerHTML=segs.map(function(){ return "<i></i>"; }).join(""); STAT.spare=(STAT.spare|0)+add.length; } }
     while(i<segs.length-1&&segs[i].opt&&!segs[i].spare&&el+estOf(segs[i])+restEst(i+1)>LEN.max){ STAT.cut=(STAT.cut|0)+1; i++; } }
   /* A PLAY (the CEO, 2026-12-27: "the announcer should be talking about it, and you should be watching at the same time"): the picture comes first; its title, its name plate and its words start with the first frame of the ride, never over the picture before it */
   function playSeg(seg,took){
