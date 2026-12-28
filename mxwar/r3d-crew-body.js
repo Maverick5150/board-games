@@ -11,12 +11,18 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin} from "./r3d-util.js";
 import {lambertPeople} from "./r3d-people-light.js";   /* (the people's own light, as the spectators have it: r3d-people-light.js) */
-import {SKIN_N,SKIN_B64} from "./r3d-crew-skin.js";   /* (2026-12-27, the art director: "block men"): the body from the shoulders to the boots, sculpted and weighted to two joints a vertex */
+import {crewShape} from "./r3d-crew-shape.js";   /* (2026-12-28, the owner: "Stop making people look like blocks"): the whole figure, head and hair and cap included, made in code there */
 const PI=Math.PI, TAU=PI*2;
 export const HIP=0.93, KNEE=0.50, SHO=1.44, ELB=1.15, SHZ=0.19, SPLAY=0.030, FOOTZ=0.095+SPLAY;
-/* the twelve faces' skin and hair (the sheet's own, in the same order) */
-export const SKIN=["#e0b49a","#d7a58a","#c99376","#b98264","#a8714f","#9a6646","#83533a","#704430","#5c3726","#4b2c1f","#cfa084","#8f5e43"].map(lin);
-export const HAIR=["#2a1d14","#3b2a1e","#151110","#6b5a4a","#4a3526","#1c1612","#120e0c","#2b211a","#0e0b0a","#0c0a09","#8c8476","#231a14"].map(lin);
+/* the sixteen faces' skin and hair (the sheet's own, in the same order; 2026-12-28: 0 .. 11 men from 22 to 64, 12 .. 15 women from 26 to 48) */
+export const SKIN=["#e0b49a","#d7a58a","#c99376","#b98264","#a8714f","#9a6646","#83533a","#704430","#5c3726","#4b2c1f","#cfa084","#8f5e43","#e3b8a0","#bf8a6c","#6e4532","#d6a68b"].map(lin);
+export const HAIR=["#3b2a1e","#6a5236","#151110","#6b5f55","#1c1612","#151110","#120e0c","#0e0b0a","#0c0a09","#0c0a09","#b4aea4","#3a302a","#6b4a2e","#1d1410","#0f0b09","#9c845e"].map(lin);
+/* (2026-12-28, the owner: "eleven different builds and ages, nobody the twin of his neighbour") who the face is, in his body: [belly, broad (+) or thin (-), the stoop of the years, a woman];
+   and his hair: [its fullness (m off the shell), how far it has gone back from the forehead (0 .. 1), how far up the back and the sides it still reaches (1 all, 0 shaved), 1 tied back in a ponytail, 2 loose to the shoulders]. The build (iD.y) scales him on top */
+const BODY=[[0.10,0.0,0,0],[0.35,0.10,0,0],[0.20,0.30,0,0],[0.65,0.0,0.35,0],[0.0,-0.60,0,0],[0.15,0.50,0,0],[0.45,0.20,0.10,0],[0.25,0.60,0,0],[0.0,0.40,0,0],[0.40,0.30,0,0],[0.60,-0.20,0.70,0],[0.50,0.10,0.15,0],
+  [0.0,-0.30,0,1],[0.10,0.0,0,1],[0.0,0.10,0,1],[0.30,0.0,0.10,1]];
+const STY=[[0,0,1,0],[0,0.15,1,0],[0.002,0,1,0],[-0.002,0.55,1,0],[0.004,0,1,0],[-0.007,0,1,0],[-0.002,0.10,1,0],[-0.007,0,1,0],[-0.008,0,1,0],[0,0,0,0],[-0.003,1.0,0.40,0],[-0.001,0.20,1,0],
+  [0.006,0,1,2],[0.005,0,1,1],[0.004,0,1,1],[0.006,0,1,2]];
 /* regions of the sheet (aU.z): 1 face, 2 top, 3 trousers, 4 sleeve, 5 skin, 6 hand, 7 boot, 8 cap / hair, 9 the vest's band, 10 the flag's cloth, 11 the vest or the bib over the shirt */
 const R_FACE=1, R_TOP=2, R_TROU=3, R_SLV=4, R_SKIN=5, R_HAND=6, R_BOOT=7, R_CAP=8, R_FLAG=10;
 
@@ -53,31 +59,14 @@ export function crewBody(lo,card){
     for(let i=0;i<S.length-1;i++){ const a=S[i], b=S[i+1]; Q(pt(a,1,-1),pt(b,1,-1),pt(b,1,1),pt(a,1,1)); Q(pt(a,0,-1),pt(b,0,-1),pt(b,0,1),pt(a,0,1)); Q(pt(a,0,-1),pt(b,0,-1),pt(b,1,-1),pt(a,1,-1)); Q(pt(a,0,1),pt(b,0,1),pt(b,1,1),pt(a,1,1)); }
     for(const s of [S[0],S[S.length-1]]) Q(pt(s,0,-1),pt(s,0,1),pt(s,1,1),pt(s,1,-1)); };
   /* (2026-12-27, the art director: "block men": a vest like a pillow, no neck, legs two pipes with a cut at the knee, trousers that end above tiny boots) the body from the shoulders to the boots is now ONE sculpted skin
-     (r3d-crew-skin.js): the shoulders fall from the neck, the vest hangs loose from the chest with its folds and stands off the shirt, the arms come out from under the round of the shoulder, the trousers bunch
+     (it was r3d-crew-skin.js; now r3d-crew-shape.js, below): the shoulders fall from the neck, the vest hangs loose from the chest with its folds and stands off the shirt, the arms come out from under the round of the shoulder, the trousers bunch
      on 31 cm work boots; every vertex is bent by two joints (the shader mixes them), so an elbow, a knee, a hip or a shoulder bends round instead of breaking. Its grey is the light the body hides from itself */
-  { const L2=lo?1:0, n=SKIN_N[L2][0], nt=SKIN_N[L2][1], bin=atob(SKIN_B64[L2]), B=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) B[i]=bin.charCodeAt(i); const D=new DataView(B.buffer), b0=P.length/3;
-    for(let i=0;i<n;i++){ const o=i*20, g=0.30+0.70*D.getUint8(o+9)/255; P.push(D.getInt16(o,true)/1e4,D.getInt16(o+2,true)/1e4,D.getInt16(o+4,true)/1e4); N.push(D.getInt8(o+6)/127,D.getInt8(o+7)/127,D.getInt8(o+8)/127); K.push(g,g,g);
-      J.push(D.getUint8(o+10),D.getUint8(o+13),0,0); AW.push(D.getUint8(o+11),D.getUint8(o+12)/255); UV.push(D.getUint16(o+16,true)/65535,D.getUint16(o+18,true)/65535,D.getUint8(o+14)); }
-    for(let q=0;q<nt*3;q++) I.push(b0+D.getUint16(n*20+q*2,true)); }
-  const HD=[[1.556,0.043,0.047,1,0,0.004],[1.5718,0.060,0.053,0.92,0,0.028],[1.5947,0.072,0.060,1,1,0.025],[1.6194,0.083,0.067,1,0,0.018],[1.6493,0.091,0.072,1,1,0.011],[1.6810,0.095,0.074,1,0,0.006],[1.7162,0.093,0.073,1,1,0.000],[1.7496,0.081,0.066,1,0,-0.005],[1.776,0.051,0.044,1,1,-0.009]];
-  const HY0=1.79, HY1=1.555; lathe(0.010,0,HD,2,4,{reg:R_FACE,y0:HY0,y1:HY1,cap:true,capT:0,n:lo?10:12,warp:true});
-  { const ring=y=>{ let a=HD[0], b=HD[HD.length-1]; for(let i=0;i<HD.length-1;i++) if(y>=HD[i][0]&&y<=HD[i+1][0]){ a=HD[i]; b=HD[i+1]; break; } const u=(y-a[0])/((b[0]-a[0])||1); return [a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u,a[5]+(b[5]-a[5])*u]; };
-    const front=y=>{ const r=ring(y); return 0.010+r[2]+r[0]; }, T=y=>(HY0-y)/(HY0-HY1), Sz=(z,y)=>{ const a=Math.asin(Math.max(-1,Math.min(1,z/ring(y)[1]))); return WARP(0.5+a/TAU); };
-    /* the nose: its bridge, tip, wings and the columella, normals rounded (it is lit as skin, not as a shard) */
-    const br=[front(1.672)-0.002,1.672,0], tip=[front(1.634)+0.013,1.632,0], wl=[front(1.628)+0.001,1.6265,-0.0155], wr=[front(1.628)+0.001,1.6265,0.0155], bo=[front(1.626)+0.006,1.6242,0], cen=[0.01,1.65,0];
-    const nB=[1,0.45,0], nT=[1,-0.05,0], nL=[0.55,-0.15,-0.82], nR=[0.55,-0.15,0.82], nO=[0.25,-1,0], st=p=>[Sz(p[2],p[1]),T(p[1])];
-    triN([br,tip,wr],[nB,nT,nR],cen,W,2,4,[st(br),st(tip),st(wr)],R_FACE); triN([br,wl,tip],[nB,nL,nT],cen,W,2,4,[st(br),st(wl),st(tip)],R_FACE);
-    triN([tip,bo,wr],[nT,nO,nR],cen,W,2,4,[st(tip),st(bo),st(wr)],R_FACE); triN([tip,wl,bo],[nT,nL,nO],cen,W,2,4,[st(tip),st(wl),st(bo)],R_FACE);
-    /* the ears: a little shell standing off the side of the head, lit from the side */
-    for(const sd of [-1,1]){ const z0=sd*(ring(1.668)[1]-0.001), z1=sd*(ring(1.668)[1]+0.014), s0=sd<0?0.15:0.85, Cn=[0.01,1.668,0], ne=[-0.30,0.05,sd*0.95];
-      const fa=[0.016,1.694,z0], fb=[0.020,1.642,z0], ba=[-0.012,1.700,z1], bb=[-0.006,1.648,z1];
-      triN([fa,fb,ba],[ne,ne,ne],Cn,W,2,4,[[s0+sd*0.02,T(1.694)],[s0+sd*0.02,T(1.642)],[s0-sd*0.03,T(1.700)]],R_FACE); triN([ba,fb,bb],[ne,ne,ne],Cn,W,2,4,[[s0-sd*0.03,T(1.700)],[s0+sd*0.02,T(1.642)],[s0-sd*0.03,T(1.648)]],R_FACE); } }
-  /* the cap: a crown that sits on the skull, low at the back, at the brows in front; a bill that curves down at its sides (with his own hair, a beanie: the shader folds the bill away and shapes the crown) */
-  lathe(0.010,0,[[1.692,0.102,0.081,0.9,0,0.006],[1.722,0.101,0.080,1,1,0.003],[1.752,0.090,0.073,1,0,-0.003],[1.774,0.066,0.056,1,1,-0.006],[1.788,0.026,0.022,1,0,-0.008]],2,9,{reg:R_CAP,y0:1.79,y1:1.68,cap:true,capT:0,n:lo?6:12,tilt:(a,q)=>q===0?0.012*Math.cos(a):q===1?0.006*Math.cos(a):0});
-  { const nb=lo?4:6, rows=lo?1:2, V=[]; for(let k=0;k<=nb;k++){ const a=-1.05+2.1*k/nb, ca=Math.cos(a), sa=Math.sin(a), ix=0.016+0.102*ca, iz=0.081*sa, dx=ca*0.081, dz=sa*0.102, dl=Math.hypot(dx,dz), L=0.064*Math.pow(Math.max(0,Math.cos(a*0.95)),0.55)+0.006, q2=a/1.05;
-      for(let w=0;w<=rows;w++){ const f=w/rows; V.push([ix+dx/dl*L*f,1.692+0.012*ca-0.010*f-0.016*q2*q2*f*(0.6+0.4*f),iz+dz/dl*L*f,k/nb,f]); } }
-    const st=rows+1, n0=P.length/3; for(let k=0;k<nb;k++) for(let w=0;w<rows;w++){ const a=V[k*st+w], b=V[(k+1)*st+w], c=V[(k+1)*st+w+1], d=V[k*st+w+1], cen=[0.03,1.80,0]; qd([a[0],a[1],a[2]],[b[0],b[1],b[2]],[c[0],c[1],c[2]],[d[0],d[1],d[2]],cen,W,2,9,[[a[3],0.92],[b[3],0.92],[c[3],0.98],[d[3],0.98]],R_CAP); }
-    for(let i=n0;i<P.length/3;i++) J[i*4+3]=1; }   /* (the bill: aJ.w 1) */
+  /* (2026-12-28, the owner: "Stop making people look like blocks"; "They do not look like real humans at all") the whole figure from the boots to the crown, its hair and its cap, is made in code
+     (r3d-crew-shape.js: 7.6 heads, shoulders two heads wide over the deltoids, the hands to the middle of the thigh, a neck, a waist, knees and elbows that fold, clothes with hems, a head with a face);
+     every vertex is bent by two joints as before, its grey is the light the body hides from itself */
+  { const S=crewShape(card?2:lo?1:0), b0=P.length/3;
+    for(let v=0;v<S.verts;v++){ const g=S.G[v]; P.push(S.P[v*3],S.P[v*3+1],S.P[v*3+2]); N.push(S.N[v*3],S.N[v*3+1],S.N[v*3+2]); K.push(g,g,g); J.push(S.J[v*4],S.J[v*4+1],S.J[v*4+2],S.J[v*4+3]); AW.push(S.W[v*2],S.W[v*2+1]); UV.push(S.U[v*3],S.U[v*3+1],S.U[v*3+2]); }
+    for(let q=0;q<S.I.length;q++) I.push(b0+S.I[q]); }
   /* (the arms, hands, legs and boots: in the skin above) */
   /* in the right hand: the pole and the cloth (they go on along the forearm), or the board */
   lathe(0,SHZ,[[0.96,0.012,0.012],[-0.50,0.012,0.012]],11,7,{n:3});
@@ -99,8 +88,10 @@ export function crewBody(lo,card){
    caps 0 a cap, 1 his own hair, 2 a beanie, 3 a hard hat. R: a seeded random; near: the looks of those already dressed within 10 m (no face, no cap twice) */
 const WEAR={post:[[0],[0,3,1,0,2],[1,0,3,2],[0,1,2,0,1],0.5],usher:[[0],[0,3],[2,3,1],[0,1,0],0.3],team:[[2],[1,0,1],[2,0,2,3],[0,1,0,1],0],photo:[[1],[0,3,1,2],[0,2,1,3],[0,1,0,2,1],0.1],
   crew:[[0,3,0],[3,0,2,1],[1,0,3,1],[0,2,0,1],0.85],sec:[[0],[0,3],[2,2,3],[1,0,1],0.2],med:[[3],[3],[2,3],[1,1,0],0.5],starter:[[2],[0],[3,1],[0],0]}, CAPC=[0,1,2,3,4,6,7,0,1,7,2,4];
+/* (2026-12-28) women among them as they are at a race: a third of the marshals, the ushers and the medics, a quarter of the team people and the photographers, fewer on the track crew and the security */
+const WOMEN={post:0.32,usher:0.38,team:0.26,photo:0.24,crew:0.10,sec:0.16,med:0.42,starter:0};
 export function dress(k,R,near){ const w=WEAR[k]||WEAR.post, pick=a=>a[(R()*a.length)|0]; near=near||[];
-  let face=(R()*12)|0; for(let t=0;t<12&&near.some(l=>l[0]%16===face);t++) face=(face+5)%12;
+  const fem=R()<(WOMEN[k]||0); let face=fem?12+((R()*4)|0):(R()*12)|0; for(let t=0;t<16&&near.some(l=>l[0]%16===face);t++) face=fem?12+(face-11)%4:(face+5)%12;
   const cap=pick(w[3]); let capC=pick(CAPC); for(let t=0;t<8&&near.some(l=>(l[0]>>4)===cap+4*capC&&cap!==1);t++) capC=CAPC[(CAPC.indexOf(capC)+1)%CAPC.length];
   const top=pick(w[0]), tr=pick(w[2]), slv=pick(w[1]), gl=R()<w[4]?1:0, bt=R()<0.5?1:0; let slC=(R()*8)|0; if(slC===5&&R()<0.6) slC=4;
   return [face+16*cap+64*capC,top+4*tr+16*slv+64*gl+128*bt+256*slC]; }
@@ -109,17 +100,36 @@ export function dress(k,R,near){ const w=WEAR[k]||WEAR.post, pick=a=>a[(R()*a.le
 const SHEET={};
 export function crewSheet(lo){ const k=lo?"lo":"hi"; let t=SHEET[k]; if(t) return t;
   t=SHEET[k]=new THREE.Texture(); t.flipY=false; t.colorSpace=THREE.NoColorSpace; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.anisotropy=lo?1:4; t.userData={ok:false,n:0};
-  const get=()=>{ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; t.userData.ok=true; }; im.onerror=()=>{ if(t.userData.n<4) setTimeout(get,[1000,3000,8000,20000][t.userData.n++]); }; im.src=new URL("./art/crew-"+k+".webp?g=143",import.meta.url).href; };
+  const get=()=>{ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; t.userData.ok=true; }; im.onerror=()=>{ if(t.userData.n<4) setTimeout(get,[1000,3000,8000,20000][t.userData.n++]); }; im.src=new URL("./art/crew-"+k+".webp?g=145",import.meta.url).href; };
   try{ get(); }catch(e){} return t; }
 
 /* ---------------- the shader: the joints bend in the vertex shader (as before), the clothes take their colour and their place on the sheet ---------------- */
-const f3=v=>"vec3("+v[0].toFixed(4)+","+v[1].toFixed(4)+","+v[2].toFixed(4)+")";
+const f3=v=>"vec3("+v[0].toFixed(4)+","+v[1].toFixed(4)+","+v[2].toFixed(4)+")", f4=v=>"vec4("+v.map(x=>(+x).toFixed(4)).join(",")+")";
 const VS_PARS=`attribute vec4 aJ; attribute vec3 aU; attribute vec2 aW; attribute vec4 iP; attribute vec4 iL; attribute vec4 iT; attribute vec4 iR; attribute vec4 iQ; attribute vec4 iC; attribute vec4 iD; attribute vec4 iG; uniform float uT; varying vec3 vFl; varying float vAl; varying float vSh; varying vec3 vCU; varying vec3 vC1; varying vec3 vC2;
 vec2 cr2(vec2 v,float a){ float c=cos(a), s=sin(a); return vec2(c*v.x-s*v.y,s*v.x+c*v.y); }
 float legH(float h,float k){ return 0.43*cos(h)+0.41*cos(k-h)+0.09; }
 vec3 skA(vec3 c){ float l=dot(c,vec3(0.2126,0.7152,0.0722)), u=smoothstep(0.16,0.42,l); return max(mix(vec3(l),c,mix(1.08,1.45,u)),0.0)*mix(1.0,0.68,u); }   /* (2026-12-27: pale skin keeps its warmth in the sun, no grey-white mask: a little more colour, light tones a little darker) */
-vec3 skinOf(float f){ ${SKIN.map((c,i)=>(i?"else ":"")+(i<11?"if(f<"+(i+0.5)+") ":"")+"return "+f3(c)+";").join(" ")} }
-vec3 hairOf(float f){ ${HAIR.map((c,i)=>(i?"else ":"")+(i<11?"if(f<"+(i+0.5)+") ":"")+"return "+f3(c)+";").join(" ")} }
+vec3 skinOf(float f){ ${SKIN.map((c,i)=>(i?"else ":"")+(i<SKIN.length-1?"if(f<"+(i+0.5)+") ":"")+"return "+f3(c)+";").join(" ")} }
+vec3 hairOf(float f){ ${HAIR.map((c,i)=>(i?"else ":"")+(i<HAIR.length-1?"if(f<"+(i+0.5)+") ":"")+"return "+f3(c)+";").join(" ")} }
+vec4 bodyOf(float f){ ${BODY.map((c,i)=>(i?"else ":"")+(i<BODY.length-1?"if(f<"+(i+0.5)+") ":"")+"return "+f4(c)+";").join(" ")} }
+vec4 styleOf(float f){ ${STY.map((c,i)=>(i?"else ":"")+(i<STY.length-1?"if(f<"+(i+0.5)+") ":"")+"return "+f4(c)+";").join(" ")} }
+/* (2026-12-28) his build: across and up (iD.y: four builds; a woman a little narrower and 7 % shorter) */
+vec2 buildOf(float b,float fem){ float gs=b<0.5?1.0:b<1.5?0.92:b<2.5?1.07:1.10, hs=b<0.5?1.0:b<1.5?1.04:b<2.5?0.97:1.0; return vec2(gs*(1.0-0.08*fem),hs*(1.0-0.07*fem)); }
+/* (2026-12-28) the body of who he is, on the one figure, before the joints bend it: a belly over the belt, a broad chest and arms or a thin frame, the shoulders and the head come forward with the years;
+   a woman: the bust, the waist, the hips, the seat, a narrower neck, smaller hands and feet. B = bodyOf(face) */
+vec3 shapeP(vec3 p,float z,float j,vec4 B){ float bel=B.x, brd=B.y, stp=B.z, fem=B.w, az=abs(p.z), sd=p.z<0.0?-1.0:1.0;
+  if(z==1.0||z==18.0||(z==2.0&&j<0.5)){ float fx=smoothstep(-0.03,0.09,p.x), bk=smoothstep(0.0,-0.07,p.x);
+    p.x+=bel*0.060*exp(-pow((p.y-1.09)/0.10,2.0))*fx*(1.0-0.5*smoothstep(0.08,0.17,az));
+    p.z*=1.0+bel*0.06*exp(-pow((p.y-1.04)/0.12,2.0))+brd*0.06*smoothstep(1.10,1.40,p.y)-fem*0.10*exp(-pow((p.y-1.10)/0.07,2.0))+fem*0.08*exp(-pow((p.y-0.90)/0.07,2.0));
+    p.x*=1.0+brd*0.05*smoothstep(1.10,1.35,p.y);
+    p.x+=fem*0.036*exp(-pow((p.y-1.272)/0.050,2.0))*exp(-pow((az-0.066)/0.040,2.0))*fx-fem*0.018*exp(-pow((p.y-0.90)/0.06,2.0))*bk;
+    p.x+=stp*(0.020*smoothstep(1.20,1.48,p.y)-0.014*exp(-pow((p.y-1.36)/0.09,2.0))*bk); }
+  else if(z==14.0||z==16.0){ vec2 ax=vec2(0.006,sd*0.19); p.xz=ax+(p.xz-ax)*(z==14.0?1.0+brd*0.09+bel*0.04-fem*0.06:1.0-fem*0.10); if(z==16.0) p.y=0.91+(p.y-0.91)*(1.0-fem*0.10); p.x+=stp*0.020; }
+  else if(z==2.0){ vec2 ax=vec2(0.010,sd*0.105); p.xz=ax+(p.xz-ax)*(1.0+brd*0.05+bel*0.05+fem*0.03); }
+  else if(z==17.0){ p.x*=1.0-fem*0.10; p.z=sd*0.125+(p.z-sd*0.125)*(1.0-fem*0.08); }
+  else if(z==4.0&&j<1.5){ vec2 o=vec2(-0.008,0.0); float k=smoothstep(1.46,1.60,p.y); p.xz=o+(p.xz-o)*(1.0+brd*0.08+bel*0.03-fem*0.12); p.x+=stp*0.028*k; p.y-=stp*0.008*k; }
+  if(j==2.0||j==12.0){ p.x+=stp*0.028; p.y-=stp*0.008; if(z==4.0&&fem>0.5){ float lw=smoothstep(1.665,1.585,p.y); p.z*=1.0-0.09*lw; p.x-=0.005*lw*smoothstep(0.03,0.09,p.x); } }   /* (her jaw narrower, her chin smaller) */
+  return p; }
 vec3 cwP; vec3 cwN;
 vec3 bendArm(vec3 p,float j,float pv){ float R=step(4.5,j), sd=R*2.0-1.0, zs=sd*${SHZ.toFixed(3)}; vec3 a=mix(iQ.xyz,iR.xyz,R); float k=floor(a.z/3.0), E=a.z-3.0*k, tw=k/40.0;
   /* the elbow: a bend of E, in a plane turned by tw about the upper arm (0 forward, pi/2 in across the body, more: behind him): arms folded, hands on the hips, behind the back */
@@ -136,18 +146,23 @@ vec3 chainJ(vec3 p,float j,float pv,float af){
   if((j>0.5&&j<6.5)||j>10.5) p=bendTop(p,pv);
   return p; }
 void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.y+0.5), kd=floor(iQ.w+0.5); vFl=vec3(0.0); vAl=1.0; vSh=1.0;
-  float capT=mod(floor(floor(iG.x+0.5)/16.0),4.0), topV=mod(floor(iG.y+0.5),4.0);
+  float capT=mod(floor(floor(iG.x+0.5)/16.0),4.0), topV=mod(floor(iG.y+0.5),4.0), fc=mod(floor(iG.x+0.5),16.0); vec4 B=bodyOf(fc);
+  /* (2026-12-28) his hair (zone 19, aJ.z: 0 its line .. 1 the crown): fuller or cropped; gone back from the forehead, gone from the top, shaved; a woman's covers the tops of her ears */
+  if(z==19.0){ vec4 S=styleOf(fc); vec3 hc=vec3(0.014,1.668,0.0); vec2 hq=vec2(p.x-hc.x,p.z); float ca=hq.x/max(length(hq),1e-4), f=aJ.z, fr=smoothstep(0.15,0.85,ca), vol=capT>0.5&&capT<1.5?S.x:min(S.x,-0.005);   /* (under a cap the hair lies flat) */
+    bool gone=f<S.y*fr-0.001||f>S.z+0.001; p+=n*vol*smoothstep(0.0,0.45,f); if(S.w>0.5&&f<0.3) p.y-=0.010*(1.0-smoothstep(0.0,0.6,abs(ca)))*(1.0-f/0.3);
+    if(S.w>1.5&&f<0.36){ float k=pow(1.0-f/0.36,1.6), bk=smoothstep(0.35,-0.5,ca); p.y-=0.17*k*bk; p.x-=0.030*k*bk*smoothstep(-0.2,-0.9,ca); p.z*=1.0+0.25*k*bk*(1.0-abs(ca)); }   /* (her hair loose: it falls behind the ears and the neck to the shoulders) */
+    if(gone) p=hc+(p-hc)*0.86; }
+  if(z!=3.0&&z!=8.0&&z!=13.0) p=shapeP(p,z,j,B);
   if(z==13.0){ float tag=floor(aJ.w+0.5); p.y=0.03+iD.x; vAl=0.36*(1.0-aJ.z);
     if(tag>0.5){ bool lf=tag==1.0||tag==3.0; float h=lf?iL.x:iL.y, k=lf?iL.z:iL.w, g=lf?iG.z:iG.w; p.y+=g; if(tag<2.5){ p.x+=0.43*sin(h)+0.41*sin(h-k); vAl=0.62*(1.0-aJ.z)*(1.0-smoothstep(0.0,0.10,iD.z-g-legH(h,k))); } else { p.x+=0.43*sin(h); vAl=0.60*(1.0-aJ.z)*(1.0-smoothstep(0.02,0.09,iD.z-g-0.43*cos(h))); } } }
-  if(z==9.0){ float ca=cos((aU.x-0.5)*6.2832);
-    if(aJ.w>0.5&&(capT>0.5&&capT<2.5)) p=vec3(0.02,1.73,0.0);   /* (his own hair, a beanie: no bill) */
-    else if(aJ.w>0.5&&capT>2.5){ p.x=0.016+(p.x-0.016)*0.6; }   /* (a hard hat: a short brim) */
-    else if(capT>0.5&&capT<1.5&&aU.y>0.6){ float f=smoothstep(0.6,1.0,aU.y); p.y+=0.040*pow(max(ca,0.0),1.5)*f-0.004*f; p.xz*=1.0-0.04*f; }   /* (hair: the line high on the forehead, close to the skull) */
-    else if(capT>1.5&&capT<2.5&&aU.y>0.6){ float f=smoothstep(0.6,1.0,aU.y); p.y-=0.016*f*(1.0-0.5*max(ca,0.0)); p.xz*=1.0+0.03*f; }   /* (a beanie: down over the ears) */
-    else if(capT>2.5&&aJ.w<0.5){ p.xz*=1.06; p.y=1.692+(p.y-1.692)*1.10; } }   /* (a hard hat: a little bigger) */
+  if(z==9.0){ vec2 hq=vec2(p.x-0.014,p.z); float ca=hq.x/max(length(hq),1e-4);   /* (2026-12-28: the cap is a shell of its own over the hair, r3d-crew-shape.js; aU.y 0 its crown .. 1 its band) */
+    if(aJ.w>0.5&&capT>1.5&&capT<2.5) p=vec3(0.014,1.70,0.0);   /* (a beanie: no bill) */
+    else if(aJ.w>0.5&&capT>2.5){ p.x=0.014+(p.x-0.014)*0.62; p.y+=0.004; }   /* (a hard hat: a short brim) */
+    else if(capT>1.5&&capT<2.5){ float f=smoothstep(0.45,1.0,aU.y); p.y-=0.026*f*(1.0-0.7*max(ca,0.0)); p.xz=vec2(0.014,0.0)+(p.xz-vec2(0.014,0.0))*(1.0+0.05*f); p.y+=0.008*(1.0-aU.y); }   /* (a beanie: down over the ears, a little high on the crown) */
+    else if(capT>2.5){ vec3 o=vec3(0.014,1.668,0.0); p=o+(p-o)*vec3(1.08,1.07,1.09)+vec3(0.0,0.006,0.0); } }   /* (a hard hat: a shell over the head) */
   /* the camera: at his eye while he shoots (fl 1); between the shots it hangs in his right hand at the waist, the long lens forward (fl 0) */
   float lw=0.0; vec3 camP=vec3(0.0), camN=vec3(0.0); if(z==8.0){ lw=1.0-clamp(iR.w,0.0,1.0); vec3 c=p-vec3(0.20,1.67,0.0); camP=vec3(0.055+c.y,0.80-c.x,0.13+c.z); camN=vec3(n.y,-n.x,n.z); }
-  bool cloth=z==3.0, on=true; if(cloth) on=kd>0.5&&kd<9.5; else if(z==7.0) on=kd>0.5&&kd<9.5||kd>11.5&&kd<13.5; else if(z==6.0) on=kd==11.0; else if(z==8.0) on=kd==10.0; else if(z==10.0) on=kd==12.0; else if(z==12.0) on=kd==13.0; else if(z==18.0) on=topV<1.5; if(iD.w>1.5&&z!=13.0&&!((cloth||z==7.0)&&kd>0.5&&kd<9.5)) on=false;   /* (a man drawn as a photo card, r3d-crew-cards.js: here only his shadow, and his flag: its pole and its cloth go on live over the card) */
+  bool cloth=z==3.0, on=true; if(cloth) on=kd>0.5&&kd<9.5; else if(z==7.0) on=kd>0.5&&kd<9.5||kd>11.5&&kd<13.5; else if(z==6.0) on=kd==11.0; else if(z==8.0) on=kd==10.0; else if(z==10.0) on=kd==12.0; else if(z==12.0) on=kd==13.0; else if(z==18.0) on=topV<1.5; else if(z==9.0) on=capT<0.5||capT>1.5; else if(z==20.0){ float tw=styleOf(fc).w; on=tw>0.5&&tw<1.5; } if(iD.w>1.5&&z!=13.0&&!((cloth||z==7.0)&&kd>0.5&&kd<9.5)) on=false;   /* (a man drawn as a photo card, r3d-crew-cards.js: here only his shadow, and his flag: its pole and its cloth go on live over the card) */
   if(kd>11.5&&z==7.0) p.y=0.96+(p.y-0.96)*0.66;
   /* the cloth (60 x 75 cm): flying, two to three waves run along it; held ready (fl under 0.85 .. 1), it hangs from the pole with soft folds (worked out below, after the arm has moved the pole) */
   vec3 pa=vec3(0.0), pb=vec3(0.0), qa=vec3(0.0), qb=vec3(0.0); float zz=0.0, dz=0.0, fy=0.0; float hang=0.0, Lx=0.75, u=aJ.z, fold=0.0, sg=0.0;
@@ -164,7 +179,7 @@ void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.
   if(lw>0.001){ p=mix(p,bendArm(camP,6.0,1.0),lw); n=normalize(mix(n,bendArm(camN,6.0,0.0),lw)); }
   if((j>0.5&&j<6.5)||j>10.5){ p=bendTop(p,1.0); n=bendTop(n,0.0); if(cloth){ pa=bendTop(pa,1.0); pb=bendTop(pb,1.0); qa=bendTop(qa,1.0); qb=bendTop(qb,1.0); } } }
   /* (package 9) the flying cloth turns about its pole toward the lens: it flies back and out from the pole and swings, but never shows the lens its edge only (the owner's crumpled yellow flag, the flat green one). Smoothly: the way back and out is turned toward the side that faces the lens, by as much as it is off it */
-  vec3 cm=vec3(0.0); if(cloth){ float b=iD.y, gs=b<0.5?1.0:b<1.5?0.92:b<2.5?1.07:1.10, hs=b<0.5?1.0:b<1.5?1.04:b<2.5?0.97:1.0; cm=cameraPosition-iP.xyz; cm.xz=cr2(cm.xz,-iP.w); cm.xz/=gs; cm.y/=hs; }
+  vec3 cm=vec3(0.0); if(cloth){ vec2 bs=buildOf(iD.y,B.w); float gs=bs.x, hs=bs.y; cm=cameraPosition-iP.xyz; cm.xz=cr2(cm.xz,-iP.w); cm.xz/=gs; cm.y/=hs; }
   if(cloth&&hang<0.999){
     vec3 d=normalize(qa-qb), vd=normalize(cm-qa); float sw=0.55*sin(uT*1.9+iP.x*1.3+iP.z*0.7); vec3 pr=vec3(-0.70*cos(sw)-0.71*sin(sw),0.25,0.71*cos(sw)-0.70*sin(sw)); vec3 ep=normalize(pr-d*dot(pr,d)+vec3(0.0,0.0,1e-4)), bb=normalize(cross(d,vd)+vec3(0.0,1e-4,0.0)), e=normalize(ep+2.2*bb*dot(bb,ep)), nn=normalize(cross(d,e)); if(abs(sg)>1e-4){ e=e*cos(sg)+nn*sin(sg); nn=normalize(cross(d,e)); }   /* (nn: the side its triangles face, so that the side toward the light is the lit one) */
     p=qa+e*(u*Lx)+nn*zz-d*fy; n=normalize(nn-e*dz); }
@@ -174,9 +189,9 @@ void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.
     vec3 bw=cross(d,normalize(cm-pa)), dn=normalize(ep+1.1*bw*clamp(dot(bw,ep)*6.0,-1.0,1.0)), sd=normalize(cross(d,dn)+vec3(0.0,0.0,1e-4)); float v=aJ.w, fph=u*11.0+uT*1.1+iP.x*2.0+v*0.9, fa=(0.034+0.010*sin(uT*0.7+iP.z))*(0.30+0.70*v), f=sin(fph)*fa+0.006*sin(u*22.0+uT*1.7)*v, df=(cos(fph)*fa*11.0+0.006*22.0*cos(u*22.0+uT*1.7)*v)/0.72;
     vec3 ph=pa+dn*(v*0.60*0.97)+sd*f+d*(0.03*v*v*sin(uT*1.6+iP.x)); vec3 nh=normalize(sd-d*df);
     p=mix(p,ph,hang); n=normalize(mix(n,nh,hang)); vSh=mix(vSh,0.52+0.48*clamp(0.5-0.75*df,0.0,1.0),hang); }
-  { float b=iD.y, gs=b<0.5?1.0:b<1.5?0.92:b<2.5?1.07:1.10, hs=b<0.5?1.0:b<1.5?1.04:b<2.5?0.97:1.0;
+  { vec2 bs=buildOf(iD.y,B.w); float gs=bs.x, hs=bs.y;
     if(cloth){ vec3 r=mix(qa,pa,hang), o=p-r; r.xz*=gs; r.y*=hs; p=r+o; }   /* (2026-12-27: the flag 75 x 60 cm whatever his build: only where his hand holds it moves with him) */
-    else if(j==2.0||j==12.0||z==9.0){ vec3 o=bendTop(vec3(0.0,1.58,0.0),1.0); p.xz=o.xz*gs+(p.xz-o.xz)*(1.0+(gs-1.0)*0.35); p.y*=hs; }   /* (a heavy man's head is not a wide head) */
+    else if(j==2.0||j==12.0||z==9.0||z>18.5){ vec3 o=bendTop(vec3(0.0,1.58,0.0),1.0); p.xz=o.xz*gs+(p.xz-o.xz)*(1.0+(gs-1.0)*0.35); p.y*=hs; }   /* (a heavy man's head is not a wide head) */
     else { p.xz*=gs; p.y*=hs; } }
   p.xz=cr2(p.xz,iP.w); n.xz=cr2(n.xz,iP.w); cwP=on?p+iP.xyz:vec3(0.0,-900.0,0.0); cwN=n; }
 `;
@@ -196,6 +211,7 @@ const VS_COL=`{ float z=floor(aJ.y+0.5), reg=floor(aU.z+0.5), lf=floor(iG.x+0.5)
   else if(z==17.0){ vC1=bt<0.5?vec3(0.068,0.044,0.026):vec3(0.026,0.025,0.024); vC2=vec3(0.15,0.125,0.098); vColor*=1.0-0.35*max(normal.y,0.0); }   /* (the instep's top in the light from above: creased leather, not a lit shelf) */
   else if(z==9.0){ float q=mod(capC,8.0); vC1=capT>0.5&&capT<1.5?hairOf(face):capT>2.5?(q<3.5?vec3(0.42,0.33,0.02):vec3(0.55,0.20,0.03)):q<0.5?vec3(0.020,0.022,0.030):q<1.5?vec3(0.035,0.045,0.090):q<2.5?vec3(0.150,0.130,0.090):q<3.5?vec3(0.30,0.04,0.035):q<4.5?vec3(0.045,0.075,0.040):q<5.5?vec3(0.40,0.40,0.38):q<6.5?top:vec3(0.10,0.10,0.10); vC2=vC1*0.55; }
   else if(z==14.0){ vC1=shirt; vC2=slT>0.5&&slT<1.5?sk:shirt*0.6; }
+  else if(z>18.5){ vC1=hairOf(face); if(z<19.5){ vec4 S=styleOf(face); vec2 hq=vec2(position.x-0.014,position.z); float fr=smoothstep(0.15,0.85,hq.x/max(length(hq),1e-4)), r0=S.y*fr; vC1=mix(sk*0.92,vC1,smoothstep(r0,r0+0.34,aJ.z)*(1.0-smoothstep(S.z-0.20,S.z,aJ.z)*step(S.z,0.99))); } vC2=vC1*0.55; }   /* (2026-12-28: the hair and the ponytail, r3d-crew-shape.js; the hairline thins into the skin) */
   else if(z==3.0){ vC1=vec3(1.0); vC2=vec3(1.0); }
   else { md=0.0; if(z==10.0||z==12.0) vColor=vec3(0.16,0.16,0.17); else if(z==7.0&&floor(iQ.w+0.5)>11.5) vColor=vec3(0.30,0.20,0.10); }
   /* its place on the sheet (u0, v0, du, dv) */
@@ -210,6 +226,7 @@ const VS_COL=`{ float z=floor(aJ.y+0.5), reg=floor(aU.z+0.5), lf=floor(iG.x+0.5)
   else if(reg<8.5) cl=vec4(0.75+mod(capT,2.0)*0.125,0.75+floor(capT/2.0)*0.0625,0.125,0.0625);
   else if(reg>10.5) cl=vec4(0.25+topT*0.25,0.875,0.25,0.125);
   else cl=vec4(0.0,0.875,0.25,0.125);
+  if(z>18.5) cl=vec4(0.875,0.75,0.125,0.0625);   /* (the hair is the hair's whatever he wears on it) */
   vCU=vec3(cl.xy+(0.006+clamp(aU.xy,0.0,1.0)*0.988)*cl.zw,md); if(uRdy<0.5&&md>0.5){ vCU.z=0.5; if(md>1.5){ vC1=sk; } } }`;
 /* the crew's shadow (used when the photo cards are baked: the same joints, only the depth) */
 export function crewDepth(U){ const m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
@@ -226,4 +243,4 @@ export function crewMat(U,q){ const lo=!!(q&&(q.lo||(q.texMax||2048)<=512)), map
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(0.022,0.022,0.021)*tapeW; { vec3 vv=normalize(vViewPosition), up=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); float rim=pow(1.0-clamp(abs(dot(normal,vv)),0.0,1.0),3.0)*(0.35+0.65*clamp(dot(normal,up)+0.3,0.0,1.0)); totalEmissiveRadiance+=vec3(0.060,0.061,0.064)*rim*(1.0-step(0.5,vFl.x))*vAl; }");   /* (the tape sends the floodlight back toward the lens; a thin rim of light on the edges that face up) */
     lambertPeople(sh);
     const upd=()=>{ RD.value=map.userData.ok?1:0; }; upd(); m.userData.rdy=upd; };
-  m.userData.sheet=map; m.userData.RD=RD; m.customProgramCacheKey=()=>"mx-crew7"; return m; }
+  m.userData.sheet=map; m.userData.RD=RD; m.customProgramCacheKey=()=>"mx-crew8"; return m; }
