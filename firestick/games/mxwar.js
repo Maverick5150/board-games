@@ -1840,6 +1840,7 @@
       var d = dayDue();
       if (d && Dy.now.k === d.k && (Dy.now.f | 0) === (d.f | 0)) await daySmall(d, false, true); else { try { Dy.close(); } catch (e) { } }
     }
+    stats.day = function () { var Dy = DAY.D; return { att: DAY.att, on: DAY.on, off: DAY.off, now: Dy && Dy.now || null, comps: Dy && Dy.comps ? Dy.comps.map(function (c) { return c.k + ":" + c.G.sid + ":" + c.G.ri + "/" + c.G.results.length; }) : [], due: (function () { var d = dayDue(); return d ? d.cls + " " + d.label : null; })(), sid: G && G.sid, home: homeG() && homeG().sid, packLen: (function () { var s = dayPack(); return s ? JSON.stringify(s).length : 0; })(), errs: stats.errors.slice(-4) }; };   /* test hook */
     /* the TV goes to sleep, or the page is left: written now, up to this moment of the race (else the last save is up to 12 s old) */
     function onHide(ev) { if (H.live() && !H.isOver() && (document.hidden || ev.type === "pagehide")) save(true); }
     document.addEventListener("visibilitychange", onHide); window.addEventListener("pagehide", onHide);
