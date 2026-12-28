@@ -20,6 +20,7 @@ const JACKETS=[0x23415f,0x5b2f2f,0x2c4a3a,0x3a3a40,0x7a6a3c,0x1d2c4a,0x4a3a58,0x
 const SETUPS=["finish","podium","truck","fence","tent","bike","start","walk"];
 /* what each set-up needs of the ground: where along the lap (a share of it; the finish is the end of the lap), how far from the track's middle (m, tried on both sides), the lens' height above ground */
 const WHERE={ finish:[0.985,[9,11]], podium:[0.93,[10,12]], truck:[0.50,[12,16]], fence:[0.20,[9,12]], tent:[0.65,[11,15]], bike:[0.30,[8,10]], start:[0.015,[7,9]], walk:[0.40,[0,6]] };
+const MIC_F=0.29, MIC_Y=-0.09;   /* (from the middle of his head: his chin bar's front is about 0.20 ahead and 0.08 down) */
 export const WHERE_OF=(k)=>WHERE[SETUPS[k%SETUPS.length]];
 export const SETUP_NAMES=SETUPS;
 /* WHERE A STAGE MAY STAND (the lead, 2026-12-27). The track as a field of distances (from the edge of its dirt, 1 m cells, worked out once for a track);
@@ -52,7 +53,7 @@ export function createInterview(env){
   const gyF=(x,z)=>gy0(x,z);
   function mat16(o,x,y,z,h,roll){ const c=Math.cos(h), s=Math.sin(h), cr=Math.cos(roll), sr=Math.sin(roll); o[0]=c; o[1]=0; o[2]=s; o[3]=0; o[4]=-s*sr; o[5]=cr; o[6]=c*sr; o[7]=0; o[8]=-s*cr; o[9]=-sr; o[10]=c*cr; o[11]=0; o[12]=x; o[13]=y; o[14]=z; o[15]=1; }
   /* his mechanic and the team's manager (r3d-iv-people.js, given by race3d.js as I.peopleObj): behind him, left and right, watching, in his team's colour. Until they are made one of the game's own men stands there; they step in at a cut (I.people()) */
-  let PEO=null; const LST={ask:0,level:0,talk:0,go:0,mouth:[0,0,0],nod:0,lens:0,shade:false,key:""}, SPOT={mg:null}, PST={rider:[0,0,0],lady:[0,0,0],talk:0,ask:0}, PSH={mesh:{visible:true,geometry:{instanceCount:2,attributes:{iP:{array:new Float32Array(8),count:2}}}}};
+  let PEO=null; const LST={ask:0,level:0,talk:0,go:0,mouth:[0,0,0],mic:[0,0,0],nod:0,lens:0,shade:false,key:""}, SPOT={mg:null}, PST={rider:[0,0,0],lady:[0,0,0],talk:0,ask:0}, PSH={mesh:{visible:true,geometry:{instanceCount:2,attributes:{iP:{array:new Float32Array(8),count:2}}}}};
   I.people=function(){ const P=I.peopleObj; if(!P||!P.root||!spec||PEO===P) return; PEO=P; if(MECH) MECH.on=false; const A=PSH.mesh.geometry.attributes.iP.array, c=lin(spec.cap!=null?spec.cap:0x3366aa);
     for(let k=0;k<2;k++){ const sa=k?(SPOT.mg||[9,0]):[-2.9,-2.1], q=wp(sa[0],sa[1]), y=gyF(q[0],q[1]), h=Math.atan2(anchor.z-q[1],anchor.x-q[0]);   /* (the mechanic where the stand-in stood, out of the two-shot; the manager on the other side where nothing stands and no head is right behind a face) */ P.set(k,q[0],y,q[1],h); A[k*4]=q[0]; A[k*4+1]=y; A[k*4+2]=q[1]; A[k*4+3]=h; }
     P.team(c[0],c[1],c[2]); scene.add(P.root); P.root.visible=true; if(I.guests) I.guests.push(PSH); };
@@ -210,13 +211,14 @@ export function createInterview(env){
     /* the reporter: the microphone comes to his mouth when he answers and goes back to the reporter's own chin when the reporter asks */
     { if(M.walk>0.02){ repS.x+=Math.cos(M.h)*M.walk*dt; repS.z+=Math.sin(M.h)*M.walk*dt; } const ry=gyF(repS.x,repS.z), hd=Math.atan2(M.z-repS.z,M.x-repS.x), ch=Math.cos(hd), sh=Math.sin(hd), go=clamp(I.talk*(1-I.ask),0,1);
       M.headAt(_hd); const fa=M.hc+M.look, mxw=_hd[0]+Math.cos(fa)*0.12-(Math.cos(fa)*0.04), mzw=_hd[2]+Math.sin(fa)*0.12, myw=_hd[1]-0.07;
+      const gxw=_hd[0]+Math.cos(fa)*MIC_F, gzw=_hd[2]+Math.sin(fa)*MIC_F, gyw=_hd[1]+MIC_Y;   /* (the microphone's head as he answers: 12 cm in front of his chin bar, along the way HE faces (the owner: 9 to 15 cm; she held it under his chin bar, toward herself)) */
       const dx=mxw-repS.x, dz=mzw-repS.z, lx=dx*ch+dz*sh, lz=-dx*sh+dz*ch, ly=myw-ry, SHY=1.40, ex=lx, ey=ly-SHY, ez=lz-0.20, el=Math.hypot(ex,ey,ez)||1, hx=lx-ex/el*0.22, hy=ly-ey/el*0.22, hz=lz-ez/el*0.22;
       const rc=I.repOn&&RP&&!I.reporterObj; I.lastGo=lerp(I.lastGo||0,go,Math.min(1,dt*5));
       if(RP){ const m=RP.m; m.x=repS.x; m.z=repS.z; m.h=hd; m.lean+=((0.16+0.05*go)-m.lean)*Math.min(1,dt*3); m.breath=0.25; m.look=0; m.hand[0].w=m.hand[1].w=8;
         m.goal(1,lerp(0.26,hx,go),lerp(0.02,hz,go),lerp(-0.12,hy-SHY,go)+0.006*Math.sin(t*1.7)); m.goal(0,0.05,-0.30,-0.45); m.step(dt,t); RP.J=m.J; }
       /* HER: a figure loaded from a file by the lead (I.reporterObj = {root, update(dt,t,st)?, hand?}); root faces +x; she stands at repS, turned to him */
       const LD=I.reporterObj; if(LD&&LD.root){ if(!LD.root.parent) scene.add(LD.root); LD.root.position.set(repS.x,ry,repS.z); LD.root.rotation.y=-hd; LD.root.visible=true;
-        if(LD.update) try{ { const q=LST; q.ask=I.ask; q.level=I.askLv; q.talk=I.talk; q.go=I.lastGo; q.mouth[0]=mxw; q.mouth[1]=myw; q.mouth[2]=mzw; q.nod=0.5+0.5*Math.sin(t*0.9); q.lens=-E1[0]*sh+E1[1]*ch; q.shade=I.shared; q.key=key; LD.update(dt,t,q); } }catch(e){} HER.on=!!(LD.joints&&LD.joints(HER.P)); }
+        if(LD.update) try{ { const q=LST; q.ask=I.ask; q.level=I.askLv; q.talk=I.talk; q.go=I.lastGo; q.mouth[0]=mxw; q.mouth[1]=myw; q.mouth[2]=mzw; q.mic[0]=gxw; q.mic[1]=gyw; q.mic[2]=gzw; q.nod=0.5+0.5*Math.sin(t*0.9); q.lens=-E1[0]*sh+E1[1]*ch; q.shade=I.shared; q.key=key; LD.update(dt,t,q); } }catch(e){} HER.on=!!(LD.joints&&LD.joints(HER.P)); }
       /* the microphone: on the hand of the forearm that is drawn */
       if(mic){ let hxw=0, hyw=0, hzw=0, dX=0, dY=0, dZ=0, on=true;
         if(rc){ RP.m.handAt(1,_h); hxw=_h[0]; hyw=_h[1]; hzw=_h[2]; dX=mxw-hxw; dY=myw-hyw; dZ=mzw-hzw; const dl=Math.hypot(dX,dY,dZ)||1; dX/=dl; dY/=dl; dZ/=dl; }
