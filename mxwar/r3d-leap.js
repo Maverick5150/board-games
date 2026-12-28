@@ -140,8 +140,18 @@ function thAt(P,x){ const u=clamp((x-P.x0)/P.L,0,1); if(u<1||!P.Co) return P.th0
 export function leapOn(r){ return !!(r.jLP&&r.jLP.on); }
 /* (N1) a hop no jump planned that lasts a third of a second and more is a flight like any other: no steering, no gas, no brakes, up on the pegs (race3d.js r.air) */
 export function hopOn(r){ const P=r.jLP; return !!(P&&P.on===2&&P.J&&P.J.free&&P.t>0.03&&P.L>0.33*P.vx); }
+/* THE SPRINGS ANSWER A LANDING (the physicist of jumps, 2026-12-28): fork and shock sink in, the knees and elbows take the rest (r3d-rider-pose.js, by st.impact), the springs come back past
+   their ride height ONCE, further and twice after a hard one, and settle. race3d.js axle() damps the rebound at 0.9 of critical (no return: the scale team's cure for a bike that bobbed
+   after every landing); after a touch its first rebound (the first two after a 4 m/s one) is damped at RZ: 0.55 of critical after a soft one (a return of 1 to 3 cm), 0.38 after a hard one
+   (4 to 5 cm, and a second one; measured at Anaheim 1 and Fox Raceway, 60 s of the field: before, 1 to 2.5 cm after any landing and less after a hard one).
+   Never in the whoops, at the gate or on the start (leapStep's free is off there). The dust, the clods and the knees are told how hard the tyre REALLY came down (P.imp, m/s square to the
+   dirt), not only what the race made of the jump: a perfect jump onto flat dirt lands hard */
+const RZ=[0.55,0.04,0.38], RT=1.2;   /* rebound damping ratio at 0 m/s, less a m/s, at least; s at most it lasts */
+function sink(A,m){ m=clamp(m||0,0,5); A.zr=Math.max(RZ[2],RZ[0]-RZ[1]*m); A.zn=m>=4?2:1; A.zt=RT; A.zp=-1; }
+export function reb(A,h,ZR,dv){ if(!(A.zn>0)) return ZR; A.zt-=h; if(dv<0&&A.zp>=0) A.zn--; A.zp=dv; if(!(A.zt>0)) A.zn=0; return A.zn>0?A.zr:ZR; }   /* (a rebound is over when the spring turns to compress again) */
 export function leapLand(r){ const P=r.jLP; if(!P||!P.on) return -1; const q=P.now?P.hq:0; P.now=0; if(P.on===3&&!r.air) P.on=0; return q; }
 export function leapStep(r,C,Co,aF,aR,gF,gR,vgF,vgR,dt,v,kg,axle,free){
+  if(!free){ r.F.zn=0; r.Rr.zn=0; }   /* (no landing's return in the whoops, at the gate, on the start) */
   let P=r.jLP;
   if(!P) P=r.jLP={yP:null,dtP:0,vD:null,ta:TAU,on:0,J:null,x0:0,xt:0,xd:1,xm:0,R:0,L:1,vx:1,t:0,th0:0,w0:0,lo:0,dv:0,thT:0,dl:0,hh:0,wd:0,hq:0,now:0,imp:0,x:0,cF:false,cR:false};
   { const ym=(r.F.y+r.Rr.y)/2; P.vD=P.yP!=null&&P.dtP>0?(ym-P.yP)/P.dtP:null; P.yP=ym; P.dtP=dt; }   /* (the middle's real rise over the last frame) */
@@ -167,7 +177,7 @@ export function leapStep(r,C,Co,aF,aR,gF,gR,vgF,vgR,dt,v,kg,axle,free){
     const lz=x>=P.xm-0.25, tF=P.cF&&(lz&&kF<0||lF<0.05), tR=P.cR&&(lz&&kR<0||lR<0.05);   /* (before the landing a tyre that brushes a top is taken by its spring as it is drawn: wheelExt; the flight goes on) */
     if(!tF&&!tR&&!stuck&&x<P.xt+6){ F.y=yF; F.v=vF; B.y=yR; B.v=vR; F.fly=B.fly=1; F.lo=B.lo=null; return true; }
     /* a tyre is on the dirt: from the state of the last frame both ends go on as springs (the one still up falls free till it touches) */
-    P.on=3; P.now=1; P.imp=Math.max(tF?vgF-F.v:0,tR?vgR-B.v:0,0); }
+    P.on=3; P.now=1; P.imp=Math.max(tF?vgF-F.v:0,tR?vgR-B.v:0,0); P.hq=Math.max(P.hq,Math.min(9,P.imp)); sink(F,P.imp); sink(B,P.imp); }
   const sub=Math.max(1,Math.ceil(dt/(1/120))), h=dt/sub;
   for(let k=0;k<sub;k++){ axle(F,null,gF,vgF,h,v,kg); axle(B,null,gR,vgR,h,v,kg); }
   return true;

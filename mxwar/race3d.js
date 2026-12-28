@@ -56,7 +56,7 @@ import {fly as flyPath,on as flyOn,lipV,paceOf,paceAt} from "./r3d-flow.js";   /
 import {createLanes} from "./r3d-lanes.js";   /* N1: the lane a rider holds beside others */
 import {airLean,lipLean,offLean,sway,swayLean} from "./r3d-lean.js";   /* N1: how he leans over a jump and into the landing */
 import {createSolid,steer} from "./r3d-solid.js";   /* N1: two bikes never stand in the same place */
-import {leapStep,leapOn,leapLand,leapAim,leapNear,whoopIn,hopOn} from "./r3d-leap.js";   /* 2026-12-27: in the air the bike is one body, and it comes down on both wheels */
+import {leapStep,leapOn,leapLand,leapAim,leapNear,whoopIn,hopOn,reb} from "./r3d-leap.js";   /* 2026-12-27: in the air the bike is one body, and it comes down on both wheels */
 import {createLines,seamS} from "./r3d-lines.js";   /* 2026-12-26: every rider his own line through every turn */
 import {crispBegin} from "./r3d-crisp.js";   /* crystal clear surfaces: the tier the lettering pictures are drawn for */
 import {createPile} from "./r3d-pile.js";   /* 2026-12-27: past a fall on the ground: slow, round it, never over anybody */
@@ -1783,7 +1783,7 @@ function create0(host,hooks){
     /* (scale, 2026-10-19: the CEO, "the suspension needs to be better") THE REBOUND IS DAMPED HARDER THAN THE COMPRESSION, as on a real fork and shock: the spring comes back to its
        ride height without throwing the bike up past it (a landing's rebound overshot the ride height by 6 cm at p90 and the chassis bobbed twice: the pogo); the compression
        stays as soft as it was (the landings and the whoops use the same travel) */
-    if(Ls<BIKE.TRAVEL){ const Lc=Math.max(Ls,0.03), xp=clamp((BIKE.TRAVEL-Lc-0.45*BIKE.TRAVEL)/(0.55*BIKE.TRAVEL),0,1), dv=A.v-vg, cd=2*Math.sqrt(K)*(dv<0?Z*(1+7*xp*xp):ZR);
+    if(Ls<BIKE.TRAVEL){ const Lc=Math.max(Ls,0.03), xp=clamp((BIKE.TRAVEL-Lc-0.45*BIKE.TRAVEL)/(0.55*BIKE.TRAVEL),0,1), dv=A.v-vg, zr=reb(A,h,ZR,dv), cd=2*Math.sqrt(K)*(dv<0?Z*(1+7*xp*xp):zr);   /* (reb, r3d-leap.js: after a landing the springs come back past their ride height once, twice after a hard one) */
       let fd=-cd*dv; if(fd>0&&vg>0) fd=Math.min(fd,Math.max(60,-cd*A.v));
       const sp=K*(1+3*xp*xp)*(LREST-Lc), c=Math.min(vg,2)-A.v; let f=sp+fd;
       if(c>2){ const n=G*kg+0.62*c*c/Math.max(0.02,Lc-0.035); f=clamp(f,Math.min(n,BUMP),Math.max(n*1.1,sp-2*Math.sqrt(K)*Z*dv)); }   /* (n: what stops him just before the end of the stroke, evenly) */
