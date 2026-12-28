@@ -59,10 +59,10 @@ export function createInterview(env){
         boxAt(aw+0.01,-3.1,0.03,0.9,0.9,0.9,0x2c3038,yawAlong); boxAt(aw+0.02,4.1-0.4,0.02,0.9,1.1,0.7,0xd9dde3,yawAlong);
         for(let k=0;k<4;k++){ cylAt(aw+0.5,3.4,0.33,0.33,0.34,k*0.34,0x161616,10); } for(let k=0;k<5;k++) boxAt(aw+0.8+(k&1)*0.05,-3.4-0.0+k*0.0-k*0.0+1.0*k-3.6+3.6,0.4,0.55,0.9,0,(k&1)?0xd0d3d8:0xe8782a,yawAlong); }
       fence(-9,5,-10.4,1.1); }
-    else if(nm==="fence"){ fence(-5,7,-3.0,1.15); crowd(-3.5,-5,7,13,2); crowd(-5.0,-7,8,9,2); S.box(...(()=>{ const q=wp(-5.2,1); return [q[0],gyF(q[0],q[1])+2.2,q[1]]; })(),0.1,1.5,6.0,0x2d3a52,yawAlong); flagPole(-7,-6,team); }
+    else if(nm==="fence"){ fence(-5,7,-3.0,1.15); crowd(-3.5,-5,7,13,2); crowd(-5.0,-7,8,9,2); flagPole(-7,-6,team); }   /* (the tester: the blank slab over the fence filled half of the close shot with one flat grey: the crowd and the place stand behind him instead) */
     else if(nm==="tent"){ const col=team, a=-4.6; for(const [da,db] of [[-1.7,-2.2],[-1.7,2.2],[1.7,-2.2],[1.7,2.2]]) cylAt(a+da,db,0.05,0.05,2.3,0,0xc2c6cc,6); const q=wp(a,0), top=gyF(q[0],q[1])+2.3; S.box(q[0],top+0.04,q[1],3.6,0.08,4.6,col,yawAlong); S.box(q[0],top+0.28,q[1],2.4,0.5,3.4,col,yawAlong); boxAt(a-1.0,0,0.9,0.9,2.4,0,0x7a7f86,yawAlong); boxAt(a-1.4,-1.6,0.5,1.1,0.8,0,0x3b3f46,yawAlong); boxAt(a+0.4,1.7,0.6,0.6,0.7,0,0xb83a2c,yawAlong); cylAt(a+0.6,-1.8,0.28,0.28,0.55,0,0x1a1a1a,10); cylAt(a+0.6,-1.8,0.28,0.28,0.55,0.55,0x222222,10); crowd(-9,-6,6,8,2); }
     else if(nm==="bike"){ boxAt(-3.2,0,0.9,0.5,5.0,0,0x2a2d33,yawAlong); boxAt(-3.0,1.6,0.6,0.5,0.9,0,0x6a5a46,yawAlong); cylAt(-3.4,-2.0,0.3,0.3,0.5,0,0x1a1a1a,10); crowd(-8,-8,8,9,3); fence(-10,10,-7.4,1.1); }
-    else if(nm==="start"){ for(let k=0;k<8;k++){ boxAt(-3.0-k*0.5,-3.5+k*1.0,0.08,0.7,0.8,0,ad[k%ad.length],yawAlong); } boxAt(-3.2,0,0.12,2.0,7.0,1.6,0x2d3a52,yawAlong); crowd(-7.5,-7,7,10,3); flagPole(-5,4.5,team); }
+    else if(nm==="start"){ for(let k=0;k<8;k++){ boxAt(-3.0-k*0.5,-3.5+k*1.0,0.08,0.7,0.8,0,ad[k%ad.length],yawAlong); } crowd(-7.5,-7,7,10,3);   /* (nor a blank board over the start set) */ flagPole(-5,4.5,team); }
     else { crowd(-8,-7,7,10,3); flagPole(-6.4,-4,0xc8372d); fence(-10,10,-4.8,1.1); }
     statics=S.mesh(); statics.renderOrder=1; scene.add(statics); own.push(S);
     return rnd;

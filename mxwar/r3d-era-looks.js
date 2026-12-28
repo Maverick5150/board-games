@@ -33,8 +33,8 @@ export function eraCrew(list,year,toLin){ if(since(year|0,2000)||!list) return l
   return list; }
 /* the words on the gear: era 0 = until 1985 (plain knits and leathers: no slang), 1 = 1986 to 1995, 2 = from 1996. Twelve words each (r3d-gear.js reads them by index) */
 const GW=[["MOTOCROSS","RACING","TEAM","CROSS","SPEED","MX","PRO","TROPHY","RACE","SCRAMBLES","MOTO","GP"],
-  ["HOLESHOT","RACE DAY","MOTOCROSS","SUPERCROSS","WHOOPS","BERM","THROTTLE","RED DIRT","GATE 13","RACING","MX","PRO"],
-  ["HOLESHOT","BIG AIR","FLAT OUT","MOTOCROSS","RACE DAY","ROOST CO","PINNED","GATE 13","WHOOPS","BERM","THROTTLE","RED DIRT"]];
+  ["HOLESHOT","RACE DAY","MOTOCROSS","SUPERCROSS","WHOOPS","BERM","THROTTLE","RED DIRT","SCRUB","RACING","MX","PRO"],
+  ["HOLESHOT","BIG AIR","FLAT OUT","MOTOCROSS","RACE DAY","ROOST CO","PINNED","SCRUB","WHOOPS","BERM","THROTTLE","RED DIRT"]];   /* (the tester: "GATE 13" on a helmet read as the rider's gate beside the TV's "Gate 3", as in r3d-gear.js) */
 export const gearWords=era=>GW[era|0]||GW[2];
 /* the tall banners: the class on the first (the 250 two-strokes until 2002, "SX" while the four-strokes joined them, 450 from 2009), the slang on the second; set: which atlas */
 export function banWords(year){ const y=year|0, cg=since(y,2009)?2:since(y,2003)?1:0, sg=since(y,2012)?2:since(y,1990)?1:0;
