@@ -18,6 +18,7 @@ function spec(seg,n,kind,tNow){
   var pre=kind==="pre", sp={ph:pre?"pre":"post",ms:seg.ms,now:tNow}, m=seg.m||null, ids=seg.ids||[], K=seg.K||last(), Mx=K&&K.moments?K.moments:[];
   if(seg.talk){ sp.talk=seg.talk; sp.k="talk"; sp.ph=pre?"pre":"post"; return sp; }
   if(seg.say){ for(var sk in seg.say) sp[sk]=seg.say[sk]; return sp; }   /* (a clip with words of its own: the man to watch in his best play of today) */
+  if(seg.dayEv&&seg.k==="title"&&pre){ sp.k="day"; sp.dayEv=seg.dayEv; if(seg.G) sp.sg=seg.G; return sp; }   /* (the look back at the other class: "Earlier tonight ...") */
   if(pre&&seg.back&&seg.k==="clip"&&m){ sp.ph="post"; pre=false; }   /* (a clip of the look back is told like the post-race show's) */
   else if(pre&&seg.back&&seg.k==="photo") return null;
   if(pre){
@@ -39,6 +40,7 @@ function spec(seg,n,kind,tNow){
   }
   if(seg.k==="title"){ sp.k="open"; sp.unseen=Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&!x.seen; }); sp.close=winTight(K); return sp; }
   if(seg.k==="clip"&&m){
+    if(seg.G) sp.sg=seg.G;   /* (a clip of the other class: the booth names its men from that season) */
     var mk=m.k==="near"?"finish":(m.k==="form"||m.k==="battle"||m.k==="lastlap")?"pass":m.k, plain=mk=="pass"&&m.k!=="pass"; sp.k=mk; sp.a=m.a; sp.d=m.k==="form"?-1:m.d;   /* (E2: the winner's form, a battle and the start of the last lap are told with the pass's plain lines only: no place, no "moves up") */ if(seg.lt){ if(seg.lt.id) sp.aId=seg.lt.id; if(seg.lt.id2) sp.dId=seg.lt.id2; }   /* (the names said are the names on the lower third: the ids of the shown record, never the announcer's own seat map) */ sp.place=plain?0:m.place; sp.gap=m.gap; sp.seen=!!m.seen; sp.m={};
     if(mk==="fall"){ sp.why=m.cause; sp.out=!!m.out; sp.up=!m.out; }
     if(mk==="lead"||mk==="pass"){ sp.ll=!!m.late; sp.sector=m.sector; }
@@ -52,6 +54,7 @@ function spec(seg,n,kind,tNow){
     return sp;
   }
   if(seg.k==="points"){ sp.k="points"; var rw=seg.rows||[]; if(rw[0]) sp.redId=rw[0].id; if(rw[1]) sp.secondId=rw[1].id; return sp; }
+  if(seg.dayEv&&seg.k==="next"){ sp.k="day"; sp.dayEv=seg.dayEv; return sp; }   /* (the hand-over to the big class: its lines of words-class.js) */
   if(seg.k==="next"){ sp.k="next"; sp.next=/^(Next: )?Round \d/.test(String(seg.big||""))&&!seg.names?"none":showNext(seg.nk||(seg.names?"Through to the Main":seg.big)); return sp; }
   if(seg.talk){ sp.k="talk"; return sp; }
   return null;
@@ -92,7 +95,8 @@ function plan(kind,G,segs,info){
   var res=act("THE RESULT",info.label||"The race",where,"podium",null,info.endRound?["winner","rundown_c","rundown_a","transfers_c","transfers_a","moto_c","moto_a"]:["rundown_c","rundown_a","transfers_c","transfers_a","moto_c","moto_a"]);
   res.k="title"; res.tag="THE RESULT"; res.eyebrow=where; res.big=info.label||"The result"; res.small="How it finished"; delete res.cam;
   var at=iPts>=0?iPts:(iNext>=0?iNext:segs.length);
-  var add=[res]; if(info.slot) add.push({ k:"slot", slot:"interview", ms:0, min:0, max:240000, tag:"INTERVIEW" });
+  if(info.brief) res.talk=T(["rundown_c","rundown_a"]);   /* (the small class's short show: the result in two turns, then its winner) */
+  var add=[res]; if(info.slot) add.push(info.brief?{ k:"slot", slot:"interview", ms:0, min:0, max:50000, tag:"INTERVIEW", limit:27000, brief:1 }:{ k:"slot", slot:"interview", ms:0, min:0, max:240000, tag:"INTERVIEW" });
   if(info.endRound){
     if(iPts>=0){ segs[iPts].talk=T(["overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]); segs[iPts].min=4000; }
     else add.push({ k:"title", ms:4500, min:2500, tag:"THE ROUND", big:info.label||"The round", small:"The night in the points", eyebrow:where, ids:[], talk:T(["overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]), act:1 });

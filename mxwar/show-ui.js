@@ -182,7 +182,7 @@ function start(kind,G,api,segs,resolve){
   /* K: the race a moment belongs to (show.js): the one that has just been run plays as it is; another race of today is played with its own riders (cast), a qualifying ride with one man alone on the track (only) */
   function raceOf(K,m,sp){ if(K&&K.R&&!(kind==="post"&&K===MX.Show.last())){ sp.G=K.R; if(K.ride) sp.only=[m.a]; else { try{ sp.cast=MX.Show.cast(G,K); }catch(e){} } } return sp; }
   function specOf(seg){ return raceOf(seg.K,seg.m,specOf0(seg)); }
-  function specOf0(seg){ return { t0:seg.m.t0, t1:seg.m.t1, tm:seg.m.tm, a:seg.m.a, d:seg.m.d, k:seg.m.k, two:seg.m.k==='finish'||(seg.m.k==='near'&&seg.m.gap!=null&&seg.m.gap<0.2), slow:seg.slow?0:1, rec:seg.rec||null, back:seg.back?1:0, one:seg.one?1:0, cold:seg.cold?1:0 }; }
+  function specOf0(seg){ return { t0:seg.m.t0, t1:seg.m.t1, tm:seg.m.tm, a:seg.m.a, d:seg.m.d, k:seg.m.k, two:seg.m.k==='finish'||(seg.m.k==='near'&&seg.m.gap!=null&&seg.m.gap<0.2), slow:seg.slow?0:1, rec:seg.rec||null, back:seg.back?1:0, one:seg.one?1:0, cold:seg.cold?1:0, brief:seg.brief?1:0 }; }
   function keyOfSeg(seg){ var m=seg.m; try{ if(V&&V.clipKey) return V.clipKey(specOf(seg)); }catch(e){} return (m.k||"")+"|"+(m.tm|0)+"|"+m.a+"|"+m.d; }
   function prepFrom(j){ if(!V||!V.clipPrep) return; var s1=segs[j]; if(s1&&reelOK(s1)){ reelPick(s1); if(RL.q) try{ V.clipPrep(reelSpec(RL.q)); }catch(e){} return; } for(var q=j;q<segs.length;q++){ var sg=segs[q]; if(sg.k==="clip"&&sg.m){ try{ V.clipPrep(specOf(sg)); }catch(e){} return; } } }
   /* THE REEL (the CEO, 2026-12-27: "the announcer should be talking about it, and you should be watching at the same time ... right now it's just still shots of a bike"): under every card that is talked over, before and after the race, riders are riding: the men of the card in
@@ -250,7 +250,7 @@ function start(kind,G,api,segs,resolve){
     if(seg.k==="photo"){ main.style.display="none"; el.classList.add("is-photo"); still.innerHTML='<img class="mxs-ph" alt="" src="'+String(seg.u).replace(/"/g,"")+'">'; }
   }
   function showLower(seg){
-    var lt=$("mxsLt"); lt.innerHTML='<div class="mxs-lt1">'+chip(G,seg.lt.id)+esc(seg.lt.name)+'</div><div class="mxs-lt2">'+esc(seg.lt.l2)+"</div>";
+    var lt=$("mxsLt"); lt.innerHTML='<div class="mxs-lt1">'+chip(seg.G||G,seg.lt.id)+esc(seg.lt.name)+'</div><div class="mxs-lt2">'+esc(seg.lt.l2)+"</div>";
     void lt.offsetWidth; lt.classList.add("is-on");
   }
   function mark(){ var a=prog.children; for(var k=0;k<a.length;k++) a[k].className=k<i?"is-done":k===i?"is-on":""; }
@@ -275,7 +275,7 @@ function start(kind,G,api,segs,resolve){
     var seg=segs[i]; if(kind==="post"&&seg.k==="clip"&&seg.m) try{ MX.Show.noteShown(seg.m,seg.K||null); }catch(e){} else if(seg.k==="clip"&&seg.m&&seg.K) try{ MX.Show.noteShown(seg.m,seg.K); }catch(e){}
     if(seg.k==="slot"){   /* N5: a place in the running order for the rider interviews (the page's own interview call; nothing there = no time lost) */
       mark(); var sd=false, fin=function(){ if(sd||over||segs[i]!==seg) return; sd=true; slotOn=false; clearTimeout(T); try{ el.style.visibility=""; }catch(e){} next(); };
-      var ok=false; if(api.slot){ try{ el.style.visibility="hidden"; slotOn=true; ok=!!api.slot(seg,fin); }catch(e){ ok=false; } }
+      var ok=false; try{ if(seg.limit&&MX.Interviews) MX.Interviews.limitNext=seg.limit; }catch(e){} if(api.slot){ try{ el.style.visibility="hidden"; slotOn=true; ok=!!api.slot(seg,fin); }catch(e){ ok=false; } }
       if(!ok){ slotOn=false; try{ el.style.visibility=""; }catch(e){} sd=true; next(); return; }
       T=setTimeout(fin,seg.max||240000); return; }
     if(seg.k==="clip"&&V&&V.clip&&V.clipTake){ playSeg(seg,took); return; }
@@ -289,7 +289,7 @@ function start(kind,G,api,segs,resolve){
     if(seg.k==="photo"){ setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },350); T=setTimeout(next,hold); return; }
     if(seg.k==="clip"||(seg.k==="next"&&seg.m&&V&&V.clip)){
       var played=false, settled=false, tgo=null;
-      var fallback=function(){ if(settled||over||segs[i]!==seg) return; settled=true; if(!seg.lt){ T=setTimeout(next,hold); return; } el.classList.add("is-still"); $("mxsStill").innerHTML=stillHTML(G,seg); if(seg.lt) showLower(seg); T=setTimeout(next,hold); };
+      var fallback=function(){ if(settled||over||segs[i]!==seg) return; settled=true; if(!seg.lt){ T=setTimeout(next,hold); return; } el.classList.add("is-still"); $("mxsStill").innerHTML=stillHTML(seg.G||G,seg); if(seg.lt) showLower(seg); T=setTimeout(next,hold); };
       if(V&&V.clip){
         var p=null; try{ p=V.clipTake?takeClip(specOf(seg),function(){ return !over&&segs[i]===seg; },function(){ prepFrom(i+1); }):V.clip(specOf(seg)); }catch(e){ p=null; }
         if(p&&p.then&&kind==="post"&&!V.clipTake&&!seg.back&&MX.Photos&&V.photo&&V.clipInfo){ var shot=false, iv=setInterval(function(){ if(over||settled||shot||i<0||segs[i]!==seg){ clearInterval(iv); return; } var ci=null; try{ ci=V.clipInfo(); }catch(e){} if(ci&&ci.phase==="play"&&ci.vis&&ci.ct>=seg.m.tm-80&&ci.ct<=seg.m.tm+2600){ shot=true; clearInterval(iv); MX.Photos.grab(V,{who:seg.lt&&seg.lt.name,k:seg.m.k,cap:seg.lt&&seg.lt.l2}); } },100); }   /* (number 14-pre: a still of the clip at its best moment) */

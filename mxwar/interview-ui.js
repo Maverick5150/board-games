@@ -49,7 +49,7 @@ function lineOf(s,p){ return {who:s.who,units:s.units,text:s.text,rate:s.who.cha
 function play(G,o){
   o=o||{}; var IV=MX.Interviews; if(!IV||!doc||!o.V||!on()) return null; if(!IV.wanted(G)) return null;
   var B0=MX.BoothClips, has=o.has||(B0&&B0.on&&B0.on()&&B0.has?function(r,u){ return B0.has(r,u); }:undefined);   /* (the recorded booth: only what can be said is planned; with her own clips Victoria asks) */
-  var plans=IV.plan(G,{has:has,limit:o.limit}); if(!plans||!plans.length) return null; IV.heard(plans);
+  var lim0=o.limit||IV.limitNext||0; IV.limitNext=0; var plans=IV.plan(G,{has:has,limit:lim0,brief:lim0>0&&lim0<=30000}); if(!plans||!plans.length) return null; IV.heard(plans);
   try{ if(o.V&&o.V.interviewWoman&&plans.some(function(p){ return !!p.lady; })) o.V.interviewWoman(true); }catch(e){}   /* (her figure is made while the show begins) */
   css(); var host=o.host||doc.body, root=doc.createElement("div"); root.className="mxiv"; root.setAttribute("aria-live","polite");
   var soft=false;   /* (the CEO, 2026-12-27: "crystal clear": no blur in the interview either; the soft edge of the picture also fell on the rider's face when the two stood side by side) */
