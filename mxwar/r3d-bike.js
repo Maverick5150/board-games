@@ -83,7 +83,9 @@ export const PLATE_CLASS={"450":{bg:"#c8c4ba",fg:"#121216"},"250":{bg:"#121216",
    3 Husqvarna blue (painted chromoly, from 2014): the frame's spars, head tube and cradle are tint 3 (r3d-bike-model.js MAT.frame) */
 const FRAME_COL=["#8a8e94","#e0621c","#a3121e","#22408a"], FRAME_MK={"#ff7a1a":1,"#a8101c":2,"#f2f4f8":3};
 function frameOf(K,R){ const f=FRAME_MK[String(R.base||R.color||"").toLowerCase()]||0, y=K.year||2025; return y<2000||(f===3&&y<2014)?0:f; }
-let plateClass="450";
+let plateClass="450", plateOv=null;
+/* 2026-12-27 (K2): the number plate of a small-class race (looks.json: 125 = black plate, white numerals; the 250 class of 1994 and later the same; the old 250 class = white, black numerals, as the year's plate has it): null = the year's plate */
+export function setPlateOverride(c){ plateOv=c&&PLATE_CLASS[c]?PLATE_CLASS[c]:null; }
 export function setPlateClass(c){ plateClass=PLATE_CLASS[c]?String(c):"450"; }
 function rrect(x,px,py,w,h,r){ x.beginPath(); x.moveTo(px+r,py); x.lineTo(px+w-r,py); x.quadraticCurveTo(px+w,py,px+w,py+r); x.lineTo(px+w,py+h-r); x.quadraticCurveTo(px+w,py+h,px+w-r,py+h); x.lineTo(px+r,py+h); x.quadraticCurveTo(px,py+h,px,py+h-r); x.lineTo(px,py+r); x.quadraticCurveTo(px,py,px+r,py); x.closePath(); }
 function decalAtlas(n,lo){
@@ -154,7 +156,7 @@ function bikeMaterial(lo,D,U,year,outdoor){
      the look's run-time "bikeCoat" stand-in is retired: the bike carries its coat itself) */
   const m=lo?new THREE.MeshLambertMaterial({vertexColors:true}):(phys?KIT.gloss(null,Object.assign(o,{envMap:null,envMapIntensity:1.25,clearcoat:1,clearcoatRoughness:0.07})):new THREE.MeshStandardMaterial(o));
   m.userData.keepMaps=true;
-  const cl=plateOf(year,outdoor)||PLATE_CLASS[plateClass]||PLATE_CLASS["450"], bg=new THREE.Color(cl.bg), fg=new THREE.Color(cl.fg), SD=sideOf(year);
+  const cl=plateOv||plateOf(year,outdoor)||PLATE_CLASS[plateClass]||PLATE_CLASS["450"], bg=new THREE.Color(cl.bg), fg=new THREE.Color(cl.fg), SD=sideOf(year);
   m.onBeforeCompile=sh=>{
     const liv=eraLivery(year,lo?1:2)||liveryTexture(year,lo?1:2); sh.uniforms.uDecB={value:new THREE.Vector4().fromArray(SD.dec)}; sh.uniforms.uDecK={value:SD.k}; sh.uniforms.uDecZ={value:new THREE.Vector3().fromArray(SD.z)}; sh.uniforms.uBlm={value:new THREE.Vector4().fromArray(SD.bl)}; sh.uniforms.uLiv={value:liv}; sh.uniforms.uLivL={value:Math.log2(liv.image.width/BL.W)}; sh.uniforms.uDec={value:D.t}; sh.uniforms.uDecG={value:new THREE.Vector4(D.cols,D.rows,0,0)}; sh.uniforms.uBkC={value:U.c}; sh.uniforms.uBkA={value:U.a};
     sh.uniforms.uMxKeep=MX_KEEP;   /* (milestone 2 merge: the chase subject's own bike is never dissolved near the lens: r3d-util.js MX_KEEP, CAMS.keep) */
