@@ -2181,7 +2181,7 @@
       var rc = ui.rc, R = st.race; if (!R || !beatOn()) return; bInit();
       var ct = rv.clock(), lk = MX.Beat.nextLock(rc);
       R.beat = 1; if (fastB()) { R.fast = 1; R.hz = MX.Beat.dOf(rc.tm); R.hw = handWord(); } R.k = rc.battle + 1; R.lock = isFinite(lk) ? Math.round(lk) : -1; R.clk = { t: Math.round(ct), run: !!(rv.running() && ui.ph === "race" && !rc.over), rate: +modelRate(rc).toFixed(4) };
-      R.head = MX.Beat.clockHead(rc, ct); R.len = rc.tm.L; R.lap = Math.max(1, ui.lap);
+      R.head = MX.Beat.clockHead(rc, ct); R.len = rc.tm.L; R.lap = rc.over || rc.tm.flag != null && ct >= rc.tm.flag ? rc.tm.L : Math.max(1, ui.lap);   /* (from the flag on: the race's laps, all of them; the leader over the line after it is no lap more, and a skipped timed race ran to its own count: the phones read "5 lap of 4", "10 lap of 11") */
       if (s >= 0) { var wn = MX.Causes && MX.Beat.whyNow ? MX.Causes.now(rc, s, ct) : null; R.dw = wn ? MX.Causes.brief(wn.why, wn.o >= 0 ? nameOfSeat(wn.o) : "") : ""; }   /* brief 98: why he is down (or out), as the solo page's own line says it */
       if (s >= 0) { var w4 = bWalk(s, ct); R.downTo = w4 && w4.state === "down" ? Math.round(w4.h1) : 0; R.down = bDownLeft(s, ct); R.fin = !!rc.tm.r[s].fin; R.mine = rc.pick[s] && rc.r[s].pk.length ? rc.r[s].pk[0] : null; R.need = RC.need(rc).indexOf(s) >= 0 && !rc.pick[s];
         var bl = MX.Beat.beatLine(rc, s, nameOfSeat); R.bline = bl ? bl.text : ""; R.pile = !!(rc.pile && rc.pile.indexOf(s) >= 0 && rc.battle <= 2); R.own = rc.r[s].own | 0; R.autoN = rc.r[s].auto | 0; R.hand = handSt(s); }
@@ -2629,6 +2629,9 @@
       if (mine.length) { out = out.slice(0, Math.max(1, max - 1 - mine.length)); out.push({ sep: true }); out = out.concat(mine); }
       return out;
     }
+    /* a continued evening shows its results from G.last, which keeps the officials' rulings as {rl, raw, n, wr} and the fight as its record: read them as the race's own raceDone event has them
+       (season.js; the rulings as a list was a TypeError that sent a whole saved evening back to the games, every time it was continued on its results) */
+    function lastAsDone(L) { if (!L) return L; var o = {}, k; for (k in L) o[k] = L[k]; if (L.rough && !Array.isArray(L.rough)) o.rough = L.rough.rl && L.rough.rl.length ? L.rough.rl : null; if (L.fight && !L.fight.l) o.fight = { key: L.fight.key, l: L.fight.rule && L.fight.rule.l || [], at: L.fight.at }; return o; }
     function resultTags(e, id, p) {
       var t = "";   /* fix19: no cards held shown (was brief-47's tag) */
       if (e.toMain && e.toMain.indexOf(id) >= 0) t += '<span class="mxp-tag">' + (e.kind === "main" || e.kind === "moto" ? "Main" : "to the " + (roundFinals(e) === "moto" ? "motos" : "Main")) + "</span>";
@@ -2921,9 +2924,9 @@
       box.innerHTML = ui.picks.map(function (p, j) {
         var c = SEATS[j].color, cpu = !H.isPhone(c), tok = esc((p.name.trim().charAt(0) || "?").toUpperCase());
         return '<div class="mxp-suc' + (p.ready ? " is-ready" : "") + '" style="' + H.seatStyle(hex(j)) + '"><span class="mxp-tok" aria-hidden="true">' + tok + "</span><b>" + esc(p.name) + (cpu ? cpuIco() : "") + "</b>" +
-          "<span>" + (p.ready ? '<span class="mx-pl" style="' + A.mkStyle(p.bike) + '">' + p.num + "</span>" : "") + (p.bike ? '<span class="mx-mk" style="' + A.mkStyle(p.bike) + '">' + esc(p.bike) + "</span>" : "") + (p.ready ? "" : cpu ? "Computer" : H.isAway(c) ? "Away: picked for them" : "Choosing" + (ui.suLeft != null ? " · " + ui.suLeft + " s" : "...")) + "</span></div>";
+          "<span>" + (p.ready ? '<span class="mx-pl" style="' + A.mkStyle(p.bike) + '">' + p.num + "</span>" : "") + (p.bike && p.ready ? '<span class="mx-mk" style="' + A.mkStyle(p.bike) + '">' + esc(p.bike) + "</span>" : "") + (p.ready ? "" : cpu ? "Computer" : H.isAway(c) ? "Away: picked for them" : "Choosing" + (ui.suLeft != null ? " · " + ui.suLeft + " s" : "...")) + "</span></div>";
       }).join("");
-      var t = $("mxpTeams"); if (t) { var cnt = {}; ui.picks.forEach(function (p) { if (p.bike) cnt[p.bike] = (cnt[p.bike] || 0) + 1; }); t.innerHTML = Object.keys(cnt).map(function (b) { return '<span class="mx-mk" style="' + A.mkStyle(b) + '">' + esc(b) + '</span><span class="mxp-cnt">' + cnt[b] + "</span>"; }).join(" "); }
+      var t = $("mxpTeams"); if (t) { var cnt = {}; ui.picks.forEach(function (p) { if (p.bike && p.ready) cnt[p.bike] = (cnt[p.bike] || 0) + 1; });   /* (a team shows once it is chosen: the phone may start on another one, the one its rider chose last time) */ t.innerHTML = Object.keys(cnt).map(function (b) { return '<span class="mx-mk" style="' + A.mkStyle(b) + '">' + esc(b) + '</span><span class="mxp-cnt">' + cnt[b] + "</span>"; }).join(" "); }
     }
     async function signup() {
       var si = seasonInfo(cfg.sid), makes = makesOf(D), taken = {};
@@ -3223,7 +3226,7 @@
     }
     while (H.live() && (!G.over || from)) {
       var r;
-      if (from) r = { done: G.last, simmed: !!(at && at.sim) };
+      if (from) r = { done: lastAsDone(G.last), simmed: !!(at && at.sim) };
       else if (G.race) r = { done: await raceShow(), simmed: false };
       else {
         var ch = pend; pend = null;
