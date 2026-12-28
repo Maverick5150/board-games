@@ -2885,7 +2885,8 @@ function create(o){
        has a dozen lines the recording can say, and was read ten times a race) gives way to the topics with fresh words */
     var fresh1=false, stale=[];
     function staleLine(cd,pre){ var bm=BMM(); if(!bm||!pre.out||!EV[cd.ev]) return false; var tx=tplText(pre.out.tpl), rn=A.usedRn[pre.out.tpl], tr=tx?bm.tierOf(cd.ev,pre.role,tx):0; if(tr<3&&rn!=null&&bm.races()-rn<=2) tr=3; if(tr<3&&(tk.emptyRun|0)>=2&&!(pre.out.refs&&pre.out.refs.length)) tr=3; if(tr<4&&(tk.subjRun|0)>=3&&pre.out.refs&&pre.out.refs[0]&&pre.out.refs[0].id===tk.subjLast) tr=4; if(tr<3&&cd.k==="you"&&youOver()) tr=3; cd.stT=tr; var ag=tx&&bm.ageOf?bm.ageOf(cd.ev,pre.role,tx):99; if(rn!=null) ag=Math.min(ag,bm.races()-rn); cd.stA=ag; cd.stR=tx&&bm.recentOf?bm.recentOf(cd.ev,pre.role,tx):0; return tr>=3; }   /* (a fourth talk line in a row about the same man waits too: a review heard "Hill" eleven times running) */   /* (and a third line in a row that names nobody: a review heard five such fillers in a row) */   /* (or the very template in the last 2 races: a read of places only, "{p4} in fourth, {p5} in fifth", has no phrase the memory ages) */
-    function staleOK(cd){ return t-lastEnd()>=(TR&&TR.closing()?(cd.stT>=4?3000:1500):(cd.stT>=4?6400:cd.stA<=2?6000:5500)); }   /* (2026-12-28) words of the last two races wait 6 s */   /* a line heard in the last races waits 5.5 s for news (2026-12-27: was 4.5 s; a moto filled every pause with words of the race before), one heard in this race 6.4 s (was 7 s: no pause over 7 s) (the last two laps: 1.5 s and 3 s) */
+    function staleOK(cd){ var qt=t-lastEnd(), w=TR&&TR.closing()?(cd.stT>=4?3000:1500):(cd.stT>=4?6400:cd.stA<=2?6000:5500), nc; cd.fitTo=null; if(qt>=w) return true;
+      if(qt>=3500&&(nc=nextDue(t,2))&&nc.due-lastEnd()>6800&&lastEnd()+w>nc.due-1300){ cd.fitTo=nc.due-t-300; return true; } return false; }   /* (2026-12-28) a call is coming, and the pause would run past 7 s before the waiting ends: a line heard lately now, if it ends before the call */   /* (2026-12-28) words of the last two races wait 6 s */   /* a line heard in the last races waits 5.5 s for news (2026-12-27: was 4.5 s; a moto filled every pause with words of the race before), one heard in this race 6.4 s (was 7 s: no pause over 7 s) (the last two laps: 1.5 s and 3 s) */
     var held=null;   /* mxann4: the talk lines that would refer to a person talked about in the last PN_REST: tried after the other RACE topics, before the
                         context (the race keeps its share of the talk) */
     function restHeld(pre){ return ((pre&&pre.out&&pre.out.refs)||[]).some(function(x){ var R=rider(x.id); return !!(R&&R.kind==="human"&&pnRest(x.id)); }); }
@@ -2898,6 +2899,7 @@ function create(o){
         var pre=inRace(it,function(){ return prepare(it); });
         if(!pre){ drop(it); continue; }
         if(fresh1&&!cd.now&&staleLine(cd,pre)){ stale.push(cd); drop(it); continue; }   /* (news of this second is said in any words) */   /* (2026-12-27) its line was heard in the last 5 races: another topic's fresh line first */
+        if(cd.fitTo!=null){ var ft=cd.fitTo; cd.fitTo=null; if(pre.est>ft){ drop(it); continue; } }
         if(pre.est>fit){ if(!short||pre.est<short.pre.est) short={cd:cd,pre:pre,ev:cd.ev}; drop(it); continue; }
         if(held&&!cd.held&&restHeld(pre)){ cd.held=true; held.push(cd); drop(it); continue; }   /* mxann4: he was just talked about: the race around him first */
         it.pre=pre;
