@@ -46,17 +46,30 @@
   /* the first second-by-second reading of the link -> what to do: {bps: new rate | 0, down: 1 = one step cheaper (the ladder), up: 1 = the rate may climb, why}. Hysteresis: nothing twice within 8 s; a step down needs four bad seconds in a row;
      the rate climbs 12 % after 20 good seconds. s = {fps, lim ("cpu" | "bandwidth" | "none"), loss (0..1), w, h, tvFps, tvDec (ms a picture takes to decode on the TV), bps (now), want (the rate this picture size and codec asks for), t (ms)} */
   function linkStep(st, s) {
-    var o = { bps: 0, down: 0, why: "" }, bad, bw = s.lim === "bandwidth" || s.loss > 0.04;
+    var o = { bps: 0, down: 0, cap: 0, why: "" }, bad, bw = s.lim === "bandwidth" || s.loss > 0.04 || s.rtt > 200;   /* (N3: a round trip over 200 ms counts as a full line) */
     bad = s.lim === "cpu" || (s.tvFps > 0 && s.tvFps < 26) || s.tvDec > 40 || (s.fps > 0 && s.fps < 26);
     st.bad = bad ? (st.bad | 0) + 1 : 0; st.bw = bw ? (st.bw | 0) + 1 : 0; st.good = (!bad && !bw && s.fps >= 28 && s.loss < 0.01) ? (st.good | 0) + 1 : 0;
     if (st.good >= 20) st.floorN = 0;
+    /* N3: THE TV GOES QUIET. s.tvAge = ms since the TV last said it was showing pictures (a report with 0 pictures a second counts as quiet). After 6 s the picture drops to 1280 at once, after 12 s the TV draws the race itself */
+    if (s.tvAge >= 12000) { o.hand = 1; o.why = "the TV shows no pictures"; return o; }
+    if (s.tvAge >= 6000 && s.w > 1300) { st.t = s.t; o.cap = 1280; o.why = "the TV shows no pictures: a smaller picture"; return o; }
     if (s.t - (st.t | 0) < 8000) return o;
     var big = s.w > 1300;   /* only a picture bigger than 720p gets smaller for the line, the encoder or the TV's decoder: the pieces cost the phone's drawing, not the stream */
-    if (st.bw >= 3) { st.t = s.t; st.bw = 0; if (s.bps > 3.2e6) { o.bps = Math.max(3e6, Math.round(s.bps * 0.75)); o.why = "the line is full: less per picture"; } else if (big) { o.down = 1; o.why = "the line is full: a smaller picture"; } return o; }
+    if (st.bw >= 3) { st.t = s.t; st.bw = 0; if (s.bps > 3.2e6) { o.bps = Math.max(3e6, Math.round(s.bps * 0.75)); o.why = "the line is full: less per picture"; } else if (big) { o.cap = 1280; o.why = "the line is full: a smaller picture"; } return o; }
     if (st.bad >= 4) { st.t = s.t; st.bad = 0; o.why = s.lim === "cpu" ? "the phone's encoder is busy" : s.tvDec > 40 ? "the TV's decoder is busy" : "pictures are late";
-      if (big) o.down = 1; else if ((s.lim === "cpu" || s.tvDec > 40 || (s.tvFps > 0 && s.tvFps < 26)) && (st.floorN = (st.floorN | 0) + 1) >= 5) { o.hand = 1; o.why += " even at 720p: the TV draws"; } return o; }
+      if (big) o.cap = 1280; else if ((s.lim === "cpu" || s.tvDec > 40 || (s.tvFps > 0 && s.tvFps < 26)) && (st.floorN = (st.floorN | 0) + 1) >= 5) { o.hand = 1; o.why += " even at 720p: the TV draws"; } return o; }
     if (st.good >= 20 && s.bps < s.want * 0.98) { st.t = s.t; st.good = 0; o.bps = Math.min(s.want, Math.round(s.bps * 1.12)); o.why = "the line is free: a sharper picture"; }
     return o;
+  }
+
+  /* N3: what the phone does each second (pure, so a node test can feed it numbers). st = its memory ({} at the start of a race), s = linkStep's numbers + {capW (width the picture may have now), level, rung, rungs}.
+     Returns {bps, down, cap (a new width limit, 1280), hand, level (the level the NEXT race starts at, or -1), why}. A weak phone is stepped down ONCE per race (to 1280) and the next race starts there too: no up and down */
+  function regulate(st, s) {
+    var r = { bps: 0, down: 0, cap: 0, hand: 0, level: -1, why: "" }, a;
+    if (s.fps < 24 && s.rungs && s.rung >= s.rungs - 1) { if ((st.lowN = (st.lowN | 0) + 1) >= 10) { st.lowN = 0; r.hand = 1; r.why = "this phone cannot hold 30 pictures a second"; return r; } } else st.lowN = 0;
+    a = linkStep(st, s); r.bps = a.bps || 0; r.down = a.down || 0; r.hand = a.hand ? 1 : 0; r.why = a.why || "";
+    if (a.cap && s.capW > a.cap) { r.cap = a.cap; if (s.level > 1) r.level = 1; }
+    return r;
   }
 
   /* ---------------- the race's copy: plain(v) = what a message can carry; diff(live, copy) = what changed (the copy is brought up to date); apply(target, patch) changes the target in place ---------------- */
@@ -369,7 +382,7 @@
   var LEVELS = [{ q: "balanced", w: 1280 }, { q: "high", w: 1280 }, { q: "high", w: 1920 }, { q: "ultra", w: 1920 }], LV0 = 1, LKEY = "bg_mxwar_drawlevel";
   function draw() {
     var up = GL.parent !== GL && GL.parent.__mxDrawHost || { say: function () { }, send: function () { }, dead: function () { } }, host = document.getElementById("v3"), V = null, pc = null, r = null, f = null, id = "", track = null, stopped = false, has = false, early = [], tries = 0, connT = 0, tx = null;
-    var fromStore = false, tvHd = false, tvH264 = false, tvdc = 0, bps = 0, link = {}, lastOut = null, codecs = {}, upN = 0, lastRung = -1, E = { e: 0, o: null, rc: null, built: false, todo: [], s: null }, shown = false, size = { w: 1280, h: 720 }, level = LV0, scale = 1, fps = 0, enc = 8, rtt = 4, tvd = 40, tvf = 0, sentF = "", sentS = "", ctl = { seq: 0, t: 0, ct: 0, slope: 0, at: 0, C: 0, T: 0, gate: 1 }, kicks = [];
+    var tvAt = 0, ctlAt = 0, capW = 0, fromStore = false, tvHd = false, tvH264 = false, tvdc = 0, bps = 0, link = {}, lastOut = null, codecs = {}, upN = 0, lastRung = -1, E = { e: 0, o: null, rc: null, built: false, todo: [], s: null }, shown = false, size = { w: 1280, h: 720 }, level = LV0, scale = 1, fps = 0, enc = 8, rtt = 4, tvd = 40, tvf = 0, sentF = "", sentS = "", ctl = { seq: 0, t: 0, ct: 0, slope: 0, at: 0, C: 0, T: 0, gate: 1 }, kicks = [];
     try { var l0 = localStorage.getItem(LKEY); if (l0 != null && +l0 >= 0 && +l0 < LEVELS.length) level = Math.min(LEVELS.length - 1, +l0), fromStore = true; } catch (e) { }
     function say(t, k) { up.say(t, k); } function send(o) { return sendBig(r, o); }
     /* one frame at a time, 60 a second at most (a 120 Hz phone would draw twice as much for nothing), on the page's own clock: it runs wherever the frame lies on the page */
@@ -412,7 +425,7 @@
       if (!fromStore && level < 2 && tvHd && phoneHd()) level = 2;   /* (N3: the TV measured 1080p as smooth and this phone is big enough: the first race is filmed at 1920 wide; the ladder's own size steps (floor 1280) and the level store bring it down by themselves when it cannot hold 30 a second) */
       var Q = LEVELS[level], p = null, k0 = -1; say("Building the track for the TV..."); try { if (V.quality().tier !== Q.q) V.setQuality(Q.q); } catch (e) { }
       try { var rg = JSON.parse(localStorage.getItem(LKEY + "rung") || "null"); if (rg && rg.l === level) k0 = rg.k; } catch (e) { }   /* (where the ladder settled the last time at this level: the picture does not start at the top and fall) */
-      try { V.phoneDraw(true, { fps: 30, w: Math.min(Q.w, tvHd ? 1920 : 1280), k: k0 }); } catch (e) { warn("the phone's cuts", e); } fit();
+      try { V.phoneDraw(true, { fps: 30, w: Math.min(Q.w, tvHd ? 1920 : 1280), k: k0 }); } catch (e) { warn("the phone's cuts", e); } capW = Math.min(Q.w, tvHd ? 1920 : 1280); link = {};   /* (N3: a new race: a new width limit and a fresh memory for the regulator) */ fit();
       try { p = V.prepareWorld ? V.prepareWorld(X.o) : null; } catch (e) { p = null; }
       Promise.resolve(p).then(function () { return new Promise(function (z) { setTimeout(z, 0); }); }).then(function () {
         if (E !== X || stopped) return; ctl.C = ctl.ct; ctl.T = now(); kicks = []; V.setRace(X.o); if (X.rc) V.setModel(X.rc, { clock: clock }); X.built = true; var w = V.warm ? V.warm() : null; X.todo.splice(0).forEach(call); setShow(); return w;
@@ -440,7 +453,7 @@
         case "call": if (E.built) call(m); else E.todo.push(m); break;
         case "fly": try { if (!V.flight({ done: function (why) { send({ k: "flyEnd", why: why }); } })) send({ k: "flyEnd", why: "none" }); } catch (e) { send({ k: "flyEnd", why: "error" }); } break;
         case "black": useCopy(); break;
-        case "tvs": tvd = tvd * 0.6 + m.d * 0.4; tvf = m.fps; tvdc = tvdc * 0.6 + (m.dc || 0) * 0.4; break;
+        case "tvs": if (m.fps > 0) tvAt = now(); tvd = tvd * 0.6 + m.d * 0.4; tvf = m.fps; tvdc = tvdc * 0.6 + (m.dc || 0) * 0.4; break;
         case "caps": tvHd = !!m.hd; tvH264 = !!m.h264; break;   /* what the TV itself measured it can decode (MediaCapabilities): 1080p smooth, hardware H.264 */
         case "slow": if (m.why === "slow" || m.why === "nopic") { if (m.why === "slow") tooMuch(); say("The picture was too slow: the TV draws for now, this phone tries again with a lighter picture."); } break;
         case "idle": shown = false; setShow(); say("Ready: this phone draws the next race", "ready"); break;
@@ -464,12 +477,13 @@
     function control(o) {
       if (!shown || !E.built || document.hidden || now() < hold.t || !V) return; var Z = {}; try { Z = V.quality(); } catch (e) { }
       say("Drawing for the TV: " + o.fps + " pictures a second" + (o.h ? " · " + o.h + "p" : ""), "live"); hold.n++; pf = pf ? pf * 0.8 + o.fps * 0.2 : o.fps;
-      /* the ladder is at its floor (720p, every dear piece off) and the pictures still come under 24 a second for ten seconds: this phone cannot do it */
-      if (o.fps < 24 && Z.rungs && Z.rung >= Z.rungs - 1) { if (++hold.low >= 10) { hold.low = 0; handBack(); return; } } else hold.low = 0;
-      var want = wantBits(o.w || 1280, o.h || 720, 30, o.cn), t = now(); if (!bps || Math.abs(want / bps - 1) > 0.3 && (!link.t || t - link.t > 8000) && o.w !== lastOut.pw) { setBits(want); }
-      var a = linkStep(link, { fps: o.fps, lim: o.lim, loss: o.loss || 0, w: o.w, h: o.h, tvFps: tvf, tvDec: tvdc, bps: bps || want, want: want, t: t });
+      var want = wantBits(o.w || 1280, o.h || 720, 30, o.cn), t = now(); if (!capW) capW = Math.min(LEVELS[level].w, tvHd ? 1920 : 1280); if (t - ctlAt > 3000 || !tvAt) tvAt = t; ctlAt = t;   /* (a new race, or the first second: the TV gets its six seconds from now) */
+      if (!bps || Math.abs(want / bps - 1) > 0.3 && (!link.t || t - link.t > 8000) && o.w !== lastOut.pw) { setBits(want); }
+      /* the regulator (N3, regulate()): the ladder at its floor and under 24 pictures a second for ten seconds, or the TV quiet for 12 s: the TV draws; the TV quiet for 6 s, or a full line, or a late picture: 1280 at once (once per race, and the next race starts there) */
+      var a = regulate(link, { fps: o.fps, lim: o.lim, loss: o.loss || 0, rtt: rtt, w: o.w, h: o.h, tvFps: tvf, tvDec: tvdc, tvAge: t - tvAt, bps: bps || want, want: want, t: t, capW: capW, level: level, rung: Z.rung, rungs: Z.rungs });
+      if (a.hand) { if (a.why) say(a.why, "live"); handBack(); return; }
       lowPower();
-      if (a.hand) { handBack(); return; } if (a.bps) { setBits(a.bps); say(a.why, "live"); } if (a.down) { try { if (V.nudge && V.nudge(1, "link")) say(a.why + ": a lighter picture", "live"); } catch (e) { } }
+      if (a.cap) { capW = a.cap; try { V.phoneDraw(true, { fps: 30, w: capW }); say(a.why, "live"); } catch (e) { } if (a.level >= 0) { top = Math.min(top, a.level); try { localStorage.setItem(LKEY + "max", String(top)); } catch (e) { } setLevel(Math.min(level, a.level)); } } if (a.bps) { setBits(a.bps); say(a.why, "live"); } if (a.down) { try { if (V.nudge && V.nudge(1, "link")) say(a.why + ": a lighter picture", "live"); } catch (e) { } }
       if (lastOut) lastOut.pw = o.w;
       if (hold.n % 15 === 0 && Z.rungs) try { localStorage.setItem(LKEY + "rung", JSON.stringify({ l: level, k: Z.rung })); } catch (e) { }   /* (where the ladder has settled) */
       if (hold.n === 90 && pf >= 29 && Z.rung === 0 && level < top && !(LEVELS[level + 1].w > 1280 && !tvHd)) { var ms = 99; try { ms = V.stats().jsMs; } catch (e) { } if (ms < 9) setLevel(level + 1); }   /* a minute and a half at full strength with room to spare: better from the next race */
@@ -546,5 +560,5 @@
       ".mxr-sw{flex:none;min-height:2.75rem}"
     ].join("\n"); document.head.appendChild(s);
   }
-  GL.MXRemote = { tv: tv, phone: phone, draw: draw, _: { plain: plain, revive: revive, diff: diff, apply: apply, wantBits: wantBits, codecOrder: codecOrder, offerOrder: offerOrder, sharpen: sharpen, linkStep: linkStep } };
+  GL.MXRemote = { tv: tv, phone: phone, draw: draw, _: { plain: plain, revive: revive, diff: diff, apply: apply, wantBits: wantBits, codecOrder: codecOrder, offerOrder: offerOrder, sharpen: sharpen, linkStep: linkStep, regulate: regulate } };
 })();
