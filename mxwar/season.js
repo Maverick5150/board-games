@@ -64,6 +64,7 @@ function defaultOpts(){
     injuries:"on",       // on | off: a rider who falls hard may miss a round or two and comes back a little slow (injury.js); no key = off
     worst:"off",          // on | off: the very worst, super rare (injury.js); needs injuries on; Off until the stopped-race picture exists
     r2:"on",             // race realism, second pass: on | off: how races end and start, the gate pick of the second moto, a noisier qualifying, the person's rider by the computer skill (racecraft.js); a season saved before has no key = off
+    piles:"on",          // on | off: a fall costs the men behind it time, and now and then one of them goes down over it (pileup.js); a season saved before has no key = off
     era:"on",            // on | off: the bike of the year leaves the gate as it did then (layouts.js eraK, course.js launch); a season saved before has no key = off
     ruts:"on"            // number 20: on | off: the track remembers where every bike went (r3d-ruts.js, view only); a season saved before has no key = off (the old fixed ruts)
   };
@@ -86,7 +87,7 @@ function normalize(o){
   d.worst=d.worst==="on"||d.worst===true?"on":"off";
   d.ruts=d.ruts==="off"||d.ruts===false?"off":"on";
   d.r2=d.r2==="off"||d.r2===false?"off":"on";
-  d.era=d.era==="off"||d.era===false?"off":"on";
+  d.era=d.era==="off"||d.era===false?"off":"on"; d.piles=d.piles==="off"||d.piles===false?"off":"on";
   return d;
 }
 
@@ -361,6 +362,7 @@ function startRace(G){
   if(MX.Craft) try{ tin.rc=MX.Craft.info(G,ent,list.map(function(e){ return e.rt; }),tin); }catch(x){}   /* number 39: every rider's head and his day (racecraft.js) */
   var H1=RH(); if(H1&&H1.on(G)) try{ tin.ro=H1.info(G,ent,tin); }catch(x){ tin.ro=null; }   /* number 10: the rival pairs on this gate, their tempers and what is on the line (rough.js; tm.ro) */
   var IJ2=IJ(); if(IJ2&&IJ2.on(G)){ tin.dmg=1; if(tin.rc) try{ IJ2.rust(G,ent,tin.rc); }catch(x){} }   /* number 9: the ones who are back from an injury are a little slow for three rounds */
+  if(MX.Pile&&MX.Pile.on(G,list.length)) tin.pv=1;   /* 2026-12-27: a fall costs the men behind it time (pileup.js, tm.pv) */
   G.race=Race.newRace(o,list,Math.floor(rnd(G)*4294967296),tin);
   G.race.kind=r.kind; G.race.lapS=r.lap>0?r.lap:(RG.lapS||lapOf(G)); G.race.fl=r.fl>0?r.fl:0; G.rmap=ent.slice(); G.rkey=r.key;
   var cal=G.cal[G.ri], R=Round.realRace(cal,RG.F,r.kind,r.i);

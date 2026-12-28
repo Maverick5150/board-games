@@ -76,14 +76,14 @@ function places(C,t1){
 function xOf(e,j,n){ if(n<=1) return e[5]<0?null:e[j+4]; return (n-1)*U+e[j]; }
 /* the race's log and the pages: what he did. o = the other rider's name (contact) */
 var TOLD={over:"gives the jump too much gas and lands on the flat",short:"comes up short on the jump",nose:"lets the front drop and lands on the nose",crook:"gets crossed up in the air",whoops:"drops the front wheel in the whoops",swap:"swaps out in the whoops",
-  rut:"catches a bad rut",hot:"goes into the turn too fast",contact:"tangles with another rider"};
+  rut:"catches a bad rut",hot:"goes into the turn too fast",contact:"tangles with another rider",pile:"runs into a bike on the ground"};   /* (pile: pileup.js; not in LIST: no place on the course has it) */
 function told(why,o){ return why==="contact"&&o?"tangles with "+o:TOLD[why]||""; }
 /* the same for a person who raced without a name ("You"): "You give the jump too much gas and land on the flat", never "You gives" */
 var YOU={over:"give the jump too much gas and land on the flat",short:"come up short on the jump",nose:"let the front drop and land on the nose",crook:"get crossed up in the air",whoops:"drop the front wheel in the whoops",swap:"swap out in the whoops",
-  rut:"catch a bad rut",hot:"go into the turn too fast",contact:"tangle with another rider"};
-function toYou(t){ t=String(t); if(!/\bYou\b/.test(t)) return t; LIST.forEach(function(k){ t=t.split("You "+TOLD[k]).join("You "+YOU[k]); }); return t.replace(/\bYou tangles with\b/g,"You tangle with"); }
+  rut:"catch a bad rut",hot:"go into the turn too fast",contact:"tangle with another rider",pile:"run into a bike on the ground"};
+function toYou(t){ t=String(t); if(!/\bYou\b/.test(t)) return t; LIST.concat("pile").forEach(function(k){ t=t.split("You "+TOLD[k]).join("You "+YOU[k]); }); return t.replace(/\bYou tangles with\b/g,"You tangle with"); }
 /* the same in a few words, for the rider's own line ("Down: a bad rut. Back on the bike in 6 s") */
-var BRIEF={over:"too much gas on the jump",short:"came up short on the jump",nose:"landed on the front wheel",crook:"crossed up in the air",whoops:"lost the front in the whoops",swap:"swapped out in the whoops",rut:"a bad rut",hot:"too fast into the turn",contact:"contact with another rider"};
+var BRIEF={over:"too much gas on the jump",short:"came up short on the jump",nose:"landed on the front wheel",crook:"crossed up in the air",whoops:"lost the front in the whoops",swap:"swapped out in the whoops",rut:"a bad rut",hot:"too fast into the turn",contact:"contact with another rider",pile:"hit a bike on the ground"};
 function brief(why,o){ return why==="contact"&&o?"contact with "+o:BRIEF[why]||""; }
 /* number 8: THE WORDS SAY WHAT WAS SEEN. A planned touch can come out as a fall of his own in the 3D picture (the other rider was out of reach at that moment: race3d.js beginCrash): then the flag's line, the log, his own line and the phones say
    that, not "contact with #X". The page hands over its view once (MX.Causes.eyes = function(){ return the view or null }); seen(seat, t, back): the last fall of that seat the picture drew, from back ms before the race clock t to 1.5 s after it, when it has

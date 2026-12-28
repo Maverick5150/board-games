@@ -1,5 +1,5 @@
 // Offline cache for Motocross War (the season files data/<series>-<year>.js are cached on first use: every .js the page fetches is stored) (bump VERSION to force update)
-const VERSION = "mxwar-v185";
+const VERSION = "mxwar-v187";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 // [bcast] the music (mxshow S0): mxwar/audio/<pkg>/ (pkg.json + the content-hashed .m4a files) lives in its own cache, filled on first use and KEPT across
 // versions (a new VERSION never re-downloads audio: a changed file has a new name), cache-first; Range requests (the streamed menu tracks) are answered
@@ -24,11 +24,12 @@ ASSETS3D.push("./r3d-podium-men.js");   // the podium's men and the people in fr
 ASSETS3D.push("./r3d-calm.js");   // the calm cameraman (r3d-cams.js imports it; a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-rider-cloth.js", "./art/rider-cloth.webp");   // the cloth package: the riders' folds baked from a cloth simulation (a line of its own: the list above is synced)
 ASSETS3D.push("./art/grass-blades.webp", "./art/grass-blades-lo.webp");   // the meadow package: the grass by the lens (r3d-out-meadow.js), offline from the first visit (a line of its own: the list above is synced)
-ASSETS3D.push("./r3d-pile.js");   // past a fall on the ground: slow, round it, never over anybody (a line of its own: the list above is synced)
+ASSETS3D.push("./r3d-pile.js","./r3d-pileplan.js","./r3d-pilefate.js","./r3d-pilelay.js","./r3d-pilebump.js");   // past a fall on the ground: slow, round it, never over anybody (a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-dirt-light.js");   // the dirt outdoors: its brightness and its sun (a line of its own)
 ASSETS3D.push("./r3d-rider-seat.js");   // the trousers: hips, buttocks and legs as one skin (a line of its own)
 ASSETS3D.push("./r3d-crisp.js");   // crystal clear surfaces: the lettering pictures at their tier's size, the near print, the catch net (a line of its own)
 ASSETS3D.push("./r3d-spray.js");   // flying dirt: the round knobbly lumps (a line of its own: the list above is synced)
+ASSETS3D.push("./r3d-roost.js");   // flying dirt you can see from the sofa: the fan, the start's wall, the landing ring, the water (a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-paddock.js");   // the teams' paddock on a speedway's infield (a line of its own)
 ASSETS3D.push("./r3d-culture-flags.js");   // the place's flags and the fans' signs (a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-rider-skin.js");   // team E7: the sculpted rider skin (a line of its own)
@@ -61,6 +62,7 @@ ASSETS.push("./quali.js", "./fantasy.js");   // fix49: qualifying and the fantas
 ASSETS.push("./raceday.js");   // both classes every race day (MXWar.Day)
 ASSETS.push("./places.js");   // fix61: the real places, for the announcers
 ASSETS.push("./show-talk.js");   // N5: the talk of the shows (the booth's segment mapping, the conversation plan)
+ASSETS.push("./pileup.js");   // what a fall costs the men behind it (the model)
 ASSETS.push("./race-show.js");   // the long pre-game and post-game shows of a round (a line of its own)
 ASSETS.push("./show-formats.js");   // the formats of the long shows (chosen by the facts of the day)
 ASSETS.push("./racecraft.js");   // number 39: racecraft and the form of the day (the model)

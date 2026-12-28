@@ -87,7 +87,7 @@ function ride(G,tm,act,ord,PL,X0,b,S,E,ev){
   if(tm.flag==null) mine(G,tm,C,ord,PL,X0,b,S,pos);   /* the person's own choice, and the offers (a person at home) */
   if(!C.pr.length) return;
   for(i=0;i<C.pr.length;i++){ var p=C.pr[i], a=p[0], d=p[1]; if(pos[a]==null||pos[d]==null||Math.abs(pos[a]-pos[d])!==1) continue;
-    var lead=pos[a]<pos[d]?a:d, tr=lead===a?d:a; if(!(PL[lead].riding>0)||!(PL[tr].riding>0)) continue; if(C.hu[lead]&&!C.ok[lead]) continue;   /* a person's rider never starts anything by himself (only after his own choice: G.ro.g) */
+    var lead=pos[a]<pos[d]?a:d, tr=lead===a?d:a; if(!(PL[lead].riding>0)||!(PL[tr].riding>0)||PL[lead].cw||PL[tr].cw) continue; if(C.hu[lead]&&!C.ok[lead]) continue;   /* a person's rider never starts anything by himself (only after his own choice: G.ro.g) */
     var xl=X0[lead], xt=X0[tr]; if(xl<U||tm.flag!=null) continue; var ms=1000*Math.max(1e-9,PL[tr].v), gap=(xl-xt)/ms; if(gap>K.gapMax||gap<K.gapMin) continue;
     var key=a*64+d, z=zOf(p); if(z<K.zmin) continue; if(C.cd[key]!=null&&b<C.cd[key]) continue;
     var R=tm.r[tr]; if(R.gv&&b<=R.gv[0]) continue; if(R.dnf||tm.r[lead].dnf) continue;
@@ -110,7 +110,7 @@ function mine(G,tm,C,ord,PL,X0,b,S,pos){
   if(C.hc) for(k in C.hc){ var h=C.hc[k]; if(!h.pend) continue; h.pend=0; h.until=b+24; var a=+k;
     if(h.lvl>=2&&(!C.tk||C.tk.done)&&C.m>=2){ var mB=Math.max(8,tm.p*1000/B.dOf(tm)); C.tk={a:a,v:h.vs,from:b+1,to:b+Math.round(1.2*mB),out:0,hard:0.6,done:0,hu:1}; h.take=1; } else h.lvl=1; }
   if(C.hc) for(k in C.hc){ var q=C.hc[k], ag=+k, vc=q.vs; if(q.lvl!==1||b>q.until) continue; if(pos[ag]==null||pos[vc]==null||Math.abs(pos[ag]-pos[vc])!==1) continue;
-    if(!(PL[ag].riding>0)||!(PL[vc].riding>0)||tm.r[ag].dnf||tm.r[vc].dnf) continue; var xa=X0[ag], xv=X0[vc]; if(xa<U) continue; var gap=Math.abs(xa-xv)/(1000*Math.max(1e-9,PL[vc].v)); if(gap>0.6) continue;
+    if(!(PL[ag].riding>0)||!(PL[vc].riding>0)||PL[ag].cw||PL[vc].cw||tm.r[ag].dnf||tm.r[vc].dnf) continue; var xa=X0[ag], xv=X0[vc]; if(xa<U) continue; var gap=Math.abs(xa-xv)/(1000*Math.max(1e-9,PL[vc].v)); if(gap>0.6) continue;
     var key=ag*64+vc; if(C.cd[key]!=null&&b<C.cd[key]) continue; var Rv=tm.r[vc]; if(Rv.gv&&b<=Rv.gv[0]) continue;
     if(hu(G.cs,b,key,531)>=0.25) continue; var u=hu(G.cs,b,key,532), kd=u<0.30?"blk":u<0.55?"cut":u<0.80?"brk":"lean", qq=K.pull[kd];
     Rv.gv=[b+qq[1],qq[0]]; C.cd[key]=b+14+Math.round(14*hu(G.cs,b,key,533)); note(G,kd,ag,vc,0,S,xa); }

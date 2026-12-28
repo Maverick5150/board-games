@@ -12,6 +12,7 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin,clamp,sstep,vnoise,rngf,canvas} from "./r3d-util.js";
+import {groundU,stadU} from "./r3d-dirt-light.js";   /* (the lit tiers: a block stands in the ground's own light) */
 import {CRISP_GLSL} from "./r3d-crisp.js";   /* (crystal clear surfaces: mxStripe, the zip's teeth on the blocks without sparkle) */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar;
 const CO=()=>MXG.Course;
@@ -93,11 +94,11 @@ export function placeBlocks(C,look,q,Y,size){
   const cap=Math.max(70,(q.blockMax||(q.lo?136:q.rank>=2?330:250))-nWay);   /* (tuff 15: about half as many as before: short chains, not a fence all round) */
    if(out.length>cap){ /* too many for this screen: whole stretches of the plain straights go first */ const keep=out.map((c,i)=>({c,i,w:(c.pr===0?5:c.pr===2?4:0)+(c.tag==="rhythm"?2.5:c.tag==="jump"||c.tag==="bigjump"?2.3:c.tag==="whoops"?2.3:c.turn?2.8:1.9)+(((c.seg*7+c.sd+3)*2654435761)>>>0)%1000/1000})); keep.sort((a,b)=>b.w-a.w); out.length=0; keep.slice(0,cap).forEach(k=>out.push(k.c)); }
   out.sort((a,b)=>(a.sd-b.sd)||(a.s-b.s));
-  return lay(out,Y,size,rnd); }
+  return lay(out,Y,size,rnd,q.lo?0:1); }
 /* the pose of each on the ground: along the lane, leaning with the dirt under its four feet, sunk a little, set by hand (a few degrees and centimetres off) */
-function lay(out,Y,size,rnd){
+function lay(out,Y,size,rnd,loose){   /* (loose: the lit tiers: a row set down by hand and nudged by a race: up to 6 degrees, one in four up to 14, a hand's width out of line) */
   const HX=size[0]/2, HZ=size[2]/2, X=new THREE.Vector3(), N=new THREE.Vector3(), Z=new THREE.Vector3(), M=new THREE.Matrix4();
-  for(const c of out){ const jy=(rnd()-0.5)*0.09+(rnd()<0.12?(rnd()-0.5)*0.25:0), jl=(rnd()-0.5)*0.12; c.x+=-Math.sin(c.th)*jl; c.z+=Math.cos(c.th)*jl; const th=c.th+jy, cs=Math.cos(th), sn=Math.sin(th), hx=HX*0.8, hz=HZ*0.8, y=(u,v)=>Y.exact(c.x+cs*u-sn*v,c.z+sn*u+cs*v).y;
+  for(const c of out){ const jy=(rnd()-0.5)*0.09+(rnd()<0.12?(rnd()-0.5)*0.25:0)+(loose?(rnd()-0.5)*0.21+(rnd()<0.25?(rnd()-0.5)*0.5:0):0), jl=(rnd()-0.5)*(loose?0.26:0.12); c.x+=-Math.sin(c.th)*jl; c.z+=Math.cos(c.th)*jl; const th=c.th+jy, cs=Math.cos(th), sn=Math.sin(th), hx=HX*0.8, hz=HZ*0.8, y=(u,v)=>Y.exact(c.x+cs*u-sn*v,c.z+sn*u+cs*v).y;
     const a=y(hx,hz), b=y(hx,-hz), d=y(-hx,hz), e=y(-hx,-hz), m=y(0,0), m1=y(hx,0), m2=y(-hx,0), K=0.12, sx=clamp((a+b-d-e)/(4*hx),-K,K), sz=clamp((a-b+d-e)/(4*hz),-K,K); X.set(cs,sx,sn).normalize(); Z.set(-sn,sz,cs); N.crossVectors(Z,X).normalize(); Z.crossVectors(X,N).normalize(); M.makeBasis(X,N,Z); c.q=new THREE.Quaternion().setFromRotationMatrix(M);
     /* (tuff 15: a block lies ON the highest place under it and is sunk 4 to 8 cm into it: never hanging by a corner, never tilted in the air) */
     c.y=Math.max(a,b,d,e,m,m1,m2)+N.y*size[1]/2-(0.04+0.04*rnd()); }
@@ -144,24 +145,62 @@ const FS_BK="float bkS=0.0; { int pi=int(floor(vBc.x+0.5)); vec3 cA=uPA[pi], cB=
 const FS_CRUMB=" if(vColor.r<0.0){ diffuseColor.rgb=vec3(0.0423,0.0232,0.0116)*(0.8+0.4*bkN(vBk*23.0)); bkS=0.0; }";
 const FS_BKN="{ vec3 bp=vBk*vec3(9.0,7.0,9.0); normal=normalize(normal+0.10*vec3(bkN(bp)-0.5,bkN(bp+vec3(7.0,3.0,1.0))-0.5,bkN(bp+vec3(2.0,9.0,5.0))-0.5)+0.04*vec3(bkN(vBk*37.0)-0.5,bkN(vBk*37.0+5.0)-0.5,0.0)); }";
 const FS_BALE="{ float s=bkN(vBk*vec3(5.0,70.0,60.0)), t=bkN(vBk*vec3(60.0,9.0,14.0)), w=smoothstep(0.022,0.012,abs(abs(vBx)-0.26)); diffuseColor.rgb*=0.50+0.85*s*0.7+0.4*t; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.3,0.24,0.12)*(0.6+0.7*t),0.35*smoothstep(0.55,0.9,bkN(vBk*vec3(7.0,7.0,7.0)))); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.16,0.10,0.05),clamp((1.0-smoothstep(0.02,0.2,vBh))*0.5+0.25*vBd*t,0.0,0.8)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.10,0.05,0.02),w*0.8); } float endf=step(0.5,abs(vBn.x)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.66,0.52,0.24)*(0.45+0.9*bkN(vBk*vec3(95.0,95.0,95.0)+vBx*20.0)),endf*0.75); diffuseColor.rgb*=1.0+0.35*(bkN(vBk*vec3(140.0,36.0,36.0))-0.5);";
-function blockMat(hi,bales,pair){
-  const mat=hi?new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:bales?0.95:0.62,metalness:0}):new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true}), hh=bales?0.25:0.275, UC={uCover:{value:null},uPA:{value:PALA.map(h=>new THREE.Color(h))},uPB:{value:PALB.map(h=>new THREE.Color(h))},uBL:{value:new THREE.Vector2(1.2,0.45)}};
+/* THE LIT TIERS' BLOCK (the PS5 look, 2026-12-28: "small dark rectangular foam blocks, scuffed, dirty, in loose rows; not the big cream and yellow barrels"). 1.2 x 0.6 x 0.6 m, flat faces, every edge rounded by
+   3 cm only: each face keeps its own normal, a narrow strip between two faces carries the turn of the light (so 60 triangles look like a sewn box, not like a barrel); its middle sags by a centimetre or two. */
+function foamGeo(L,h,W){
+  const r=0.032, y0=-h/2, y1=h/2, zz=W/2, P=[[y0,-(zz-r),0,-1],[y0,zz-r,0,-1],[y0+r,zz,1,0],[y1-r,zz,1,0],[y1,zz-r,0,1],[y1,-(zz-r),0,1],[y1-r,-zz,-1,0],[y0+r,-zz,-1,0]], pos=[], nor=[], col=[], idx=[], X=[-(L/2-r),0,L/2-r];
+  for(let i=0;i<3;i++) for(let k=0;k<8;k++){ const p=P[k], m=i===1?1:0; pos.push(X[i],p[0]-(m&&p[3]===1?0.016:0),p[1]*(m&&p[2]?1.02:1)); nor.push(0,p[3],p[2]); col.push(1,1,1); }
+  for(let i=0;i<2;i++) for(let k=0;k<8;k++){ const a=i*8+k, b=i*8+(k+1)%8, c=a+8, d=b+8; idx.push(a,c,b,b,c,d); }
+  for(let e=0;e<2;e++){ const s=e?1:-1, ring=e?16:0, b0=pos.length/3, C4=[[y0+r,-(zz-r)],[y0+r,zz-r],[y1-r,zz-r],[y1-r,-(zz-r)]]; C4.forEach(c=>{ pos.push(s*L/2,c[0],c[1]); nor.push(s,0,0); col.push(1,1,1); });
+    const tri=(a,b,c)=>e?idx.push(a,b,c):idx.push(a,c,b); tri(b0,b0+2,b0+1); tri(b0,b0+3,b0+2);
+    for(let q=0;q<4;q++){ const c=b0+q, n=b0+(q+1)%4, u=ring+(q*2+7)%8, v=ring+(q*2)%8, w=ring+(q*2+1)%8; tri(c,v,u); tri(c,w,v); tri(c,n,w); } }
+  const NCR=18, hs=k=>{ const v=Math.sin(k*127.1+311.7)*43758.5453; return v-Math.floor(v); };   /* crumbs of dirt at the foot */
+  for(let k=0;k<NCR;k++){ const side=k%4, u=hs(k+1), rr=0.020+0.050*hs(k+9)*hs(k+9), ang=hs(k+17)*6.283, cx=side<2?(u-0.5)*(L+0.16):(side===2?-1:1)*(L/2+0.01+hs(k+5)*0.07), cz=side<2?(side?1:-1)*(W/2+hs(k+3)*0.08):(hs(k+21)-0.5)*W*0.9, yb=y0+0.035, base=pos.length/3, A=[0,2.1,4.2].map(q=>[cx+Math.cos(ang+q)*rr,yb,cz+Math.sin(ang+q)*rr]), T=[cx+(hs(k+31)-0.5)*rr*0.5,yb+rr*(0.8+hs(k+41)*0.6),cz+(hs(k+51)-0.5)*rr*0.5];
+    for(let f=0;f<3;f++){ const a=A[f], b=A[(f+1)%3], ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2], vx=T[0]-a[0], vy=T[1]-a[1], vz=T[2]-a[2]; let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const l=Math.hypot(nx,ny,nz)||1; nx/=l; ny/=l; nz/=l; let fl=0; if(nx*(cx-a[0])+ny*(yb+rr*0.3-a[1])+nz*(cz-a[2])>0){ nx=-nx; ny=-ny; nz=-nz; fl=1; }
+      [a,b,T].forEach(v=>{ pos.push(v[0],v[1],v[2]); nor.push(nx,ny,nz); col.push(-1,-1,-1); }); const o=base+f*3; if(fl) idx.push(o,o+2,o+1); else idx.push(o,o+1,o+2); } }
+  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(col,3)); g.setIndex(idx); return g; }
+/* the covers: worn vinyl in dark, dull colours. [colour, how bright against the ground it stands on (1 = the dry soil)]; a short row is mostly of one colour. */
+const HCOV=[["#5a2220",0.62],["#3c2a21",0.50],["#1d1c1e",0.30],["#24382b",0.42],["#5a2220",0.80],["#222c44",0.42],["#7a2a22",0.95],["#7d6632",1.15]], HROW=[0,2,1,0,3,2,4,5,1,6,2,0,1,3,2,4,0,2,5,1,0,2,7,1];
+/* the cover's paint, seams, scuffs, the race's dirt; aBc = colour, print (cell x, cell y; +10 = no words on this one) */
+const FS_HB=`float bkS=0.0; { int pi=int(floor(vBc.x+0.5)); vec3 an=abs(vBn); bool side=an.z>0.5, end=an.x>0.5, top=vBn.y>0.5; float gG=uSoB.w*uGk.x, H=uBL.y;
+  float n1=bkN(vBk*vec3(5.0,7.0,6.0)), n2=bkN(vBk*vec3(19.0,27.0,21.0)), n3=bkN(vBk*vec3(71.0,83.0,77.0)), n4=bkN(vBk*vec3(173.0,191.0,181.0));
+  float ex=uBL.x*0.5-abs(vBx), ez=uBL.z*0.5-abs(vBz), ey=min(vBh,H-vBh), e1=side?min(ex,ey):end?min(ez,ey):min(ex,ez);
+  vec3 cov=uHA[pi]*gG*uHB.x;
+  if(side){ vec2 q=vec2((vBn.z>0.0?vBx:-vBx)/uBL.x+0.5,(vBh-H*0.27)/(H*0.52)); if(vBc.z<5.0&&q.y>0.0&&q.y<1.0){ vec4 p=texture2D(uCover,vec2((vBc.y+q.x*0.98+0.01)*0.5,(vBc.z+1.0-clamp(q.y,0.02,0.98))*0.25)); float worn=smoothstep(0.30,0.62,n2*0.6+n3*0.4); cov=mix(cov,cov*0.55,p.r*0.8); cov=mix(cov,vec3(1.45,1.36,1.24)*gG,p.g*(0.30+0.62*worn)); } }
+  cov*=1.0-0.45*smoothstep(0.011,0.003,abs(e1-0.050));
+  if(end){ float zp=smoothstep(0.012,0.004,abs(vBz)); cov=mix(cov,cov*0.45,zp*step(0.05,ey)); }
+  float fold=smoothstep(0.62,0.9,bkN(vec3(vBk.x*9.0+vBh*5.0,vBk.z*3.0,vBk.y*4.0)));
+  cov*=0.80+0.30*n2+0.16*n4-0.22*fold;
+  float scr=smoothstep(0.80,0.92,bkN(vBk*vec3(4.0,71.0,63.0)))*0.55; cov*=1.0-scr;
+  float rub=smoothstep(0.045,0.010,e1)*smoothstep(0.38,0.66,n2*0.7+n3*0.3); cov=mix(cov,vec3(0.95,0.90,0.84)*gG,rub*0.45*uHB.z);
+  float foot=1.0-smoothstep(0.03,0.15+0.34*n1,vBh+0.12*(n2-0.5)), spl=smoothstep(0.57,0.72,n1*0.5+n2*0.5)*(1.0-smoothstep(0.30,0.66,vBh)*0.8), spk=smoothstep(0.66,0.78,n3)*(0.30+0.9*vBd);
+  float dirt=clamp((foot*(0.55+0.6*n2)+spl*0.75+spk*0.7)*uHB.y,0.0,0.96), dust=(top?0.42:0.16)*(0.35+n1)*(0.6+0.9*vBd)*uHB.y;
+  vec3 soil=mix(uSoA.rgb,uSoB.rgb,0.25+0.75*n3)*uGk.x*(0.62+0.72*n4);
+  cov=mix(cov,uSoB.rgb*uGk.x*(0.85+0.3*n4),clamp(dust,0.0,0.6)); cov=mix(cov,soil,dirt);
+  cov*=mix(0.50,1.0,smoothstep(-0.02,0.13,vBh));
+  diffuseColor.rgb=cov; bkS=clamp(1.0-dirt*1.3-dust,0.0,1.0);
+  if(vColor.r<0.0){ diffuseColor.rgb=mix(uSoA.rgb,uSoB.rgb,n2)*uGk.x*(0.55+0.7*n4); bkS=0.0; } }`;
+const FS_HBN="{ vec3 bp=vBk*vec3(7.0,9.0,7.0); normal=normalize(normal+0.20*vec3(bkN(bp)-0.5,bkN(bp+vec3(7.0,3.0,1.0))-0.5,bkN(bp+vec3(2.0,9.0,5.0))-0.5)+0.10*vec3(bkN(vBk*41.0)-0.5,bkN(vBk*41.0+5.0)-0.5,0.0)); }";
+function blockMat(hi,bales,pair,size,look){
+  const mat=hi?new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:bales?0.95:0.62,metalness:0}):new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true}), hh=bales?0.25:hi?size[1]/2:0.275, UC={uCover:{value:null},uPA:{value:PALA.map(h=>new THREE.Color(h))},uPB:{value:PALB.map(h=>new THREE.Color(h))},uBL:{value:new THREE.Vector2(1.2,0.45)}};
   if(!bales) UC.uCover.value=coverTex();
+  const HB=hi&&!bales; if(HB){ const S=look&&look.soilRGB||[[0.095,0.055,0.028],[0.195,0.119,0.074]], lum=c=>0.3*c[0]+0.59*c[1]+0.11*c[2], Lg=lum(S[0]); UC.uBL.value=new THREE.Vector3(size[0],size[1],size[2]); UC.uHB={value:new THREE.Vector4(1.15,0.85,0.40,0)}; UC.uGk=look&&look.trk?groundU(look):stadU(look);
+    UC.uSoA={value:new THREE.Vector4(S[0][0]*0.75,S[0][1]*0.75,S[0][2]*0.75,1)}; UC.uSoB={value:new THREE.Vector4(S[0][0]*1.25,S[0][1]*1.25,S[0][2]*1.25,Lg)}; UC.uHA={value:HCOV.map(([h,k])=>{ const c=lin(h), l=lum(c)||1; return new THREE.Color(c[0]/l*k,c[1]/l*k,c[2]/l*k); })}; mat.userData.mx=UC; mat.envMapIntensity=0.5; }
   mat.onBeforeCompile=sh=>{ if(!bales) Object.assign(sh.uniforms,UC);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec3 aBc; varying vec3 vBc; varying vec3 vBn; attribute vec4 aBk; varying vec3 vBk; varying float vBh; varying float vBd; varying float vBx; varying float vBz;").replace("#include <begin_vertex>","#include <begin_vertex>\nvBc=aBc; vBn=normal; vBk=position+aBk.xyz; vBh=position.y+"+hh.toFixed(2)+"; vBd=aBk.w; vBx=position.x; vBz=position.z;\n{ vec3 vc=(viewMatrix*vec4(instanceMatrix[3].xyz,1.0)).xyz; transformed*=smoothstep(3.0,4.6,length(vc)); }");   /* (nothing stands in the lens: a block right in front of it, under 2.6 m, is not drawn) */
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\n"+CRISP_GLSL+"\nuniform sampler2D uCover; uniform vec3 uPA[10]; uniform vec3 uPB[10]; uniform vec2 uBL; varying vec3 vBc; varying vec3 vBn; varying vec3 vBk; varying float vBh; varying float vBd; varying float vBx; varying float vBz; float bkH(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); } float bkN(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(mix(mix(bkH(i),bkH(i+vec3(1,0,0)),f.x),mix(bkH(i+vec3(0,1,0)),bkH(i+vec3(1,1,0)),f.x),f.y),mix(mix(bkH(i+vec3(0,0,1)),bkH(i+vec3(1,0,1)),f.x),mix(bkH(i+vec3(0,1,1)),bkH(i+vec3(1,1,1)),f.x),f.y),f.z); }")
-      .replace("#include <color_fragment>","#include <color_fragment>\n"+(bales?FS_BALE:FS_BK+FS_CRUMB)).replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n"+(bales?"":FS_BKN)).replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=clamp("+(bales?"roughnessFactor+0.08*bkN(vBk*13.0)":"0.36+0.5*(1.0-bkS)+0.1*bkN(vBk*13.0)")+",0.0,1.0);"); };
-  mat.customProgramCacheKey=()=>bales?"mx-bale30":"mx-tuff33"; return mat; }
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\n"+CRISP_GLSL+"\nuniform sampler2D uCover; "+(HB?"uniform vec3 uHA[8]; uniform vec4 uHB; uniform vec4 uSoA; uniform vec4 uSoB; uniform vec2 uGk; uniform vec3 uBL;":"uniform vec3 uPA[10]; uniform vec3 uPB[10]; uniform vec2 uBL;")+" varying vec3 vBc; varying vec3 vBn; varying vec3 vBk; varying float vBh; varying float vBd; varying float vBx; varying float vBz; float bkH(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); } float bkN(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); return mix(mix(mix(bkH(i),bkH(i+vec3(1,0,0)),f.x),mix(bkH(i+vec3(0,1,0)),bkH(i+vec3(1,1,0)),f.x),f.y),mix(mix(bkH(i+vec3(0,0,1)),bkH(i+vec3(1,0,1)),f.x),mix(bkH(i+vec3(0,1,1)),bkH(i+vec3(1,1,1)),f.x),f.y),f.z); }")
+      .replace("#include <color_fragment>","#include <color_fragment>\n"+(bales?FS_BALE:HB?FS_HB:FS_BK+FS_CRUMB)).replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n"+(bales?"":HB?FS_HBN:FS_BKN)).replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=clamp("+(bales?"roughnessFactor+0.08*bkN(vBk*13.0)":"0.36+0.5*(1.0-bkS)+0.1*bkN(vBk*13.0)")+",0.0,1.0);"); };
+  mat.customProgramCacheKey=()=>bales?"mx-bale30":HB?"mx-foam1":"mx-tuff33"; return mat; }
 
 /* ---------------- the blocks: drawn, pushed, remembered ---------------- */
 const TINT=["#ffffff"], TINTB=["#a58a50","#8d7742","#b39a5c","#7a6a42","#9c8450"];
 export function createBlocks(C,look,q,opt){
-  opt=opt||{}; const bales=opt.bales!=null?opt.bales:!!look.bales, size=bales?[1.05,0.46,0.5]:[1.2,0.45,0.45], fl=opt.floor||(()=>-0.16), Y=groundOf(C,fl,opt.cell), list=opt.list?opt.list(C,look,q,Y,size):placeBlocks(C,look,q,Y,size), N=list.length;
-  const HX=size[0]/2, HY=size[1]/2, HZ=size[2]/2, RB=bales?0.22:0.2, BU=[-(HX-RB),0,HX-RB], MU=bales?0.95:0.6, REST=bales?0.05:0.24, MASS=bales?24:18, KEEP=0.42;
+  opt=opt||{}; const bales=opt.bales!=null?opt.bales:!!look.bales, size=bales?[1.05,0.46,0.5]:q.lo?[1.2,0.45,0.45]:[1.2,0.6,0.6], fl=opt.floor||(()=>-0.16), Y=groundOf(C,fl,opt.cell), list=opt.list?opt.list(C,look,q,Y,size):placeBlocks(C,look,q,Y,size), N=list.length;
+  const HX=size[0]/2, HY=size[1]/2, HZ=size[2]/2, RB=bales?0.22:q.lo?0.2:0.27, BU=[-(HX-RB),0,HX-RB], MU=bales?0.95:0.6, REST=bales?0.05:0.24, MASS=bales?24:18, KEEP=0.42;
   const iIx=12/(size[1]*size[1]+size[2]*size[2]), iIy=12/(size[0]*size[0]+size[2]*size[2]), iIz=12/(size[0]*size[0]+size[1]*size[1]);   /* (for a mass of one: every impulse here is a change of speed) */
-  const hi=!q.lo, SOFT=q.lo?8:24, HARD=q.lo?14:36, geo=bales?blockGeo(size[0],size[1],size[2],0.09,false,true):blockGeo(size[0],size[1],size[2],0.085,!hi||(q.rank!=null&&q.rank<3)), mat=blockMat(hi,bales,[...String(C.id||"")].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7)), mesh=new THREE.InstancedMesh(geo,mat,Math.max(1,N)); mesh.name="mx-blocks";
+  const hi=!q.lo, SOFT=q.lo?8:24, HARD=q.lo?14:36, geo=bales?blockGeo(size[0],size[1],size[2],0.09,false,true):hi?foamGeo(size[0],size[1],size[2]):blockGeo(size[0],size[1],size[2],0.085,true), mat=blockMat(hi,bales,[...String(C.id||"")].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7),size,look), mesh=new THREE.InstancedMesh(geo,mat,Math.max(1,N)); mesh.name="mx-blocks";
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); const BKD=new Float32Array(Math.max(1,N)), IM=mesh.instanceMatrix, ma=IM.array, bk=new Float32Array(Math.max(1,N)*4), aB=new THREE.InstancedBufferAttribute(bk,4); geo.setAttribute("aBk",aB);
-  { const cl=new THREE.Color(), t=bales?TINTB:TINT, bc=new Float32Array(Math.max(1,N)*3); geo.setAttribute("aBc",new THREE.InstancedBufferAttribute(bc,3)); for(let i=0;i<N;i++){ const h7=((i*2654435761)>>>8)%97, w=(i*7+(i>>3)+(h7>>5))%8; bc[i*3]=PALT[(h7+i*3+(i>>2))%10]; bc[i*3+1]=w%2; bc[i*3+2]=w>>1; cl.set(t[i%t.length]); mesh.setColorAt(i,cl); const c=list[i]; bk[i*4]=c.x*0.37; bk[i*4+1]=c.z*0.53; bk[i*4+2]=c.x+c.z; BKD[i]=bk[i*4+3]=bales?0.15+0.4*((h7*37)%100)/100:0.08+0.5*((h7*53)%100)/100; } if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true; }
+  { const cl=new THREE.Color(), t=bales?TINTB:TINT, bc=new Float32Array(Math.max(1,N)*3); geo.setAttribute("aBc",new THREE.InstancedBufferAttribute(bc,3)); for(let i=0;i<N;i++){ const h7=((i*2654435761)>>>8)%97, w=(i*7+(i>>3)+(h7>>5))%8; bc[i*3]=PALT[(h7+i*3+(i>>2))%10]; bc[i*3+1]=w%2; bc[i*3+2]=w>>1; if(hi&&!bales){ const c=list[i], row=((Math.floor((c.s<0?-c.s+900:c.s)/11)*7+(c.sd>0?3:0)+5)*2654435761>>>9)%HROW.length; bc[i*3]=HROW[h7%10<7?row:(row+1+h7%5)%HROW.length]; if((h7*7+i)%10>=3) bc[i*3+2]+=10; } cl.set(t[i%t.length]); mesh.setColorAt(i,cl); const c=list[i]; bk[i*4]=c.x*0.37; bk[i*4+1]=c.z*0.53; bk[i*4+2]=c.x+c.z; BKD[i]=bk[i*4+3]=bales?0.15+0.4*((h7*37)%100)/100:0.08+0.5*((h7*53)%100)/100; } if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true; }
   /* the state: home pose HP (x y z, quaternion), now P / Q / V / W, asleep or awake */
   const HP=new Float32Array(N*7), P=new Float32Array(N*3), Q=new Float32Array(N*4), V=new Float32Array(N*3), W=new Float32Array(N*3), RM=new Float32Array(N*9), AWK=new Uint8Array(N), MOVED=new Uint8Array(N), CALM=new Float32Array(N), AGE=new Float32Array(N), NC=new Uint8Array(N), SQ=new Float32Array(N*2), SA=new Uint8Array(N), HITT=new Float32Array(N).fill(-9), HITO=new Int16Array(N).fill(-1), LAST=new Float32Array(N).fill(-1e9);
   const AW=new Int16Array(HARD+2); let nAw=0;
