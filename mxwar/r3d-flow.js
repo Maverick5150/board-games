@@ -13,6 +13,8 @@
      - A FLIGHT CHANGED SPEED AT THE LIP AND IN THE AIR: it was laid at its own speed, not the one he had (19% slower than he came, Budds Creek), and a rider who had come in a little
        ahead of his place was stopped dead in the air at 2.2 m (15 to 13 m/s in one picture). The flight is now laid at the speed he has on the lip (lipV), and in the air and coming out of
        it he is let be ahead of his place (up to 9 m) until he is back on the dirt, where he hands it back braking, eased like any other (race3d.js: the floors of the setback).
+     - A SCRUB WAS THROWN THE WRONG WAY: its side was the rider's own chance, whatever the turn; half of the scrubs and whips off a lip in a bend laid the bike over against the turn (a 60 degree
+       swing of the lean in 0.3 s, Budds Creek). A bike that leans into a turn on the lip now scrubs on into it (r3d-air.js airPick: the side only; what kind, how much and when are as they were).
    fly(r, C, K, s0, l0, s1, l1): at the lip (s0, l0 across) to the landing (s1, l1). on(r, C, K, fr, s): how far across he is at s in the air (null: the flight is over); r.fl.lw = how far across his weight is, r.fl.th: which way he goes at the touch.
    sbStep(r, sbv, want, lo, hi, dt, inside): the setback's speed this picture (want: what the plan asks of it; lo, hi: its old limits, m/s^2); sbDone(r, sbv) once the plan is through.
    lipV(r, v0): the speed a flight is laid at (v0: the course's own). No allocation per picture. */
