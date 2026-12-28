@@ -96,7 +96,8 @@ var LONG={sx:"AMA Supercross",mx:"AMA Pro Motocross",smx:"SuperMotocross Playoff
 var SHORTS={sx:"Supercross",mx:"Motocross",smx:"SMX Playoffs"};
 var LEN_NAME={real:"Real length",half:"Half length"};
 
-function seasonsOf(series){ return IDX.seasons.filter(function(s){ return s.series===series; }).sort(function(a,b){ return b.year-a.year; }); }
+function seasonsOf(series,k){ var CL=MX.Class; if(CL) return CL.years(IDX,series,k||"p"); return IDX.seasons.filter(function(s){ return s.series===series; }).sort(function(a,b){ return b.year-a.year; }); }
+function classOf(id){ var si=seasonInfo(id); return MX.Class&&si?MX.Class.key(si):"p"; }   /* the class of a season: p premier, s the small class, e / w East / West, m the 250 beside the 500 (class.js) */
 function seasonInfo(id){ return IDX.seasons.filter(function(s){ return s.id===id; })[0]||null; }
 function fixSeason(){
   if(!LONG[cfg.series]) cfg.series="sx";
@@ -244,6 +245,7 @@ var loading={};
    that does not load or takes too long: the round rides the template, never an error. The same rule on the Party TV (firestick/games/mxwar.js). */
 var trkLoad={};
 function loadTracks(id){
+  if(MX.Class) id=MX.Class.baseId(id)||id;   /* a smaller-class season rides its premier twin's tracks */
   var f=null; try{ f=MX.Layouts&&MX.Layouts.trackFile?MX.Layouts.trackFile(id):null; }catch(e){ f=null; }
   if(!f||(window.MXWarTracksSX&&window.MXWarTracksSX[id])) return Promise.resolve();
   if(!trkLoad[id]) trkLoad[id]=new Promise(function(res){
@@ -375,8 +377,18 @@ function drawSeries(){
   var box=$("seriesSeg");
   keepFocus(box,"data-sr",function(){
     box.innerHTML=segHTML([["sx","Supercross"],["mx","Motocross"],["smx","SMX Playoffs"]],cfg.series,"data-sr");
-    box.querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ if(cfg.series===b.dataset.sr) return; var y=(seasonInfo(cfg.sid)||{}).year; cfg.series=b.dataset.sr;
-      var same=seasonsOf(cfg.series).filter(function(s){ return s.year===y; })[0]; cfg.sid=same?same.id:null; drawSetup(); }); });
+    box.querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ if(cfg.series===b.dataset.sr) return; var y=(seasonInfo(cfg.sid)||{}).year, k=classOf(cfg.sid); cfg.series=b.dataset.sr;
+      var same=MX.Class?MX.Class.pick(IDX,cfg.series,y,k):seasonsOf(cfg.series).filter(function(s){ return s.year===y; })[0]; cfg.sid=same?same.id:null; drawSetup(); }); });
+  });
+}
+/* the Class row (class.js): directly under the series, only the classes this year has, biggest first, with that year's own names ("250cc", "125cc West", "125cc East"); hidden when the year has one */
+function drawClass(){
+  var box=$("classSeg"); if(!box) return; var si=seasonInfo(cfg.sid), o=si&&MX.Class?MX.Class.options(IDX,si.series,si.year):[];
+  if(o.length<2){ box.hidden=true; box.innerHTML=""; return; }
+  box.hidden=false;
+  keepFocus(box,"data-cl",function(){
+    box.innerHTML=segHTML(o.map(function(x){ return [x.id,x.cls]; }),cfg.sid,"data-cl");
+    box.querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ if(cfg.sid===b.dataset.cl) return; cfg.sid=b.dataset.cl; cfg.one=false; drawSetup(); }); });
   });
 }
 /* the program of a format in words ("2 heats of 20, the top 9 of each to the Main; LCQ of 22, the top 4; a 22-rider Main Event") */
@@ -438,7 +450,7 @@ function pointsWords(F){
 function openYearPicker(){
   var B=BG(); fixSeason();
   if(!B||!B.picker){ toast("The year list needs the page to finish loading."); return; }
-  var list=seasonsOf(cfg.series), groups=[], byDec={};
+  var list=seasonsOf(cfg.series,classOf(cfg.sid)), groups=[], byDec={};
   list.forEach(function(s){ var d=Math.floor(s.year/10)*10; if(!byDec[d]){ byDec[d]={head:d+"s",items:[]}; groups.push(byDec[d]); }
     byDec[d].items.push({id:s.id,name:String(s.year),meta:s.cls+" · "+plural(s.rounds,"round"),desc:"The real calendar and riders",detail:s.riders+" riders"}); });
   var oldY=function(){ B.picker.open({eyebrow:"Choose the year",title:LONG[cfg.series],sub:"Every season from "+list[list.length-1].year+" to "+list[0].year+": the real calendar and the real "+(list[0].cls||"premier")+" riders of that year.",
@@ -672,7 +684,7 @@ function syncRules(){
   $("rulesToggle").setAttribute("aria-expanded",String(open)); $("houseRules").hidden=!open; $("rulesLegend").hidden=!open;
 }
 $("rulesToggle").addEventListener("click",function(){ ui.rulesOpen=!ui.rulesOpen; syncRules(); });
-function drawSetup(){ fixSeason(); drawSeries(); drawSeasonCard(); drawRiders(); drawLength(); drawRules(); drawAnn(); drawBike(); drawGfx(); $("skillNote").textContent=BR.skillNote; syncStart(); }
+function drawSetup(){ fixSeason(); drawSeries(); drawClass(); drawSeasonCard(); drawRiders(); drawLength(); drawRules(); drawAnn(); drawBike(); drawGfx(); $("skillNote").textContent=BR.skillNote; syncStart(); }
 function setSpeedSeg(){ cfg.speed=normSpeed(cfg.speed); window.bgGameSpeed=cfg.speed; if(BOOTH) BOOTH.setSpeed(cfg.speed); $("speedSeg").querySelectorAll("button").forEach(function(x){ var on=x.dataset.s===cfg.speed; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); }
 $("speedSeg").querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ cfg.speed=b.dataset.s; setSpeedSeg(); save(); drawLength(); }); });
 function setSkillSeg(){ cfg.skill=normSkill(cfg.skill); if(G&&G.o) G.o.skill=cfg.skill; $("skillSeg").querySelectorAll("button").forEach(function(x){ var on=x.dataset.k===cfg.skill; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); }
@@ -818,14 +830,14 @@ function deviceCopy(){
 function syncStart(){
   var rb=$("resumeBtn"), sb=$("startBtn"), resumable=rb.style.display!=="none", si=seasonInfo(cfg.sid);
   $("startLabel").textContent=cfg.one?(resumable?"New race":"Start the race"):resumable?"New season":"Start the season";
-  var parts=[]; if(si){ parts.push(si.year+" "+SHORTS[si.series]); parts.push(cfg.one?(cfg.oneW||"one race"):plural(si.rounds,"round")); }
+  var parts=[]; if(si){ parts.push(si.year+" "+SHORTS[si.series]+(si.tier?" "+si.cls:"")); parts.push(cfg.one?(cfg.oneW||"one race"):plural(si.rounds,"round")); }
   if(!resumable){ parts.push(LEN_NAME[RD.MODE_OF[cfg.length]||"real"]); }
   $("startSub").innerHTML=subParts(parts);
   $("startDock").classList.toggle("has-resume",resumable);
   sb.classList.toggle("bg-btn--primary",!resumable); sb.classList.toggle("bg-btn--secondary",resumable);
   rb.classList.toggle("bg-btn--primary",resumable); rb.classList.toggle("bg-btn--secondary",!resumable);
 }
-function seasonWords(g){ return g.year+" "+SHORTS[g.series]; }
+function seasonWords(g){ return g.year+" "+SHORTS[g.series]+(g.tier?" "+g.cls:""); }
 function resumeText(){
   if(ui.result) return;
   var s="Back to the season";
@@ -986,7 +998,7 @@ function contOffer(){
   var a=null; try{ a=Saves.get?Saves.get(GAME,"auto"):null; }catch(e){ a=null; }
   var d=a&&a.data; if(!d||!d.G||d.G.id!=="mxwar") return false;
   ui.cont=true; $("resumeBtn").style.display="block"; $("resumeLabel").textContent="Continue";
-  $("resumeSub").innerHTML=subParts([d.G.year+" "+(SHORTS[d.G.series]||""),d.G.over?(d.G.one?"race over":"season over"):"round "+(d.G.ri+1)+" of "+d.G.cal.length].concat(Saves.when&&a.ts?[Saves.when(a.ts)]:[]));
+  $("resumeSub").innerHTML=subParts([d.G.year+" "+(SHORTS[d.G.series]||"")+(d.G.tier?" "+d.G.cls:""),d.G.over?(d.G.one?"race over":"season over"):"round "+(d.G.ri+1)+" of "+d.G.cal.length].concat(Saves.when&&a.ts?[Saves.when(a.ts)]:[]));
   syncStart(); return true;
 }
 $("startBtn").addEventListener("click",function(){
@@ -2905,7 +2917,14 @@ function afterBatch(){
 function showDue(e){ var K=MX.Show&&MX.Show.last?MX.Show.last():null; return !!(MX.ShowUI&&K&&K.key===e.key&&K.ri===e.ri&&ui.showDone!==gen+"|"+e.key&&!ui.showBusy&&!setupShown()); }
 function showSeg(kind){ return function(seg,i,n){ if(BOOTH&&BOOTH.showSeg) try{ return BOOTH.showSeg(seg,i,n,kind); }catch(e){} return true; }; }
 function showEnd(kind){ return function(why){ if(BOOTH&&BOOTH.showEnd) try{ BOOTH.showEnd(why,kind); }catch(e){} }; }
-function postShow(){ return MX.ShowUI.run("post",G,{V:race3D()?V3:null,fast:cfg.speed==="fast",tv:onTV(),seg:showSeg("post"),end:showEnd("post")}); }
+/* N5: the interview slot of the long post-game show: the page's own interview call (number 15) runs INSIDE the show, between the result and the points; once it has run, openResults does not run it again (ui.showOwnsInterviews) */
+function showSlot(seg,done){
+  if(!(V3&&race3D()&&V3.interview&&MX.InterviewUI&&MX.Interviews&&MX.Interviews.wanted&&MX.Interviews.wanted(G))) return false;
+  var cv=document.querySelector(".mx-v3__cv"), host=cv&&cv.parentNode, st=null;
+  try{ st=MX.InterviewUI.play(G,{V:V3,host:host,done:function(){ try{ MX.Interviews.forget(); }catch(x){} done(); }}); }catch(x){ st=null; }
+  if(st){ ui.showOwnsInterviews=true; return true; } return false;
+}
+function postShow(){ ui.showOwnsInterviews=false; return MX.ShowUI.run("post",G,{V:race3D()?V3:null,fast:cfg.speed==="fast",tv:onTV(),seg:showSeg("post"),end:showEnd("post"),slot:showSlot}); }
 function preWait(rc){   /* the gate waits (true) while the show before the race is due or on */
   var p=ui.pre; if(!p||p.rc!==rc) return false;
   if(p.s==="on") return true;
@@ -2913,7 +2932,7 @@ function preWait(rc){   /* the gate waits (true) while the show before the race 
   if(v3state==="loading"&&race3DWanted()&&Date.now()-v3loadT<V3LOADMAX){ setTimeout(function(){ if(ui.pre===p) driveSoon(); },250); return true; }   /* (the 3D picture is still loading: the show waits for it, it is never played on a black card) */
   p.s="on";
   var done=function(){ if(ui.pre!==p) return; ui.pre=null; v3relT=Date.now(); syncControls(); driveSoon(); };
-  MX.ShowUI.run("pre",G,{V:race3D()?V3:null,ready:function(){ return !race3D()||!hold3D(); },fast:cfg.speed==="fast",tv:onTV(),race:rc,flown:ui.flown===rc,seg:showSeg("pre"),end:showEnd("pre")}).then(function(why){ if(why==="skip"){ try{ if(MX.Show) MX.Show.skipGate=true; }catch(e){} intent=1; } done(); },done);   /* (one press of Skip: straight to the drop, no flight, no opening, no introductions) */
+  MX.ShowUI.run("pre",G,{V:race3D()?V3:null,ready:function(){ return !race3D()||(!hold3D()&&!!(V3.mode==="gate"&&V3.rs&&V3.rs.length&&V3.gate)); },fast:cfg.speed==="fast",tv:onTV(),race:rc,flown:ui.flown===rc,seg:showSeg("pre"),end:showEnd("pre")}).then(function(why){ if(why==="skip"){ try{ if(MX.Show) MX.Show.skipGate=true; }catch(e){} intent=1; } done(); },done);   /* (one press of Skip: straight to the drop, no flight, no opening, no introductions) */
   return ui.pre===p;
 }
 function simNow(){
@@ -3116,7 +3135,7 @@ function recordSeason(){
     L.forEach(function(r){ if(r.human) take.push(r); });
     L.forEach(function(r){ if(!r.human&&take.length<16) take.push(r); });
     take.sort(function(a,b){ return a.place-b.place; });
-    var bits=[(G.one?oneName()+" ":"")+G.year+" "+SHORTS[G.series], o.length==="half"?"Half length":"Real length"];
+    var bits=[(G.one?oneName()+" ":"")+G.year+" "+SHORTS[G.series]+(G.tier?" "+G.cls:""), o.length==="half"?"Half length":"Real length"];
     if(war.version&&war.version!=="three") bits.push("Classic War");
     Records.add({game:GAME, ver:String(war.version||"three"), vname:bits.join(" \u00b7 "), mode:G.humans.length>1?"hot":"solo", gid:ui.rid, mins:Math.round(recPlayMs()/60000),
       players:take.map(function(r){ return {name:G.riders[r.id].name, cpu:!r.human, skill:r.human?null:normSkill(o.skill), place:Math.min(99,r.place), score:r.pts, text:plural(r.pts,"pt")+(r.human?fanText(r.id):"")}; })});

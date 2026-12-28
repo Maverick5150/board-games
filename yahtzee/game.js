@@ -405,7 +405,7 @@ function startUI() {
   updateCmp();
   card = SH.render($("yzCard"), { version: G.o.version, cats: cats, nCols: nCols(), players: G.players.map(function (p, s) { return { name: p.name, seat: SEATNO[s] }; }), ubAt: E.UPPER_AT, ubVal: E.ubValue(G.o), ybVal: E.YB,
     showYb: G.o.version !== "yatzy" && !!G.o.yBonus }, { onPick: function (s, id, col) { tapBox(id, s, col); } });
-  card._key = "";
+  card._key = ""; ui.tvKey = ""; ui.tvPick = null; $("yzCardBox").scrollTop = 0;   /* a new game starts at the top of the card */
   D = PU.publicOf(G); ui.S = PU.fresh(G.nd); ui.held = []; lastRolls = -1;
   buildStrip(); buildRolls();
   $("yzVer").textContent = versionOf(G.o.version).name;
@@ -429,6 +429,7 @@ function updateCmp() {
 function layoutPage() {
   var bar = document.querySelector(".bg-topbar"); if (bar) { var h = bar.getBoundingClientRect().height; if (h > 0) document.documentElement.style.setProperty("--yz-bar", Math.round(h) + "px"); }
   if (updateCmp() && G && card) { card._key = ""; renderCard(); renderStrip(); }
+  else if (G && card && D) renderCard();   /* the TV fits the card again when its box changed size; a phone keeps a row at the end of the card's box */
 }
 var rafT = 0;
 function relayout() { if (rafT) return; rafT = requestAnimationFrame(function () { rafT = 0; layoutPage(); }); }
@@ -466,8 +467,15 @@ function renderMsg() {
   var el = $("yzMsg"), m = ui.say ? { t: nm(ui.say.s) + ": “" + ui.say.t + "”", k: "" } : ui.msg;
   if (el.textContent !== m.t) el.textContent = m.t;
   el.classList.toggle("is-win", m.k === "win"); el.classList.toggle("is-bad", m.k === "bad");
-  var ol = $("yzLog"), h = (ui.say ? ui.log.slice(-4) : ui.log.slice(-4, -1)).map(function (x) { return '<li class="' + (x.k ? "is-" + x.k : "") + '">' + esc(x.t) + "</li>"; }).join("");
+  /* the dice of a line stay together ("3\u00a04\u00a05"); on the TV a line wraps once, and the oldest lines go while the column beside the card has no room for them */
+  var ol = $("yzLog"), h = (ui.say ? ui.log.slice(-4) : ui.log.slice(-4, -1)).map(function (x) { return '<li class="' + (x.k ? "is-" + x.k : "") + '">' + esc(x.t).replace(/(\d) (?=\d)/g, "$1\u00a0") + "</li>"; }).join("");
   if (ol._h !== h) { ol._h = h; ol.innerHTML = h; }
+  logRoom();
+}
+function logRoom() {
+  var ol = $("yzLog"), left = ol && ol.parentNode; if (!onTV() || !left || !left.lastElementChild || !left.clientHeight) return;
+  var lb = left.getBoundingClientRect().bottom + 1;
+  while (ol.children.length && left.lastElementChild.getBoundingClientRect().bottom > lb) { var li = ol.querySelectorAll("li"), k; for (k = 0; k < li.length; k++) if (li[k].offsetParent !== null) break; if (k >= li.length) break; ol.removeChild(li[k]); }
 }
 function renderDice() {
   if (!G || !D || !dice) return;
@@ -557,25 +565,75 @@ function sheetLayout() {
 function sheetFont(lay) {
   var NC = nCols(), n = G.n, tv = onTV(), f;
   if (tv) f = n * NC <= 3 ? "var(--fs-lg)" : n * NC <= 6 ? "var(--fs-md)" : n * NC <= 12 ? "var(--fs-sm)" : "var(--fs-micro)";
-  else if (ui.one) f = NC > 1 ? "14px" : "14.5px";
+  else if (ui.one) f = NC > 1 ? "16px" : "19px";   /* a phone: the box names 16 px (14 px in Triple's narrow label column), the points 22 px (18 px) */
   else f = n * NC <= 3 ? "var(--fs-md)" : n * NC <= 5 ? "var(--fs-sm)" : "var(--fs-xs)";
   var st = $("yzCard").style, cw = tv ? (NC > 1 ? "2.95rem" : "0px") : (ui.one ? (NC > 1 ? "0px" : "5.5rem") : (NC > 1 ? "3.4rem" : "0px"));
   var lw = tv ? lay.lwTv + "rem" : ui.one ? (NC > 1 ? "6.4rem" : "") : (lay.how === "inline" ? "16rem" : n * NC <= 3 ? "12rem" : "9.5rem");
   st.setProperty("--ys-f", f); st.setProperty("--ys-cw", cw); if (lw) st.setProperty("--ys-lw", lw); else st.removeProperty("--ys-lw");
-  if (tv) st.setProperty("--ys-rowh", "0px"); else st.removeProperty("--ys-rowh");
+  if (!tv && ui.one && NC === 1) st.setProperty("--ys-cmax", "6.5rem"); else st.removeProperty("--ys-cmax");
+  if (tv) { st.setProperty("--ys-rowh", "0px"); st.setProperty("--ys-nmin", "1.3334rem"); } else { st.removeProperty("--ys-rowh"); st.removeProperty("--ys-nmin"); }   /* the TV: the players' names and Triple's column numbers never under 16 px */
+  if (!tv) ["--ys-floor", "--ys-cw2"].forEach(function (k) { st.removeProperty(k); });
+}
+/* the TV: the biggest text that fits the card box (sheet.js Sheet.fit tries the list in order). Up to six score columns (six players, or Triple Yahtzee for two) the card is laid out
+   as two pages, the upper section on the left and the lower on the right: the rows are twice as tall. First every size with nothing under 16 px (1.3334 rem at 960 x 540),
+   then, if none fits, the smaller sizes with the small words at 86 % of the row's size */
+function tvList(lay) {
+  var NC = nCols(), n = G.n, cells = NC * n, F = [2.1, 2, 1.9, 1.8, 1.7, 1.6, 1.5, 1.4, 1.3, 1.2, 1.1, 1, .9, .8], list = [], k, p, q;
+  function fl(f, pass) { return (pass ? Math.min(1.3334, f * .86) : 1.3334).toFixed(4) + "rem"; }
+  var two = cells <= 6, many = cells >= 4, CW = many ? ["2.6em", "2.4em", "2.2em", "2em"] : [NC > 1 ? "2.5em" : { 1: "4.2em", 2: "3em", 3: "2.5em" }[n] || "2.5em"];
+  for (p = 0; p < 2; p++) for (k = two ? 0 : 3; k < F.length; k++) {
+    if (p === 0 && F[k] < 1.3 || p === 1 && F[k] * .86 >= 1.3334) continue;
+    if (two) {
+      if (n === 1 && NC === 1 && F[k] >= 1.6) list.push({ f: F[k] + "rem", floor: fl(F[k], p), cw2: CW[0], how: "short", two: true });
+      for (q = 0; q < CW.length; q++) list.push({ f: F[k] + "rem", floor: fl(F[k], p), cw2: CW[q], how: "off", two: true });
+    } else { if (lay.how === "inline") list.push({ f: F[k] + "rem", floor: fl(F[k], p), how: "inline" }); list.push({ f: F[k] + "rem", floor: fl(F[k], p), how: "off" }); }
+  }
+  return list;
+}
+function tvFit(lay, m) {
+  var el = $("yzCard"), k = G.o.version + ":" + G.n + ":" + el.clientWidth + "x" + el.clientHeight;
+  if (k === ui.tvKey || el.clientHeight < 40 || !SH.fit) return;
+  ui.tvKey = k; sheetFont(lay);
+  ui.tvPick = SH.fit(card, el, tvList(lay), m) || null;
+  stats.tvFit = ui.tvPick ? { f: ui.tvPick.f, floor: ui.tvPick.floor, cw2: ui.tvPick.cw2 || "", how: ui.tvPick.how, two: !!ui.tvPick.two } : null;
 }
 function renderCard() {
   if (!G || !D || !card) return;
-  var act = humanToAct(), pot = curPot(), lay = sheetLayout();
-  sheetFont(lay);
-  card.update(PU.sheetModel(D, { view: lay.view, how: lay.how, fit: lay.fit, G: G, pot: pot, S: ui.S, on: act, newCell: ui.newCell }));
+  var act = humanToAct(), pot = curPot(), lay = sheetLayout(), tv = onTV();
+  document.documentElement.classList.toggle("yz-wide", tv && nCols() * G.n >= 4);   /* four columns and more: the card gets the room of a narrower column of dice and buttons */
+  var m = PU.sheetModel(D, { view: lay.view, how: lay.how, fit: lay.fit, G: G, pot: pot, S: ui.S, on: act, newCell: ui.newCell });
+  if (tv) { tvFit(lay, m); if (ui.tvPick) { m.how = ui.tvPick.how || m.how; m.two = !!ui.tvPick.two; } }
+  else sheetFont(lay);
+  card.update(m);
+  if (!tv) snapCard();
 }
+/* a phone (one card at a time): its box stops with a whole row at the top (scroll snapping in the page's style), at the end too: the card gets the few pixels of foot room
+   that put a row there. A row cut at the top once the box stood still for a moment (something changed height) is shown whole. */
+var snapT = 0, boxScroll = 0;
+function snapCard() {
+  var box = $("yzCardBox"), el = $("yzCard"); if (!box || !el) return;
+  var on = !!ui.one && !onTV(), cur = parseFloat(el.style.paddingBottom) || 0, pad = 0, rows = [], i, t, bt = 0, maxTop;
+  if (on) {
+    rows = box.querySelectorAll(".ys-head,.ys-sec,.ys-sec .ys-r:not(:first-child)"); bt = box.getBoundingClientRect().top + box.clientTop;
+    maxTop = box.scrollHeight - cur - box.clientHeight;
+    if (maxTop > 1) for (i = 0; i < rows.length; i++) { if (rows[i].offsetParent === null) continue; t = rows[i].getBoundingClientRect().top - bt + box.scrollTop; if (t >= maxTop - 1) { pad = Math.max(0, Math.ceil(t - maxTop)); break; } }
+  }
+  if (Math.abs(pad - cur) > 1 || !pad && cur) el.style.paddingBottom = pad ? pad + "px" : "";
+  if (!on || box.scrollTop <= 1 || Date.now() - boxScroll < 700) return;
+  var above = null, j, tt;
+  for (j = 0; j < rows.length; j++) { if (rows[j].offsetParent === null) continue; tt = rows[j].getBoundingClientRect().top - bt; if (tt > -.5) break; above = tt; }
+  if (above !== null && above < -1 && j < rows.length && rows[j].getBoundingClientRect().top - bt > 1) box.scrollTop += Math.floor(above);
+}
+(function () {
+  var box = $("yzCardBox"); if (!box) return;
+  box.addEventListener("scroll", function () { boxScroll = Date.now(); if (snapT) clearTimeout(snapT); snapT = setTimeout(function () { snapT = 0; if (ui.one && !onTV()) snapCard(); }, 750); }, { passive: true });
+})();
 function renderJoker() {
   var el = $("yzJoker"), t = humanToAct() && G.rolled > 0 ? PU.jokerNote(G, G.turn) : "";
   if (el.textContent !== t) { el.textContent = t; }
   el.hidden = !t;
 }
-function renderAll() { if (!G || !D) return; renderTop(); renderMsg(); renderDice(); renderRolls(); renderCtl(); renderJoker(); renderStrip(); renderCard(); }
+function renderAll() { if (!G || !D) return; renderTop(); renderMsg(); renderDice(); renderRolls(); renderCtl(); renderJoker(); renderStrip(); renderCard(); logRoom(); }
 function ensureTurn() {
   var k = gen + ":" + G.round + ":" + G.turn + ":" + (G.over ? 1 : 0);
   if (k !== ui.turnKey) { ui.turnKey = k; ui.S = PU.fresh(G.nd); ui.hv = ""; ui.held = []; }

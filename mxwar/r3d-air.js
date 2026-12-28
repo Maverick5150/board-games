@@ -45,8 +45,9 @@ export function airPre(tl,d,run){ return tl>0&&tl<0.95?0.30*(1-sstep(0.42,0.95,t
 const TAU=Math.PI*2, norm=a=>{ while(a>Math.PI) a-=TAU; while(a<-Math.PI) a+=TAU; return a; };
 /* (N1, 2026-12-27, the CEO: "they'll zigzag ... no, they just got to keep moving forward") one smooth line through the points X with the weights W: min sum W (x-X)^2 + a sum (third difference)^2 on the closed loop: the bend changes gently from one point to the next and
    nothing else moves. A banded solve (the loop laid out with some overlap at both ends; open: a road with two ends), a few milliseconds, once per course */
-export function fair(X,W,a,open){ const n=X.length, E=open?0:Math.min(n-1,120), M=n+2*E, f=()=>new Float64Array(M), b0=f(), b1=f(), b2=f(), b3=f(), y=f(), q=i=>(((i-E)%n)+n)%n; for(let i=0;i<M;i++){ b0[i]=W[q(i)]; y[i]=W[q(i)]*X[q(i)]; }
+export function fair(X,W,a,open,B,S){ const n=X.length, E=open?0:Math.min(n-1,B?360:120), M=n+2*E, f=()=>new Float64Array(M), b0=f(), b1=f(), b2=f(), b3=f(), y=f(), q=i=>(((i-E)%n)+n)%n; for(let i=0;i<M;i++){ b0[i]=W[q(i)]; y[i]=W[q(i)]*X[q(i)]; }
   for(let j=0;j+3<M;j++){ b0[j]+=a; b0[j+1]+=9*a; b0[j+2]+=9*a; b0[j+3]+=a; b1[j]-=3*a; b1[j+1]-=9*a; b1[j+2]-=3*a; b2[j]+=3*a; b2[j+1]+=3*a; b3[j]-=a; }
+  if(B) for(let j=0;j+2<M;j++){ const b=B[q(j+1)]; if(!(b>0)) continue; b0[j]+=b; b0[j+1]+=4*b; b0[j+2]+=b; b1[j]-=2*b; b1[j+1]-=2*b; b2[j]+=b; if(S){ const t=b*S[q(j+1)]; y[j]+=t; y[j+1]-=2*t; y[j+2]+=t; } }   /* (B, r3d-straight.js: + sum B (second difference - S)^2: the bend is drawn towards S, a straight where S is 0) */
   for(let i=0;i<M;i++){ let d=b0[i], l1=b1[i], l2=b2[i]; if(i>0){ const e=b0[i-1]; d-=b1[i-1]*b1[i-1]*e; l1-=b1[i-1]*b2[i-1]*e; l2-=b1[i-1]*b3[i-1]*e; y[i]-=b1[i-1]*y[i-1]; } if(i>1){ const e=b0[i-2]; d-=b2[i-2]*b2[i-2]*e; l1-=b2[i-2]*b3[i-2]*e; y[i]-=b2[i-2]*y[i-2]; } if(i>2){ d-=b3[i-3]*b3[i-3]*b0[i-3]; y[i]-=b3[i-3]*y[i-3]; }
     b0[i]=d; b1[i]=l1/d; b2[i]=l2/d; b3[i]/=d; }
   for(let i=M-1;i>=0;i--){ let v=y[i]/b0[i]; if(i+1<M) v-=b1[i]*y[i+1]; if(i+2<M) v-=b2[i]*y[i+2]; if(i+3<M) v-=b3[i]*y[i+3]; y[i]=v; } for(let i=0;i<n;i++) X[i]=y[i+E]; }
