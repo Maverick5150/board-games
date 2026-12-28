@@ -78,6 +78,10 @@ var RX={
   track:/\b(ruts?|whoops|rough|bumpy|holes?)\b/i,
   weather:/\b(mud|muddy|rain|raining|wet|sand|sandy|dusty|hard.?pack|slick)\b/i,
   last:/\b(last|final) (lap|corner|turn|straight|stretch|jump)\b|\bto the (flag|line)\b|\bat the end\b|\bnear the end\b/i,
+  clean:/\b(clean|tidy|straight|steady|smooth)\b|threw nothing away|kept (it|my lines)|kept to my lines/i,
+  pack:/\bbar-to-bar\b|\belbows\b|\bnobody (gives|waves|hands)\b|\bno gifts?\b|\bgift\b|\bfought for (every|each)\b|\bin my business\b|\bbumping\b|\bscraps?\b/i,
+  stuck:/\bstuck\b|\bcouldn.?t (find|make)\b|\bnot acceptable\b|\bnot good enough\b|\bwasn.?t enough\b/i,
+  blame:/\bmess(ed)? up\b|\bmad at myself\b|\bwhere I braked\b|\blines I want to look\b|\bfix it\b|\bmy fault\b|\bbeat myself\b/i,
   broke:/\b(didn.?t finish|dnf|pulled off|(bike|engine|motor) (broke|died|quit|blew)|flat tire)\b/i
 };
 var FL={};
@@ -96,6 +100,10 @@ function fits(t,rk,m,c){
   if(X.track&&!(m.rough||m.anyRut||m.anyWhoops)) return false;
   if(X.weather) return false;
   if(X.broke&&!m.dnf) return false;
+  if(X.clean&&falls&&rk!=="fall") return false;   /* (a man who went down does not say he kept it clean, steady or straight) */
+  if(X.pack&&m.alone&&/^(mid|p45|p6)$/.test(rk)) return false;   /* (a man who rode alone does not tell a pack fight) */
+  if(X.stuck&&(m.net|0)>=4&&/^(mid|p45|p6)$/.test(rk)) return false;   /* (a man who came through the field was not stuck) */
+  if(X.blame&&rk==="c_race"&&m.place<=3&&!m.dnf) return false;   /* (a podium man does not end by blaming himself) */
   if(X.last&&LASTNO.test(rk)&&!(m.lp||m.ll)) return false;
   return true;
 }
