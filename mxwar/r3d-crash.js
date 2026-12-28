@@ -277,7 +277,7 @@ export function warmUp(){ if(WU===0) return; if(!WU){ WU=build({ck:"bars",v0:11,
 
 /* ---------------- the whole sequence on the hold's clock ---------------- */
 /* three ways to get up and go on, by how hard it was: fast (bounces up, jogs to the bike), normal, slow (lies still, holds a shoulder, limps) */
-const STY={fast:{lie:0.15,lieX:0.25,rise:1.45,sp:3.7,step:1.25,jog:1,lift:1.50,fr:[0.2,0.8],hold:0},normal:{lie:0.45,lieX:0.8,rise:1.85,sp:3.2,step:1.10,jog:0.85,lift:1.90,fr:[0.5,0.5],hold:0},slow:{lie:1.1,lieX:2.0,rise:2.9,sp:1.6,step:0.62,jog:0.15,lift:2.35,fr:[0.85,0.15],hold:1}};   /* (the brief: up, he RUNS to the bike, 3..4 m/s; hurt, he jogs) */
+const STY={fast:{lie:0.15,lieX:0.25,rise:1.45,sp:3.7,step:1.25,jog:1,lift:1.50,fr:[0.2,0.8],hold:0},normal:{lie:0.45,lieX:0.8,rise:1.85,sp:3.2,step:1.10,jog:0.85,lift:1.90,fr:[0.5,0.5],hold:0},slow:{lie:1.1,lieX:2.0,rise:2.9,sp:2.2,step:0.80,jog:0.45,lift:2.35,fr:[0.85,0.15],hold:1}};   /* (the brief: up, he RUNS to the bike, 3..4 m/s; hurt, he jogs: 2.2 m/s, not a walk (was 1.6, 2026-12-28)) */
 const NOTYET={st:STY.normal,name:"normal",ck:"",rest:1e9,t1:1e9,t2:1e9,t3:1e9,t4:1e9,tS:1e9,t5:1e9,t6:1e9,t7:1e9,end:1e9,tf:1e9,n:0,kSt:[1e9,1e9,1e9,1e9],kDn:[1e9,1e9,1e9,1e9],kBt:[1e9,1e9,1e9,1e9],kRe:[1e9,1e9,1e9,1e9],kick:null,wait:true};   /* (the body is still falling: how long he lies and what comes then is laid out as soon as it is still) */
 /* his place in the world as he lies, the way up, the way to the bike (once a fall, when the body is still) */
 const _o={px:0,py:0,pz:0,th:0}, IDW={map:(x,z,o)=>{ o.px=x; o.pz=z; o.py=0; o.th=0; return o; },gy:()=>0};
