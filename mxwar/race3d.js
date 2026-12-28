@@ -101,7 +101,8 @@ function create0(host,hooks){
   // [hook:perf]
   const QUAL=createQuality({host:host,lo:LO,setShadows:on=>LOOK.setShadows(on),shadowsOn:()=>LOOK.shadows,W:()=>W,H:()=>H,resized:(w,h,p)=>LOOK.resize(w,h,p),redraw:()=>{ if(C&&!V.lost) LOOK.render(scene,cam); }});   /* the renderer, the tier (GPU class + probe + ?quality=), anisotropy, the adaptive ladder (r3d-quality.js) */
   if(QUAL.tier.pieces) QUAL.phoneDraw(true,QUAL.dev.tv?{fps:30,w:1280}:{fps:QUAL.targetFps,w:0});   /* number 33: a phone or laptop that plays alone on HIGH / ULTRA gets the same pieces and cuts, sized to its own screen; a TV page on those tiers (a strong box, ?tv=1&quality=high) draws as a phone draws for the TV */
-  const GUARD=createGuard({tier:()=>QUAL.tierName,atFloor:()=>{ try{ return QUAL.rung>=QUAL.ladder.n-1; }catch(e){ return true; } },step:n=>{ QUAL.stepDown(n,"guard","the guard: the picture is far too slow, or the memory is near its limit"); },say:i=>{ try{ if(hooks.guard) hooks.guard(i); }catch(e){} }});   /* (r3d-guard.js: the world follows at the next race, as Q.demote does) */
+  const GUARD=createGuard({tier:()=>QUAL.tierName,passOff:()=>{ try{ const u=QUAL.up; if(u&&u.ok&&u.on&&u.level!=="off"&&u.active()){ u.request("off","the guard saw slow frames"); return true; } }catch(e){} return false; },atFloor:()=>{ try{ return QUAL.rung>=QUAL.ladder.n-1; }catch(e){ return true; } },step:n=>{ QUAL.stepDown(n,"guard","the guard: the picture is far too slow, or the memory is near its limit"); },say:i=>{ try{ if(hooks.guard) hooks.guard(i); }catch(e){} }});   /* (r3d-guard.js: the world follows at the next race, as Q.demote does) */
+  if(QUAL.up) QUAL.up.racingFn=()=>mode==="race"&&running;
   const renderer=QUAL.renderer; BOOT.r=renderer; setRutsGL(renderer);
   /* THE FRAME CAP: a 30 fps target (FIRE TV always; BALANCED on a TV) draws every second vsync (an even 33 ms cadence instead of a 16 / 33 / 50 ms mix, and the GPU idles half the time: a Fire TV Stick throttles when it
      runs hot). Done by shadowing requestAnimationFrame inside this view: the loop (tick, start) calls this one; QUAL.skipFrame(t) says "not this time" and the request is simply renewed. 60 fps targets, tests (fixed ratio) and the harness are untouched. */
@@ -164,7 +165,7 @@ function create0(host,hooks){
     get T(){ return T; }, get lapNo(){ return lapNo; }, get lenLaps(){ return lenLaps; }, get mode(){ return mode; }, get year(){ return lastRace&&lastRace.year?lastRace.year|0:0; },
     /* (brief 84) is the leader, as he is drawn, on the race's real last lap? A timed race knows its number of laps only when its clock has run out (beat.js tm.Lf); lenLaps is the estimate it began with. null: not a race of the beat model */
     get finalLap(){ const tm=LIVE&&LIVE.G&&LIVE.G.tm; if(!tm||tm.v!==4||!C) return null; if(tm.fmt&&tm.Lf==null) return false; const r=rs[leaderIdx()]; return !!r&&r.D>=MX.Course.lapStartD(C,tm.L); },
-    get holdInfo(){ return holdInfo; }, get yellow(){ return yellow; }, get lapPlan(){ return lapPlan; }, get meSeats(){ return meSeats; }, rivalry:(a,b)=>rvOf&&rvOf[a<b?a+"|"+b:b+"|"+a]||0,
+    get holdInfo(){ return holdInfo; }, get yellow(){ return yellow; }, get lapPlan(){ return lapPlan; }, get meSeats(){ return meSeats; }, get walk(){ return LIVE?LIVE.walk:null; }, get ct(){ return LIVE?LIVE.ct:-1; },   /* (the calm cameraman, r3d-calm.js: the model's clock and walker, to see the next passes coming) */ rivalry:(a,b)=>rvOf&&rvOf[a<b?a+"|"+b:b+"|"+a]||0,
     get rev(){ return revOn; }, get W(){ return W; }, get H(){ return H; }, get safe(){ return safeGet(); },
     /* read-only views for the cameras' own needs: the per-rider state (lean, pitch, stance), the riders' and the particles' meshes (the replay
        draws copies of them from recorded frames), the flag, a finished race, a TV screen */
@@ -291,7 +292,7 @@ function create0(host,hooks){
     // [/hook:perf]
     const pick=pickOf(o);   /* (o.rl: a race with real lap times rides the course that needs them, layouts.js; pickOf: the old seasons' own track and bike, r3d-olddays.js) */
     // [hook:perf]
-    const key=pick.layout.id+"|"+(pick.look.around)+(pick.look.vk||"")+moodKey(pick.look)+"|"+(LO?"lo":"hi")+"|"+(o.lapT>0?Math.round(o.lapT):"")+"|"+QUAL.buildKey(LO)+rutKey(o)+eraKey(o);   /* what makes a world new: the layout, its look, Reduce effects, the round's lap time, the quality tier's build flags */
+    const key=pick.layout.id+"|"+(pick.look.around)+(pick.look.vk||"")+moodKey(pick.look)+"|"+(LO?"lo":"hi")+"|"+QUAL.buildKey(LO)+rutKey(o)+eraKey(o);   /* what makes a world new: the layout, its look, Reduce effects, the round's lap time, the quality tier's build flags */
     // [/hook:perf]
     if(key!==worldKey){
       letGo();   /* (the old riders, particles and gate are let go before the new world is built) */
@@ -311,6 +312,9 @@ function create0(host,hooks){
       flagger=flaggerBuild(flagT("white"),{lo:flo}); flagger.grp.position.copy(world.fin.flagAt).add(v3.set(0,-0.02,0)); flagger.grp.rotation.y=-world.fin.th+(world.fin.side>0?PI:0); world.root.add(flagger.grp);
       marshal=flaggerBuild(flagT("yellow"),{marshal:true,lo:flo}); marshal.grp.visible=false; world.root.add(marshal.grp);
       // [/hook:stadium]
+    } else if(o.lapT>0&&C&&Math.abs(C.Tlap/o.lapT-1)>0.04){
+      /* both classes of a day ride ONE world (no lap time in its key): the same layout with the speeds tuned to this class's lap, the world and its picture stay */
+      let C3=courseOf(pick.layout,o.lapT); if(Math.abs(C3.Tlap/o.lapT-1)>0.04){ const want=clamp(o.lapT,C3.Tlap*FIT_LO,C3.Tlap*FIT_HI); C3=courseOf(Object.assign({},pick.layout,{vavg:C3.L/want}),o.lapT); } C=C3;
     }
     MX.Course.road(C,slOn());   /* (the same race built anew, e.g. for another picture quality; a new race: setModel, right after this) */
     V.layout=pick; V.courseInfo={id:C.id,L:+C.L.toFixed(1),Tlap:+C.Tlap.toFixed(1),D1:+C.D1.toFixed(1),T1:+C.T1.toFixed(1),kind:C.kind,shared:pick.shared,name:pick.layout.name};
@@ -2198,7 +2202,7 @@ function create0(host,hooks){
      V.bench({seconds}) / V.benchResult(): the in-game benchmark (?bench=1 starts it by itself). The capture harness (demo.js, perf.js, shots.js) calls V.setQuality(name) right after V.setRace. */
   V.qualityNames=()=>QUAL.names();
   V.qualityLabel=name=>QUAL.label(name);
-  V.quality=()=>QUAL.summary();
+  V.quality=()=>{ const q=QUAL.summary(); try{ const f=LOOK.flags||{}; q.dof=!!f.dof; q.motionBlur=(f.motionBlur||0)>0; q.grain=(f.grain||0)>0; q.upStatus=QUAL.up&&QUAL.up.ok?QUAL.up.status():{up:"off",upMs:0,why:q.upWhy}; }catch(e){} return q; };   /* (N3: what the audit and the tests read: the sharp pass (on | light | off), its cost, whether depth of field, motion blur and grain are on) */
   V.setQuality=function(name){
     const was=QUAL.tierName, r=QUAL.set(name);
     let rebuilt=false;
@@ -2219,9 +2223,11 @@ function create0(host,hooks){
       postSets:sets, applyFlags:f=>{ if(LOOK.setFlags) LOOK.setFlags(f); }, restoreFlags:()=>driveLive(), alive:()=>g===raceGen&&!V.lost};
   }
   V.warm=()=>{ try{ if(!R||!C||V.lost){ if(drawHold) releaseHold(); return Promise.resolve(false); } warmPending=false;
-      const g=raceGen, p=QUAL.warm(warmCtx(),true);
+      const g=raceGen, p=QUAL.warm(warmCtx(),true).then(r=>{ try{ upTest(g); }catch(e){} return r; });
       if(drawHold){ warmHold=p; const done=()=>{ if(warmHold===p) warmHold=null; if(g===raceGen&&drawHold) releaseHold(); }; p.then(done,done); setTimeout(done,20000); }   /* (the warm hold ends with the warm; 20 s at most) */
       return p; }catch(e){ if(drawHold) releaseHold(); return Promise.resolve(false); } };
+  /* THE PASS'S SELF-TEST (r3d-upscale.js): once per GPU and version, behind the loading screen, when a race is at its gate (never in one that goes on) */
+  function upTest(g){ const u=QUAL.up; if(!u||!u.ok||u.forced||u.fromStore||u.tested||!u.tierOK||g!==raceGen||V.lost||mode!=="gate"||!(W>0)) return; u.selfTest(scene,cam); }
   V.warming=()=>!!(drawHold&&warmHold);   /* the game: true while the new race waits for its shaders (show "lining up", the drop waits by itself) */
   V.warmSync=()=>{ if(!R||!C||V.lost) return null; warmPending=false; return QUAL.warm(warmCtx(),false); };
   V.bench=o=>QUAL.bench.start(o);
@@ -2300,7 +2306,7 @@ function create0(host,hooks){
       sizeOK++; try{ return resize0.apply(V,arguments); } finally { sizeOK--; }   /* (the view's own resize sets its size at once: 6 below) */
     };
     /* V.worldKey(o): the key of the world race o needs (setRace's key); V.prepareWorld(o) for a world already built or being built is that build (no new one) */
-    const keyOf=o=>{ const lo=motion()!=="full", pick=pickOf(o,1); return {lo:lo,pick:pick,key:pick.layout.id+"|"+(pick.look.around)+(pick.look.vk||"")+moodKey(pick.look)+"|"+(lo?"lo":"hi")+"|"+(o.lapT>0?Math.round(o.lapT):"")+"|"+QUAL.buildKey(lo)+rutKey(o)+eraKey(o)}; };   /* (= setRace's key) */
+    const keyOf=o=>{ const lo=motion()!=="full", pick=pickOf(o,1); return {lo:lo,pick:pick,key:pick.layout.id+"|"+(pick.look.around)+(pick.look.vk||"")+moodKey(pick.look)+"|"+(lo?"lo":"hi")+"|"+QUAL.buildKey(lo)+rutKey(o)+eraKey(o)}; };   /* (= setRace's key) */
     V.worldKey=o=>{ try{ return keyOf(o).key; }catch(e){ return null; } };
     V.worldReady=o=>{ try{ return !QUAL.owed&&keyOf(o).key===worldKey; }catch(e){ return false; } };   /* (a step down is owed: that world is to be built for the lower tier) */
     /* the canvas at the race's size AHEAD, in a task of its own (V.prepareWorld's last step): a new drawing buffer took 0.8 s inside setRace's V.resize on the TV here (setRace's
@@ -2392,7 +2398,7 @@ function create0(host,hooks){
     const WARM_MAX=30000, WARM_HARD=75000;
     /* = the view's V.warm (the warm hold), with the cap WARM_MAX instead of 20 s (WARM_HARD while programs still compile) */
     V.warm=()=>{ try{ if(!R||!C||V.lost){ if(drawHold) releaseHold(); return Promise.resolve(false); } warmPending=false;
-        const g=raceGen, t0=now(), p=QUAL.warm(warmCtx(),true);
+        const g=raceGen, t0=now(), p=QUAL.warm(warmCtx(),true).then(r=>{ try{ upTest(g); }catch(e){ try{ if(QUAL.up) QUAL.up.why="self-test: "+(e&&e.message||e); }catch(e2){} } return r; });   /* (N3: the sharp pass's self-test, once the shaders are ready and before the gate drops) */
         if(drawHold){ warmHold=p; const done=()=>{ if(warmHold===p) warmHold=null; if(g===raceGen&&drawHold) releaseHold(); };
           const cap=()=>{ if(g!==raceGen||warmHold!==p) return; if(notReady()>0&&now()-t0<WARM_HARD){ setTimeout(cap,500); return; } done(); };
           p.then(done,done); setTimeout(cap,WARM_MAX); }
