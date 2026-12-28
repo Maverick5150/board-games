@@ -214,6 +214,8 @@ var LCSS=[
 ".un-sheet .un-sheetbtns{margin-top:1rem}",
 "@media(min-width:520px){.un-lux .uhand{--cw:74px}.un-lux .utbl .pile{--cw:100px}}",
 "html[data-tv] .un-lux .utbl{gap:2.5rem}",
+"html:not([data-tv]) .un-lux .utbl .pile:not(.un-mid){--cw:clamp(86px,min(27vw,11.5vh),112px)}"+   /* the Party phone upright: piles as big as the solo phone's where the screen is tall enough (the solo page and the landscape phone set theirs) */
+"html:not([data-tv]) .un-lux .bg-players--scroll > .bg-player{width:auto;min-width:9.75rem}"+   /* a phone row of 5 or more players: a plate grows to its words, so the turn plate keeps its whole count and score */
 "html[data-tv] .un-lux .utbl .pile{--cw:12.5rem}html[data-tv] .un-lux .utbl.is-tight .pile{--cw:11rem}",
 "html[data-tv] .un-lux .uhand{--cw:5.6rem;justify-content:flex-start;padding:1.25rem 1.5rem .5rem .5rem}",
 "html[data-tv] .un-lux .uhand[data-n=\"m\"]{--cw:4.6rem}html[data-tv] .un-lux .uhand[data-n=\"l\"]{--cw:3.8rem}",
