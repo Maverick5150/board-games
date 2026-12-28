@@ -837,7 +837,7 @@ function seasonWords(g){ return g.year+" "+SHORTS[g.series]+(g.tier?" "+g.cls:""
 function resumeText(){
   if(ui.result) return;
   var s="Back to the season";
-  if(G&&!G.over){ var c=G.cal[G.ri]; s=seasonWords(G)+" · round "+(G.ri+1)+" of "+G.cal.length+(G.race?" · "+(c.city||c.venue):""); }
+  if(G&&!G.over){ var c=G.cal[G.ri]; s=G.year+" "+SHORTS[G.series]+(G.tier?" · "+G.cls:"")+" · round "+(G.ri+1)+" of "+G.cal.length+(G.race?" · "+(c.city||c.venue):""); }   /* (the class its own part: "2025 Supercross 250SX West" in one piece ran out of the button on both sides) */
   $("resumeLabel").textContent="Resume"; $("resumeSub").innerHTML=subParts(s.split(" · "));
 }
 function resultDue(){ var B=BG(); return !!(G&&G.over&&ui.finished===gen&&B&&B.win&&luxe()); }   /* (brief 107: also after the screen has been seen: a finished season that is not continued stays one press away in the Menu) */
@@ -2184,7 +2184,7 @@ $("skipBtn").addEventListener("click",function(){ if(!G||!ui.rc||ui.rc.over) ret
 /* what is left of the race, in the words of the clock on the screen (not a lap count that disagrees with it) */
 function skipWords(rc,left){
   if(rc.phase==="gate") return "The whole race: "+lenWords()+".";
-  if(beatRace()){ var h=""; try{ h=MX.Beat.clockHead(rc,bClock()); }catch(e){ h=""; } if(h) return /^Last lap/.test(h)?"The last lap to go.":/^Time's up/.test(h)?h+".":h+" to go."; }
+  if(beatRace()){ var h=""; try{ h=MX.Beat.clockHead(rc,bClock()); }catch(e){ h=""; } if(h) return /^Last lap/.test(h)?"The last lap to go.":/^Time's up/.test(h)?h+".":/^Lap \d+ of \d+$/.test(h)?h+": "+plural(left,"lap")+" to go.":h+" to go."; }   /* ("Lap 2 of 8 to go." is no sentence: "Lap 2 of 8: 7 laps to go.") */
   return plural(left,"lap")+" to go.";
 }
 function confirmSkip(){
