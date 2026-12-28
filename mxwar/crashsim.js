@@ -249,13 +249,14 @@ function tick(S){
   if(S.calm>=9||S.t>=S.maxT-DT*0.5){ S.done=true; S.rest=S.t; }
 }
 /* the turn in the air (above). His back's way up u leans d from upright towards the side its foot on the dirt shows; n, level and square to that, is the axis he leans further about (l: how fast his trunk, pelvis and chest, turns about it now). The time until he
-   meets the dirt (his middle comes down to 0.55 m over it: his hands or a shoulder are there first); the lean then that the aim asks for: A (acos aimY); so he turns A - d more (or, turning so hard that he cannot stop in time, all the way round: 2 PI - A - d).
+   meets the dirt (his middle comes down to 0.55 m over it: his hands or a shoulder are there first); the lean then that the aim asks for: A (acos aimY); so he turns A - d more. (2026-12-28, the owner: "the fall over the handlebars in the whoops is still
+   UPSIDE DOWN": never all the way round any more: in the half second of a fall that turn was never finished, he hung head first in the air and came down on his helmet; he stops his turn short of it and meets the dirt with his hands, his chest, a shoulder, then rolls on.)
    The whole body's turn about n is changed by a little of what that asks, and a fast twist about his own length is calmed (a thrown man spreads his arms and legs: he does not spin like a top) */
 function aim(S,cx,cy,cz,my){ const E=S.env, p=S.p, w=S.w, q=S.q, m0=MASS[PEL], m1=MASS[CHE], ox=(w[0]*m0+w[3]*m1)/(m0+m1), oy=(w[1]*m0+w[4]*m1)/(m0+m1), oz=(w[2]*m0+w[5]*m1)/(m0+m1);
   E.dirt(cx,cz,S.dd); const h=cy-S.dd[0]-0.55, tr=(my+Math.sqrt(Math.max(0,my*my+2*G*Math.max(0,h))))/G; if(tr<0.10) return;
   rot(q,4,0,1,0,0); const ux=O[0], uy=O[1], uz=O[2], hl=Math.hypot(ux,uz); let nx, nz;
   if(hl>0.2){ nx=uz/hl; nz=-ux/hl; } else { const d=E.kick.dw, k=Math.hypot(d[0],d[2]); if(k<1e-3) return; nx=d[0]/k; nz=d[2]/k; if(nz*ux-nx*uz>0){ nx=-nx; nz=-nz; } }
-  const l=ox*nx+oz*nz, d=Math.atan2(hl,uy), A=Math.acos(clamp(E.aimY,-1,1)), p1=A-d, p2=2*PI-A-d, ph=Math.abs(p1/tr-l)>8.4*tr&&Math.abs(p2/tr-l)<Math.abs(p1/tr-l)?p2:p1;
+  const l=ox*nx+oz*nz, d=Math.atan2(hl,uy), A=Math.acos(clamp(E.aimY,-1,1)), ph=A-d;
   const dl=clamp(clamp(ph/tr,-2,7)-l,-14*DT,14*DT), tw=ox*ux+oy*uy+oz*uz, dt=clamp(clamp(tw,-3,3)-tw,-20*DT,20*DT); S.aimN+=dl;
   spin(S,cx,cy,cz,nx*dl+ux*dt,uy*dt,nz*dl+uz*dt); }
 /* a turn (ax, ay, az rad/s more) of all of him about his middle */

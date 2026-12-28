@@ -110,12 +110,14 @@ const SEAT=[-0.22,1.105,0,0.002,0,-0.123,0.992,-0.113,1.339,0.002,0.006,0.001,-0
 const BFALL={
   lowside:{k:[[0,2.4,0.9,0,0]],slip:0.12,yaw:0.55,over:0.10},
   highside:{k:[[0.03,-1.2,2.2,0,0.3],[0.24,4.6,0,0.6,1.5]],slip:0.7,yaw:0.7,over:0.35},
-  bars:{k:[[0.02,0.2,0.3,-5.4,1.5],[0.50,1.6,0.3,0,0]],slip:0.6,yaw:0.5,over:0.62},
-  case:{k:[[0,0.8,0.8,-8.4,3.8]],slip:0.6,yaw:0.6,over:0.95},
-  whoops:{k:[[0,0.3,0.6,-5.2,1.6],[0.46,1.7,0.6,0,0]],slip:0.6,yaw:0.9,over:0.55},
+  bars:{k:[[0.02,0.2,0.3,-3.8,0.8],[0.50,1.6,0.3,0,0]],slip:0.6,yaw:0.5,over:0.62},
+  case:{k:[[0,0.8,0.8,-2.6,1.2],[0.24,0,0,-3.4,0.3]],slip:0.6,yaw:0.6,over:0.95},
+  whoops:{k:[[0,0.3,0.6,-3.6,0.8],[0.46,1.7,0.6,0,0]],slip:0.6,yaw:0.9,over:0.55},
   tangle:{k:[[0,2.8,2.6,-0.4,0.7]],slip:0.5,yaw:1.1,over:0.20},
   tip:{k:[[0.04,1.2,0.3,0,0]],slip:0.7,yaw:0.3,over:0.05},
-  slam:{k:[[0.06,0.4,0.5,-5.0,2.7],[0.52,1.6,0.5,0,0]],slip:0.7,yaw:0.8,over:0.62} };   /* (over: from when it is helped onto its side if it still hangs upright or on its bars) */
+  slam:{k:[[0.06,0.4,0.5,-2.2,1.2],[0.28,0,0,-2.4,0.8],[0.52,1.6,0.5,0,0]],slip:0.7,yaw:0.8,over:0.62} };   /* (over: from when it is helped onto its side if it still hangs upright or on its bars) */
+/* (2026-12-28, the owner: "UPSIDE DOWN ... hangs head first in the air"): a bike that goes over its front wheel while he still stands on it turns slower than it did (pitch 5.2 .. 5.4 rad/s and 1.5 m/s up: its seat and its bars came up into his
+   seat and his knees and threw his legs over his head); the cased and the flat-landed bike buck first and cartwheel only when he is off it (its first push 8.4 rad/s and 3.8 m/s up was his catapult). He still goes over the front, it still goes over its nose */
 /* (2026-12-27) THE FRONT WHEEL DIGS IN: over the bars and in the whoops it stops short in the dirt and the bike goes over it while he goes on, over the bars: [m it loses on its slide in the first s, those s] at 13 m/s;
    given back over the rest of the slide, so it still comes to rest where the model puts it */
 const DIG={bars:[1.15,0.30],whoops:[0.85,0.28]};
