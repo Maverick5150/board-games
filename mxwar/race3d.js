@@ -43,7 +43,7 @@ import {createGuard} from "./r3d-guard.js";   /* 2026-12-27: frames > 60 ms for 
 import {buildWorld,gateBuild,flaggerBuild,flagTex} from "./r3d-world.js";
 import {snake} from "./r3d-start-go.js";   /* the gate team: the front row's tyres stand right behind the plates (courseOf) */
 import {createRiders,poseRider,hideRider,shadowAt,tagAt,commit,relod,jointsOf,looseAt,NB,ridersKeep,ridersBack,setRed as atlasRed} from "./r3d-riders.js";
-import {BIKE,kickCode,gripAt,hideBike} from "./r3d-bike.js";
+import {BIKE,kickCode,gripAt,hideBike,setPlateOverride} from "./r3d-bike.js";
 import {createFx} from "./r3d-fx.js";
 import {createPhoneGfx} from "./r3d-phonegfx.js";   /* number 33: the phone's pieces (crumbs, grass blades, the shadows of blocks) */
 import {shoulderY} from "./r3d-surf.js";   /* the dirt beside the track as drawn: the fall rests on it */
@@ -62,12 +62,13 @@ import {createPile} from "./r3d-pile.js";   /* 2026-12-27: past a fall on the gr
 import {createLineup} from "./r3d-lineup.js";   /* the men in the line: a foot on the ground, their heads, hands and own moments (the audit of the start) */
 import {soakAt} from "./r3d-settle.js";   /* point J: his legs over small rollers */
 import {createHome} from "./r3d-home.js";   /* number 29: the home crowd's signs */
-import {shockPlace} from "./r3d-era-bike.js";   /* the bikes of the older seasons: where their shocks sit */
+import {shockPlace,setFour} from "./r3d-era-bike.js";   /* the bikes of the older seasons: where their shocks sit */
 import {OLD,layout as oldLayout} from "./r3d-olddays.js";   /* the old seasons (1972-1999): the era table, the picture's own track of the time */
 import {startRoad,clearGate,closing,inner,evenStep,joinOn,overLap} from "./r3d-startroad.js";   /* N1: a stretched old stadium's start road runs into its lap again */
 import {evenOne,soften} from "./r3d-even.js"; import {askOf,ahead,softly} from "./r3d-short.js";   /* N1: lap one by a speed plan a bike can ride */
 import {rideable,berms,ridden,hollows} from "./r3d-rideable.js"; import {createLineOne} from "./r3d-lineone.js";   /* N1: the line at the end of lap 1 is no step */
 import {straighten} from "./r3d-straight.js";   /* N1: a traced straight that swings from side to side is drawn out */
+import "./engines.js";   /* which engine each man rides (MXWar.Eng): the engine sounds (mxsound.js) and the drawn bike follow it */
 import {createFlight} from "./r3d-flight.js";   /* brief 118: the flight over the campground (or the track) before the first race of a round */
 /* brief 60 (2026-12-21): the round's lap time re-fits the course's speeds only within these bounds of its own natural lap (was 0.87 .. 1.15): the quicker race pace (beat.js PACE_SX / PACE_MX) is mostly met by quicker straights, corners and accelerations (course.js TOPCAP) instead of by squeezing the jump arcs */
 const FIT_LO=0.70, FIT_HI=1.15;
@@ -106,6 +107,20 @@ function create0(host,hooks){
   const cancelAnimationFrame=id=>{ GL.cancelAnimationFrame(rafNow); GL.cancelAnimationFrame(id); };
   let lastRace=null, builtTier="";   /* the last setRace argument and the tier key the current world was built with (V.setQuality rebuilds when they differ) */
   let revOn=false, revT0=0, revLen=2200, dropWall=0;   /* brief 91: the rev window before the drop (V.revUp): started at revT0 (wall ms), revLen ms long; dropWall = the wall time of the last drop */
+  /* 2026-12-27 (the CEO: the 125s sound like 125s, the 250s like 250s, the 450s like 450s): the engine of every rider of this race, in the order of the riders ("250-2", "450-4" ...; mxwar/engines.js: the season's row, the facts of the day, the class rule), made once a race;
+     null when the season's data or the module is not there: the sounds then use the year's and the class's usual engine, as before */
+  let engCache=null, engGen=-1;
+  const engList=()=>{
+    if(engCache&&engGen===raceGen) return engCache; engGen=raceGen; engCache=null;
+    try{ const o=lastRace, EN=window.MXWar&&window.MXWar.Eng, G0=o&&o.season?o.season():null, D=G0&&window.MXWarData&&window.MXWarData[G0.sid]; if(!EN||!D||!o.riders) return null;
+      const opt={date:o.cal&&o.cal.date,round:o.round}; engCache=o.riders.map(r=>EN.code(EN.of(D,r.name,opt))); }catch(e){ engCache=null; }
+    return engCache;
+  };
+  /* the look of the engines of this field (K2): four-stroke bikes when most of them are; the small class's own number plate */
+  const bikeEngines=o=>{ try{ const L=engList(), G0=o&&o.season?o.season():null, D=G0&&window.MXWarData&&window.MXWarData[G0.sid]; let four=null, pl=null;
+      if(L&&L.length){ let n4=0; L.forEach(c=>{ if(/-4$/.test(c||"")) n4++; }); four=n4*2>=L.length; }
+      if(D&&D.tier===2&&(D.cc===125||(o.year|0)>=1994)) pl="250";   /* ("250" is the class table's black plate with the pale numerals) */
+      setFour(four); setPlateOverride(pl); }catch(e){ setFour(null); setPlateOverride(null); } };
   let warmPending=false, raceGen=0;   /* the shader warm-up (r3d-perf-warm.js): owed by every new race; raceGen stops a warm that belongs to a race already replaced */
   /* THE WARM HOLD (milestone 2 merge, perf REQUEST 2 / director note N7): in the game a new race draws NOTHING and its clock waits until V.warm() has compiled its shaders in parallel,
      so no frame waits for a program and the page never blocks on a compile (HIGH on this laptop: one 12.7 s task entering the race). The stadium's environment capture waits too
@@ -291,7 +306,7 @@ function create0(host,hooks){
     list=o.riders.map(rowOf);
     HOME.set(look,list);   /* (number 29: a rider at home) */
     N=list.length; meSeats=list.filter(r=>r.me).map(r=>r.s); redSeat=(list.find(r=>r.red)||{s:-1}).s;
-    R=createRiders(list,Object.assign({year:o.year,ser:o.series},QUAL.options(LO))); scene.add(R.grp); LOOK.upgrade(R.grp); LOOK.receive(R.grp);   /* physically based stand-ins for Phong parts; the body parts receive the key's shadow (r3d-look.js) */
+    bikeEngines(o); R=createRiders(list,Object.assign({year:o.year,ser:o.series},QUAL.options(LO))); scene.add(R.grp); LOOK.upgrade(R.grp); LOOK.receive(R.grp);   /* physically based stand-ins for Phong parts; the body parts receive the key's shadow (r3d-look.js) */
     // [hook:fx]
     FX=createFx(Object.assign({C:C,look:look,cam:cam},QUAL.options(LO))); scene.add(FX.group);   /* the roost and dust particles: a new system for every race (r3d-fx.js) */
     // [/hook:fx]
@@ -743,7 +758,7 @@ function create0(host,hooks){
   function castMake(G){ const cl=castOf(G); if(!cl||!C||!world||!R||!gate||!lastRace||V.lost||V.disposed||HOMES) return false; if(CAST&&CAST.G===G) return true; castDrop();
     const home=setNow(), keep=ridersKeep(), t0=now(); let ok=false;
     try{ list=cl.map(rowOf); N=list.length; meSeats=list.filter(r=>r.me).map(r=>r.s); redSeat=(list.find(r=>r.red)||{s:-1}).s;
-      R=createRiders(list,Object.assign({year:lastRace.year,ser:lastRace.series},QUAL.options(LO))); R.grp.visible=false; scene.add(R.grp); LOOK.upgrade(R.grp); LOOK.receive(R.grp);
+      bikeEngines(lastRace); R=createRiders(list,Object.assign({year:lastRace.year,ser:lastRace.series},QUAL.options(LO))); R.grp.visible=false; scene.add(R.grp); LOOK.upgrade(R.grp); LOOK.receive(R.grp);
       gridBuild(); rs=mkRigs(); RST=list.map((r0,k)=>newState(k,r0)); LU=createLineup(N); LU.reset(lastRace.key||C&&C.name||"",lastRace.year,(gate&&gate.gw||0)/2+2.5);
       CAST=Object.assign(setNow(),{G:G,rows:false}); ok=true; }
     catch(e){ try{ console.warn("mxwar: the riders of the race before",e); }catch(x){} if(R&&R!==home.R) try{ scene.remove(R.grp); disposeTree(R.grp,true); }catch(x){} }
@@ -964,7 +979,7 @@ function create0(host,hooks){
   const BW=new THREE.Matrix4(), keepCam=new THREE.Vector3();
   // [hook:sound]
   /* what the engine sounds read (getters: no allocation per frame); clock = the race clock's own step this frame (0 while it waits) */
-  const ENG={ clock:0, dt:0, cam:cam, get st(){ return RST; }, get n(){ return N; }, get mode(){ return mode; }, get finished(){ return finished; }, get home(){ return !!(EXIT&&EXIT.on); }, get rev(){ return revOn&&mode==="gate"?clamp((now()-revT0)/revLen,0,1):0; }, get revSec(){ return revOn&&mode==="gate"?(now()-revT0)/1000:0; }, get revLen(){ return revLen/1000; }, get dropAge(){ return dropWall>0?(now()-dropWall)/1000:99; }, get replay(){ return CAMS.replaying(); }, get subj(){ return CAMS.subject(); }, get tier(){ return QUAL.tierName; }, get lo(){ return LO; }, get year(){ return lastRace&&lastRace.year?lastRace.year|0:0; }, get venue(){ return C&&C.kind==="outdoor"?"outdoor":"stadium"; }, get cls(){ try{ const S0=lastRace&&lastRace.season?lastRace.season():null; return S0&&S0.cls?S0.cls:""; }catch(e){ return ""; } } };   /* (brief 67: the season's year picks 4-stroke or 2-stroke engines, the venue the room: a stadium's slap and crowd or open-air wind) */
+  const ENG={ clock:0, dt:0, cam:cam, get st(){ return RST; }, get n(){ return N; }, get mode(){ return mode; }, get finished(){ return finished; }, get home(){ return !!(EXIT&&EXIT.on); }, get rev(){ return revOn&&mode==="gate"?clamp((now()-revT0)/revLen,0,1):0; }, get revSec(){ return revOn&&mode==="gate"?(now()-revT0)/1000:0; }, get revLen(){ return revLen/1000; }, get dropAge(){ return dropWall>0?(now()-dropWall)/1000:99; }, get replay(){ return CAMS.replaying(); }, get subj(){ return CAMS.subject(); }, get tier(){ return QUAL.tierName; }, get lo(){ return LO; }, get year(){ return lastRace&&lastRace.year?lastRace.year|0:0; }, get eng(){ return engList(); }, get venue(){ return C&&C.kind==="outdoor"?"outdoor":"stadium"; }, get cls(){ try{ const S0=lastRace&&lastRace.season?lastRace.season():null; return S0&&S0.cls?S0.cls:""; }catch(e){ return ""; } } };   /* (brief 67: the season's year picks 4-stroke or 2-stroke engines, the venue the room: a stadium's slap and crowd or open-air wind) */
   // [/hook:sound]
   function step(dt){
     if(!C||!R) return;

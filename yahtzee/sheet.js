@@ -85,6 +85,8 @@ var CSS = [
 ".ys-sheet.is-solo.is-c1{min-width:0}",
 ".ys-sheet.is-solo.is-c1 .ys-r{grid-template-columns:minmax(0,1fr) minmax(var(--ys-cw,5.5rem),var(--ys-cmax,9rem))}",
 ".ys-sheet.is-solo.is-c1 .ys-h{grid-column:2}",
+/* one card (a phone): the name over the column is never cut; its cell grows to the name's width */
+".ys-sheet.is-solo.is-c1 .ys-r--hd{grid-template-columns:minmax(0,1fr) minmax(var(--ys-cw,5.5rem),max-content)}.ys-sheet.is-solo.is-c1 .ys-h{padding-left:.5em;padding-right:.5em}",
 ".ys-head{position:sticky;top:0;z-index:5;background:var(--ys-paper);margin:0 -.3em;padding:0 .3em}",
 ".ys-r{display:grid;grid-template-columns:var(--ys-lw,9.5rem) repeat(var(--ys-n),minmax(var(--ys-cw,0px),var(--ys-cmax,1fr)));position:relative;min-width:0;min-height:calc(var(--ys-rowh,2.75rem) + 1px);border-top:1px solid var(--ys-rule);--ys-lbg:var(--ys-paper)}",
 ".ys-sec{margin:.4em 0 .2em;border:.15em solid var(--ys-rule);border-radius:.4em;background:var(--ys-paper)}",
@@ -162,7 +164,8 @@ var CSS = [
 ".ys-sheet.is-fit .ys-r{min-height:0;flex:1 1 0}",
 ".ys-sheet.is-fit .ys-head .ys-r{flex:0 0 auto}.ys-sheet.is-fit .ys-r--hd .ys-h{padding:.55em .2em .25em}",
 ".ys-sheet.is-fit .ys-r--band{flex:0 0 auto}",
-".ys-sheet.is-fit .ys-l{padding:.05em .4em}.ys-sheet.is-fit .ys-ico{width:1.45em;height:1.45em}",
+".ys-sheet.is-fit .ys-l{padding:.05em .4em}.ys-sheet.is-fit .ys-ico{width:1.45em;height:1.45em}.ys-sheet.is-fit.is-tight:not(.is-two) .ys-l{padding:0 .4em}.ys-sheet.is-fit.is-tight:not(.is-two) .ys-ico{width:1.1em;height:1.1em}",   /* many columns on one page: low rows, a smaller die */
+".ys-sheet.is-fit.is-tight:not(.is-two) .ys-r--sum,.ys-sheet.is-fit.is-tight:not(.is-two) .ys-r--grand{flex:1 1 0}.ys-sheet.is-fit.is-tight:not(.is-two) .ys-r--box{min-height:0}.ys-sheet.is-fit.is-tight:not(.is-two) .ys-r--hd .ys-sub{display:none}.ys-sheet.is-fit.is-tight:not(.is-two) .ys-r--hd .ys-title{font-size:1.15em}",
 ".ys-sheet.is-fit .ys-amt{display:none}.ys-sheet.is-fit .ys-c--yb{flex-direction:row}",
 ".ys-sheet.is-fit .ys-tk{width:.95em;height:.95em}.ys-sheet.is-c3.is-fit .ys-tk{width:.7em;height:.7em;border-width:.1em}.ys-sheet.is-c3.is-fit .ys-tks{flex-wrap:nowrap;gap:.12em}",
 ".ys-sheet.is-fit .ys-v{font-size:1.04em}.ys-sheet.is-fit .ys-r--grand .ys-v{font-size:1.15em}",
@@ -171,11 +174,48 @@ var CSS = [
 /* narrow phones: the band says only the section name (the how-to-score words are under every box), and the Triple head is two lines of title */
 "@media (max-width:440px){.ys-sheet:not(.is-fit) .ys-r--band .ys-l span:last-child{display:none}.ys-sheet.is-c3:not(.is-fit) .ys-sub{display:none}.ys-sheet.is-c3:not(.is-fit) .ys-title{font-size:1.2em}.ys-sheet.is-c3:not(.is-fit) .ys-h{padding:.5em .3em .25em}}",
 /* the TV floor: nothing printed smaller than .875rem (21 px at 1080p) */
-".ys-sheet.is-fit .ys-sub,.ys-sheet.is-fit .ys-more,.ys-sheet.is-fit .ys-of,.ys-sheet.is-fit .ys-how,.ys-sheet.is-fit .ys-w,.ys-sheet.is-fit .ys-r--band .ys-l,.ys-sheet.is-fit .ys-r--cols .ys-l{font-size:max(.7em,.875rem)}",
-".ys-sheet.is-fit .ys-ln{font-size:max(.86em,.875rem)}.ys-sheet.is-fit .ys-r--sum .ys-ln{font-size:max(.8em,.875rem)}.ys-sheet.is-fit .ys-r--grand .ys-ln{font-size:max(.92em,.875rem)}",
+".ys-sheet.is-fit .ys-sub,.ys-sheet.is-fit .ys-more,.ys-sheet.is-fit .ys-of,.ys-sheet.is-fit .ys-how,.ys-sheet.is-fit .ys-w,.ys-sheet.is-fit .ys-r--band .ys-l,.ys-sheet.is-fit .ys-r--cols .ys-l{font-size:max(.7em,var(--ys-floor,.875rem))}",
+".ys-sheet.is-fit .ys-ln{font-size:max(.86em,var(--ys-floor,.875rem))}.ys-sheet.is-fit .ys-r--sum .ys-ln{font-size:max(.8em,var(--ys-floor,.875rem))}.ys-sheet.is-fit .ys-r--grand .ys-ln{font-size:max(.92em,var(--ys-floor,.875rem))}",
 /* the TV: a box is never lower than 1.5rem (36 px at 1080p); the sum rows take less of the height than the boxes */
 ".ys-sheet.is-fit .ys-r--box{min-height:1.5rem}.ys-sheet.is-fit .ys-r--sum{flex:.72 1 0}.ys-sheet.is-fit .ys-r--grand{flex:.9 1 0}",
 ".ys-sheet.is-fit .ys-r--band .ys-l span:last-child{font-size:1em}.ys-sheet.is-fit .ys-r--band .ys-l{padding:.15em .5em;letter-spacing:.06em}.ys-sheet.is-fit .ys-r--band .ys-l span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+/* the band cells: Triple's column numbers 1 2 3 at the top of each section on a phone (the head scrolls away there); a player's name in the band of a two-page card */
+".ys-bh,.ys-bc{display:none}",
+".ys-sheet:not(.is-fit) .ys-r--band.has-bc .ys-bf{display:none}",
+".ys-sheet:not(.is-fit) .ys-bc{display:flex;align-items:center;justify-content:center;min-width:0;font-weight:800;font-size:max(.8em,12px);border-left:1px solid rgba(247,241,222,.3)}.ys-sheet:not(.is-fit) .ys-bc.is-c0{border-left:.12em solid rgba(247,241,222,.55)}",
+/* THE TWO-PAGE CARD (a TV with one to three score columns): the upper section on the left page, the lower section on the right page, the rows twice as tall as on one page,
+   so the words and the points can be big; each band carries the players' names (the head is left out: the TV's top bar names the game) */
+".ys-sheet.is-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);column-gap:.45em;align-items:stretch}",
+".ys-sheet.is-two .ys-head{display:none}",
+".ys-sheet.is-two .ys-sec{margin:0;min-width:0}",
+".ys-sheet.is-two .ys-r{grid-template-columns:minmax(0,1fr) repeat(var(--ys-n),minmax(0,var(--ys-cw2,3.4em)))}",
+".ys-sheet.is-two .ys-r--band .ys-bf{display:none}.ys-sheet.is-two .ys-r--band .ys-l span:last-child{display:none}",
+".ys-sheet.is-two .ys-r--band .ys-l{padding:.3em .45em;letter-spacing:.03em}",
+".ys-sheet.is-two .ys-bh .ys-nm{font-weight:700;letter-spacing:-.01em}",
+".ys-sheet.is-two .ys-bh{grid-column:span var(--ys-cols);position:relative;display:flex;align-items:center;justify-content:center;gap:.25em;min-width:0;padding:.42em .15em .18em;font-weight:800;font-size:max(.8em,var(--ys-floor,.875rem),var(--ys-nmin,0px));color:var(--ys-bandtx);border-left:.12em solid rgba(247,241,222,.4)}",
+".ys-sheet.is-two .ys-bh::before{content:\"\";position:absolute;left:.18em;right:.18em;top:.12em;height:.24em;border-radius:.12em;background:var(--seat,#888)}",
+".ys-sheet.is-two .ys-bh.is-cur{background:var(--ys-mark);color:var(--ys-ink)}.ys-sheet.is-two .ys-bh .ys-tn{display:none}",   /* the yellow cell marks the turn: the name keeps the room */
+".ys-sheet.is-two .ys-bh .ys-tn{border-left-color:currentColor}",
+".ys-sheet.is-two .ys-ln.has-short .ys-lf{display:none}.ys-sheet.is-two .ys-ln.has-short .ys-ls{display:inline}",
+".ys-sheet.is-two.is-fit .ys-ln{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:normal}",
+".ys-sheet.is-two.is-fit .ys-l{padding:.08em .45em}.ys-sheet.is-two.is-fit .ys-ico{width:1.35em;height:1.35em}",
+".ys-sheet.is-two.is-fit .ys-v{font-size:1.12em}.ys-sheet.is-two.is-fit .ys-r--grand .ys-v{font-size:1.22em}",
+".ys-sheet.is-two.is-fit .ys-amt{display:none}.ys-sheet.is-two.is-fit .ys-tk{width:1em;height:1em}",
+".ys-fill{display:none}.ys-sheet.is-two.is-fit .ys-fill{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1em;min-height:0;overflow:hidden;flex:var(--ys-fg,0) 1 0px;border-top:1px solid var(--ys-rule)}",
+".ys-fill > *{display:none}.ys-sheet.is-two.is-fit .ys-fill.has-title:not(.has-leg) > .ys-title,.ys-sheet.is-two.is-fit .ys-fill.has-title:not(.has-leg) > .ys-sub{display:block}.ys-fill .ys-title{font-size:1.45em}.ys-fill .ys-sub{margin:0;font-size:max(.62em,var(--ys-floor,.875rem))}",
+/* a name too long for its column is written out in full at the foot of the upper page, beside its seat colour */
+".ys-sheet.is-two.is-fit .ys-fill.has-title.has-leg > .ys-leg{display:grid;grid-template-columns:repeat(var(--ys-legc,1),minmax(0,max-content));justify-content:center;gap:.12em 1.1em;max-width:100%;padding:0 .5em}",
+".ys-lg{display:flex;align-items:center;gap:.4em;min-width:0;max-width:100%;font-weight:800;font-size:max(.86em,var(--ys-floor,.875rem),var(--ys-nmin,0px));line-height:1.2;color:var(--ys-ink)}",
+".ys-lg i{flex:none;width:1.2em;height:.4em;border-radius:.2em;background:var(--seat,#888)}.ys-lg b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}",
+".ys-sheet.is-two .ys-w{display:none !important}",
+/* four to six columns: the label column is narrow, so a name may take two lines (the sum rows as tall as the boxes, the band's name too) */
+".ys-sheet.is-two.is-fit .ys-ln{line-height:1.04}.ys-sheet.is-two.is-many.is-fit .ys-r--sum,.ys-sheet.is-two.is-many.is-fit .ys-r--grand{flex:1 1 0}",
+".ys-sheet.is-two.is-many.is-fit .ys-r--band .ys-l span{white-space:normal;line-height:1.04}",
+".ys-sheet.is-two .ys-ln{letter-spacing:.02em}.ys-sheet.is-two.is-fit .ys-ico{width:1.15em;height:1.15em}.ys-sheet.is-two.is-fit .ys-r--yb{flex:1 1 0}",
+".ys-sheet.is-two .ys-tks{flex-wrap:nowrap;gap:.1em}.ys-sheet.is-two.is-fit .ys-tk{width:calc(var(--ys-cw2,3em) * .26);height:calc(var(--ys-cw2,3em) * .26);border-width:.1em}.ys-sheet.is-two.is-fit .ys-c--yb{padding:.1em .04em}",   /* three ticks fill 78 % of the column */
+".ys-sheet.is-two .ys-r--band .ys-bc{display:none}",
+".ys-r--bnum{display:none}.ys-sheet.is-two .ys-r--bnum{display:grid;min-height:0;border-top:0;background:var(--ys-band);color:var(--ys-bandtx);--ys-lbg:var(--ys-band)}.ys-sheet.is-two.is-fit .ys-r--bnum{flex:0 0 auto}",
+".ys-bn{display:flex;align-items:center;justify-content:center;min-width:0;padding:0 0 .12em;font-weight:800;font-size:max(.8em,var(--ys-floor,.875rem),var(--ys-nmin,0px));line-height:1.1;border-left:1px solid rgba(247,241,222,.3)}.ys-bn.is-c0{border-left:.12em solid rgba(247,241,222,.55)}",
 "@media (prefers-reduced-motion: reduce){.ys-c.is-new{animation:none}}",
 "html[data-effects=\"reduced\"] .ys-c.is-new,html[data-motion=\"reduce\"] .ys-c.is-new{animation:none}"
 ].join("\n");
@@ -206,6 +246,16 @@ function render(container, spec, opts) {
       (span ? (function () { var h = ""; for (s = 0; s < NP; s++) h += '<div class="ys-c ys-c--sum is-c0" data-s="' + s + '" data-col="0" role="cell"><span class="ys-v"></span></div>'; return h; })()
         : cellsOf(id, function (s, col) { return '<div class="' + cc(s, col, "ys-c--sum") + '" data-s="' + s + '" data-col="' + col + '" role="cell"><span class="ys-v"></span></div>'; })) + "</div>";
   }
+  function band(label) {   /* the dark band at the top of a section: its name, and (hidden until a layout shows them) Triple's column numbers (a phone) or the players' names
+                               (two-page card; Triple's numbers then on a thin row of their own below) */
+    var h = '<div class="ys-r ys-r--band' + (NC > 1 ? " has-bc" : "") + '"><div class="ys-l"><span>' + label + '</span><span>How to score</span></div><div class="ys-bf"></div>', nums = "";
+    for (s = 0; s < NP; s++) {
+      if (NC > 1) for (col = 0; col < NC; col++) { h += '<div class="ys-bc' + (col === 0 ? " is-c0" : "") + '" data-s="' + s + '" data-col="' + col + '" aria-hidden="true">' + (col + 1) + "</div>"; nums += '<div class="ys-bn' + (col === 0 ? " is-c0" : "") + '" data-s="' + s + '" data-col="' + col + '">' + (col + 1) + "</div>"; }
+      h += '<div class="ys-bh" data-s="' + s + '" data-seat="' + (P[s].seat || SEATS[s % 8]) + '" aria-hidden="true"><span class="ys-tn"></span><span class="ys-nm">' + esc(opts.label ? opts.label(P[s].name) : P[s].name) + "</span></div>";
+    }
+    return h + "</div>" + (NC > 1 ? '<div class="ys-r ys-r--bnum" aria-hidden="true"><div class="ys-l"></div>' + nums + "</div>" : "");
+  }
+  function legend() { var h = "", k; for (k = 0; k < NP; k++) h += '<span class="ys-lg" data-s="' + k + '" data-seat="' + (P[k].seat || SEATS[k % 8]) + '"><i></i><b>' + esc(opts.label ? opts.label(P[k].name) : P[k].name) + "</b></span>"; return h; }
   function ybRow() {
     return '<div class="ys-r ys-r--sum ys-r--yb" data-r="yb" role="row"><div class="ys-l" role="rowheader"><span class="ys-lt"><span class="ys-ln">Yahtzee Bonus</span><span class="ys-how">✓ for each bonus, SCORE ' + (spec.ybVal || 100) + " per ✓</span></span></div>" +
       cellsOf("yb", function (s, col) { return '<div class="' + cc(s, col, "ys-c--sum ys-c--yb") + '" data-s="' + s + '" data-col="' + col + '" role="cell"><span class="ys-tks"></span><span class="ys-amt"></span></div>'; }) + "</div>";
@@ -219,13 +269,13 @@ function render(container, spec, opts) {
     h += "</div>";
   }
   h += "</div>";
-  h += '<section class="ys-sec ys-sec--upper" aria-label="Upper section"><div class="ys-r ys-r--band"><div class="ys-l"><span>Upper section</span><span>How to score</span></div><div class="ys-bf"></div></div>' + upper.map(boxRow).join("") +
+  h += '<section class="ys-sec ys-sec--upper" aria-label="Upper section">' + band("Upper section") + upper.map(boxRow).join("") +
     sumRow("utot", "Total score", "", "") +
     sumRow("ub", "Bonus", "If total score is " + ubAt + " or over, SCORE " + (spec.ubVal || 35), "") +
-    sumRow("up", "Total of upper section", "", "", false, "Upper total") + "</section>";
-  h += '<section class="ys-sec ys-sec--lower" aria-label="Lower section"><div class="ys-r ys-r--band"><div class="ys-l"><span>Lower section</span><span>How to score</span></div><div class="ys-bf"></div></div>' + lower.map(boxRow).join("") +
+    sumRow("up", "Total of upper section", "", "", false, "Upper total") + '<div class="ys-fill" aria-hidden="true"><span class="ys-title">' + esc(V === "yatzy" ? "Yatzy" : V === "triple" ? "Triple Yahtzee" : "Yahtzee") + '</span><span class="ys-sub">Score card</span><span class="ys-leg" style="--ys-legc:' + (NP > 3 ? 2 : 1) + '">' + legend() + "</span></div></section>";
+  h += '<section class="ys-sec ys-sec--lower" aria-label="Lower section">' + band("Lower section") + lower.map(boxRow).join("") +
     (spec.showYb ? ybRow() : "") + sumRow("low", "Total of lower section", "", "", false, "Lower total") + sumRow("up2", "Total of upper section", "", "", false, "Upper total") + sumRow("tot", NC > 1 ? "Column total" : "Grand total", "", "ys-r--grand", false, NC > 1 ? "Col. total" : "") +
-    (NC > 1 ? sumRow("all", "All three columns", "Added together", "ys-r--grand ys-r--all", true, "All columns") : "") + "</section>";
+    (NC > 1 ? sumRow("all", "All three columns", "Added together", "ys-r--grand ys-r--all", true, "All columns") : "") + '<div class="ys-fill" aria-hidden="true"></div></section>';
   container.innerHTML = '<div class="ys-sheet is-c' + NC + '" role="table" aria-label="' + esc((V === "yatzy" ? "Yatzy" : V === "triple" ? "Triple Yahtzee" : "Yahtzee") + " score card") + '">' + h + "</div>";
   var el = container.firstChild;
 
@@ -243,6 +293,8 @@ function render(container, spec, opts) {
   });
   Array.prototype.forEach.call(el.querySelectorAll(".ys-h"), function (e) { var ps = +e.getAttribute("data-s"); heads[ps] = { el: e, nm: e.querySelector(".ys-nm"), sig: "" }; byPlayer[ps].push(e); });
   Array.prototype.forEach.call(el.querySelectorAll(".ys-hc"), function (e) { var ps = +e.getAttribute("data-s"); (colHeads[ps] = colHeads[ps] || [])[+e.getAttribute("data-col")] = e; byPlayer[ps].push(e); });
+  var bandHeads = [];
+  Array.prototype.forEach.call(el.querySelectorAll(".ys-bh,.ys-bc,.ys-bn"), function (e) { var ps = +e.getAttribute("data-s"); byPlayer[ps].push(e); if (e.classList.contains("ys-bh")) (bandHeads[ps] = bandHeads[ps] || []).push({ el: e, nm: e.querySelector(".ys-nm") }); });
   var secs = el.querySelectorAll(".ys-sec"), rowN = [0, 0];
   Array.prototype.forEach.call(secs, function (sc, k2) { rowN[k2] = sc.querySelectorAll(".ys-r").length; });
 
@@ -257,7 +309,8 @@ function render(container, spec, opts) {
     if (b && !b.disabled && opts.onPick) opts.onPick(+b.getAttribute("data-s"), b.getAttribute("data-r"), +b.getAttribute("data-col"), e);
   };
   container.addEventListener("click", container._ysc);
-  H.byPlayer = byPlayer; H.secRows = rowN; H.secs = secs;
+  H.byPlayer = byPlayer; H.secRows = rowN; H.secs = secs; H.bandHeads = bandHeads; H.fills = el.querySelectorAll(".ys-fill");
+  H.legs = Array.prototype.map.call(el.querySelectorAll(".ys-lg"), function (e) { return { el: e, nm: e.querySelector("b") }; });
   return H;
 }
 
@@ -266,11 +319,11 @@ function count(card, ids) { var n = 0; ids.forEach(function (id) { if (card[id] 
 function pts(n) { return n + (n === 1 ? " point" : " points"); }
 function setClass(ref, cls) { var want = ref.base + (ref.off ? " is-off" : "") + (cls ? " " + cls : ""); if (ref.cell.className !== want) ref.cell.className = want; }
 function layout(H, m) {
-  var view = m.view == null ? -1 : m.view, how = m.how || "full", fit = !!m.fit, NP = H.spec.players.length, NC = H.nCols;
-  var key = view + "|" + how + "|" + fit;
+  var view = m.view == null ? -1 : m.view, how = m.how || "full", fit = !!m.fit, two = !!m.two, NP = H.spec.players.length, NC = H.nCols;
+  var key = view + "|" + how + "|" + fit + "|" + two;
   if (key === H.lay) return; H.lay = key;
   var el = H.el, solo = view >= 0 && view < NP, vis = solo ? 1 : NP, s;
-  el.classList.toggle("is-solo", solo); el.classList.toggle("is-fit", fit); el.classList.toggle("is-tight", vis * NC >= 6);
+  el.classList.toggle("is-solo", solo); el.classList.toggle("is-fit", fit); el.classList.toggle("is-tight", vis * NC >= 6); el.classList.toggle("is-two", two); el.classList.toggle("is-many", two && vis * NC >= 4);
   el.className = el.className.replace(/\bhow-\w+/g, "").replace(/\s+/g, " ").trim() + " how-" + how;
   el.style.setProperty("--ys-n", String(vis * NC)); el.style.setProperty("--ys-cols", String(NC));
   for (s = 0; s < NP; s++) {
@@ -278,7 +331,13 @@ function layout(H, m) {
     H.byPlayer[s].forEach(function (e) { e.classList.toggle("is-off", off); });
     Object.keys(H.rows).forEach(function (id) { var cs = H.rows[id].cells[s]; if (cs) cs.forEach(function (ref) { if (ref.off !== off) { ref.off = off; ref.sig = ""; } }); });
   }
-  if (fit) { H.secs[0].style.flex = H.secRows[0] + " 1 0px"; H.secs[1].style.flex = H.secRows[1] + " 1 0px"; } else { H.secs[0].style.flex = ""; H.secs[1].style.flex = ""; }
+  if (fit && !two) { H.secs[0].style.flex = H.secRows[0] + " 1 0px"; H.secs[1].style.flex = H.secRows[1] + " 1 0px"; } else { H.secs[0].style.flex = ""; H.secs[1].style.flex = ""; }
+  if (fit && two && H.fills.length === 2) {   /* both pages share the rows' unit: the shorter page gets an empty filler at its foot as tall as the rows it lacks */
+    var units = [0, 0];
+    Array.prototype.forEach.call(H.secs, function (sc, k) { Array.prototype.forEach.call(sc.querySelectorAll(".ys-r"), function (r) { if (!r.classList.contains("ys-r--band")) units[k] += parseFloat(getComputedStyle(r).flexGrow) || 0; }); });
+    H.fills[0].style.setProperty("--ys-fg", String(Math.max(0, units[1] - units[0]))); H.fills[1].style.setProperty("--ys-fg", String(Math.max(0, units[0] - units[1])));
+    H.fills[0].classList.toggle("has-title", units[1] - units[0] >= 1.6); H.fills[1].classList.toggle("has-title", units[0] - units[1] >= 1.6);
+  }
   Object.keys(H.rows).forEach(function (id) {
     var r = H.rows[id], cat = null, i;
     for (i = 0; i < H.spec.cats.length; i++) if (H.spec.cats[i].id === id) cat = H.spec.cats[i];
@@ -298,7 +357,11 @@ function update(H, m, opts) {
   var prev = m.prev && m.prev.cells ? m.prev : null, nw = m.newCell;
   for (s = 0; s < NP; s++) {
     var head = H.heads[s], on = s === m.cur, nm = S.players[s].name, hs = nm + "|" + on;
-    if (head.sig !== hs) { head.sig = hs; head.el.classList.toggle("is-cur", on); head.nm.textContent = opts.label ? opts.label(nm) : nm; head.el.setAttribute("title", nm); head.el.setAttribute("aria-label", nm + (on ? ", on turn" : "")); }
+    if (head.sig !== hs) { head.sig = hs; head.el.classList.toggle("is-cur", on); head.nm.textContent = opts.label ? opts.label(nm) : nm; head.el.setAttribute("title", nm); head.el.setAttribute("aria-label", nm + (on ? ", on turn" : ""));
+      (H.bandHeads[s] || []).forEach(function (b) { b.el.classList.toggle("is-cur", on); b.nm.textContent = opts.label ? opts.label(nm) : nm; });
+      if (H.legs[s]) { H.legs[s].el.classList.toggle("is-cur", on); H.legs[s].nm.textContent = nm; } }
+    var sc = head.el.style.getPropertyValue("--seat");   /* the caller colours the heads: the band cells and the list of names take the same colour */
+    (H.bandHeads[s] || []).concat(H.legs[s] ? [H.legs[s]] : []).forEach(function (b) { if (b.sc !== sc) { b.sc = sc; if (sc) b.el.style.setProperty("--seat", sc); else b.el.style.removeProperty("--seat"); } });
   }
   var pl = m.players || [];
   for (i = 0; i < cats.length; i++) {
@@ -360,6 +423,72 @@ function setTicks(ref, cls, n, per, label) {
   ref.tk.innerHTML = h; ref.amt.textContent = n ? "+" + n * per : ""; ref.cell.setAttribute("aria-label", label);
 }
 
+/* ---------------- the TV: the biggest text that fits ----------------
+   Sheet.fit(handle, box, list, model) -> the entry of list that was kept. list = [{f, floor, cw2, lw, how, two}, ...], biggest first: each is tried in turn on the element
+   that carries the sheet's variables (box: --ys-f the text size, --ys-floor the smallest text, --ys-cw2 a two-page score column, --ys-lw the label column), with
+   model.how / model.two replaced, until nothing on the sheet is cut: no row taller than its share, no name, how-to line or band word cut short, the sheet no taller
+   than its box (the players' names may still end in "..." in a narrow column). None fits: the last entry stays. The host keeps the entry's how and two for its updates. */
+function clipped(H) {
+  var el = H.el, i;
+  if (el.scrollHeight > el.clientHeight + 1) return true;
+  var rs = el.querySelectorAll(".ys-r:not(.ys-r--hd):not(.ys-r--cols)");   /* the head rows take the height they need */
+  for (i = 0; i < rs.length; i++) if (rs[i].offsetParent !== null && rs[i].scrollHeight > rs[i].clientHeight + 1) return true;
+  var ts = el.querySelectorAll(".ys-ln,.ys-how,.ys-r--band .ys-l span,.ys-v,.ys-tks,.ys-c");
+  for (i = 0; i < ts.length; i++) { var t = ts[i]; if (t.offsetParent === null || !t.textContent && !t.firstChild) continue; if (t.scrollWidth > t.clientWidth + 1 || cutLine(t)) return true; }
+  /* the totals to come: a sum box must hold three figures (four for Triple's all-columns total), though the game has just begun */
+  var vs = el.querySelectorAll(".ys-r--sum:not(.ys-r--yb) .ys-c--sum .ys-v,.ys-r--grand .ys-c--sum .ys-v"), bad = false;
+  for (i = 0; i < vs.length && !bad; i++) {
+    var v = vs[i]; if (v.offsetParent === null) continue;
+    var old = v.textContent; v.textContent = v.parentNode.parentNode.classList.contains("ys-r--all") ? "8888" : "888";
+    bad = v.scrollWidth > v.clientWidth + 1 || v.parentNode.scrollWidth > v.parentNode.clientWidth + 1 || cutLine(v); v.textContent = old;
+  }
+  return bad;
+}
+/* a line that may not wrap and is wider than its box by a fraction of a pixel: the browser still draws its "..." (scrollWidth rounds that away) */
+function cutLine(t) {
+  if (!g.getComputedStyle || !g.document.createRange) return false;
+  var cs = g.getComputedStyle(t); if (cs.whiteSpace.indexOf("nowrap") < 0 && cs.textOverflow !== "ellipsis") return false;
+  var r = g.document.createRange(); r.selectNodeContents(t);
+  var w = r.getBoundingClientRect().width, box = t.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+  return w > box + .3;
+}
+function fitSheet(H, box, list, model) {
+  var st = box.style, i, c = null;
+  function put(k, v) { if (v) st.setProperty(k, v); else st.removeProperty(k); }
+  for (i = 0; i < list.length; i++) {
+    c = list[i];
+    put("--ys-f", c.f); put("--ys-floor", c.floor); put("--ys-cw2", c.cw2); if (c.lw) put("--ys-lw", c.lw);
+    var m = {}, k; for (k in model) m[k] = model[k]; m.how = c.how || model.how; m.two = !!c.two;
+    H.update(m);
+    if (!clipped(H)) { widenNames(H, box, c); return c; }
+  }
+  return c;
+}
+/* a long name in the band of a two-page card: its score columns grow (by up to 1.6 em) as far as the row names still fit; a name a little too long gets smaller (to 7/8 of
+   the band's size at least); a name still longer ends in "..." in the band and is written out in full at the foot of the upper page (.ys-leg) */
+function widenNames(H, box, c) {
+  if (!c || !c.two || !c.cw2 || !g.getComputedStyle) return;
+  var el = H.el, ns = el.querySelectorAll(".ys-bh .ys-nm"), f = parseFloat(g.getComputedStyle(el).fontSize) || 16, base = parseFloat(c.cw2), need = 0, i, w;
+  for (i = 0; i < ns.length; i++) ns[i].style.fontSize = "";
+  if (H.nCols === 1) {
+    for (i = 0; i < ns.length; i++) {
+      var nm = ns[i], cell = nm.parentNode, cs; if (nm.offsetParent === null || !cell) continue;
+      cs = g.getComputedStyle(cell);
+      need = Math.max(need, (parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + nm.scrollWidth + 2) / f);
+    }
+    w = Math.min(need, base + 1.6);
+    for (; w > base + .05; w -= .1) { box.style.setProperty("--ys-cw2", w.toFixed(2) + "em"); if (!clipped(H)) break; }
+    if (!(w > base + .05)) box.style.setProperty("--ys-cw2", c.cw2);
+  }
+  var cut = false;
+  for (i = 0; i < ns.length; i++) {
+    var n2 = ns[i]; if (n2.offsetParent === null || n2.scrollWidth <= n2.clientWidth + 1 && !cutLine(n2)) continue;
+    var fs = parseFloat(g.getComputedStyle(n2).fontSize), k = n2.clientWidth / n2.scrollWidth * .985;
+    if (k >= .875) { n2.style.fontSize = (fs * k).toFixed(2) + "px"; if (n2.scrollWidth > n2.clientWidth + 1 || cutLine(n2)) cut = true; } else cut = true;   /* far too long: it keeps its size and is written out below */
+  }
+  if (H.fills[0]) H.fills[0].classList.toggle("has-leg", cut);
+}
+
 /* ---------------- Party: spec and model from the engine's snapshot ---------------- */
 function specFromSnapshot(snap, o) {
   o = o || {}; var seatNo = o.seatNo || function (i) { return SEATS[i % 8]; }, v = snap.o && snap.o.version || "yahtzee";
@@ -380,6 +509,6 @@ function modelFromSnapshot(snap, o) {
   return m;
 }
 
-YZ.Sheet = { VERSION: 1, render: render, specFromSnapshot: specFromSnapshot, modelFromSnapshot: modelFromSnapshot, text: text, NAMES: NAMES, HOW: HOW, SHORT: SHORT, css: CSS };
+YZ.Sheet = { VERSION: 1, render: render, fit: fitSheet, clipped: clipped, _cut: cutLine, specFromSnapshot: specFromSnapshot, modelFromSnapshot: modelFromSnapshot, text: text, NAMES: NAMES, HOW: HOW, SHORT: SHORT, css: CSS };
 g.YahtzeeSheet = YZ.Sheet;
 })(typeof window !== "undefined" ? window : globalThis);
