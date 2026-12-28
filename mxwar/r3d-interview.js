@@ -77,7 +77,7 @@ export function createInterview(env){
     const l0=pick(-3.8,null), l1=pick(-5.6,l0); return [l0,l1]; }
   function build(sp){
     const rnd=rng(hash(sp.id+"|"+sp.seed+"|set")), nm=SETUPS[setup], team=sp.cap!=null?sp.cap:0x3366aa, S=makeStatic();
-    const rA0=[0.40,0.66], EY0=eyesOf(rA0[0],rA0[1]), HD0=[[0,0],rA0];
+    const rA0=[0.40,0.66], EY0=eyesOf(rA0[0],rA0[1]), HD0=[[0,0],[0.47,0.72]];   /* (the lenses from where she stands; her head is a hand toward him from her feet: measured at 0.44 to 0.48, 0.69 to 0.73) */
     { const sb=S.box, sc=S.cyl; OCC.length=0;   /* (what stands on the ground of the set, lower than a head: the walkers and the team keep out of it) */
       S.box=function(x,y,z,sx,sy,sz,c,ry){ if(y-sy/2-gyF(x,z)<1.9) occBox(x,z,sx/2,sz/2,ry||0); return sb.apply(S,arguments); };
       S.cyl=function(x,y,z,r0,r1,h){ if(y-h/2-gyF(x,z)<1.9){ const r=Math.max(r0,r1); occBox(x,z,r,r,0); } return sc.apply(S,arguments); }; }
@@ -136,7 +136,7 @@ export function createInterview(env){
     /* the bottle in his hand (drinking) */
     bottle=new THREE.Mesh(new THREE.CylinderGeometry(0.032,0.032,0.19,8,1),new THREE.MeshLambertMaterial({color:0x3b8fd6})); bottle.visible=false; bottle.frustumCulled=false; scene.add(bottle); own.push(bottle.geometry,bottle.material);
     /* team mates of his own team who stand and walk by (the same rider figure, from his joints) */
-    const rAB=[0.40,0.66], EY=eyesOf(rAB[0],rAB[1]), HD=[[0,0],rAB], AV=[[0,0,0.5],[rAB[0],rAB[1],0.5],[-2.2,-1.35,1.25],[-2.9,-2.1,0.4]];
+    const rAB=[0.40,0.66], EY=eyesOf(rAB[0],rAB[1]), HD=[[0,0],[0.47,0.72]], AV=[[0,0,0.5],[rAB[0],rAB[1],0.5],[-2.2,-1.35,1.25],[-2.9,-2.1,0.4]];
     I.ext=[]; (sp.ext||[]).slice(0,2).forEach((q,k)=>{ const sa=placeOf(k?[[-0.9,2.4],[-0.7,3.7],[-2.9,2.1],[-1.9,3.5],[-3.4,0.9]]:[[-0.4,-2.6],[-1.3,-3.1],[-2.7,-2.3],[-0.3,-3.6],[-3.3,-0.9]],0.35,AV,EY,HD); if(!sa) return; AV.push([sa[0],sa[1],0.4]);
       const sb=placeOf(k?[[-3.0,3.4],[-2.3,4.5],[-3.8,2.6],[-1.6,5.0]]:[[-2.5,-3.8],[-3.3,-3.0],[-1.6,-4.6],[-4.0,-2.2]],1.05,AV,null,null); if(sb) AV.push([sb[0],sb[1],1.05]);
       const m=createMan(gyF,(h0>>k)%89), pp=wp(sa[0],sa[1]); m.x=pp[0]; m.z=pp[1]; m.h=Math.atan2(anchor.z-pp[1],anchor.x-pp[0])+(k?0.7:-0.5); m.breath=0.35; m.step(0.016,0); const bq=sb?wp(sb[0],sb[1]):wp(-40,0); const bm=new Float64Array(16); mat16(bm,bq[0],sb?gyF(bq[0],bq[1])+0.02:-600,bq[1],Math.atan2(RR[1],RR[0])+k,0.2); I.ext.push({i:q.i,m:m,J:m.J,bikeM:bm,bx:bq[0],bz:bq[1],bh:Math.atan2(RR[1],RR[0])+k}); });
