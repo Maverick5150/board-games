@@ -1234,7 +1234,7 @@ function enterRace(){
   if(!ui.home){ var dd=dayDueNow(); if(dd){ dayGo(dd,false); return; } }   /* (a small race comes between the big class's races too: Moto 2) */
   flyEnd(ui.fly,"new"); var fresh=!G.race;
   if(!G.race){ var ev0=S.startRace(G); annFeed(ev0); }   /* the race event opens the show: the welcome, the intros, the engines */
-  ui.fly=fresh&&G.race&&G.round&&G.round.cur===0&&!G.round.done?{s:"due",rc:G.race}:null;   /* brief 118: once a round, before its first gate */
+  ui.fly=fresh&&G.race&&G.round&&(MX.Show&&MX.Show.firstOfDay?MX.Show.firstOfDay(G):G.round.cur===0)&&!G.round.done?{s:"due",rc:G.race}:null;   /* brief 118: once a round, before its first gate */
   ui.pre=fresh&&G.race&&MX.Show&&MX.ShowUI?{s:"due",rc:G.race}:null;   /* number 14: the show before the gate (a race picked up again has none) */
   if(ui.gate){ try{ ui.gate.d.cancel(); }catch(e){} ui.gate=null; }
   skipQ=false; ui.rc=G.race; ui.rmap=G.rmap.slice(); ui.label=raceLabel(); ui.hs=null; ui.lap=0; ui.lastWin=null; pipReset(); disp=null; ui.lastCards={}; ui.bikes={}; ui.order=[]; ui.flagged=false; ui.trkKey=null; ui.lapAt=0; ui.facts={}; ui.you={}; ui.factK=G.race.tm?G.race.tm.k:0; ui.twMark=null; TW.key=""; ui.trk3=null; v3wait={}; v3prep=null;
@@ -2971,12 +2971,12 @@ function afterBatch(){
   ui.lastDone=null; save();
   if(showDue(e)){   /* number 14: the show after the flag: the highlights of this race, then the results (one press ends it) */
     var my=gen, again=function(why){ ui.showBusy=false; if(why==="skip") ui.noIv=true; if(my===gen&&G) openResults(e,false); };   /* (a press on the show goes straight to the results) */
-    ui.showBusy=true; ui.showDone=gk()+"|"+e.key; postShow().then(again,again); return;
+    ui.showBusy=true; ui.showDone=gk()+"|"+G.sid+"|"+e.key; postShow().then(again,again); return;
   }
   openResults(e,false);
 }
 /* ---- number 14: the shows (mxwar/show.js builds them, show-ui.js draws them; the same on the Party TV) ---- */
-function showDue(e){ var K=MX.Show&&MX.Show.last?MX.Show.last():null; return !!(MX.ShowUI&&K&&K.key===e.key&&K.ri===e.ri&&ui.showDone!==gk()+"|"+e.key&&!ui.showBusy&&!setupShown()); }
+function showDue(e){ var K=MX.Show&&MX.Show.last?MX.Show.last():null; return !!(MX.ShowUI&&K&&K.key===e.key&&K.ri===e.ri&&ui.showDone!==gk()+"|"+G.sid+"|"+e.key&&!ui.showBusy&&!setupShown()); }
 function showSeg(kind){ return function(seg,i,n){ if(BOOTH&&BOOTH.showSeg) try{ return BOOTH.showSeg(seg,i,n,kind); }catch(e){} return true; }; }
 function showEnd(kind){ return function(why){ if(BOOTH&&BOOTH.showEnd) try{ BOOTH.showEnd(why,kind); }catch(e){} }; }
 /* N5: the interview slot of the long post-game show: the page's own interview call (number 15) runs INSIDE the show, between the result and the points; once it has run, openResults does not run it again (ui.showOwnsInterviews) */
