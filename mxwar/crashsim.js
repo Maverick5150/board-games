@@ -74,7 +74,7 @@ export function newSim(){
   return {p:new Float64Array(NB*3),q:new Float64Array(NB*4),v:new Float64Array(NB*3),w:new Float64Array(NB*3),pp:new Float64Array(NB*3),pq:new Float64Array(NB*4),Iw:new Float64Array(NB*6),tq:new Float64Array(NB*3),
     gp:new Float64Array(NS*6),ln:new Float64Array(NS),cr:new Float64Array(NS*3),vn:new Float64Array(NS),cn:new Float64Array(NS*3),free:new Uint8Array(NS*6),fp:new Float32Array(NS*6),zs:new Int8Array(NS*3),near:new Uint8Array(NS),hit:new Uint8Array(NS),lastHit:new Float64Array(NS),
     b0:new Float64Array(7),b1:new Float64Array(7),bk:new Float64Array(7),bv:new Float64Array(7),bc:new Float64Array(NS*3),br:0,sp0:0,dd:new Float64Array(3),tT:new Float64Array(NJT*4*3),kT:new Float64Array(3),
-    tab:new Float32Array(n*NJ),n:n,i:0,done:false,rest:0,env:null,t:0,log:[],hold:[null,null,null,null],gc:new Uint8Array(NB),gn:new Uint8Array(NB)};
+    tab:new Float32Array(n*NJ),n:n,i:0,done:false,rest:0,env:null,t:0,log:[],hold:[null,null,null,null],gc:new Uint8Array(NB),gn:new Uint8Array(NB),wl:new Float64Array(4)};
 }
 /* the turns the muscles want for a pose (relative to the parent part), a little different for every fall (r = 6 stable numbers 0..1) */
 function poseT(S,slot,a,r){
@@ -153,7 +153,7 @@ function tick(S){
   S.b0.set(S.b1); E.bike(t0+DT,S.b1); { const a=S.b0, b=S.b1; if(a[3]*b[3]+a[4]*b[4]+a[5]*b[5]+a[6]*b[6]<0) for(let k=3;k<7;k++) b[k]=-b[k]; }
   let anyNear=false; { const B=S.b0; for(let i=0;i<NS;i++){ const b=SBD[i], dx=p[b*3]-B[0], dy=p[b*3+1]-B[1], dz=p[b*3+2]-B[2], n=dx*dx+dy*dy+dz*dz<3.6?1:0; S.near[i]=n; if(n) anyNear=true; } }
   /* how fast he is as a whole, where he is */
-  let mx=0,my=0,mz=0,cx=0,cy=0,cz=0,mt=0; for(let b=0;b<NB;b++){ const m=MASS[b]; mx+=v[b*3]*m; my+=v[b*3+1]*m; mz+=v[b*3+2]*m; cx+=p[b*3]*m; cy+=p[b*3+1]*m; cz+=p[b*3+2]*m; mt+=m; } mx/=mt; my/=mt; mz/=mt; cx/=mt; cy/=mt; cz/=mt; S.cx=cx; S.cz=cz;
+  let mx=0,my=0,mz=0,cx=0,cy=0,cz=0,mt=0; for(let b=0;b<NB;b++){ const m=MASS[b]; mx+=v[b*3]*m; my+=v[b*3+1]*m; mz+=v[b*3+2]*m; cx+=p[b*3]*m; cy+=p[b*3+1]*m; cz+=p[b*3+2]*m; mt+=m; } mx/=mt; my/=mt; mz/=mt; cx/=mt; cy/=mt; cz/=mt; S.cx=cx; S.cz=cz; const wl=S.wl; wl[0]=0; if(E.wall) E.wall(cx,cz,wl);   /* (A STADIUM'S WALL near him: its plane about his middle, [1, nx, nz, how far in], or [0], r3d-crash.js; good for this tick) */
   const sp=Math.hypot(mx,mz);
   /* 2026-12-27 (the owner: "falls that look like falls"): HE TURNS IN THE AIR TO MEET THE DIRT. From the moment his last hand leaves the bars until he touches, how far his trunk will have turned when he meets the dirt is looked at every tick from how it turns now and how long he will
      still fly; what is more (or less) than the kind's own aim (env.aimY: how high his back's way up is then: 0 flat, below 0 the head lower than the hips) his arms and legs take away, a little a tick (at most 14 rad/s2: a man who throws his arms out). So a man thrown over the front dives
@@ -223,6 +223,9 @@ function tick(S){
     /* other things in the way: blocks beside the track, riders and bikes that lie there (posts: x, z, radius, top, a block?, struck?, from when it is there) */
     if(E.posts&&!odd) for(let n=0;n<E.posts.length;n++){ const Q=E.posts[n], far=Q[2]+1.2; if(Q[6]>t) continue;   /* (not there yet: another one's bike that is still sliding) */ if(Math.abs(cx-Q[0])>far||Math.abs(cz-Q[1])>far) continue; for(let i=0;i<NS;i++){ const b=SBD[i], b3=b*3, dx=bc[i*3]-Q[0], dz=bc[i*3+2]-Q[1], R=Q[2]+SRD[i], d=Math.sqrt(dx*dx+dz*dz), y=bc[i*3+1]-SRD[i]; if(d>=R||d<1e-6||y>Q[3]) continue;
         const up=Q[3]-y, side=R-d; let nx=dx/d, ny=0, nzz=dz/d, pen=side; if(up<side){ nx=0; ny=1; nzz=0; pen=up; } const rx=bc[i*3]-p[b3], ry=bc[i*3+1]-p[b3+1], rz=bc[i*3+2]-p[b3+2], L=Math.min(pen,(Q[6]>0?2.5:8)*H)/wAt(S,b,nx,ny,nzz,rx,ry,rz); push(S,b,nx*L,ny*L,nzz*L,rx,ry,rz); gn[SUP[i]]=1; if(Q[4]&&!Q[5]){ Q[5]=1; S.log.push({t:t,part:"block",i:n,v:sp,x:bc[i*3],z:bc[i*3+2],vx:v[b3],vz:v[b3+2]}); } } }
+    /* the wall: he hits it and stops there, he never goes through it or over it (a man is not thrown out of the stadium); it holds him, it gives nothing back */
+    if(wl[0]>0&&!odd) for(let n=0;n<wl[0];n++){ const k=1+n*3, nx=wl[k], nzz=wl[k+1], d0=wl[k+2]; for(let i=0;i<NS;i++){ const b=SBD[i], b3=b*3, r=SRD[i], pen=r-(d0+nx*(bc[i*3]-cx)+nzz*(bc[i*3+2]-cz)); if(!(pen>0)) continue;
+      const rx=bc[i*3]-p[b3]-nx*r, ry=bc[i*3+1]-p[b3+1], rz=bc[i*3+2]-p[b3+2]-nzz*r, L=Math.min(pen,8*H)/wAt(S,b,nx,0,nzz,rx,ry,rz); push(S,b,nx*L,0,nzz*L,rx,ry,rz); } }
     /* the dirt (last: nothing of him is ever under it), with the grip of a slow contact */
     let down=0;
     for(let i=0;i<NS;i++){ const b=SBD[i], b3=b*3, g=i*6, r=SRD[i], nx=gp[g+3], ny=gp[g+4], nzz=gp[g+5]; ln[i]=0; if((bc[i*3]-gp[g])*nx+(bc[i*3+1]-gp[g+1])*ny+(bc[i*3+2]-gp[g+2])*nzz>r+0.03) continue;

@@ -205,7 +205,16 @@ function dirtOf(gnd){ const T=new Float32Array((GX+1)*(GZ+1)).fill(1e9), h=(i,k)
 /* the owner: "physics is the #1 important thing in this game. Physics and motion. The natural flow of things." THE MOMENT HE GOES DOWN: the bike starts where and how the last riding picture drew it (c.M0, its matrix in the world, c.dt0 seconds
    ago: carried on by that time at its speed), its place, its height (over a bump or in the air too: it falls from there), its lean, pitch and heading and its speed up or down; never lower than its own wheels on the dirt. The rider was drawn on it: he starts from
    the same picture. q gets its turn in the fall's frame; null when no such picture is there (a fall nobody saw begin) */
-const _hm={px:0,py:0,pz:0,th:0};
+const _hm={px:0,py:0,pz:0,th:0}, _wm={px:0,py:0,pz:0,th:0};
+/* A STADIUM'S WALL: the boards stand 0.55 m inside the bowl's footprint, a superellipse (e = 6) 1.5 m round the floor (world.floor = [x0, x1, z0, z1], race3d.js; r3d-stadium-bowl.js, r3d-exitgate.js).
+   For the man's sim about his middle (x, z in the fall's frame): o = [1, nx, nz, how far inside] (the way in, in the fall's frame), or [0] far from it; inF: is (x, z) at least m inside it */
+function wallOf(W){ const FL=W&&W.floor&&W.map?W.floor:null; if(!FL) return null; const cx=(FL[0]+FL[1])/2, cz=(FL[2]+FL[3])/2, rx=(FL[1]-FL[0])/2+0.87, rz=(FL[3]-FL[2])/2+0.87, G={d:0,nx:0,nz:0};
+  const ins=(px,pz)=>{ const X=px-cx, Z=pz-cz, a=Math.abs(X/rx), b=Math.abs(Z/rz), s=Math.pow(Math.pow(a,6)+Math.pow(b,6),1/6); if(s<0.5){ G.d=99; return G; }
+    let nx=(X<0?-1:1)*Math.pow(a,5)/rx, nz=(Z<0?-1:1)*Math.pow(b,5)/rz; const l=Math.hypot(nx,nz)||1; nx/=l; nz/=l; G.d=(1/s-1)*(X*nx+Z*nz); G.nx=-nx; G.nz=-nz; return G; };   /* (how far inside: along the way out, to the tangent where the line from the middle meets it) */
+  const f=(x,z,o)=>{ const m=W.map(x,z,_wm), g=ins(m.px,m.pz); o[0]=0; if(g.d>6||g.d<-0.5) return; const cs=Math.cos(m.th), sn=Math.sin(m.th); o[1]=g.nx*cs+g.nz*sn; o[2]=-g.nx*sn+g.nz*cs; o[3]=g.d; o[0]=1; };
+  f.inF=(x,z,m)=>{ const p=W.map(x,z,_wm); return ins(p.px,p.pz).d>m; }; f.ins=ins; return f; }   /* (ins: in the world: {d, nx, nz: the way in}) */
+/* the lateral rest z at x pulled in towards where he went down (z = 0) until it is inside the wall */
+function inWall(WF,x,z){ if(!WF) return z; for(let k=0;k<=20;k++){ const zz=z*(1-k/20); if(WF.inF(x,zz,0.7)) return zz; } return 0; }
 function handOf(P,c,v0,q){
   const M=c.M0, W=P.world; if(!M||!W||!W.map||!(c.dt0<0.2)) return null;   /* (dt0: from that picture to the moment he goes down; a slow frame on the TV can make it 0.1 s or more) */
   const o=W.map(0,0,_hm), th=o.th, ct=Math.cos(th), sn=Math.sin(th), m00=M[0], m10=M[1], m20=M[2], m01=M[4], m11=M[5], m21=M[6], m02=M[8], m12=M[9], m22=M[10], tr=m00+m11+m22; let x, y, z, w;
@@ -255,8 +264,9 @@ export function build(c){
   if(AM){ const h=Math.max(0.15,J[1]-P.dirt(J[0],J[2],_t9)-0.30), u=vy+dv1, tF=(u+Math.sqrt(Math.max(0,u*u+2*G*h)))/G, te=Math.max(0.18,tF-0.5*(S.t[0]+S.t[1])), tilt=Math.max(0.5,Math.hypot(dw[0],dw[2])), nx=dw[0]/tilt, nz=dw[2]/tilt,
       qx=J[10], qy=J[11], qz=J[12], qw=J[13], ux=2*(qx*qy-qw*qz), uy=1-2*(qx*qx+qz*qz), uz=2*(qy*qz+qw*qx), b=nz*ux-nx*uz, R=Math.max(1e-3,Math.hypot(uy,b)), d=Math.atan2(b,uy), yT=Math.cos((AM[0]+AM[1]*(2*((r[2]*7.31+r[5]*3.17)%1)-1))*PI/180), e=Math.acos(clamp(yT/R,-1,1));   /* (his back's way up as he leaves the bike (u: a rider leans forward), turned about the kick's own axis n by ph: its height is uy cos ph + b sin ph: the first ph that brings it to the aim's) */
     let ph=d+e; if(ph<0) ph+=2*PI; { let p2=d-e; while(p2<0) p2+=2*PI; if(p2<ph) ph=p2; } const k=clamp(ph/(tilt*te*AM[2]),DIG[ck]?0.65:0.2,1.15);   /* (a front wheel that digs in throws him over the bars whatever his crouch: the turn in the air takes off what is too much) */ for(let e2=0;e2<3;e2++) dw[e2]*=k; P.aim=k; P.aimY=yT; }
-  P.S=newSim(); simStart(P.S,{J:J,V:[vR,vy,vl0],twMax:ck==="bars"||ck==="slam"||ck==="case"||ck==="whoops"?0.5:null,r:r,dirt:P.dirt,bike:(t,o)=>bikeAt(P,t,o),posts:c.posts||null,muMin:mu*0.85,muMax:Math.min(0.95,mu*1.15),maxT:c.down?Math.max(1.7,Math.min(Math.max(3.8,ts+1.1,tA+vk/(G*mu)+0.6),c.down-4.4)):Math.max(3.8,ts+1.1,tA+vk/(G*mu)+0.6),vmax:vR*(1+Math.max(0,S.v[0])),umax:up*1.05,
-    X:Xr,Z:clamp(rdir*Math.min(S.d[1]*w*j(4,0.6),Math.max(0.6,hw+1.0-rdir*lat0))+LC(ts),-hw-1.0-lat0,hw+1.0-lat0),
+  const WF=wallOf(c.world); P.WF=WF;   /* (a stadium: its wall, for him, for where he will lie and for the way up) */
+  P.S=newSim(); simStart(P.S,{J:J,V:[vR,vy,vl0],wall:WF,twMax:ck==="bars"||ck==="slam"||ck==="case"||ck==="whoops"?0.5:null,r:r,dirt:P.dirt,bike:(t,o)=>bikeAt(P,t,o),posts:c.posts||null,muMin:mu*0.85,muMax:Math.min(0.95,mu*1.15),maxT:c.down?Math.max(1.7,Math.min(Math.max(3.8,ts+1.1,tA+vk/(G*mu)+0.6),c.down-4.4)):Math.max(3.8,ts+1.1,tA+vk/(G*mu)+0.6),vmax:vR*(1+Math.max(0,S.v[0])),umax:up*1.05,
+    X:Xr,Z:inWall(WF,Xr,clamp(rdir*Math.min(S.d[1]*w*j(4,0.6),Math.max(0.6,hw+1.0-rdir*lat0))+LC(ts),-hw-1.0-lat0,hw+1.0-lat0)),
     kick:{t0:S.t[0],t1:S.t[1],dv:[vF,dv1,vz],dw:dw},aimY:P.aimY,
     let:rdir<0?[S.let[0],S.let[1],S.let[2],S.let[2]]:[S.let[1],S.let[0],S.let[2],S.let[2]]});
   P.ex=Xr+1.2; P.ez=clamp(-side*(hw+4.5),-hw-6,hw+6)-lat0;   /* the way off the track: away from the bike's side (relative to where he went down) */
@@ -287,6 +297,7 @@ function mapJ(J,o,ax,az,py0,q){ const c=Math.cos(o.th), n=Math.sin(o.th), P3=[0,
   const sy=Math.sin(-o.th/2), cy=Math.cos(o.th/2), Q4=[3,10,14,42,52]; for(let i=0;i<5;i++){ const k=Q4[i], x=J[k], y=J[k+1], z=J[k+2], w=J[k+3]; q[k]=cy*x+sy*z; q[k+1]=cy*y+sy*w; q[k+2]=cy*z-sy*x; q[k+3]=cy*w-sy*y; } return q; }
 function prep(P,out){
   if(P.G) return; const W=P.world||(P.world=IDW), J=P.Jr; W.map(J[0],J[2],_o); P.wx=_o.px; P.wz=_o.pz; P.wth=_o.th; P.Jw=mapJ(J,_o,J[0],J[2],P.gnd(J[0],J[2]),new Float64Array(NJ)); if(W.gy) bodyOut(P.Jw,W.gy);   /* (out of the drawn dirt as his last falling picture was: he does not sink into it as he comes to lie) */
+  P.wo=null; if(P.WF){ const g=P.WF.ins(P.Jw[0],P.Jw[2]); if(g.d<1.0) P.wo=[g.nx*Math.min(0.55,1.0-g.d),g.nz*Math.min(0.55,1.0-g.d)]; }   /* (against a stadium's wall: he rolls away from it as he gets up, his knees never go into the boards) */
   let fw; if(out) fw=Math.atan2(P.ez-P.rll,Math.max(0.5,P.ex-P.rdd)); else { P.st=null; P.path=null; const pa=pathOf(P); fw=pa.len>0.4?pa.hd[0]:1.2; } const h=P.kh*997%1; planRise(P,P.wth+fw,h,STY[styleOf(P.ck,P.sev,out)].rise+0.25);
   /* where he stands then, in the fall's own frame: the walk starts there */
   { const g=P.G.st, dx=g[0]-P.wx, dz=g[1]-P.wz, c=Math.cos(P.wth), n=Math.sin(P.wth); P.st=[P.rdd+dx*c+dz*n,P.rll-dx*n+dz*c]; P.path=null; }

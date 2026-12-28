@@ -78,7 +78,7 @@ export function planRise(P,fw,h01,dur){
   /* his own turn as he lies: 0 on his front, + the right side down, +-PI on his back; from his back he goes over the side his way is on */
   let ph=ca[2]; const dl=angW(fw-ps0); if(Math.abs(ph)>2.5&&Math.abs(Math.sin(dl))>0.35){ const s=Math.sin(dl)>0?-1:1; if(ph*s<0) ph+=2*PI*s; } const php=ph+angW(pa[2]-ph), psp=ps0+angW(pa[0]-ps0), psc=ps0+angW(ca[0]-ps0), lying=Math.abs(ph)/PI;
   const t1=clamp(dl,-0.6,0.6), t2=t1+clamp(dl-t1,-0.7,0.7), t3=t2+clamp(dl-t2,-0.8,0.8), p1=ps0+t1, p2=ps0+t2, p3=ps0+t3, hv=a=>[Math.cos(a),Math.sin(a)], rv=a=>[-Math.sin(a),Math.cos(a)], h0=hv(ps0), r0=rv(ps0), h1=hv(p1), r1=rv(p1), h2=hv(p2), r2=rv(p2), h3=hv(p3), r3=rv(p3);
-  const sx=J[0]-r0[0]*0.155*ph, sz=J[2]-r0[1]*0.155*ph, X1=[sx-h1[0]*0.06,sz-h1[1]*0.06];   /* (he rolls over his own width) */
+  const sx=J[0]-r0[0]*0.155*ph, sz=J[2]-r0[1]*0.155*ph, X1=[sx-h1[0]*0.06+(P.wo?P.wo[0]:0),sz-h1[1]*0.06+(P.wo?P.wo[1]:0)];   /* (he rolls over his own width; P.wo: away from a stadium's wall he lies against, r3d-crash.js) */
   const free=Math.abs(ph)>0.5?(ph>0?0:1):(h01<0.5?0:1), oth=1-free, sf=free?1:-1, so=-sf;   /* the arm and the leg on top: they go first; 0 left, 1 right */
   const at2=(X,h,r,f,s,y)=>gx(X[0]+h[0]*f+r[0]*s,X[1]+h[1]*f+r[1]*s,y);
   const HP=[at2(X1,h1,r1,0.50,-0.23,0.10),at2(X1,h1,r1,0.50,0.23,0.10)], AP=[at2(X1,h1,r1,-0.465,-0.12,0.150),at2(X1,h1,r1,-0.465,0.12,0.150)], FL=at2(X1,h2,r2,0.36,0.13*sf,0.09), FT=at2([FL[0],FL[2]],h3,r3,-0.03,0.25*so,0.09), X5=[(FL[0]+FT[0])/2-h3[0]*0.03,(FL[2]+FT[2])/2-h3[1]*0.03], g5=gy(X5[0],X5[1]);
