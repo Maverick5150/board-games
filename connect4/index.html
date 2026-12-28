@@ -305,7 +305,7 @@
   html[data-tv] #tapRow{display:none}
   html[data-tv] .c4-game{--c4-pad:var(--gutter); grid-template-columns:minmax(0,1fr) 27rem; grid-template-rows:auto minmax(0,1fr); grid-template-areas:"top side" "area side"; column-gap:2rem; row-gap:.4rem; width:auto;
     height:calc(100vh - var(--c4-barh,4.75rem)); padding:.5rem var(--gutter) 2.25rem}
-  html[data-tv] .c4-side{display:flex; flex-direction:column; grid-area:side; gap:1rem; min-height:0; overflow:hidden; padding-top:.5rem}
+  html[data-tv] .c4-side{display:flex; flex-direction:column; grid-area:side; gap:1rem; min-height:0; overflow:hidden; padding-top:.5rem; padding-inline:1.25rem; margin-inline:-1.25rem}   /* room at the sides for the focused Drop button (it grows a little) and its ring: they were cut off straight */
   html[data-tv] .c4-stand{grid-template-columns:minmax(0,1fr); gap:.75rem; padding:.4rem 0 0}
   html[data-tv] .c4-stand .bg-player{padding:.85rem .9rem .55rem .5rem}
   html[data-tv] .c4-stand .bg-token{width:2.25rem; height:2.25rem}
@@ -326,6 +326,11 @@
   html[data-tv] .c4-log li:nth-last-child(n+4){display:none}
   html[data-tv] .c4-hints{justify-content:flex-start; margin:0}
   html[data-tv] body:not(.c4-in-setup) .bg-toast{left:calc(100vw - var(--gutter) - 13.5rem); max-width:26rem}
+  /* the "who goes first" banner puts two lines in the turn bar: they were squeezed and cut ("You go first" lost the tails of y and g, the line below its bottom).
+     Lines that fit the bar, room below each clip for the tails; the negative margins keep the layout */
+  .c4-banner b{flex:none; line-height:1; padding:.1em 0 .2em; margin:-.1em 0 -.2em}
+  .c4-banner span{flex:none; line-height:1.15; padding-bottom:.15em; margin-bottom:-.15em}
+  .c4-turn #c4TurnT{padding-bottom:.16em; margin-bottom:-.16em}
 </style>
 <script src="../sound.js"></script>
 <script src="../skins.js"></script>
