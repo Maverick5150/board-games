@@ -358,7 +358,7 @@
 <script src="partysave.js"></script><!-- brief 63: save a game in progress on this TV and continue it later (the storage helper and the Risk / 500 Rummy snapshot adapters; missing = no saving, nothing else changes) -->
 <script src="../trouble/rules.js"></script><!-- Trouble's rules (Versions, switches, who goes first, the extra pop, a 1): ONE file for the solo page and this Party host -->
 <script src="../trouble/brain.js"></script>
-<script src="../trouble/photo.js"></script><!-- Trouble's photograph look: ONE file for the solo page and this Party host -->
+<script src="../trouble/photo.js"></script><script src="../trouble/party.js"></script><!-- Trouble's photograph look: ONE file for the solo page and this Party host -->
 <script src="../sorry/brain.js"></script>
 <script src="../sorry/photo.js"></script><script src="../sorry/party.js"></script><!-- Sorry! in Party: the move words of the solo sheet, the players beside the board --><!-- Sorry!'s photograph look: ONE file for the solo page and this Party host -->
 <script src="../monopoly/brain.js"></script>
@@ -1813,7 +1813,7 @@ function playTrouble(){
   rejoinHandler=function(c){ human[c]=true; };                // getting back in: a phone took the seat (by invite): its turns go to the phone again
   var pegs={}; active.forEach(function(c){ pegs[c]=[null,null,null,null]; });
   var die=0, turn=0, sixStreak=0, over=false;
-  standFn=function(){ return active.map(function(c,k){ var home=pegs[c].filter(function(d){ return d!==null&&d>=28; }).length, prog=pegs[c].reduce(function(a,d){ return a+(d==null?0:d+1); },0); return {name:colName(c),color:COL[c],k:k,s:[home,prog],v:home+" of 4 home"}; }); };
+  standFn=function(){ return active.map(function(c,k){ var home=pegs[c].filter(function(d){ return d!==null&&d>=28; }).length, prog=pegs[c].reduce(function(a,d){ return a+(d==null?0:d+1); },0); return {name:colName(c),color:COL[c],k:k,s:[home,prog],v:home+" of 4 in the finish"}; }); };   /* Trouble's home is where the pegs start: the solo page says "into the finish" */
 
   function ang(i){ return (-90 + 360*i/TRACK)*Math.PI/180; }
   function trackXY(i){ var a=ang(i); return [cx+trackR*Math.cos(a), cy+trackR*Math.sin(a)]; }
@@ -1992,6 +1992,10 @@ function playTrouble(){
     }
     AISTAT.fallback++; return aiPick(moves);
   }
+  /* the phones get the solo sheet's words for every move (trouble/party.js), the best move (the brain's own pick, as the solo sheet's mark) first; the TV shows the players beside the board */
+  function trBest(c,moves){ var TB=window.TroubleBrain; try{ if(TB&&TB.useFor&&TB.useFor[skillOf(c)]){ var mv=TB.choose({color:c,moves:moves,pegs:pegs,players:active,START:START,skill:skillOf(c),brains:aiBrains,rnd:Math.random,name:"",rules:rules,die:die,sixStreak:sixStreak},{dry:true}); if(mv&&moves.indexOf(mv)>=0) return mv; } }catch(e){} return aiPick(moves); }
+  function trOpts(c,moves){ var TP=window.TroubleParty; if(!TP) return moves.map(function(m,i){ return {id:String(i),label:moveLabel(c,m),color:c}; }); return TP.options(c,moves,trBest(c,moves),{occupantAt:occupantAt,nm:nmOf}); }
+  function trPanel(cur){ var el=$("trPl"), TP=window.TroubleParty; if(!el||!TP) return; el.innerHTML=TP.panel({active:active,pegs:pegs,human:human,name:nmOf,chip:chipHTML,col:COL},cur); markTurn(el,"t"+cur); }
   function aiPick(moves){ var best=moves[0],bs=-1e9; moves.forEach(function(m){ var sc=0; if(m.to<=27){ var occ=occupantAt(active[turn],m.to); if(occ&&occ.color!==active[turn]) sc+=100+(pegs[occ.color][occ.peg]||0);} if(m.to>=28) sc+=40+m.to; if(m.from===null) sc+=30; sc+=m.to*0.5; if(sc>bs){bs=sc;best=m;} }); return best; }
 
   // step 10 (the CEO's rule, SHARED-UX section 3): the peg hops through EVERY space, one hop per space at the Game speed (240 ms at
@@ -2009,7 +2013,7 @@ function playTrouble(){
   }
   // who goes first, the extra pop after a 6 and what a 1 does are the rules in trouble/rules.js (TR below), the same code as the solo page
   async function run(){
-    gameFrame("tboard",'<i class="tb-pulse" id="domePulse" aria-hidden="true"><svg viewBox="0 0 200 200" focusable="false"><circle cx="100" cy="100" r="94" fill="none" stroke="currentColor" stroke-width="5"/></svg></i>'); svg=$("tboard");
+    gameFrame("tboard",'<i class="tb-pulse" id="domePulse" aria-hidden="true"><svg viewBox="0 0 200 200" focusable="false"><circle cx="100" cy="100" r="94" fill="none" stroke="currentColor" stroke-width="5"/></svg></i><div class="ps-pside" id="trPl" aria-label="Players"></div>'); svg=$("tboard"); (function(w){ if(w) w.style.width="min(78vh,96vw)"; })($("boardWrap"));   /* the players beside the board; the board as big as Sorry!'s */
     pulseEl=$("domePulse"); build();
     startPulse(pulseEl,function(){ return live()&&!over; });
     if(active.length>1&&!trRes){   // a continued game has no who-goes-first show: its turn comes from the save
@@ -2041,7 +2045,7 @@ function playTrouble(){
       }
     }
     while(!over && live()){
-      var c=active[turn]; trKeep(); psNote(); die=0; renderPegs(); tvTurn();   // brief 64: the game is kept at the top of every turn (before the pop, never mid-roll or mid-move)
+      var c=active[turn]; trKeep(); psNote(); die=0; renderPegs(); tvTurn(); trPanel(c);   // brief 64: the game is kept at the top of every turn (before the pop, never mid-roll or mid-move)
       var repop=sixStreak>0;   // the 6 popped before earned this pop (the same player pops again)
       if(!repop) gs.turns++;   // brief 57: a new turn for the Victory numbers (a re-pop after a 6 is the same turn, as on the solo page)
       if(repop){   // the solo page's words for it ("Rolled a 6 — roll again!" for the player, "X rolls again…" for the others)
@@ -2058,7 +2062,7 @@ function playTrouble(){
         var h1=TR.helpOne(active,pegs,c,occupantAt), outN=h1.out.map(nmOf), bumpedC=h1.bumped.map(function(b){ return b.color; });
         setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+TR.say.one(outN.map(esc),function(t){ return "<b>"+t+"</b>"; }));
         Sound.sfx("tick"); renderPegs();
-        h1.bumped.forEach(function(b){ gs.bumps++; toast(nmOf(b.color)+" sent home!"); });
+        h1.bumped.forEach(function(b){ gs.bumps++; toast(nmOf(b.color)+" sent home!"); }); trPanel(c);
         Object.keys(seat).forEach(function(k){   // every phone is told what the 1 did, in the solo page's words
           var m=TR.say.one(outN,null,k===c?"":nmOf(c)); if(bumpedC.indexOf(k)>=0) m+=". Your peg on the start space was bumped home.";
           waitPhone(k,m,c); });
@@ -2068,11 +2072,11 @@ function playTrouble(){
       if(moves.length){
         var mv;
         if(human[c]){
-          var opts=moves.map(function(m,i){ return {id:String(i), label:moveLabel(c,m), color:c}; }), ex=TR.say.extraPop(rules,die,sixStreak);   // "A 6 pops again after this move." / "That was your extra pop: the turn ends after this move."
+          var opts=trOpts(c,moves), ex=TR.say.extraPop(rules,die,sixStreak);   // "A 6 pops again after this move." / "That was your extra pop: the turn ends after this move."
           var pick=await ask(c, "Rolled a "+die, "Choose your move"+(ex?". "+ex:""), opts);
           mv=moves[parseInt(pick.id,10)]||moves[0];
         } else { setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+cpuName(c)+" rolled "+die+"…"); await sleep(1100); mv=cpuMove(c,moves); }
-        await animateMove(c,mv);
+        await animateMove(c,mv); trPanel(c);
         if(hasWon(c)){ over=true; if(window.TroubleBrain){ try{ TroubleBrain.finish({brains:aiBrains,winner:c,skill:CPU_SKILL}); }catch(e){} } var wn=seat[c]?players[seat[c]].name:cpuName(c); setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+wn+" wins!"); announceOver(wn,turnsBumps()); showPlayAgain(); return; }
       } else {
         setStatus('<span class="dot" style="background:'+COL[c]+'"></span> '+TR.say.noMoves(die));
