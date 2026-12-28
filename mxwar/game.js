@@ -3084,8 +3084,8 @@ function podSheet(res){
   var psn=onTV()?lastNames(L.slice(0,5)):{};
   $("podSheet").innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">Round '+(res.ri+1)+" of "+G.cal.length+" · "+esc(c.venue||c.city)+'</span><h2 class="bg-sheet__title" id="podTitle">'+esc((c.city||c.venue)+" podium")+"</h2></div>"+
     '<div class="mx-pod">'+podiumHTML(res.cls,function(id){ return res.pts[id]?"+"+res.pts[id]+" pts":(c.title?"":"exhibition"); })+"</div>"+
-    (mine.length?'<p class="mx-line"><b>'+(me.length>1?"Your riders":"Your night")+":</b> "+esc(mine.join(" · "))+"</p>":"")+
-    '<ol class="mx-tops">'+L.slice(0,5).map(function(r){ var R=G.riders[r.id]; return '<li class="'+(me.indexOf(r.id)>=0?"is-me":"")+'"><span class="mx-st__p">'+r.place+"</span>"+plateHTML(R)+'<span class="mx-st__n">'+esc(psn[r.id]||R.name)+'</span><span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.place>1?"-"+(top-r.pts):"")+"</span></li>"; }).join("")+"</ol>"+
+    (mine.length?'<p class="mx-line"><b>'+(me.length>1?"Your riders":G.series==="mx"?"Your day":"Your night")+":</b> "+esc(mine.join(" · "))+"</p>":"")+
+    '<ol class="mx-tops"><li class="mx-tops__h" aria-hidden="true">Championship</li>'+L.slice(0,5).map(function(r){   /* (the tester: "you finished 3rd" beside "4 You 35": the list is the season's, its ties broken by the motos; now it says so) */ var R=G.riders[r.id]; return '<li class="'+(me.indexOf(r.id)>=0?"is-me":"")+'"><span class="mx-st__p">'+r.place+"</span>"+plateHTML(R)+'<span class="mx-st__n">'+esc(psn[r.id]||R.name)+'</span><span class="mx-st__v">'+r.pts+'</span><span class="mx-st__g">'+(r.place>1?"-"+(top-r.pts):"")+"</span></li>"; }).join("")+"</ol>"+
     '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="podGo" type="button">'+(G.over?"The champion":"Season standings")+"</button></div>";
   /* [bcast] the podium's music (Megasong's finish) plays instead of the old fanfare when the package is on */ if(!(BCM&&BCM.plays())&&!reduced()) Sound.sfx("win"); /* [/bcast] */
   if(fanDue()) $("podGo").textContent="Fantasy points";   /* fix49 */
@@ -3152,10 +3152,11 @@ function openWin(){
   var fw=fanChampion(); if(fw) $("winSub").textContent+=" Fantasy top five: "+fw.name+(isYou(fw.name)?" win":" wins")+" with "+plural(fw.pts,"point")+".";   /* fix49 */
   if(NW.note) $("winSub").textContent+=" "+NW.note;
   if(G.one){ var w1=G.riders[oneWinner()], on1=oneName();   /* number 36: one race: the winner, then the same race again or another one */
-    $("winEyebrow").textContent="One race · "+G.year+" "+LONG[G.series]; $("winTitle").textContent=me.indexOf(w1.id)>=0?"You win "+on1+"!":w1.name+" wins"; $("winSub").textContent=on1+", "+G.year+": "+w1.name+" (#"+w1.plate+(w1.bike?", "+w1.bike:"")+") wins."+(mine.length?" "+mine.join(" · ")+".":"")+(fw?" Fantasy top five: "+fw.name+" with "+plural(fw.pts,"point")+".":"");
+    $("winEyebrow").textContent="One race · "+G.year+" "+LONG[G.series]; $("winTitle").textContent=me.indexOf(w1.id)>=0?"You win "+on1+"!":w1.name+" wins"; $("winSub").textContent=on1+", "+G.year+": "+w1.name+" (#"+w1.plate+(w1.bike?", "+w1.bike:"")+")"+(isYou(w1.name)?" win.":" wins.")+(mine.length?" "+mine.join(" · ")+".":"")+(fw?" Fantasy top five: "+fw.name+" with "+plural(fw.pts,"point")+".":"");
     bN.hidden=false; setBtn(bN,"Race again","play"); bO.hidden=false; bO.textContent="Pick another race"; $("winAgain").hidden=true; } else $("winAgain").hidden=false;
   closeSheets();
   B.win.open($("winBox"),{focus:ch.next||G.one?"#winNext":"#winAgain"});
+  try{ var wl=$("winList"), wm=wl.querySelector(".is-me"), w0=wl.firstElementChild; if(wm&&w0&&wl.scrollHeight>wl.clientHeight+2) wl.scrollTop=Math.max(0,wm.offsetTop-w0.offsetTop-Math.round((wl.clientHeight-wm.offsetHeight)/2)); }catch(e){}   /* (the tester: the phone's list shows four rows; his own 5th place was under them) */
   if(B.celebrate) B.celebrate();
   Sound.sfx("win");
   barTitle();
