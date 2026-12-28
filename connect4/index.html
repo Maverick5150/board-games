@@ -305,7 +305,7 @@
   html[data-tv] #tapRow{display:none}
   html[data-tv] .c4-game{--c4-pad:var(--gutter); grid-template-columns:minmax(0,1fr) 27rem; grid-template-rows:auto minmax(0,1fr); grid-template-areas:"top side" "area side"; column-gap:2rem; row-gap:.4rem; width:auto;
     height:calc(100vh - var(--c4-barh,4.75rem)); padding:.5rem var(--gutter) 2.25rem}
-  html[data-tv] .c4-side{display:flex; flex-direction:column; grid-area:side; gap:1rem; min-height:0; overflow:hidden; padding-top:.5rem}
+  html[data-tv] .c4-side{display:flex; flex-direction:column; grid-area:side; gap:1rem; min-height:0; overflow:hidden; padding-top:.5rem; padding-inline:1.25rem; margin-inline:-1.25rem}   /* room at the sides for the focused Drop button (it grows a little) and its ring: they were cut off straight */
   html[data-tv] .c4-stand{grid-template-columns:minmax(0,1fr); gap:.75rem; padding:.4rem 0 0}
   html[data-tv] .c4-stand .bg-player{padding:.85rem .9rem .55rem .5rem}
   html[data-tv] .c4-stand .bg-token{width:2.25rem; height:2.25rem}
