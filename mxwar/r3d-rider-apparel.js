@@ -8,6 +8,7 @@ import {REG,MAP,NUMB,CELL,COLS,ROWS} from "./r3d-gear.js";
 import {CLOTH_R} from "./r3d-rider-cloth.js";   /* the cloth package: the folds, seams and flutter baked from a cloth simulation (one sheet under every layout) */
 import {PRINT_GLSL,printHook} from "./r3d-crisp.js";   /* crystal clear surfaces: the near print (the three biggest riders' numbers at twice the fineness) */
 import {HELM_FS_DECL,HELM_FS_PAINT,HELM_FS_BUMP} from "./r3d-helmet.js";   /* the helmet team: the new helmet's paint (shell designs, the mirror lens, strap, visor, chin bar) */
+import {handPaint} from "./r3d-hand.js";   /* (2026-12-28: the glove that is a hand: its paint) */
 
 /* what the vertex shader hands the fragment shader */
 export const AP_VERT_DECL=`
@@ -100,7 +101,7 @@ ${HELM_FS_PAINT}
      if(a<0.07||a>0.93){ float t=0.5*(a<0.5?1.0-a/0.07:(a-0.93)/0.07); gS=mix(gS,apTex(${v4(REG.SL)},vec2(a<0.5?a+1.0:a-1.0,(${f2(MAP.ST)}-P.y)/${f2(MAP.SH)}),dd*0.85,lay),t); }   /* number 30f: the sleeve's back seam: the two edges of the picture meet softly */
      if(P.y>0.46){ bool bkS=P.x<0.0; vec2 qj=bkS?vec2(0.5+P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-P.y)/${f2(MAP.JH)}):vec2(0.5-P.z/${f2(MAP.JW)},(${f2(MAP.JT)}-P.y)/${f2(MAP.JH)}); gS=mix(gS,apTex(bkS?${v4(REG.JB)}:${v4(REG.JF)},qj,dd,lay),smoothstep(0.46,0.53,P.y)); }   /* the shoulder cap takes the yoke's colour: it was a white ball with a hard edge */
      c=apCloth(gS,C1,C2,C3,vApD*(P.x>0.0?min(P.x*45.0,1.6):P.x*16.0)); apGl=0.030; apGp=7.0; }
-   else if(part<2.5){ vec2 q=vec2(0.5+(az-0.215)*10.0*(P.z<0.0?-1.0:1.0),(-0.040-P.y)/0.115); vec4 g=apTex(${v4(REG.GL)},q,dd,lay); c=mix(vec3(0.016),apMix(g,C1,C2,C3),smoothstep(0.000,0.010,P.x)); }
+   else if(part<2.5){ ${handPaint(v4(REG.GL))} }   /* (r3d-hand.js: the glove's back, palm, seams and cuff) */
    else if(part<3.5){ float a=atan(P.x-0.006,az-0.095)*0.1591549+0.5;
      { float lat=az-0.095, px=P.x-0.006, r2=max(px*px+lat*lat,1e-5); vec3 gu=vec3(lat,0.0,-px*sign(P.z))*(0.1591549/r2), gv=vec3(0.0,${f2(-1/MAP.PH)},0.0); vec2 q=vec2(a,(${f2(MAP.PT)}-P.y)/${f2(MAP.PH)});
        apCN=apClothAt(${v4(CLOTH_R.PT)},q,gu,gv,dPx,dPy); apCN.xy*=0.6; apCN.z=max(apCN.z,-0.5); apCW=1.0; apFrame(gu,gv,dPx,dPy,dEx,dEy);   /* (the faces package: the leg's folds are steep in the sheet; tilted that far they shone like satin on the lit tiers) */ apKn=vec2(sin(a*${f2(0.60/0.0034*2*Math.PI)}),sin(q.y*${f2(MAP.PH/0.0040*2*Math.PI)})); }
