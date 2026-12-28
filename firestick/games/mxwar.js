@@ -2597,6 +2597,7 @@
       if (rc.phase === "gate" && ui.preShowDue) { ui.preShowDue = false; try { var w4 = Date.now(); while (rv.holding && rv.holding() && H.live() && Date.now() - w4 < 20000) await raw(150); if (await tvShow("pre", flown) === "skip") ui.toGate = true; } catch (e) { stats.errors.push("pre show: " + (e && e.message || e)); } if (!H.live()) return null; }
       if (rc.phase === "gate") await gateShow();
       else { var wb = "lap " + ui.lap + " of " + rc.o.len; if (beatOn()) wb = beatBack(rc);
+        annFeed([]);   /* (2026-12-28: the booth knows the race that goes on and calls it at once, not only after the next lap) */
         status("Welcome back: " + ui.label + ", " + wb.charAt(0).toLowerCase() + wb.slice(1)); await banner("Welcome back", ui.label + " · " + wb, dl(1400), "is-calm"); }
       var fails = 0;
       while (H.live() && !rc.over) {

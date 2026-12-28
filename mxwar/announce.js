@@ -1472,7 +1472,9 @@ function create(o){
     if(A.race&&A.race.gated&&!A.race.flagged&&!A.race.left) dropQ(function(x){ return /^show_/.test(x.ev); });   /* (announcers audit) the shows are before the gate and after the flag: a show line still waiting when the race is live is dropped, never said over the racing */
     homeScan();   /* number 41: second, third and the close ones as they cross the line */
     A.q.forEach(function(x){ if(!x.wait||x.after!=null) return; var w=inRace(x,x.wait); if(w>0){ x.wait=null; x.due=t; x.exp=t+x.ttlMs; } else if(w<0) x.exp=t; else { x.due=t+250; x.exp=t+x.ttlMs+250; } });   /* a line about a finish waits until it has happened (homeRows): > 0 = now, 0 = not yet, < 0 = it never will */
-    A.q=A.q.filter(function(x){ if(x.after==null&&x.exp<=t){ resolveAfter(x.id); return false; } return true; });
+    A.q=A.q.filter(function(x){ if(x.after==null&&x.exp<=t){
+      if((x.ev==="checkered"||x.ev==="photo_finish")&&!x.late&&t-x.due<30000){ x.late=1; x.exp=t+2500; return true; }   /* (2026-12-28: a page that stood still for some seconds at the flag (a slow TV, the finish pictures loading) let the winner's call run out unheard: it is said at the first moment the page moves again) */
+      resolveAfter(x.id); return false; } return true; });
     if(A.race&&A.race.gated&&!A.race.flagged){ clockCheck(); tearCheck(); }
     var due=A.q.filter(function(x){ return x.after==null&&x.due<=t; });
     /* interrupts: the big moments (the flag, the title, crashes, a lead change) by rank; the rest first come, first served */
@@ -3138,6 +3140,7 @@ function create(o){
     if(A.paused) return;
     if(A.race&&A.race.left&&!A.race.done) A.race.left=false;   /* (a race picked up again) */
     /* a whole race in one batch (Sim to results / Skip to the finish): the engine's run() returns no lap events, only the result */
+    if(!evs.length&&Gs&&Gs.race&&Gs.rkey&&Gs.race.phase!=="gate"&&!Gs.race.over) ensureRace();   /* (2026-12-28: Continue in the middle of a race: the page sends an empty batch, so the booth knows the race that is running and talks about it at once, not only after the next lap) */
     var hasDone=evs.some(function(e){ return e.e==="raceDone"; }), hasFlag=evs.some(function(e){ return e.e==="flag"; }), hasRace=evs.some(function(e){ return e.e==="race"; });
     var lapDone=false;
     for(var i=0;i<evs.length;i++){

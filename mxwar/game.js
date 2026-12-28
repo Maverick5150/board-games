@@ -2649,9 +2649,11 @@ function later(my,fn,ms){
     fn();
   },Math.max(0,ms));
 }
+/* (2026-12-28) a race picked up again in the middle (Continue): the booth gets an empty batch once, as soon as the picture shows the race, and goes on calling it at once (before: silence until the next lap, up to a minute) */
+function annPick(){ var rc=ui.rc, k=G.sid+"|"+G.ri+"|"+G.rkey; if(!rc||rc.over||rc.phase==="gate"||ui.annKey===k||hold3D()) return; ui.annKey=k; annFeed([]); }
 function drive(){
   clearTimeout(timer);
-  if(G&&ui.view==="race"&&beatRace()&&ui.rc.phase!=="gate"&&!ui.rc.over){ if(!paused()) beatDrive(); else syncControls(); return; }   /* mxbeat: a beat race after the drop: the beat scheduler (it never waits for a show) */
+  if(G&&ui.view==="race"&&beatRace()&&ui.rc.phase!=="gate"&&!ui.rc.over){ if(!paused()){ annPick(); beatDrive(); } else syncControls(); return; }   /* mxbeat: a beat race after the drop: the beat scheduler (it never waits for a show) */
   if(!G||busy) return;
   if(paused()){ return; }
   if(G.over&&ui.finished!==gen&&!G.race){ if(ui.view==="season") renderSeason(); return; }
