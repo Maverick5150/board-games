@@ -131,7 +131,7 @@ function tickHTML(G,order){
   return '<u>'+(order.label||"RESULT")+'</u>'+six.map(function(id,i){ var R=G.riders[id], n=last(id); if(!R) return ""; if(cnt[n.toUpperCase()]>1&&R.name) n=R.name.charAt(0)+". "+n; return (i+1)+" "+esc(n.toUpperCase()); }).join("&nbsp;&nbsp;");
 }
 
-function stillHTML(seg.G||G,seg){
+function stillHTML(G,seg){
   var m=seg.m, lt=seg.lt, h="", R=G.riders;
   var k=m.k, word={finish:"The finish",near:"Photo finish",lead:"For the lead",pass:"The pass",fall:"Down",holeshot:"The start",win:"The winner",battle:"The battle",lastlap:"Last lap",form:"The winner"}[k]||"";
   h+='<div class="mxs-sbig">'+chip(G,lt.id)+esc(R[lt.id]?R[lt.id].name.split(" ").slice(-1)[0]:"")+"</div><div class=\"mxs-sk\">"+esc(word)+"</div>";
