@@ -151,13 +151,20 @@ function create(cfg){
     if(!el) return;
     if(BG.focus&&BG.focus.enabled) BG.focus.set(el); else { try{ el.focus({preventScroll:true}); }catch(e){ try{ el.focus(); }catch(e2){} } }
   }
-  function bt(label,a,o){ o=o||{}; return '<button type="button" class="bg-btn '+(o.pri?"bg-btn--primary pri":"bg-btn--secondary")+'" data-a="'+a+'"'+(o.dis?" disabled":"")+'>'+(o.icon?ico(o.icon):"")+'<span>'+label+'</span></button>'; }
+  function bt(label,a,o){ o=o||{}; return '<button type="button" class="bg-btn '+(o.pri?"bg-btn--primary pri":"bg-btn--secondary")+'" data-a="'+a+'"'+(o.dis?" disabled":"")+(o.aria?' aria-label="'+o.aria+'"':"")+'>'+(o.icon?ico(o.icon):"")+'<span>'+label+'</span></button>'; }
   function shead(eyebrow,title,sub,id){ return '<div class="bg-sheet__grip" aria-hidden="true"></div><div class="rk-shead"><span class="bg-eyebrow bg-eyebrow--accent">'+eyebrow+'</span><h2 class="bg-sheet__title" id="'+id+'">'+title+'</h2>'+(sub?'<p class="bg-sheet__sub">'+sub+'</p>':"")+'</div>'; }
   function opt(a,label,desc,detail,o){ o=o||{};
     return '<button type="button" class="bg-sheet__option'+(o.best?" is-best":"")+'" data-a="'+a+'"'+(o.dis?" disabled":"")+'>'+(o.icon?ico(o.icon):"")+'<span class="bg-sheet__text"><span class="bg-sheet__label">'+label+'</span>'+
       (desc?'<span class="bg-sheet__desc">'+desc+'</span>':"")+(detail?'<span class="bg-sheet__detail">'+detail+'</span>':"")+'</span>'+ico("chevron")+'</button>'; }
   function stepper(k,n,label){ return '<div class="rk-step bg-stepper" role="group" aria-label="'+label+'"><button type="button" class="bg-stepper__btn" data-a="'+k+':-1" aria-label="One fewer">'+ico("minus")+'</button><output class="bg-stepper__val" aria-live="polite">'+n+'</output><button type="button" class="bg-stepper__btn" data-a="'+k+':1" aria-label="One more">'+ico("plus")+'</button></div>'; }
   function armies(n){ return n+" "+(n===1?"army":"armies"); }
+  /* the log shows whole lines, the newest kept: where its box clips (the TV's panel) and the lines wrap, the oldest go first (the newest was
+     hidden under a line cut in half) */
+  function fitLog(l){
+    if(!l||getComputedStyle(l).overflowY==="visible") return;
+    for(var li=l.firstElementChild; li&&li.nextElementSibling&&l.scrollHeight>l.clientHeight+1; li=li.nextElementSibling) li.style.display="none";
+    if(li&&l.scrollHeight>l.clientHeight+1) li.style.display="none";   // no room even for the newest: nothing rather than half a line
+  }
 
   /* ------------ board taps ------------ */
   function tap(t){
@@ -349,7 +356,7 @@ function create(cfg){
             sh={kind:"shift",html:shiftSheet(sp,ta,tb,mxA,mxB,keepTxt)};
             acts+=bt("End attacks","endAttack"); break;
           }
-          if(shiftable) acts+=bt("Shift armies ("+esc(MP.names[sp.a])+" / "+esc(MP.names[sp.b])+")","shopen",{icon:"swap"});
+          if(shiftable) acts+=bt("Shift armies","shopen",{icon:"swap",aria:"Shift armies between "+esc(MP.names[sp.a])+" and "+esc(MP.names[sp.b])});   // the pair is in the result above and in the sheet: with it the button ran out of the panel
           if(V.noAttack){ stat="You reinforced this turn, so no attacking."; acts+=bt("Continue","endAttack",{pri:1,icon:"check"}); break; }
           if(S.src==null){ stat="<b>Attack</b> — "+tapW()+" one of your territories (2+ armies) to attack from, or end your attacks."; V.terr.forEach(function(t,i){ if(t.o===V.me&&t.a>=2&&E.targetsFrom(V,i).length) marks.mine[i]=1; }); }
           else if(S.tgt==null){ stat="<b>Attack from "+esc(MP.names[S.src])+"</b> ("+V.terr[S.src].a+") — "+tapW()+" a highlighted enemy territory."; marks.sel=S.src; E.targetsFrom(V,S.src).forEach(function(i){ marks.tgt[i]=1; }); acts+=bt("Cancel","acancel",{icon:"close"}); }
@@ -379,7 +386,7 @@ function create(cfg){
     s.innerHTML=(seat?'<span class="rk-dot" aria-hidden="true"></span>':ico("trophy"))+'<span class="rk-stat__txt">'+stat+'</span>';
     var ka=fkey(root);
     $("rkacts").innerHTML=acts;
-    $("rklog").innerHTML=(V.log||[]).slice(-3).map(esc).join("<br>");
+    $("rklog").innerHTML=(V.log||[]).slice(-3).map(function(t){ return "<div>"+esc(t)+"</div>"; }).join(""); fitLog($("rklog"));
     var cardsN=V.myCards.length, bk=cardsN+"|"+V.o.mode+"|"+onTV();
     if(bk!==S.barKey){ S.barKey=bk;   // the toolbar is redrawn only when it changes, so the D-pad focus on it is never lost
       $("rkbar").innerHTML='<button type="button" class="bg-btn bg-btn--secondary bg-btn--sm" data-a="cards">'+ico("cards")+'<span>Cards ('+cardsN+')</span></button>'+
@@ -489,7 +496,7 @@ function create(cfg){
     var rows=standing().map(function(i){ var p=V.players[i];
       var conts=MP.continents.filter(function(c){ return c.terrs.every(function(t){ return V.terr[t].o===i; }); }).map(function(c){ return c.name; });
       var st=V.terr.reduce(function(a,t){ return t.o===i?a+t.a:a; },0);
-      return '<div class="rkplayer'+(i===V.turn&&!V.over?" cur":"")+(p.alive?"":" dead")+'"><span class="sw" style="background:'+pcol(V,i).c+'"></span><span class="nm">'+esc(p.name)+(p.neutral?" (neutral)":"")+(p.alive?"":" — out")+'<small>'+p.terrs+' territories · '+p.armies+' armies'+(p.neutral?"":' · '+p.cards+' cards')+(conts.length?' · holds '+conts.map(esc).join(", "):"")+'</small></span></div>';
+      return '<div class="rkplayer'+(i===V.turn&&!V.over?" cur":"")+(p.alive?"":" dead")+'"><span class="sw" style="background:'+pcol(V,i).c+'"></span><span class="nm">'+esc(p.name)+(p.neutral&&!/neutral/i.test(p.name)?" (neutral)":"")+(p.alive?"":" — out")+'<small>'+p.terrs+' territories · '+p.armies+' armies'+(p.neutral?"":' · '+p.cards+' cards')+(conts.length?' · holds '+conts.map(esc).join(", "):"")+'</small></span></div>';
     }).join("");
     var cb=MP.continents.map(function(c){ return '<span style="display:inline-block;margin:2px 6px 2px 0;font-size:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+c.color+';margin-right:4px"></span>'+esc(c.name)+' +'+c.bonus+'</span>'; }).join("");
     openModal('<h2>👥 Players</h2>'+rows+'<div style="margin-top:8px">'+cb+'</div><div style="font-size:12px;opacity:.8;margin-top:6px">Sets traded so far: '+V.setsTraded+(V.nextSet?' · next set worth '+V.nextSet:'')+' · cards in the draw pile: '+V.deck+'</div><div class="rkacts"><button data-m="close">Close</button></div>');
@@ -524,7 +531,7 @@ function create(cfg){
     var lead=-1, best=-1; V.players.forEach(function(p,i){ if(!p.neutral&&p.alive&&p.terrs>best){ best=p.terrs; lead=i; } });
     var rows=standing().map(function(i){ var p=V.players[i];
       var conts=MP.continents.filter(function(c){ return c.terrs.every(function(t){ return V.terr[t].o===i; }); }).map(function(c){ return c.name; });
-      return '<tr'+(i===lead?' class="is-lead"':'')+'><td><span class="bg-score__who" data-seat="'+seatOf(i)+'"><span class="rk-pn">'+esc(p.name)+(p.neutral?" (neutral)":"")+(i===V.turn&&!V.over?' <span class="bg-tag bg-tag--accent">Turn</span>':'')+(p.alive?"":' <span class="bg-tag bg-tag--paper">Out</span>')+'</span></span>'+
+      return '<tr'+(i===lead?' class="is-lead"':'')+'><td><span class="bg-score__who" data-seat="'+seatOf(i)+'"><span class="rk-pn">'+esc(p.name)+(p.neutral&&!/neutral/i.test(p.name)?" (neutral)":"")+(i===V.turn&&!V.over?' <span class="bg-tag bg-tag--accent">Turn</span>':'')+(p.alive?"":' <span class="bg-tag bg-tag--paper">Out</span>')+'</span></span>'+
         (conts.length?'<span class="rk-holds">Holds '+conts.map(esc).join(", ")+'</span>':'')+'</td><td>'+p.terrs+'</td><td class="bg-score__total">'+p.armies+'</td><td>'+(p.neutral?"–":p.cards)+'</td></tr>';
     }).join("");
     var h=shead("The world","Players","","rkSheetTitle")+'<div class="bg-scorepad rk-pad"><table class="bg-score"><thead><tr><th scope="col">Player</th><th scope="col">Territories</th><th scope="col">Armies</th><th scope="col">Cards</th></tr></thead><tbody>'+rows+'</tbody></table></div>';

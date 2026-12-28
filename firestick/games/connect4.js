@@ -56,10 +56,10 @@
     Q + ".c4t-main{display:flex;flex-direction:column;min-width:0;min-height:0}",
     Q + ".c4t-turn{position:relative;flex:none;height:4.4rem;display:grid;place-items:center;text-align:center;min-width:0}",
     Q + ".c4t-idle{display:flex;align-items:center;justify-content:center;gap:.8rem;max-width:100%;font:400 var(--fs-2xl)/1.1 var(--font-display);color:var(--text-1);white-space:nowrap}",
-    Q + ".c4t-idle span#c4TurnT{overflow:hidden;text-overflow:ellipsis}",
+    Q + ".c4t-idle span#c4TurnT{overflow:hidden;text-overflow:ellipsis;padding-bottom:.16em;margin-bottom:-.16em}",   /* room for the tails of g p y inside the clip; the margin keeps the layout */
     Q + ".c4-banner{position:absolute;inset:.1rem 0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;border-radius:var(--r-lg);background:linear-gradient(180deg,rgba(18,28,76,.97),rgba(8,12,34,.97));box-shadow:inset 0 0 0 1.5px var(--gold-200),0 .6rem 1.6rem rgba(0,0,0,.55);text-align:center;pointer-events:none;opacity:0;visibility:hidden;padding:0 1rem}",
     Q + ".c4-banner.is-on{opacity:1;visibility:visible}",
-    Q + ".c4-banner b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 var(--fs-2xl)/1.1 var(--font-display);color:#ffe6a8}",
+    Q + ".c4-banner b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 var(--fs-2xl)/1.1 var(--font-display);color:#ffe6a8;padding:.06em 0 .2em;margin:-.06em 0 -.2em}",
     Q + ".c4-banner span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui);color:#f6e9cf}",
     Q + ".c4-banner span:empty{display:none}",
     Q + ".c4-banner.is-win{background:linear-gradient(180deg,rgba(84,58,10,.97),rgba(30,20,4,.97))}",
