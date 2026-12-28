@@ -39,13 +39,13 @@ function newMan(i){ return { i, P:{world:{gy:null},mem:null,mev:null,memT:null,G
 
 export function createBrawl(o){
   const gyOf=o.gy, dirtOf=o.dirt||null, M=[newMan(0),newMan(1)], SEC=[];
-  for(let k=0;k<3;k++) SEC.push({x:0,z:0,h:0,v:0,g:0,act:"stand",on:false,col:"s",ph:k*1.7+0.4,since:0,sx:0,sz:0,hide:true,t:0,who:-1,k:"wrap",px:0,pz:0,side:1,
+  for(let k=0;k<3;k++) SEC.push({x:0,z:0,h:0,v:0,g:0,act:"stand",on:false,col:"s",ph:k*1.7+0.4,since:0,sx:0,sz:0,hide:true,t:0,who:-1,k:"wrap",px:0,pz:0,side:1,st:false,stx:0,stz:0,
     P:{world:{gy:o.gy},mem:null,mev:null,memT:null,G:null,Jw:null}, J:new Float64Array(NJ), posed:false, ph2:0, lx:0, lz:0,
     W:[new Float64Array(3),new Float64Array(3)], E:[new Float64Array(3),new Float64Array(3)], H:[new Float64Array(3),new Float64Array(3)],
     HP:new Float64Array(8), PN:new Float64Array(6), PG:new Float64Array(2), PW:new Float64Array(2)});   /* (HP: per hand the way the palm faces and how far it is closed, for the look) */
   let S=null, T=0, on=false;
   M.forEach(m=>{ m.P.world.gy=gyOf; });
-  const role=k=>S.st===1?1-k:k, manOf=r=>S.st===1?1-r:r;
+  const role=k=>S.st===1?1-k:k, manOf=r=>S.st===1?1-r:r, ledDist=u=>1.25*sst(0,1.2,u)*Math.max(0,u-0.6);   /* (ledDist: how far each is led off, u s after it starts) */
 
   /* ---------------- the place: where they stand, where the bikes go, where security comes from ---------------- */
   function setup(oo){
@@ -65,7 +65,7 @@ export function createBrawl(o){
     S.eA=Math.atan2(S.uz,S.ux)+PI+0.75; S.eB=Math.atan2(S.uz,S.ux)-0.55;
     if(oo.gate){ const gx=oo.gate.x-S.ox, gz=oo.gate.z-S.oz, ang=Math.atan2(gz,gx); S.eA=ang; S.eB=ang+PI*0.78*(wrap(ang-Math.atan2(S.uz,S.ux))>0?1:-1); }
     for(let k=0;k<2;k++){ const m=M[k]; m.x=S.pre>0?m.px0:m.sx; m.z=S.pre>0?m.pz0:m.sz; m.vx=m.vz=0; m.f=Math.atan2(k?-S.uz:S.uz,k?-S.ux:S.ux); m.h=m.f; m.y=gyOf(m.x,m.z)+HIP; for(const W of m.W){ W[0]=m.x; W[1]=m.y; W[2]=m.z; } }
-    for(const q of SEC){ q.on=false; q.hide=true; q.set=false; q.posed=false; }
+    for(const q of SEC){ q.on=false; q.hide=true; q.set=false; q.posed=false; q.st=false; }
     S.plan.sec.forEach((s,j)=>{ const q=SEC[j]; if(!q) return; q.on=true; q.t=s.t; q.who=s.who; q.k=s.k; q.set=false; q.since=0; q.g=0; q.v=0; q.act="stand"; });
     T=-S.pre; }
 
@@ -121,7 +121,7 @@ export function createBrawl(o){
       for(const w of PL.shove){ const u=T-w.t; if(u<-0.3||u>1.8) continue; if(w.who===r) push-=0.12*sst(-0.25,0.05,u)*(1-sst(0.2,0.7,u)); else push+=0.75*sst(0.0,0.62,u)*(1-sst(0.75,1.4,u)); }
       tx+=ux*sgS*push; tz+=uz*sgS*push;
       /* led off */
-      if(T>PL.tWalk){ const e=k===manOf(0)?S.eA:S.eB, u=T-PL.tWalk, sp=1.25*sst(0,1.2,u), dist=sp*Math.max(0,u-0.6); tx+=Math.cos(e)*dist; tz+=Math.sin(e)*dist; walkDir=e; } }
+      if(T>PL.tWalk){ const e=k===manOf(0)?S.eA:S.eB, dist=ledDist(T-PL.tWalk); tx+=Math.cos(e)*dist; tz+=Math.sin(e)*dist; walkDir=e; } }
     /* the hips follow (critically damped, never faster than a man moves) */
     if(dt>0){ const w=T<0||walkDir!=null?6:9, e=Math.exp(-w*dt); let nx=tx+(m.x-tx+(m.vx+w*(m.x-tx))*dt)*e, nz=tz+(m.z-tz+(m.vz+w*(m.z-tz))*dt)*e; let vx=(nx-m.x)/dt, vz=(nz-m.z)/dt; const sp=Math.hypot(vx,vz), mx=3.2; if(sp>mx){ vx*=mx/sp; vz*=mx/sp; nx=m.x+vx*dt; nz=m.z+vz*dt; } m.vx=vx; m.vz=vz; m.x=nx; m.z=nz; }
     /* where he faces: the other man; walking up or led off: where he goes */
@@ -332,7 +332,10 @@ export function createBrawl(o){
 
   /* ---------------- the security: three men, one after the other, from behind ---------------- */
   const AT=new Float64Array(2);
-  function grabAt(j,out){ const q=SEC[j]; if(q.who<0){ const a=M[0], b=M[1], mx=(a.x+b.x)/2, mz=(a.z+b.z)/2, ux=b.x-a.x, uz=b.z-a.z, ul=Math.hypot(ux,uz)||1; out[0]=mx-uz/ul*0.50*q.side; out[1]=mz+ux/ul*0.50*q.side; return out; }
+  function grabAt(j,out){ const q=SEC[j]; if(q.who<0){ /* (the man between them; once they are led off he stays where he is and watches them go) */
+      if(q.st){ out[0]=q.stx; out[1]=q.stz; return out; }
+      const a=M[0], b=M[1], mx=(a.x+b.x)/2, mz=(a.z+b.z)/2, ux=b.x-a.x, uz=b.z-a.z, ul=Math.hypot(ux,uz)||1; out[0]=mx-uz/ul*0.50*q.side; out[1]=mz+ux/ul*0.50*q.side;
+      if(T>S.plan.tWalk+0.4){ q.st=true; q.stx=out[0]; q.stz=out[1]; } return out; }
     const m=M[manOf(q.who)], c=Math.cos(m.f), s=Math.sin(m.f), J=m.Js; if(m.gnd&&!m.risen){ out[0]=m.x-c*0.42; out[1]=m.z-s*0.42; return out; }
     /* pressed to his back, so that the arms round him bend at the elbows (a man who drags leans back: closer), never into his seat */
     const D=q.act==="pull"?0.22:q.act==="hold"?0.40:q.act==="lead"?0.42:0.36, bx=J[7]-m.x, bz=J[9]-m.z, la=-bx*s+bz*c, b=Math.min(bx*c+bz*s-D,-0.22);
@@ -359,7 +362,7 @@ export function createBrawl(o){
       q.act=T<q.t-0.25?(q.v>1.2?"go":"ready"):q.who<0?(T<PL.tWalk?"block":"lead"):w<0.7?"wrap":T<PL.tDrag1?"pull":T<PL.tWalk?"hold":"lead";
       if(q.who>=0){ const m=M[manOf(q.who)]; if(T>=q.t-0.1) m.held=j; } } }
   function sec(put){ if(api.secOwn) return;   /* (r3d-brawl-look.js draws them itself: whole men, not the crew's figures) */
-    for(let j=0;j<SEC.length;j++){ const q=SEC[j]; if(!q.on||q.hide||T>S.tEnd) continue; put(null,q.col,q.x,gyOf(q.x,q.z),q.z,q.h,q.v,q.g,q.since,q.act,q.ph,T); } }
+    for(let j=0;j<SEC.length;j++){ const q=SEC[j]; if(!q.on||q.hide||T>S.tEnd+TAIL) continue; put(null,q.col,q.x,gyOf(q.x,q.z),q.z,q.h,q.v,q.g,q.since,q.act,q.ph,T); } }
 
   /* ---------------- the security men's bodies (r3d-brawl-look.js draws them): a man at a run (a real stride, a planted boot, the arms against the legs), then his arms round the fighter from behind,
      braced, leaning back as he drags him off; one hand on his arm and one on his back as he leads him away; the man between them has an arm out to each ---------------- */
@@ -428,17 +431,21 @@ export function createBrawl(o){
     let n=0; for(let k=0;k<4;k++){ const a=k*PI/2, y=dirtOf(px+Math.cos(a)*3.5,pz+Math.sin(a)*3.5); if(y<=g+0.45) n++; } return n>=3; }
 
   /* ---------------- the clock ---------------- */
-  function frame(dt){ if(!on||!S) return; dt=Math.min(dt,0.1); if(dt>0) T+=dt; if(T>S.tEnd+1.5){ finish(); return; }
+  function frame(dt){ if(!on||!S) return; dt=Math.min(dt,0.1); if(dt>0) T+=dt; if(T>S.tEnd+TAIL){ finish(); return; }
     stepSec(dt); frameMan(M[0],M[1],0,dt); frameMan(M[1],M[0],1,dt);
     for(let k=0;k<2;k++){ const m=M[k]; bikeStep(m,k); const u=S.pre>0?sst(0,1.4,T+S.pre-(k?0.3:0)):sst(0.0,1.2,T-(k?0.25:0)); if(m.J0&&u<1) mixJ(m.J0,0,m.J,0,u,m.Js); else m.Js.set(m.J); }
-    for(let j=0;j<SEC.length;j++){ const q=SEC[j]; if(q.on&&!q.hide&&T<=S.tEnd) secPose(q,j,dt); } }
+    for(let j=0;j<SEC.length;j++){ const q=SEC[j]; if(q.on&&!q.hide&&T<=S.tEnd+TAIL) secPose(q,j,dt); } }
+  /* (the scene runs TAIL s past the plan's end, the men still walking off; the security men with them till the last frame) */
+  const TAIL=1.5;
   function finish(){ on=false; M[0].has=M[1].has=false; }
   function reset(){ on=false; S=null; T=0; M[0].has=M[1].has=false; }
+  const MID={x:0,z:0,ux:0,uz:0,gate:null};
   const api={ begin:setup, frame, reset, sec, finish, v:2, spotOk, gy:gyOf,
     get on(){ return on; }, get T(){ return T; }, set T(v){ T=v; }, get scene(){ return S; }, has:i=>on&&S&&(M[0].has&&S.a===i||M[1].has&&S.b===i), who:i=>S?(S.a===i?0:S.b===i?1:-1):-1,
     joints:i=>S?(S.a===i?M[0].Js:S.b===i?M[1].Js:null):null, bike:i=>S?(S.a===i?M[0].bike.m:S.b===i?M[1].bike.m:null):null,
-    plan:()=>S?S.plan:null, role:k=>S?role(k):k, tEnd:()=>S?S.tEnd:0, men:()=>M, mid:()=>S?{x:S.ox,z:S.oz,ux:S.ux,uz:S.uz,gate:S.gate||null}:null, secs:()=>SEC,
-    headOf:(k,out)=>headOf(M[k].Js,out), secN:SEC.length, secJ:j=>{ const q=SEC[j]; return S&&q&&q.on&&!q.hide&&q.posed&&T<=S.tEnd?q.J:null; }, secHand:j=>{ const q=SEC[j]; return S&&q&&q.on&&!q.hide&&q.posed&&T<=S.tEnd?q.HP:null; }, secOwn:false };
+    plan:()=>S?S.plan:null, role:k=>S?role(k):k, tEnd:()=>S?S.tEnd:0, men:()=>M, secs:()=>SEC, walk:k=>S?(k===manOf(0)?S.eA:S.eB):0, led:t=>S?ledDist(t-S.plan.tWalk):0,   /* (walk: where man k is led off to, an angle; led: how far by time t) */
+    mid:()=>{ if(!S) return null; MID.x=S.ox; MID.z=S.oz; MID.ux=S.ux; MID.uz=S.uz; MID.gate=S.gate||null; return MID; },   /* (one object, filled each call: nothing made per frame) */
+    headOf:(k,out)=>headOf(M[k].Js,out), secN:SEC.length, secJ:j=>{ const q=SEC[j]; return S&&q&&q.on&&!q.hide&&q.posed&&T<=S.tEnd+TAIL?q.J:null; }, secHand:j=>{ const q=SEC[j]; return S&&q&&q.on&&!q.hide&&q.posed&&T<=S.tEnd+TAIL?q.HP:null; }, secOwn:false };
   /* the camera of the fight (r3d-brawl-cam.js; r3d-cams.js rigFight hands it the frame) */
   const CAM=createBrawlCam(api); api.camRig=CAM.rig; api.camState=CAM.state;
   return api;
