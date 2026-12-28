@@ -67,6 +67,7 @@ import {OLD,layout as oldLayout} from "./r3d-olddays.js";   /* the old seasons (
 import {startRoad,clearGate,closing,inner,evenStep,joinOn,overLap} from "./r3d-startroad.js";   /* N1: a stretched old stadium's start road runs into its lap again */
 import {evenOne,soften} from "./r3d-even.js"; import {askOf,ahead,softly} from "./r3d-short.js";   /* N1: lap one by a speed plan a bike can ride */
 import {rideable,berms,ridden,hollows} from "./r3d-rideable.js"; import {createLineOne} from "./r3d-lineone.js";   /* N1: the line at the end of lap 1 is no step */
+import {catchAll} from "./r3d-catch.js";   /* a landing under every flight that came down on flat dirt (view only) */
 import {straighten} from "./r3d-straight.js";   /* N1: a traced straight that swings from side to side is drawn out */
 import "./engines.js";   /* which engine each man rides (MXWar.Eng): the engine sounds (mxsound.js) and the drawn bike follow it */
 import {createFlight} from "./r3d-flight.js";   /* brief 118: the flight over the campground (or the track) before the first race of a round */
@@ -589,7 +590,7 @@ function create0(host,hooks){
   function cornerSide(s){ try{ const t=CR.terrain(MX.Course,C,s,tmpTr); return t.corner?(t.kc>0?-1:1):0; }catch(e){ return 0; } }   /* a corner: the bike slides to its outside */
   /* the view's own course: its ramps shaped for the flights at the speed this race is drawn at (p = the race's lap time), then the straights (r3d-jumps.js) */
   function courseOf(Lo,p){ const c=shapeOf(Lo,p), L2=clearGate(Lo,c); return L2?shapeOf(L2,p):c; }   /* (N1: a gate that stands in a mound of the lap: once more with the gate further on) */
-  function shapeOf(Lo,p){ const c=MX.Course.build(Lo); c.e4=1;   /* (E4: the leader's clock as a cubic between the nodes, on the view's course only: course.js tAt) */ if(Lo.era) c.cap=OLD.era(Lo.era).flight; try{ rideable(c,p); berms(c); evenLanes(c); straighten(c); evenStep(c); shapeCourse(c,p); ridden(c,p); hollows(c,p); straights(c); lapOne(c); evenOne(c,c.rate||1); soften(c); overLap(c); askOf(c); }catch(e){ if(typeof console!=="undefined") console.warn("mxwar: the jumps",e); } return c; }
+  function shapeOf(Lo,p){ const c=MX.Course.build(Lo); c.e4=1;   /* (E4: the leader's clock as a cubic between the nodes, on the view's course only: course.js tAt) */ if(Lo.era) c.cap=OLD.era(Lo.era).flight; try{ rideable(c,p); berms(c); evenLanes(c); straighten(c); evenStep(c); shapeCourse(c,p); ridden(c,p); hollows(c,p); straights(c); lapOne(c); evenOne(c,c.rate||1); soften(c); overLap(c); askOf(c); catchAll(c); }catch(e){ if(typeof console!=="undefined") console.warn("mxwar: the jumps",e); } return c; }
   function raceKey(){ const G0=LIVE&&LIVE.G; return String((G0&&(G0.rkey!=null?G0.rkey:G0.sid))||"")+"|"+(C&&C.name||"")+"|"+(lastRace&&(lastRace.key||lastRace.label||lastRace.name)||""); }
   function packAround(r){ let n=0, nb=0, bd=1e9;
     for(let q=0;q<rs.length;q++){ const o=rs[q]; if(o===r||o.gone||o.crash||!o.fr||o.onStart&&!r.onStart) continue;
