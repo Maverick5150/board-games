@@ -2063,7 +2063,7 @@ export function createCams(VIEW){
 
   /* ---------------- the camera: the chosen rig, the lens, the safety, then the THREE camera ---------------- */
   /* THE HAND (r3d-calm.js): the look the rig asked for, turned by a hand that cannot jerk, with room ahead of the rider (not the chase: its rig places him; not the gate, the onboard, the shows, the finish line, a replay) */
-  const HK={chase:{om:7,amax:6,jmax:50,wmax:1.55},wide:{om:3.5,amax:1.6,jmax:14,wmax:0.9},crash:{om:6,amax:5,jmax:45,wmax:1.35},fixed:{om:5.5,amax:3.6,jmax:30,wmax:1.35,fit:1},tear:{om:7,amax:6,jmax:50,wmax:1.55}};   /* (wmax: 89, 52, 77 degrees a second at the most) */
+  const HK={chase:{om:9,amax:9,jmax:80,wmax:1.55},wide:{om:3.5,amax:1.6,jmax:14,wmax:0.9},crash:{om:6,amax:5,jmax:45,wmax:1.35},fixed:{om:5.5,amax:3.6,jmax:30,wmax:1.35,fit:1},tear:{om:7,amax:6,jmax:50,wmax:1.55}};   /* (wmax: 89, 52, 77 degrees a second at the most) */
   function calmLook(dt,snap,sh,r,have){
     const tear=sh==="show"&&shot.style==="tear"&&shot.rig===rigTear;   /* (the tear-off close-up rides with him: the hand keeps the bike's shake out of it too) */
     if(RP||!calmAuto()||motion()==="off"||sh==="gate"||sh==="onboard"||sh==="show"&&!tear||sh==="line"||shot.rig&&!tear||!have||window.__noHand){ HAND.reset(); return; }
