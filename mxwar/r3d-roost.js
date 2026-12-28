@@ -30,10 +30,10 @@ const tune=k=>{ const t=GL.__fxk; return t&&t[k]!=null?t[k]:1; };   /* (tests: _
 const FT={
   stick: {n:9000,  rate:0.62, minPx:1.3,  maxPx:6,  rings:16},
   low:   {n:6000,  rate:0.5,  minPx:1.25, maxPx:7,  rings:12},
-  medium:{n:14000, rate:1.2,  minPx:1.1,  maxPx:8,  rings:24},
-  high:  {n:22000, rate:1.8,  minPx:1.0,  maxPx:10, rings:32},
-  ultra: {n:28000, rate:2.2,  minPx:1.0,  maxPx:11, rings:40}
-};
+  medium:{n:14000, rate:1.2,  minPx:1.1,  maxPx:8,  rings:24, fl:0.16},
+  high:  {n:22000, rate:1.8,  minPx:1.0,  maxPx:10, rings:32, fl:0.24},
+  ultra: {n:28000, rate:2.2,  minPx:1.0,  maxPx:11, rings:40, fl:0.28}
+};   /* (fl: the least a tyre digs at full speed with the gas not shut, the phone's tiers: a knobby tyre at 15 m/s always throws something) */
 /* the soil's own throw: n = how many lumps, len = how far and how fast (the slip), el = how high (radians added), sz = their size */
 const SOILF={sand:{n:1.2,len:1.3,el:0.10,sz:0.7},hardpack:{n:0.5,len:1.0,el:0.0,sz:0.75},loam:{n:1.1,len:0.86,el:-0.02,sz:1.25},clay:{n:0.9,len:0.76,el:-0.04,sz:1.32},dflt:{n:1.0,len:0.95,el:0.0,sz:1.1}};
 
@@ -243,7 +243,7 @@ export function createRoost(K){
   const lumpD=k=>Math.min(0.05,Math.max(0.008,0.019*Math.exp(0.42*gauss())*SF.sz*(k||1)*(1+0.25*WETK)));
   const dropD=()=>0.003+0.006*rnd()*rnd();
   /* the colour of a lump: the moist soil under the crust (r3d-fx.js CRC: the ground's own albedo), darker than the dry top; a wet day darker still */
-  const WD=1-0.15*WETK;
+  const WD=F.fl?1+0.25*WETK:1-0.15*WETK;   /* (the phone's tiers: wet mud in the air is brown with a shine, not black, beside a ground that mirrors the sky) */
   const lumpC=soilk=>{ const r=rnd(), c=soilk<1?K.CRW:K.CRC, s=r<0.55?c.wet:r<0.9?c.mid:c.dry; LC[0]=s[0]*WD; LC[1]=s[1]*WD; LC[2]=s[2]*WD; return LC; }, LC=[0,0,0];
   const WATC=[K.CRC.wet[0]*1.35+0.03,K.CRC.wet[1]*1.3+0.03,K.CRC.wet[2]*1.2+0.035];   /* the brown water of a track's pool: the soil in it, a little of the sky */
 
@@ -273,6 +273,7 @@ export function createRoost(K){
     let dig=0;
     if(ls>0.02) dig=off*(0.72+0.28*ls);   /* the start: every tyre digs (off: nothing on the metal grate) */
     else dig=clamp(Math.max(gas?Math.max(pw,pr)*1.05:0,hold?bm*0.8:0)+(hold?0.42*sk*cruise:0)-0.07,0,1);
+    if(F.fl&&!(ls>0.02)&&acc>-0.4&&v>4) dig=Math.max(dig,F.fl*cruise);
     if(dig<=0.01){ m.fA=0; return; }
     const wall=ls>0.02, len=SF.len*(1-0.18*WETK), rate=wall?tune("wall")*tune("fan")*F.rate*SF.n*420*dig:tune("fan")*F.rate*SF.n*(90+1600*Math.pow(dig,1.25)+240*bm)*(1+0.3*WETK);   /* (the start: 22 to 40 fans share the pool, about 260 lumps a second each on the Fire TV) */
     m.fA+=rate*dt*PSF*imp; let n=m.fA|0; m.fA-=n; if(n>40) n=40;

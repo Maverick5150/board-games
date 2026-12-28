@@ -305,6 +305,7 @@ export function landMesh(L,V,look,gm,mask,q,SI){
   /* (number 30 D: the greens of a real field on television: olive, not emerald: the venue's hue pulled toward it, a third darker; straw where it is dry or trodden) */
   const LK=(look.mood&&look.mood.landK)||1, GP=grassPal(V,look.mood||{}), bare=mul(look.worn,0.84), soil=look.edge, wd=V.w>0.6&&V.t.some(s=>/pine|loblolly|fir/.test(s[0])), lit=mul(V.t.some(s=>s[0]==="douglas-fir")?lin("#454c30"):wd?lin("#5f4f38"):lin("#4a4a30"),0.8);   /* (ferns and moss under firs, needles under pines) */
   let c1=GP.c1, c3=GP.c3, c2;
+  if(!q.lo){ const ob=lin("#5e5431"), ol=lum(ob), dull=(c,p,m)=>{ const l=lum(c)/ol; return c.map((x,i)=>(x+(ob[i]*l-x)*p)*m); }; c1=dull(c1,0.38,0.90); c3=dull(c3,0.24,0.92); }   /* (the PS5 look, the phone's tiers: grass that has been walked on, olive and brown, not a fresh lawn) */
   { const eve=!!(look.mood&&look.mood.pano==="eve"), wc=(h,k)=>mul(lin(h),k);   /* (at evening dark brown-yellow, the pictures' #1f1402 .. #684e25) */
     if(eve){ const k=LK/0.88, e=GP.kind==="dry"?0.30:0.50+0.15*GP.lush; c1=mixc(wc("#463410",k*0.8),c1,e); c3=mixc(wc("#684e25",k*0.8),c3,e); }   /* (e: how much of the place's own grass stays at evening; a green place stays green under the low sun) */
     if(!eve&&look.mood&&look.mood.rain) c1=mul(mixc(c1,lin("#463410"),0.35),0.90);   /* (verdict 6: a wet day's meadow is brown-green and dark, not a bright green slope behind the fence) */
