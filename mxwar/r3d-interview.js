@@ -151,8 +151,10 @@ export function createInterview(env){
   /* ---------------- what he does ---------------- */
   /* the gestures (hand goals in the frame of his shoulders: forward, right, up; r = +1 his right hand) */
   const REST=[[0.03,-0.23,-0.50],[0.03,0.23,-0.50]], HIP=[[0.0,-0.31,-0.42],[0.0,0.31,-0.42]];
-  const TONE_G={ 0:["nod","hip","track","wipe","pass"], 1:["fist","pass","chest","nod","bottle"], 2:["shrug","down","wipe","hip","bottle"], 3:["pass","track","pass","hip","jump"], 4:["shrug","nod","hip","track"] };
-  const KEY_G=[[/^(s_|start|hole)/,["track","pass","nod"]],[/^(took_lead|pass|l_pass|battle|l_push|l_out)/,["pass","pass","jump"]],[/^fall/,["down","track","shrug","wipe"]],[/^(win|c_win|l_held)/,["fist","chest","nod","bottle"]],[/^(dnf|l_lost|passed)/,["shrug","down","hip"]],[/^(t_whoops|t_ruts|t_rough)/,["track","shrug"]]];
+  const TONE_G={ 0:["nod","hip","track","nod","pass"], 1:["fist","pass","chest","nod","hip"], 2:["shrug","down","nod","hip","track"], 3:["pass","track","pass","hip","jump"], 4:["shrug","nod","hip","track"] };
+  const KEY_G=[[/^(s_|start|hole)/,["track","pass","nod"]],[/^(took_lead|pass|l_pass|battle|l_push|l_out)/,["pass","pass","jump"]],[/^fall/,["down","track","shrug","nod"]],[/^(win|c_win|l_held)/,["fist","chest","nod","hip"]],[/^(dnf|l_lost|passed)/,["shrug","down","hip"]],[/^(t_whoops|t_ruts|t_rough)/,["track","shrug"]]];
+  /* (the tester: no "bottle" either: he wears his helmet, and the bottle went up in front of his goggles; nobody drinks through a chin bar) */
+  /* (the tester: no "wipe": the hand went to his brow, over the goggles of a helmet he wears, and hid his face for two seconds of the close shot) */
   const DUR={nod:1.6,hip:2.6,track:2.4,wipe:2.0,pass:2.4,fist:2.2,chest:2.0,bottle:3.2,shrug:2.0,down:2.4,jump:2.6,look:1.2};
   function pickGesture(){ let L=null; for(const q of KEY_G) if(q[0].test(key)){ L=q[1]; break; } if(!L||(gi&1)) L=TONE_G[tone]||TONE_G[0]; const g=L[gi%L.length]; gi=(gi*5+3+((hash(spec.id+"|"+Math.floor(t*3))>>>3)%7))>>>0; return g; }
   const _h=[0,0,0], _hd=[0,0,0], _v3=new THREE.Vector3();
@@ -178,7 +180,7 @@ export function createInterview(env){
     if(G==="jump"||G==="shrug"||G==="chest"){ g0=[lerp(HIP[0][0],tl[0],e), lerp(HIP[0][1],tl[1],e), lerp(HIP[0][2],tl[2],e)]; }
     /* while the reporter asks: he listens, hands low, one on the hip, a nod now and then; when he has finished a thought he looks back at the track */
     const lst=I.ask>0.3; if(lst){ g0=HIP[0]; g1=[0.03,0.25,-0.50]; lean=0.012; look=0.0; if(t-nodT>4.2&&I.ask>0.8){ nodT=t; } const nu=(t-nodT)/1.1; if(nu>=0&&nu<1) pitch=0.12*Math.sin(nu*PI*2); }
-    /* the first seconds: he has just raced, bent over, hands on his knees, then he straightens up and the breath calms down */
+    /* the first seconds: he has just raced, his chest still heaves, then the breath calms down (the tester: no bending over: hands on his knees read as a squat on a bike that is not there) */
     const heave=1-sst(1.6,4.6,t), br=lerp(0.28,1,heave*0.9+0.1)*(1-0.35*sst(8,30,t));
     M.breath=br; const bent=1-sst(2.0,3.8,t); lean+=0.92*bent; cr=0.045*bent; if(bent>0.02){ g0=[lerp(g0[0],-0.22,bent),lerp(g0[1],-0.15,bent),lerp(g0[2],-0.58,bent)]; g1=[lerp(g1[0],-0.22,bent),lerp(g1[1],0.15,bent),lerp(g1[2],-0.58,bent)]; }
     if(fb===0&&t>=3.2){ fb=1; M.shuf(0,-0.11,0,t); } else if(fb===1&&t>=3.8&&!M.shuffle){ fb=2; M.shuf(1,-0.11,0,t); }   /* (the boots step back under him, one and then the other, as he comes up) */   /* (the hands ON the thighs a hand above the knees, the arms straight: bent 0.70 with the hips 13 cm down, his knees are 26 cm ahead of the hips at 46 cm, his shoulders 33 cm ahead at 1.20 m; a goal 26 cm ahead of the shoulders, as before, held the hands 34 cm in front of the knees: a man riding a bike that is not there) */
@@ -257,7 +259,7 @@ export function createInterview(env){
     if(kind==="two"){ const d=2.7, fov=port?2*Math.atan((0.64/asp)/d)*180/PI:30; out.eye[0]=mx+nx*d-ux*0.55+sx; out.eye[1]=y0+1.42+sy; out.eye[2]=mz+nz*d-uz*0.55+sx*0.6; out.target[0]=mx-ux*0.10; out.target[1]=y0+(port?2.06-0.64/asp:1.38);   /* (an upright phone: the two heads side by side across its width, the frame's top a hand over his helmet; it was 1.9 m across, the heads 25 pixels wide, a third of it the fence and the stands) */ out.target[2]=mz-uz*0.10; out.fov=fov; }
     else { const d=2.0, fov=port?2*Math.atan(0.47/d)*180/PI:24; out.eye[0]=repS.x+nx*d+ux*0.35+sx; out.eye[1]=y0+(port?1.5:1.47)+sy; out.eye[2]=repS.z+nz*d+uz*0.35+sx*0.6; out.target[0]=repS.x; out.target[1]=y0+(port?1.39:1.42); out.target[2]=repS.z; out.fov=fov; }   /* (on a phone held upright as on the TV: her head and shoulders down to the hips (0.92 to 1.86 m), not head to knees) */   /* (her eyes on the upper third) */
     return out; }
-  I.camera=function(shot,u){ if(!I.on) return null; let nm=shot==="set"?"wide":shot; if((nm==="two"||nm==="lady")&&!I.hasLady()) nm=nm==="two"?"close":"react"; if(nm==="two"||nm==="lady"){ curShot=nm; I.repOn=false; I.isWide=false; return pairShot(nm,u); } const S=SHOTS[nm]||SHOTS.close; curShot=nm; I.repOn=!!RP&&S===SHOTS.close&&!I.hasLady(); I.isWide=S===SHOTS.wide; const sw=t; u=clamp(u||0,0,1);
+  I.camera=function(shot,u){ if(!I.on) return null; let nm=shot==="set"?"wide":shot; if((nm==="two"||nm==="lady")&&!I.hasLady()) nm=nm==="two"?"close":"react"; if(nm==="two"||nm==="lady"){ curShot=nm; I.repOn=false; I.isWide=false; return pairShot(nm,u); } const S=SHOTS[nm]||SHOTS.close; curShot=nm; I.repOn=false;   /* (the tester: the borrowed rider in helmet and race kit held the microphone in every close shot; without her the close shot is his alone) */ I.isWide=S===SHOTS.wide; const sw=t; u=clamp(u||0,0,1);
     /* the hand-held breath: a few millimetres and a quarter of a degree, three slow waves each */
     const sx=0.011*Math.sin(sw*1.31)+0.006*Math.sin(sw*2.9+1)+0.004*Math.sin(sw*0.43), sy=0.008*Math.sin(sw*1.07+2)+0.004*Math.sin(sw*2.3), lx=0.014*Math.sin(sw*0.9+0.5)+0.005*Math.sin(sw*2.2), ly=0.009*Math.sin(sw*1.6)+0.004*Math.sin(sw*3.1);
     const push=S===SHOTS.wide?0.0:0.14*u, bx=M?M.x:anchor.x, bz=M?M.z:anchor.z, y0=I.y;

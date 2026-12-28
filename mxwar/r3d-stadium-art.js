@@ -89,10 +89,10 @@ export function drawBoard(x,W,H,st){
   g=x.createLinearGradient(0,0,512,0); g.addColorStop(0,"#ff3a30"); g.addColorStop(1,"#b01018"); x.fillStyle=g; x.fillRect(0,0,512,50);
   x.fillStyle=B.night; x.beginPath(); x.moveTo(300,0); x.lineTo(330,0); x.lineTo(300,50); x.lineTo(270,50); x.fill();
   words(x,st.title||"SUPERCROSS",150,26,30,B.white,"#4a0508",null,null,250); x.textAlign="right";   /* (the crowd's package: the city of the round, as the real boards show it; no "war" word) */ x.font="900 22px "+FONT; x.fillStyle=B.gold; x.fillText("LIVE",492,28);
-  const lap=st.lap|0, len=st.len|0;
+  const lap=st.lap|0, len=st.len|0, tm=st.tm||null;   /* (tm: a race on the clock: its minutes before the drop, its laps only once its clock has run out, beat.js tm.Lf) */
   x.textAlign="left"; x.textBaseline="alphabetic"; x.font="800 22px "+FONT; x.fillStyle=B.gold; x.fillText(lap>0?"LAP":"RACE",24,96);
-  x.font="900 108px "+FONT; x.fillStyle=B.white; const big=lap>0?String(lap):String(len); x.fillText(big,24,196); const bw=x.measureText(big).width;
-  x.font="800 40px "+FONT; x.fillStyle=B.gold; x.fillText(lap>0?"/ "+len:"LAPS",24+bw+10,196);
+  x.font="900 108px "+FONT; x.fillStyle=B.white; const big=lap>0?String(lap):tm?String(tm.fmt.min):String(len); x.fillText(big,24,196); const bw=x.measureText(big).width;
+  x.font="800 40px "+FONT; x.fillStyle=B.gold; x.fillText(lap>0?(tm&&tm.Lf==null?"":"/ "+len):tm?"MIN"+(tm.fmt.plus>0?" +"+(tm.fmt.plus|0):""):"LAPS",24+bw+10,196);
   if(st.num!=null){ x.font="800 22px "+FONT; x.fillStyle=B.gold; x.fillText("LEADER",290,96); x.font="900 80px "+FONT; x.fillStyle=B.white; x.fillText("#"+st.num,280,186); }
   if(st.T!=null){ const s=Math.floor(Math.max(0,st.T)), m=Math.floor(s/60), r=s%60; x.fillStyle="rgba(255,255,255,0.1)"; x.fillRect(0,214,512,42); x.font="800 30px "+FONT; x.fillStyle=B.white; x.textAlign="center"; x.fillText("TIME  "+m+":"+(r<10?"0":"")+r,256,246); }
   x.restore();
