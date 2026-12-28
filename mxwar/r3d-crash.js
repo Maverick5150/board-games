@@ -102,7 +102,7 @@ const SPEC={   /* v: [ahead (share of his speed more or less), up (m/s), to the 
   tip:{v:[-0.10,0.55,0.30],w:[1.5,0,-0.2],t:[0.04,0.40],let:[0.36,0.62,0.22],d:[-0.9,1.5]},
   slam:{v:[-0.02,2.6,0.08],w:[1.0,0.3,-5.6],t:[0.11,0.28],let:[0.26,0.35,0.14],d:[3.6,1.3]}
 };
-const AIM={highside:[86,12,0.9],bars:[100,12,0.9],case:[97,14,0.9],whoops:[98,10,0.9],slam:[100,14,0.9],tangle:[90,12,0.9]};   /* (build: how far his back is turned from upright as a thrown man meets the dirt, degrees: 90 = flat, more = head lower than his hips) */
+const AIM={highside:[86,12,0.9],bars:[94,10,0.9],case:[97,14,0.9],whoops:[90,8,0.9],slam:[100,14,0.9],tangle:[90,12,0.9]};   /* (build: how far his back is turned from upright as a thrown man meets the dirt, degrees: 90 = flat, more = head lower than his hips; 2026-12-28: over the bars and in the whoops he comes down flatter, on his hands and chest, not on his helmet) */
 /* the rider as he sits, for a fall nobody saw begin (a race picked up in the middle of it) and for the tests: the drawn joints J in the bike's frame */
 const SEAT=[-0.22,1.105,0,0.002,0,-0.123,0.992,-0.113,1.339,0.002,0.006,0.001,-0.426,0.905,0.004,-0.001,-0.01,1,-0.039,1.427,-0.464,0.163,1.265,-0.387,0.764,-0.606,0.221,-0.036,1.425,0.475,0.16,1.261,0.389,0.801,-0.546,-0.247,0.137,0.879,-0.207,-0.165,0.545,-0.21,-0.003,0.06,-0.042,0.997,0.137,0.878,0.207,-0.165,0.545,0.21,0.003,-0.06,-0.042,0.997];
 /* number 8: THE BIKE'S FALL is a rigid body's (crashsim.js simBike): these are the pushes the kind of fall gives it: [when (s), a roll towards the side it falls to, a turn towards the side it slides to, a pitch (- = nose down) in rad/s, up (m/s)], how much its tyres hold sideways in the first moments

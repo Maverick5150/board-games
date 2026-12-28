@@ -73,7 +73,7 @@ export function newSim(){
   const n=Math.ceil(TMAX/DT)+2;
   return {p:new Float64Array(NB*3),q:new Float64Array(NB*4),v:new Float64Array(NB*3),w:new Float64Array(NB*3),pp:new Float64Array(NB*3),pq:new Float64Array(NB*4),Iw:new Float64Array(NB*6),tq:new Float64Array(NB*3),
     gp:new Float64Array(NS*6),ln:new Float64Array(NS),cr:new Float64Array(NS*3),vn:new Float64Array(NS),cn:new Float64Array(NS*3),free:new Uint8Array(NS*6),near:new Uint8Array(NS),hit:new Uint8Array(NS),lastHit:new Float64Array(NS),
-    b0:new Float64Array(7),b1:new Float64Array(7),bk:new Float64Array(7),bv:new Float64Array(7),bc:new Float64Array(NS*3),br:0,sp0:0,dd:new Float64Array(3),tT:new Float64Array(NJT*4*3),kT:new Float64Array(3),
+    b0:new Float64Array(7),b1:new Float64Array(7),bk:new Float64Array(7),bv:new Float64Array(7),rgv:new Float64Array(3),bc:new Float64Array(NS*3),br:0,sp0:0,dd:new Float64Array(3),tT:new Float64Array(NJT*4*3),kT:new Float64Array(3),
     tab:new Float32Array(n*NJ),n:n,i:0,done:false,rest:0,env:null,t:0,log:[],hold:[null,null,null,null],gc:new Uint8Array(NB),gn:new Uint8Array(NB)};
 }
 /* the turns the muscles want for a pose (relative to the parent part), a little different for every fall (r = 6 stable numbers 0..1) */
@@ -88,7 +88,7 @@ function poseT(S,slot,a,r){
 /* start a fall. env = {J: the drawn joints now (this file's frame), V: [vx, vy, vz] the speed he has, kick: {t0, t1 (s), dv: [x, y, z] (m/s more), dw: [x, y, z] (rad/s more)}, let: [when the left, the right hand, the left, the right boot let go (s)], ground(x, z) -> y,
    bike(t, o) -> o = [x, y, z, qx, qy, qz, qw], X, Z: where he should come to rest, wall: how far out he may go, r: 6 stable numbers, near(x, z, o) -> blocks (r3d-crash.js), boxes: other fallen bikes and riders [x, z, radius, height]...} */
 export function simStart(S,env){
-  const J=env.J, p=S.p, q=S.q, v=S.v, w=S.w; S.env=env; S.i=0; S.t=0; S.done=false; S.rest=0; S.log.length=0; S.calm=0; S.first=-1; S.br=0; S.sp0=0; S.touch=0; S.still=0; S.vm=9; S.low=1; S.mu=0.8; S.tone=1; S.pose=0; S.slow=0; S.land=0; S.maxT=clamp(env.maxT||4.2,2,TMAX-0.05); S.aimS=env.aimY!=null?0:2; S.aimN=0;
+  const J=env.J, p=S.p, q=S.q, v=S.v, w=S.w; S.env=env; S.i=0; S.t=0; S.done=false; S.rest=0; S.log.length=0; S.calm=0; S.first=-1; S.br=0; S.sp0=0; S.touch=0; S.still=0; S.vm=9; S.low=1; S.mu=0.8; S.tone=1; S.pose=0; S.slow=0; S.land=0; S.maxT=clamp(env.maxT||4.2,2,TMAX-0.05); S.aimS=env.aimY!=null?0:2; S.aimN=0; S.rgv.fill(0);
   const setB=(b,jx,jy,jz)=>{ rot(q,b*4,COM[b][0],COM[b][1],COM[b][2],0); p[b*3]=jx+O[0]; p[b*3+1]=jy+O[1]; p[b*3+2]=jz+O[2]; };
   for(let k=0;k<4;k++){ q[k]=J[3+k]; q[4+k]=J[10+k]; q[8+k]=J[14+k]; }
   setB(PEL,J[0],J[1],J[2]);
@@ -214,10 +214,14 @@ function tick(S){
     /* limbs against the body and each other */
     for(let n=0;n<NP;n++){ const i=PI0[n], j=PI1[n], i3=i*3, j3=j*3; let dx=bc[i3]-bc[j3], dy=bc[i3+1]-bc[j3+1], dz=bc[i3+2]-bc[j3+2]; const R=PR[n], d2=dx*dx+dy*dy+dz*dz; if(d2>=R*R||d2<1e-8) continue;
       const a=SBD[i], b=SBD[j], a3=a*3, b3=b*3, d=Math.sqrt(d2), ax=bc[i3]-p[a3], ay=bc[i3+1]-p[a3+1], az=bc[i3+2]-p[a3+2], bx=bc[j3]-p[b3], by=bc[j3+1]-p[b3+1], bz=bc[j3+2]-p[b3+2]; dx/=d; dy/=d; dz/=d; const L=Math.min(R-d,0.004)/(wAt(S,a,dx,dy,dz,ax,ay,az)+wAt(S,b,dx,dy,dz,bx,by,bz)); push(S,a,dx*L,dy*L,dz*L,ax,ay,az); push(S,b,-dx*L,-dy*L,-dz*L,bx,by,bz); }
-    /* the bike's body against his (soft, at most 5 m/s: he is never shot away by it) */
-    if(anyNear&&!odd){ const B=S.bk; for(let i=0;i<NS;i++){ if(!S.near[i]) continue; const b=SBD[i], b3=b*3, r=SRD[i]; bikeSee(S,i); if(O[9]>1.30||O[9]<-1.30||O[10]>1.45||O[10]<-0.2||O[11]>0.62||O[11]<-0.62) { for(let k=0;k<6;k++) S.free[i*6+k]=0; continue; }
+    /* the bike's body against his (soft, at most 5 m/s: he is never shot away by it). (2026-12-28) WHILE HE IS THROWN OFF IT (the first 0.35 s, in the air) half of each push moves the whole of him, not only the part it meets: a man who goes over the bars is carried
+       over them, his legs are not flung over his head by every corner of the bike they touch (they were: he hung head first). That share gives him at most 0.8 m/s up and 1.5 m/s along in all, never down into the dirt */
+    if(anyNear&&!odd){ const B=S.bk, sh=S.first<0&&t<0.35?0.5:0, T3=S.kT; T3[0]=T3[1]=T3[2]=0; for(let i=0;i<NS;i++){ if(!S.near[i]) continue; const b=SBD[i], b3=b*3, r=SRD[i]; bikeSee(S,i); if(O[9]>1.30||O[9]<-1.30||O[10]>1.45||O[10]<-0.2||O[11]>0.62||O[11]<-0.62) { for(let k=0;k<6;k++) S.free[i*6+k]=0; continue; }
       for(let k=0;k<6;k++){ const fr=S.free[i*6+k], pen=bikeHit(k,fr?r+0.012:r); if(fr){ if(!(pen>0)||t>0.55||S.first>=0&&t0-S.first>0.1) S.free[i*6+k]=0; continue; } if(!(pen>0)) continue;
-        const nx0=O[12], ny0=O[13], nz0=O[14], t1=2*(B[4]*nz0-B[5]*ny0), t2=2*(B[5]*nx0-B[3]*nz0), t3=2*(B[3]*ny0-B[4]*nx0), nx=nx0+B[6]*t1+B[4]*t3-B[5]*t2, ny=ny0+B[6]*t2+B[5]*t1-B[3]*t3, nzz=nz0+B[6]*t3+B[3]*t2-B[4]*t1, rx=bc[i*3]-p[b3]-nx*r, ry=bc[i*3+1]-p[b3+1]-ny*r, rz=bc[i*3+2]-p[b3+2]-nzz*r, L=Math.min(Math.min(pen,9*H)/(wAt(S,b,nx,ny,nzz,rx,ry,rz)+1e-6/(H*H)),2600*H*H); push(S,b,nx*L,ny*L,nzz*L,rx,ry,rz); gn[SUP[i]]=1; } } }
+        const nx0=O[12], ny0=O[13], nz0=O[14], t1=2*(B[4]*nz0-B[5]*ny0), t2=2*(B[5]*nx0-B[3]*nz0), t3=2*(B[3]*ny0-B[4]*nx0), nx=nx0+B[6]*t1+B[4]*t3-B[5]*t2, ny=ny0+B[6]*t2+B[5]*t1-B[3]*t3, nzz=nz0+B[6]*t3+B[3]*t2-B[4]*t1, rx=bc[i*3]-p[b3]-nx*r, ry=bc[i*3+1]-p[b3+1]-ny*r, rz=bc[i*3+2]-p[b3+2]-nzz*r, dP=Math.min(pen,9*H), L=Math.min(dP/(wAt(S,b,nx,ny,nzz,rx,ry,rz)+1e-6/(H*H)),2600*H*H)*(1-sh); push(S,b,nx*L,ny*L,nzz*L,rx,ry,rz); gn[SUP[i]]=1;
+        if(sh>0){ const nd=dP*sh-(T3[0]*nx+T3[1]*ny+T3[2]*nzz); if(nd>0){ T3[0]+=nx*nd; T3[1]+=ny*nd; T3[2]+=nzz*nd; } } } }
+      if(sh>0&&(T3[0]!==0||T3[1]!==0||T3[2]!==0)){ const R=S.rgv; let tx=T3[0]/H, ty=T3[1]/H, tz=T3[2]/H; ty=ty>0?Math.min(ty,Math.max(0,0.8-R[1])):0; const hz=Math.hypot(tx,tz), rf=Math.max(0,1.5-Math.hypot(R[0],R[2])); if(hz>rf){ const f=rf/hz; tx*=f; tz*=f; }
+        R[0]+=tx; R[1]+=ty; R[2]+=tz; for(let b=0;b<NB;b++){ p[b*3]+=tx*H; p[b*3+1]+=ty*H; p[b*3+2]+=tz*H; } } }
     /* other things in the way: blocks beside the track, riders and bikes that lie there (posts: x, z, radius, top, a block?, struck?, from when it is there) */
     if(E.posts&&!odd) for(let n=0;n<E.posts.length;n++){ const Q=E.posts[n], far=Q[2]+1.2; if(Q[6]>t) continue;   /* (not there yet: another one's bike that is still sliding) */ if(Math.abs(cx-Q[0])>far||Math.abs(cz-Q[1])>far) continue; for(let i=0;i<NS;i++){ const b=SBD[i], b3=b*3, dx=bc[i*3]-Q[0], dz=bc[i*3+2]-Q[1], R=Q[2]+SRD[i], d=Math.sqrt(dx*dx+dz*dz), y=bc[i*3+1]-SRD[i]; if(d>=R||d<1e-6||y>Q[3]) continue;
         const up=Q[3]-y, side=R-d; let nx=dx/d, ny=0, nzz=dz/d, pen=side; if(up<side){ nx=0; ny=1; nzz=0; pen=up; } const rx=bc[i*3]-p[b3], ry=bc[i*3+1]-p[b3+1], rz=bc[i*3+2]-p[b3+2], L=Math.min(pen,(Q[6]>0?2.5:8)*H)/wAt(S,b,nx,ny,nzz,rx,ry,rz); push(S,b,nx*L,ny*L,nzz*L,rx,ry,rz); gn[SUP[i]]=1; if(Q[4]&&!Q[5]){ Q[5]=1; S.log.push({t:t,part:"block",i:n,v:sp,x:bc[i*3],z:bc[i*3+2],vx:v[b3],vz:v[b3+2]}); } } }
