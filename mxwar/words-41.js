@@ -389,6 +389,8 @@
 "C|you rest now|{you}, ~Crosses the line.",
 "C|good now|{last}, ~Crosses the line.",
 "C|rest now|{last}, ~Across the line.",
+"C|good|{last}, ~In {place}.",
+"C|good|{last}, ~That's {place}.",
 "C|p2 now|And in second, ~{last}!",
 "C|p2|Second goes to ~{last}.",
 "C|p2 now|Next across the line, ~{last}.",

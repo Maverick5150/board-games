@@ -32,10 +32,12 @@ function save(){
   try{ L.setItem(KEY,j); }catch(e){}
 }
 function norm(u){ return String(u).toLowerCase().replace(/[!?.,;:"⁠]/g,"").replace(/\s+/g," ").trim(); }
-/* a unit that is only a rider's name or a slot: not counted */
-function nameOnly(u){ var t=String(u).trim(); if(/^\{[^}]*\}[!,.]?$/.test(t)) return true; var w=t.replace(/[!,.]+$/,"").split(/\s+/); return w.length<=1; }
+/* a unit that is only a rider's name or a slot: not counted. A one-word phrase IS counted ("Leads.", "Wins.", "Victory!", "Holeshot!"): (2026-12-27) it was not, so a line made of
+   names and one word looked never heard and was said FIRST, every race (a season: "Leads." twice in a race in one race of three, "Wins." in every rundown). A word with a comma
+   is a name or a lead-in ("Eric,", "Now,"): not counted */
+function nameOnly(u){ var t=String(u).trim(); if(/^\{[^}]*\}[!,.?]?$/.test(t)) return true; var w=t.replace(/[!,.?]+$/,"").split(/\s+/); return w.length<=1&&/,$/.test(t); }
 /* exempt: places, gaps, ranks, the officials' ritual and the single words that must be said again and again */
-var EXEMPT=/^(in|that's|finishes|finished|takes|takes it|up to|down to|now in|is in|and in) ?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\{place\}|\{p\d?\})\b|\{(place|gap|gapS|atCity|leftN|n|lap|laps|t|tm|rn|race|pos|mins|secs|minutes|seconds)\}|^(one|two|three|four|five|ten) (lap|laps|minutes?|seconds?)|seconds? (back|behind|ahead|clear)|^(thirty|twenty|ten|five) seconds|^(here we go|any moment now|the board turns|here it comes|board's sideways)/i;
+var EXEMPT=/^(in|that's|finishes|finished|takes|takes it|up to|down to|now in|is in|and in) ?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\{place\}|\{p\d?\})\b|\{(place|gap|gapS|atCity|leftN|n|lap|laps|t|tm|rn|race|pos|mins|secs|minutes|seconds)\}|^(one|two|three|four|five|ten) (lap|laps|minutes?|seconds?)|seconds? (back|behind|ahead|clear)|^(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)[.!]?$|^(thirty|twenty|ten|five) seconds|^(here we go|any moment now|the board turns|here it comes|board's sideways)/i;
 var EXEV={board_30:1,board_sideways:1,engines:1,gate_drop:1,lineup_gate:1,line_go:1,line_end:1,line_wide:1,holeshot:1,laps_to_go:1,white_flag:1,checkered:1,photo_finish:1,time_up:1,clock:1};
 var UC={};   /* template -> unit list */
 function unitsOf(role,text){
