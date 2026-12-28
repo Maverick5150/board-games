@@ -1,5 +1,5 @@
 // Offline cache for Motocross War (the season files data/<series>-<year>.js are cached on first use: every .js the page fetches is stored) (bump VERSION to force update)
-const VERSION = "mxwar-v186";
+const VERSION = "mxwar-v187";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 // [bcast] the music (mxshow S0): mxwar/audio/<pkg>/ (pkg.json + the content-hashed .m4a files) lives in its own cache, filled on first use and KEPT across
 // versions (a new VERSION never re-downloads audio: a changed file has a new name), cache-first; Range requests (the streamed menu tracks) are answered
@@ -24,7 +24,7 @@ ASSETS3D.push("./r3d-podium-men.js");   // the podium's men and the people in fr
 ASSETS3D.push("./r3d-calm.js");   // the calm cameraman (r3d-cams.js imports it; a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-rider-cloth.js", "./art/rider-cloth.webp");   // the cloth package: the riders' folds baked from a cloth simulation (a line of its own: the list above is synced)
 ASSETS3D.push("./art/grass-blades.webp", "./art/grass-blades-lo.webp");   // the meadow package: the grass by the lens (r3d-out-meadow.js), offline from the first visit (a line of its own: the list above is synced)
-ASSETS3D.push("./r3d-pile.js");   // past a fall on the ground: slow, round it, never over anybody (a line of its own: the list above is synced)
+ASSETS3D.push("./r3d-pile.js","./r3d-pileplan.js","./r3d-pilefate.js","./r3d-pilelay.js","./r3d-pilebump.js");   // past a fall on the ground: slow, round it, never over anybody (a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-dirt-light.js");   // the dirt outdoors: its brightness and its sun (a line of its own)
 ASSETS3D.push("./r3d-rider-seat.js");   // the trousers: hips, buttocks and legs as one skin (a line of its own)
 ASSETS3D.push("./r3d-crisp.js");   // crystal clear surfaces: the lettering pictures at their tier's size, the near print, the catch net (a line of its own)
@@ -49,6 +49,7 @@ ASSETS3D.push("./r3d-edge.js");   /* N1: the edge of the road */
 ASSETS3D.push("./r3d-motion.js");   // the physics audit: the picture moves like a bike (the drawn line, the back wheel on its line, the wheels' road speed; a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-helmet.js");   // the helmet and goggles of the owner's photographs (r3d-rider-model.js and r3d-rider-apparel.js import it)
 ASSETS3D.push("./r3d-leap.js");   // the leap: in the air the bike is one body, and how it comes down (race3d.js imports it; a line of its own: the list above is synced)
+ASSETS3D.push("./r3d-catch.js");   // a landing under every flight that came down on flat dirt (race3d.js imports it)
 ASSETS3D.push("./r3d-flow.js");   // the motion that is seen: a flight leaves the lip the way the bike goes (a line of its own)
 ASSETS3D.push("./r3d-iv-people.js");   // the mechanic and the team manager who stand behind the rider in the interview, made by code (a line of its own)
 ASSETS3D.push("./r3d-phone-shadow.js");   // the phone's picture: its soft shadows (r3d-phone-post.js imports it; a line of its own: the list above is synced)
@@ -61,6 +62,7 @@ ASSETS.push("./quali.js", "./fantasy.js");   // fix49: qualifying and the fantas
 ASSETS.push("./raceday.js");   // both classes every race day (MXWar.Day)
 ASSETS.push("./places.js");   // fix61: the real places, for the announcers
 ASSETS.push("./show-talk.js");   // N5: the talk of the shows (the booth's segment mapping, the conversation plan)
+ASSETS.push("./pileup.js");   // what a fall costs the men behind it (the model)
 ASSETS.push("./race-show.js");   // the long pre-game and post-game shows of a round (a line of its own)
 ASSETS.push("./show-formats.js");   // the formats of the long shows (chosen by the facts of the day)
 ASSETS.push("./racecraft.js");   // number 39: racecraft and the form of the day (the model)
@@ -68,7 +70,7 @@ ASSETS.push("./causes.js");   // brief 98: why a rider goes down (the model, the
 ASSETS.push("./injury.js", "./words-9.js");   // number 9: injuries (the model and the words)
 ASSETS.push("./rivals.js");   // brief 95 B: the rivalries (the model and every word)
 ASSETS.push("./boothclips.js", "./announce-rec.js", "./booth-memory.js");   // number 28: the recorded announcers' player (the packs in audio/booth/ are cached when used, by the audio branch below)
-ASSETS.push("./exchanges-28.js", "./exchanges.js", "./callflow.js");   // Adam and Eric together: the texts of the whole exchanges and their player (said only once recorded), and the flow of the call
+ASSETS.push("./exchanges-28.js", "./exchanges.js", "./callflow.js", "./joins.js");   // Adam and Eric together: the texts of the whole exchanges and their player (said only once recorded), the flow of the call, and the joins inside a sentence
 ASSETS.push("./fightclock.js");   // N4: the clock of men who are not racing (FIGHT in the timing)
 ASSETS.push("./fights.js", "./words-11.js");   // number 11: a fight after the flag and the security
 ASSETS.push("./r3d-brawl-plan.js", "./r3d-brawl.js", "./r3d-brawl-cam.js", "./r3d-brawl-look.js");   // the fist fight, second version: its order, the two bodies and the security, its hand-held camera, the heads, helmets and blood

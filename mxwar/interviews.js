@@ -104,7 +104,7 @@ function buildGrid(Kp,sync,cb){
 function prepare(G,cb){ var Kp=KEPT; if(!Kp){ if(cb) cb(null); return null; } try{ buildGrid(Kp,false,cb); }catch(e){ Kp.err=String(e&&e.message||e); if(cb) cb(null); } return Kp; }
 function rankAt(P,s,n){ var r=1, ps=P[s], i; for(i=0;i<n;i++){ if(i===s) continue; if(P[i]>ps||(P[i]===ps&&i<s)) r++; } return r; }
 /* a fall's cause group: the picture's own words are in the answers' keys */
-var FALLKEY={over:"fall_jump",short:"fall_jump",nose:"fall_jump",crook:"fall_jump",whoops:"fall_whoops",swap:"fall_whoops",rut:"fall_rut",hot:"fall_turn",contact:"fall_contact"};
+var FALLKEY={over:"fall_jump",short:"fall_jump",nose:"fall_jump",crook:"fall_jump",whoops:"fall_whoops",swap:"fall_whoops",rut:"fall_rut",hot:"fall_turn",contact:"fall_contact",pile:"fall_contact"};
 
 function memory(G,seat){
   var Kp=KEPT; if(!Kp||Kp.R==null) return null; if(Kp.G&&G&&Kp.G.sid!==G.sid) G=Kp.G; if(Kp.mem[seat]) return Kp.mem[seat];

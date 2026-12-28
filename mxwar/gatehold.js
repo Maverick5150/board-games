@@ -24,7 +24,7 @@
       ".gh-n{position:absolute;left:4%;right:4%;top:14%;text-align:center}" +
       "html[data-tv] .gh-n{left:31%;right:3%}" +   /* (a TV shows the timing board on the left: the name of the place stands beside it, never under it) */
       ".gh-t{text-wrap:balance;color:#f3e6cf;font:700 clamp(1.4rem,5.4vw,3rem)/1.1 var(--font-ui,system-ui,sans-serif);letter-spacing:.04em;text-shadow:0 2px 18px rgba(0,0,0,.8)}" +
-      ".gh-s{margin-top:.45em;color:#ecb967;font:600 clamp(.7rem,1.9vw,1.1rem)/1.2 var(--font-ui,system-ui,sans-serif);letter-spacing:.18em;text-transform:uppercase}" +
+      ".gh-s{margin-top:.45em;color:#ecb967;font:600 max(14px,clamp(.7rem,1.9vw,1.1rem))/1.2 var(--font-ui,system-ui,sans-serif);letter-spacing:.18em;text-transform:uppercase}" +   /* (never under 14px: on the TV the stadium's name read at 13.2px) */
       /* outdoors, by day */
       ".gh-p.is-day{background:linear-gradient(180deg,#5f86ac 0%,#8fadc4 24%,#c9cfc9 44%,#e6d6b4 56%,#d9bf92 60%)}" +
       ".gh-p.is-day svg{position:absolute;inset:0;width:100%;height:100%;display:block}" +

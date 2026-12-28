@@ -1372,3 +1372,25 @@
 "A||{last1}, ~Just cleaned his goggles. Watch him go to work now."]
   },{recOnly:1,"tear_off":{"p":"N","t":"T1","ttl":3,"rank":20}});
 })();
+/* (2026-12-28) a man runs into a bike that lies on the ground (why "pile"), and the field that has to slow down and pick its way round a pile-up. Said only once they are recorded */
+(function(){
+  var W=(typeof window!=="undefined"?window:globalThis).MXWar; if(!W||!W.Words) return;
+  var HIT=[
+"C|w-pile shout|There's a bike on the ground, and he runs right into it!",
+"C|w-pile shout|Nowhere to go! He hits the bike on the ground!",
+"C|w-pile shout|He can't get around it! And now he's down too!",
+"A|w-pile|That bike was lying right in his line. He saw it too late.",
+"A|w-pile|You have to roll off and pick your way through. He came in too hot.",
+"A|w-pile|That's why everybody else backed off. There were bikes all over the ground."];
+  W.Words.add({
+"crash_remount": HIT,
+"crash_out": HIT,
+"multi_crash": [
+"C|shout|Pile-up! Bikes everywhere! They're slamming on the brakes!",
+"C|shout|They're stacked up behind it, and the leaders are gone!",
+"C|shout|It's a traffic jam in there! They're picking their way through!",
+"A||Look how slow they have to go now. One wheel in the wrong place, and you're in it too.",
+"A||You give up three seconds to get around it clean, or you give up thirty in the pile.",
+"A||The smart ones looked for the gap first and got on the gas second."]
+  },{recOnly:1});
+})();

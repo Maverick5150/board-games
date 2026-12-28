@@ -877,7 +877,6 @@ clock:{p:"N",t:"T1",w:[3,1],ttl:8,story:"leader",L:[
   "C||{clock} left, and {p2} is {gap} back.",
   "C||The clock reads {clock}, and {last1} leads.",
   "A||When the clock hits zero they still have {plus} to go. Don't count laps yet.",
-  "A||The riders get the time off their pit boards. They know exactly what's left.",
   "A||The clock is just a number until it gets short. Then everyone starts looking at it."]},
 time_up:{p:"N",t:"T2",w:[3,1],ttl:8,story:"leader",L:[
   "C||Time is up! They finish this lap, then {plus} more.",

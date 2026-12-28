@@ -378,6 +378,7 @@
     Q + ".mxp-tag--out{background:#8b93a8}",
     Q + ".mxp-tag--k{background:#3a3a44;color:#fff;font-variant-numeric:tabular-nums}",
     Q + ".mxp-tag--dnf{background:#ff9d8a}",
+    Q + "li.is-tight > .mxp-rn{letter-spacing:0;font-size:max(14px,.92em)}" + Q + "li.is-tight > .mxp-tag{padding-left:.22rem;padding-right:.22rem;letter-spacing:0}" + Q + "li.is-tight > .mxp-rt{padding-left:.3rem}",   /* (fitPanel: a name still cut after its initials) */
     Q + ".mxp-tag--cr{background:#ffd21f}",
     Q + ".mxp-tag--pts{background:#9fe0a8}",
     Q + ".mxp-pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:1rem;width:min(100%,46rem);margin:0 auto}",
@@ -2719,11 +2720,13 @@
       if (kind === "results" || kind === "podium" || kind === "final" || kind === "standings" || kind === "fantasy") Array.prototype.forEach.call(body.querySelectorAll(".mxp-rn"), function (n) {
         var t = n.firstChild, cut = function () { return n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 0.5; };
         if (t && t.nodeType === 3 && n.hasAttribute("data-full")) { t.nodeValue = n.getAttribute("data-full"); n.removeAttribute("data-full"); n.removeAttribute("title"); }
-        n.classList.remove("is-cond"); if (!cut()) return;
+        n.classList.remove("is-cond"); if (n.parentNode) n.parentNode.classList.remove("is-tight"); if (!cut()) return;
         n.classList.add("is-cond"); if (!cut() || !t || t.nodeType !== 3 || !A.initialName) return;
         var full = t.nodeValue, k = full.indexOf(" ("), head = k >= 0 ? full.slice(0, k) : full.replace(/\s+$/, ""), ini = A.initialName(head) + full.slice(head.length);
         if (ini !== full) { n.setAttribute("data-full", full); n.setAttribute("title", full.trim()); t.nodeValue = ini; }
         var ot = cut() && n.parentNode ? n.parentNode.querySelector(".mxp-out") : null, om = ot && /^out, back at round (\d+)$/.exec(ot.textContent); if (om) ot.textContent = "back at round " + om[1];   /* (the name keeps its room: the standings showed "J. Co..." beside "out, back at round 3") */
+        if (cut() && n.parentNode) n.parentNode.classList.add("is-tight");   /* (then slimmer tags beside the name, and the last name alone: 40 riders outdoors showed "B. He..." and "J. Rodri..." beside "crashed") */
+        if (cut() && A.shortName && n.hasAttribute("data-full")) t.nodeValue = A.shortName(head) + full.slice(head.length);
       });
       /* review fix: measured again once the condensed face (mxwar/assets/fonts/) has loaded: a fallback face measured first can take an initial for nothing */
       if ((kind === "results" || kind === "podium" || kind === "final" || kind === "standings") && document.fonts && document.fonts.load) try {

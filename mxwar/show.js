@@ -338,7 +338,7 @@ function post(G,ms,o){
   var cold=winId&&!brief?formMoment(R,rows,S.story,fm,endT):null;
   var ttl={ big:label, small:(c.city||c.venue||"")+(winId?" \u00b7 "+nm(G,winId)+" wins":"") };
   function clipSeg(m,extra){ var lt=lower(G,R,m), sg={ k:"clip", ms:clipLen(m,false), m:m, tag:TAG[m.k]||"", lt:lt, slow:true, seen:!!m.seen, title:null };
-    if(m.k==="form"&&winId) sg.lt={ n:pl(G,winId), name:nm(G,winId), l1:"#"+pl(G,winId)+"  "+nm(G,winId), l2:"Wins "+label+(c.city?" \u00b7 "+c.city:""), id:winId, id2:null };
+    if(m.k==="form"&&winId) sg.lt={ n:pl(G,winId), name:nm(G,winId), l1:"#"+pl(G,winId)+"  "+nm(G,winId), l2:"Wins "+(/^the /i.test(label)?"the "+label.slice(4):/\d$/.test(label)?label:"the "+label)+(c.city?" \u00b7 "+c.city:""), id:winId, id2:null };   /* ("Wins the Main Event", "Wins Heat 1": it read "Wins Main Event") */
     if(extra) for(var k in extra) sg[k]=extra[k]; return sg; }
   var list=[]; if(cold) list.push(clipSeg(cold,{ cold:1, one:1, slow:false, title:ttl }));
   S.story.forEach(function(m){ list.push(clipSeg(m)); });

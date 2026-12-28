@@ -488,12 +488,16 @@ function recFill(text,sl){
 var RECPROPER=/^(?:I|I'[a-z]+|Kawasaki|Yamaha|Honda|Suzuki|KTM|Husqvarna|GasGas|Beta|Adam|Eric|Round|Heat|Main|LCQ|January|February|March|April|May|June|July|August|September)\b/;
 var RECVERB=/^(?!(?:points|plus|this|always|second|seconds|laps|less|across|riders|(?:just|only|still|never) (?:hold|bring|finish|the|enjoy|below|behind|ahead))\b)(?:is|isn't|are|aren't|has|hasn't|had|hadn't|would|wouldn't|should|could|must|might|picked|rode|topped|earned|owned|dropped|slipped|jumped|moved|pulled|stayed|tried|turned|was|wasn't|can|can't|won't|will|did|didn't|doesn't|couldn't|won|took|came|led|went|got|made|fell|lost|beat|swept|stole|started|finished|finally|crashed|qualified|looked|used|rode|missed|paid|proved|found|fought|called|wrote|let|said|kept|held|gave|hit|ran|set|put|just|only|already|never|still|[a-z]+s)\b/;
 var RECAFTER=/^(?:is|isn't|has|hasn't|had|was|are|can|can't|could|won't|will|would|must|should|in|on|at|out|across|and|both|just|still|finally|needs|knows|wants|holds|wins|won|takes|rides|rode|races|keeps|gets|got|found|finds|crosses|made|makes|brings|started|smells|sits|set|sets|owns|hangs|gives|doesn't|carries|came|comes|wears|topped|sweeps|stays|seems|runs|put|picked|lost|locked|goes|follows|feels|earned|drops|chases|leads|that's|the|a|your|what|well|those|every|all|after|close|tight|level|same|right|left|one|three|fourth|fifth|somebody|settling)\b/i;
+var LIVEJOIN=/((?:^|[.!?])\s*)(\{[A-Za-z0-9]+\})[,!]\s+([A-Za-z']+)/g, LIVEVERB=/^(?:is|isn't|has|hasn't|had|was|wasn't|are|can|can't|could|would|won't|will|must|should|does|doesn't|did|didn't|got|made|came|went|won|took|rode|put|set|found|started|picked|topped|earned|lost|looked|leads|needs|knows|wins|takes|holds|gets|keeps|wants|rides|crosses|comes|sits|goes|brings|shows|moves|runs|owns|makes|looks|hits|hangs|gives|follows|finds|carries|wears|ticks|tears|sweeps|storms|sets|seems|returns|races|puts|pulls|picks|launches|grabs|gains|feels|drops|dives|chases|rockets|smells|rails|twists|cuts|tries|stays|throws|stuffs|swings|squares|tucks|sends|skims|answers|sticks|pinches|washes|locks|lands|loses|catches|lets|turns|overjumps|cases|swaps)$/;   /* (the device voice's bank: a name that opens a sentence runs into its verb) */
+var RECSHOUTV=/^(?!(?:just|only|already|never|still|finally)\b)/;   /* (a shouted name runs into its verb in the caption, never into an adverb: "Davies! Just like that, he's through!" stays two) */
 function recCap(units){
-  var c="", s="";
+  var c="", s="", sj=-1;
   units.forEach(function(u,ui){ var uc=u.c, us=u.s, nx=units[ui+1]; if(u.fn){ c+=(c?" ":"")+uc; s+=(s?" ":"")+us; return; }
-    if(c&&u.low&&!u.nm&&!/[.!?]$/.test(c)) uc=uc.charAt(0).toLowerCase()+uc.slice(1);
+    if(ui===sj) uc=uc.charAt(0).toLowerCase()+uc.slice(1);   /* (the verb a shouted name runs into, below) */
+    else if(c&&u.low&&!u.nm&&!/[.!?]$/.test(c)) uc=uc.charAt(0).toLowerCase()+uc.slice(1);
     else if(c&&!u.nm&&!u.low&&/,$/.test(c)&&ui&&units[ui-1].nm&&!units[ui-1].fn&&RECAFTER.test(uc)) uc=uc.charAt(0).toLowerCase()+uc.slice(1);   /* "Cooper, Is out front." is "Cooper, is out front." (a unit recorded with its own capital that goes on from the name before it; the recording is untouched) */
     if(u.nm&&/[,!]$/.test(uc)&&nx&&!nx.nm&&nx.low&&!(ui&&units[ui-1].nm&&!units[ui-1].fn)&&RECVERB.test(nx.c.charAt(0).toLowerCase()+nx.c.slice(1))) uc=uc.slice(0,-1);
+    else if(u.nm&&/!$/.test(uc)&&nx&&!nx.nm&&!nx.fn&&!nx.low&&!(ui&&units[ui-1].nm&&!units[ui-1].fn)&&!RECPROPER.test(nx.c)&&RECSHOUTV.test(nx.c.toLowerCase())&&RECVERB.test(nx.c.charAt(0).toLowerCase()+nx.c.slice(1))){ uc=uc.slice(0,-1); sj=ui+1; }   /* the caption of ONE spoken line reads as one sentence: "{last}! ~Has the holeshot!" is shown "Davies has the holeshot!" (the voice keeps its two recorded pieces and its shout; the say form is untouched) */
     if(s&&u.low&&!u.nm&&!/[.!?]$/.test(s)) us=us.charAt(0).toLowerCase()+us.slice(1);
     c+=(c?" ":"")+uc; s+=(s?" ":"")+us; });
   return {c:c,s:s};
@@ -1129,6 +1133,7 @@ function create(o){
      recorded-voice player that stitches names and numbers into carrier phrases) */
   function fill(text,sl){
     if(REC) return recFill(text,sl);   /* number 28: the recorded bank (units) */
+    text=String(text).replace(LIVEJOIN,function(m,a,n,w){ return LIVEVERB.test(w.toLowerCase())?a+n+" "+w.charAt(0).toLowerCase()+w.slice(1):m; }).replace(/(\},\s+)([A-Z][a-z']*)/g,function(m,a,w){ return RECPROPER.test(w)?m:a+w.charAt(0).toLowerCase()+w.slice(1); });   /* one line reads as one sentence: "{last}! Has the holeshot!" and "{last}, is lurking." are said and shown "Davies has the holeshot!", "Davies is lurking." (a name in apposition, "Eric's pick, {last}, is", keeps its commas) */
     var miss=false, c="", s="", last=0, re=/\{([A-Za-z0-9]+)\}/g, m, parts=[];
     while((m=re.exec(text))){ var lit=text.slice(last,m.index); c+=lit; s+=sayLit(lit); if(lit) parts.push({t:"lit",c:lit,s:sayLit(lit)}); var v=sl[m[1]], wn=0; if(typeof v==="function") v=v(); if(!v||v.c==null||v.c===""){ miss=true; break; }
       if(v.whole&&(wnTwin(v.rid)||(!parts.some(function(p){ return p.w; })&&wnOk(v.rid)&&(wn=1)))) v=v.whole;   /* number 33 */
@@ -1234,7 +1239,7 @@ function create(o){
           if(!out.c||/undefined|null|NaN|\{|\}/.test(out.c+out.s)) continue;
           if(TR&&!TR.ok(ev,tp,ctx,out,ctx.follow)){ dropN("truth"); continue; }   /* truth.js: true this second, or not said */
           var pp=pnPass(ev,tp,ctx,out,lvPreview(ev,tp.id,ctx)>=2); if(pp===false) continue; if(pp) out=pp;   /* mxann4: the person's name, as the rules allow */
-          if(REC){ if(recStand(out)||recLeadClash(ev,tp,ctx)||recUsed(ev,tp)||recListed(tp)||(ctx.follow&&ctx.call&&recEcho(out.c,ctx.call.text))) continue; recJoin(role,out,o.recHas); recPlaceSwap(role,out); if(String(out.c).length>84||!recAll(role,out)) continue; recWholeName(role,out); }   /* number 28: a name and its words in one breath where they were recorded together; a unit the recording does not have makes the line give way to another; no recorded line runs over 7 s (12 characters a second) */
+          if(REC){ if(recStand(out)||recLeadClash(ev,tp,ctx)||recUsed(ev,tp)||recListed(tp)||(ctx.follow&&ctx.call&&recEcho(out.c,ctx.call.text))) continue; recJoin(role,out,o.recHas); recPlaceSwap(role,out); if(String(out.c).length>84||!recAll(role,out)) continue; recWholeName(role,out); if(MX.Joins&&!MX.Joins.lineOK(role,out)){ dropN("lowname"); continue; } if(CF&&CF.nameOK&&!CF.nameOK(ev,ctx,out)){ dropN("name3"); continue; } }   /* (2026-12-28: a level name that ends like a sentence's end is never said in the middle of one, joins.js) */   /* number 28: a name and its words in one breath where they were recorded together; a unit the recording does not have makes the line give way to another; no recorded line runs over 7 s (12 characters a second) */
           var heard=A.said[fnv(out.c)];
           if(heard!=null&&now-heard<SAIDMS){ if(PRI[EV[ev].p]>=3&&heard<fbAt&&!ctx.noRep){ fbAt=heard; fb={tpl:tp.id,text:out.c,say:out.s,parts:out.parts,refs:out.refs||[],units:out.units}; } continue; }
           var got={tpl:tp.id,text:out.c,say:out.s,parts:out.parts,refs:out.refs||[],units:out.units};
@@ -4252,7 +4257,7 @@ function create(o){
        for the lead / the holeshot: he kept it / lost it); win (the pass that won the race); ll (on the last lap); sector (the track sector); rival; spot (the last transfer place);
        firstwin; streak (wins in a row, 2 or more); lead:"red"|"form" (pre lead); qplace (the person's qualifying place); next ("heat" "semi" "lcq" "main" "moto" "none");
        unseen / close (post open: there is a finish the picture missed / a close one); redId, secondId, newred, same, youPlace (post points). */
-  var SHOWWHY={overjump:"over",over:"over",short:"short",landingshort:"short",nose:"nose",landingnose:"nose",crooked:"crook",crook:"crook",landingcrooked:"crook",whoops:"whoops",contact:"contact",rut:"rut",hot:"hot",swap:"swap"};
+  var SHOWWHY={overjump:"over",over:"over",short:"short",landingshort:"short",nose:"nose",landingnose:"nose",crooked:"crook",crook:"crook",landingcrooked:"crook",whoops:"whoops",contact:"contact",rut:"rut",hot:"hot",swap:"swap",pile:"pile"};
   var SHOWKIND={near:"finish",crash:"fall"};
   /* N5: a battle, the winner's form and the like are told with the pass's lines, but nothing in them may say that somebody passed, moved up or went by (there is no pass in the clip) */
   var SHOWPLAINBAN=/goes by|gets by|moves up|up to|makes the move|makes it stick|gets it done|there's the pass|what a move|look at this move|paid off|a little deeper|here he comes|line he takes|quick move|nice move|smart pass|clean and quick|out of the turn|better of it|\bpass\b|\bmove\b|\bback\b/i;
@@ -4519,7 +4524,7 @@ function create(o){
   /* (2026-12-28) Adam and Eric together: the whole exchanges (exchanges.js), asked by emit2, prepare, cutOK, tick, talk and the call's follow-up */
   var CF=null; try{ CF=MX.CallFlow&&MX.CallFlow.attach({A:A,ev:function(ev){ return EV[ev]||null; },rank:function(ev){ var E=EV[ev]; return E&&E.rank!=null?E.rank:50; },prepare:prepare,tplText:tplText,tplTags:tplTags,rows:function(){ return liveRows(); },pass:function(e){ var r=A.race; if(!TMm()||!r||!r.gated||e.t==null||screenAt(e.t)<A.now-1500) return null; var it=q("track_pass",{ctx:trackPassCtx(e,e.lap,e.t),due:Math.max(A.now,screenAt(e.t)+400),ttl:5,pri:2,subj:[e.a],story:"pass",followP:0}); if(it){ it.passPos=e.pos; it.passD=e.d; } return it; }})||null; }catch(e){ CF=null; }   /* (2026-12-28) the flow of the call (callflow.js) */
   var XC=null; try{ XC=MX.Exchanges&&MX.Exchanges.attach({A:A,o:o,rec:function(){ return REC; },T:TMm,clock:rclock,rows:liveRows,lapsKnown:lapsKnown,nextBigAt:nextBigAt,seat:seatId,rider:rider,human:isHumanSeat,
-    pic:PIC,mem:BMM,rnd:rnd,trend:trendOf,setStory:setStory,say:function(l){ say(l); },dropQ:dropQ,resolveAfter:resolveAfter,emit:emit,told:recTold})||null; }catch(e){ XC=null; }
+    pic:PIC,mem:BMM,rnd:rnd,trend:trendOf,setStory:setStory,say:function(l){ say(l); },dropQ:dropQ,resolveAfter:resolveAfter,emit:emit,told:recTold,want:function(st){ if(onStory) onStory(st); }})||null; }catch(e){ XC=null; }
   /* the booth must never break the game: a bug in here is swallowed (and logged once), the race goes on. create({debug:true}) throws instead
      (the tests). */
   var warned=false;

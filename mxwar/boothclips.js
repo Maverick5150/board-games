@@ -499,6 +499,7 @@ function begin(me,cx){
   me.started=true;
   var pl=plan(me.line.units,me.line.who,me.seed,cx.sampleRate,true);   /* only takes whose packs are in memory (the ones play() loaded) */
   if(!pl){ me.started=false; letGo(me,"pack"); return; }
+  if(MX.Joins) try{ MX.Joins.fit(pl,me.line,D); }catch(e){}   /* (2026-12-28) the joins inside a sentence as the owner asked: 30 to 90 ms of silence heard, no step over 2 dB (joins.js) */
   var t=Math.max(cx.currentTime+0.02,D.busy||0);   /* on the AUDIO clock: never before the previous line has really ended (a slow device's clock may run behind the wall clock) */
   try{
     var mic=/^(V\d+|R_[a-z0-9]+|L)$/.test(W(me.line.who))?handMic(cx,me.line):null, pr=mic?mic.rate:1; if(pr!==1){ pl.items.forEach(function(x){ x.pr=pr; }); pl.total/=pr; }
