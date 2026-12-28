@@ -14,6 +14,7 @@ import {trousers,offSeat,overThigh} from "./r3d-rider-seat.js";
 import {addModernHelmet} from "./r3d-helmet.js";   /* team H1: the helmet and goggles of the owner's photographs */
 import {SKIN_META,SKIN_B64} from "./r3d-rider-skin.js";   /* team E7: the sculpted skin (jersey, sleeves, trousers, boots) as one baked mesh, three levels */
 import {elbowFit} from "./r3d-rider-elbow.js";   /* the elbow's rings and their share of the bend */
+import {addHand} from "./r3d-hand.js";   /* (2026-12-28, the CEO: "look at the hands": the glove that is a hand, its fingers bent in the shader) */
 const THREE=THREE_NS;
 
 /* ---------------- the skeleton ---------------- */
@@ -90,6 +91,7 @@ function loft(g,rings,seg,caps){
 }
 const thin=(a,on)=>on?a.filter((x,i)=>i===0||i===a.length-1||i%2===0):a;
 let LITE=false;   /* (set by buildRider while it builds the lite near rider) */
+const HX={BN:BN,PART:PART};   /* (r3d-hand.js: what the glove's builder needs of this file) */
 
 /* ---------------- the colours (linear) ---------------- */
 const COL={white:lin("#dfe2e8"),boot:lin("#e6e8ee"),dark:lin("#15161b"),mid:lin("#2a2c33"),glove:lin("#1a1b20"),strap:lin("#e9eaee"),sole:lin("#101114"),metal:lin("#8a8e98"),belt:lin("#6d7078"),lens:lin("#1a2234"),buckle:lin("#d3d6dc")};
@@ -402,7 +404,7 @@ function addSkin(g,l,keep){   /* keep: the outfit parts taken from the skin (PAR
 export function buildRider(detail,lite){
   const hi=detail>0, seg=hi?(lite?10:20):7, lo=!hi, body=new GB(), ls=hi?(lite?7:12):6;   /* (brief 99 fix 1: the thin rider is still round, 8 sides on the torso, 6 on the arms, 7 on the legs, a 14 x 7 helmet shell, about 1,150 triangles; the Fire TV full rider 10 sides, 7 on the limbs, a 16 x 8 helmet, a 6 x 5 number patch: about 3,200 [was 1,500 / 4,100]) */
   LITE=!!lite&&hi;
-  addSkin(body,hi?(lite?1:0):2,[PART.JERSEY,PART.SLEEVE]); addTrousers(body,hi?(lite?1:0):2); addLeg(body,-1,hi?ls:7,lo); addLeg(body,1,hi?ls:7,lo); addNeckBrace(body,seg,lo); if(hi) addFace(body); addGlove(body,-1,hi?(lite?8:ls):ls,lo); addGlove(body,1,hi?(lite?8:ls):ls,lo);   /* (team E7: the sculpted skin replaces the lofted torso and sleeves (v133: shoulders, chest, back and arms of a real man, 13 to 15 cm of sleeve at the biceps; the CEO, 2026-12-27: "the arms ... look too skinny, too small"); the trousers and boots stay the lofted ones until the skin's knees are right standing up) */
+  addSkin(body,hi?(lite?1:0):2,[PART.JERSEY,PART.SLEEVE]); addTrousers(body,hi?(lite?1:0):2); addLeg(body,-1,hi?ls:7,lo); addLeg(body,1,hi?ls:7,lo); addNeckBrace(body,seg,lo); if(hi) addFace(body); addHand(body,-1,hi?(lite?1:2):0,HX); addHand(body,1,hi?(lite?1:2):0,HX);   /* (team E7: the sculpted skin replaces the lofted torso and sleeves (v133: shoulders, chest, back and arms of a real man, 13 to 15 cm of sleeve at the biceps; the CEO, 2026-12-27: "the arms ... look too skinny, too small"); the trousers and boots stay the lofted ones until the skin's knees are right standing up) */
   let helmet=null;
   if(hi){ const h=new GB(); addHelmet(h,true); helmet=h.geometry(); } else addHelmet(body,false);
   const gb=body.geometry();
