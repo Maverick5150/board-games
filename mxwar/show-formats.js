@@ -92,7 +92,7 @@ function shots(k,hi,one){
     case "finish": case "near": return [{ a:-3300, b:-650, slow:1, role:"wide" },{ a:-900, b:900, slow:0.3, sa:-280, sb:260, role:"line" },{ a:600, b:2700, slow:1, role:"exit" }];
     case "win": return [{ a:-4200, b:-1500, slow:1, role:"wide" },{ a:-1700, b:700, slow:0.42, sa:-500, sb:150, role:"close" },{ a:500, b:3600, slow:1, role:"exit" }];
     case "holeshot": return [{ a:-3600, b:-1300, slow:1, role:"high" },{ a:-1500, b:700, slow:0.5, sa:-420, sb:300, role:"close" },{ a:500, b:2700, slow:1, role:"exit" }];
-    case "fall": return [{ a:-2700, b:-450, slow:1, role:"wide" },{ a:-650, b:1900, slow:0.45, sa:-250, sb:850, role:"close" },{ a:1700, b:4300, slow:1, role:"high", tail:1 }];
+    case "fall": return [{ a:-4200, b:-1300, slow:1, role:"wide" },{ a:-1500, b:1900, slow:0.45, sa:-250, sb:850, role:"close" },{ a:1700, b:4300, slow:1, role:"high", tail:1 }];   /* (from 4.2 s before: the race view plans his fall as it did live; r3d-show.js times the shots from where it begins) */
     case "lastlap": return [{ a:-2800, b:-300, slow:1, role:"wide" },{ a:-500, b:2400, slow:1, role:"exit" }];
     case "form": return [{ a:-2600, b:-300, slow:1, role:"wide" },{ a:-500, b:2300, slow:1, role:"near" }];
   }
