@@ -833,7 +833,7 @@ async function buildLady(o){
 
   G.weld();
   /* THE MODELLING OF THE FACE: soft rises and hollows of one to three millimetres (across, up, forward; how wide; how high), given to the light only: her outline stays as it is */
-  { const HL=[[0.0530,-0.0140,0.0520, 0.0170,0.0110,0.0300, 0.0026],[0.0560,-0.0450,0.0360, 0.0200,0.0170,0.0260, -0.003],[0.0345,-0.0400,0.0720, 0.0075,0.0170,0.0200, -0.0011],[0.0410,-0.0560,0.0600, 0.0110,0.0120,0.0200, 0.0008],[0.0000,-0.0840,0.0800, 0.0170,0.0110,0.0200, 0.0014],[0.0230,-0.0790,0.0680, 0.0090,0.0110,0.0160, -0.001],[0.0620,-0.0580,0.0000, 0.0140,0.0140,0.0180, 0.0016],[0.0000,-0.0690,0.0850, 0.0150,0.0050,0.0160, -0.001],[0.0300,0.0300,0.0720, 0.0170,0.0070,0.0200, 0.001]];
+  { const HL=[[0.0530,-0.0130,0.0520, 0.0190,0.0150,0.0300, 0.0021],[0.0570,-0.0480,0.0330, 0.0240,0.0230,0.0320, -0.0016],[0.0345,-0.0400,0.0720, 0.0075,0.0170,0.0200, -0.0011],[0.0410,-0.0560,0.0600, 0.0110,0.0120,0.0200, 0.0008],[0.0000,-0.0840,0.0800, 0.0170,0.0110,0.0200, 0.0014],[0.0230,-0.0790,0.0680, 0.0090,0.0110,0.0160, -0.001],[0.0620,-0.0580,0.0000, 0.0140,0.0140,0.0180, 0.0016],[0.0000,-0.0690,0.0850, 0.0150,0.0050,0.0160, -0.001],[0.0300,0.0300,0.0720, 0.0170,0.0070,0.0200, 0.001]];
     for(let v=0;v<G.n;v++){ if(G.tag[v]!==1) continue; const o=v*3, f=G.P[o], y=G.P[o+1]-H0[1], a0=G.P[o+2], a=Math.abs(a0), sg=a0<0?-1:1; if(y<-0.112||y>0.06||f<-0.05) continue; let ga=0, gy=0, gf=0;
       for(const h of HL){ const da=(a-h[0])/h[3], dy=(y-h[1])/h[4], df=(f-h[2])/h[5], q=da*da+dy*dy+df*df; if(q>7) continue; const e=h[6]*(sg<0?1.06:0.94)*Math.exp(-q)*-2; ga+=e*da/h[3]; gy+=e*dy/h[4]; gf+=e*df/h[5]; }
       const g=[gf,gy,ga*sg], N=G.N, d=g[0]*N[o]+g[1]*N[o+1]+g[2]*N[o+2]; const n=nrm3([0,1,2].map(c=>N[o+c]-(g[c]-d*N[o+c]))); N[o]=n[0]; N[o+1]=n[1]; N[o+2]=n[2]; } }
@@ -1007,7 +1007,7 @@ function crewLamp(THREE,LU,root,lite,FP,head,eye){ const lum=c=>0.3*c.r+0.6*c.g+
 /* the sky's light and the camera's lamp, after the lamps are done */
 const litEnd=(shine,K)=>`#include <lights_fragment_begin>
 	{ vec3 mxN = geometryNormal, mxE = geometryViewDir, mxUp = ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz; float mxSky = ${shine?'mix( 0.42, 0.54, vSurf.z )':'0.42'}; mxSky += ( 1.0 - mxSky ) * mxSeen( normalize( mxN + 0.6 * mxUp ) );
-	irradiance = mxWhite( irradiance, ${shine?'mix( 0.80, 0.58, step( 0.01, vSurf.z ) )':'0.90'} ) * ${K.a} * mxSky${shine?'':' * vec3( 1.07, 1.0, 0.92 )'};${shine?' if( vSurf.z < 0.01 ) irradiance *= mix( vec3( 1.10, 1.0, 0.89 ), vec3( 1.0 ), mxSky );':''}
+	irradiance = mxWhite( irradiance, ${shine?'mix( 0.80, 0.86, step( 0.01, vSurf.z ) )':'0.90'} ) * ${K.a} * mxSky${shine?'':' * vec3( 1.07, 1.0, 0.92 )'};${shine?' if( vSurf.z < 0.01 ) irradiance *= mix( vec3( 1.10, 1.0, 0.89 ), vec3( 1.0 ), mxSky );':''}
 	#if ( NUM_DIR_LIGHTS > 0 )
 	vec3 mxSum = vec3( 0.0 ); for( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) mxSum += directionalLights[ i ].color;
 	float mxFr = saturate( dot( mxN, mxE ) );
@@ -1032,7 +1032,7 @@ function patchDirect(chunk,body){ const a="\tfloat dotNL = saturate( dot( geomet
 function litVertex(vs){ return vs.replace("#include <common>",LIT_V[0]).replace("#include <skinnormal_vertex>",LIT_V[1]); }
 /* skin only: the white shirt throws light up under the chin, the lips and the nose; the blood keeps the shade warm */
 const SKIN_BOUNCE=`
-	{ irradiance *= mix( vec3( 1.0 ), vec3( 1.13, 1.02, 0.915 ), vSurf.z );
+	{ irradiance *= mix( vec3( 1.0 ), vec3( 1.15, 1, 0.9 ), vSurf.z );
 	#if ( NUM_DIR_LIGHTS > 0 )
 	vec3 mxS = vec3( 0.0 ); for( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) mxS += directionalLights[ i ].color;
 	float mxDn = saturate( 0.25 - dot( geometryNormal, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ) / 1.25;
@@ -1567,7 +1567,7 @@ function createPose(THREE,self,bones,hf,P,shadow){
     const sm=Math.min(1,(look===1?0.92:S.ask>0.5?0.64+0.14*noise(T*1.3,13):0.42+0.38*sst(-0.05,0.75,noise(T,13))+(S.nod>0?0.12:0))*(1-0.93*gv)*(1+0.22*jy)*(1-0.30*m2-0.62*m3)+0.14*m1+0.52*m4);   /* (she smiles with him about a good day; while it is about a fall the smile goes) */ S.smile+=(sm-S.smile)*Math.min(1,dt*(sm>S.smile?3.6:2.0)); S.oo+=((0.5+0.5*Math.sin(T*8.7+Math.sin(T*3.3)*2))*speak-S.oo)*Math.min(1,dt*14);
     eul(qb,0,0,-(0.001+0.018*sst(0.84,0.99,S.smile)+0.010*S.talk*(1-m3)*sst(0.05,0.70,noise(T*0.8,17))+(0.024*m2+0.030*m4)*(1-0.6*speak)+0.126*Math.pow(speak,0.80))); qa.multiplyQuaternions(Qw[B.head],qb); bones[B.jaw].position.x=off[B.jaw].x+0.003*Math.pow(speak,0.80); put(B.jaw,qa);   /* (a jaw does not only turn, it slides forward as it opens) */
     { const s=S.smile, op=Math.pow(speak,0.8), out=0.0058*s*(1-0.42*op)-0.0062*S.oo-0.0010*op-0.0012*m3, up=0.0072*s*(1-0.28*s)*(1-0.50*op)-0.0032*op-0.0009*m3, bk=-0.0048*s+0.0026*S.oo; shift(B.lipU,-0.0010*s+0.0014*S.oo-0.0013*op,0.0020*sst(0.72,1,s)+0.0014*speak+0.0008*m2-0.0011*m3,0);
-      for(let k=0;k<2;k++){ const sg=k?1:-1, m=k?B.smR:B.smL, h=k?B.ckR:B.ckL, w=(k?0.86:1.08)*(1-0.20*m1), o1=m1*(k===S.mdS?1:0.12), c=(s+0.24*speak)*(k?0.92:1.04)*(1-0.25*m3)+0.36*o1+0.10*m4; shift(m,bk*w,up*w+0.0025*o1,sg*(out*w+0.0015*o1)); eul(qb,-sg*0.35*s*w,0,-0.46*s*w); qa.multiplyQuaternions(Qw[B.head],qb); put(m,qa); shift(h,0.0052*c,0.0074*c,sg*0.0021*c); eul(qb,sg*0.07*c,0,0.30*c); qa.multiplyQuaternions(Qw[B.head],qb); put(h,qa); } }
+      for(let k=0;k<2;k++){ const sg=k?1:-1, m=k?B.smR:B.smL, h=k?B.ckR:B.ckL, w=(k?0.86:1.08)*(1-0.20*m1), o1=m1*(k===S.mdS?1:0.12), c=(s+0.24*speak)*(k?0.92:1.04)*(1-0.25*m3)+0.36*o1+0.10*m4; shift(m,bk*w,up*w+0.0025*o1,sg*(out*w+0.0015*o1)); eul(qb,-sg*0.12*s*w,0,-0.2*s*w);   /* (a little: turned further, the skin beside the corner of the mouth lost its light and looked bruised) */ qa.multiplyQuaternions(Qw[B.head],qb); put(m,qa); shift(h,0.0052*c,0.0074*c,sg*0.0021*c); eul(qb,sg*0.07*c,0,0.30*c); qa.multiplyQuaternions(Qw[B.head],qb); put(h,qa); } }
     S.brow+=((S.ask>0.5?0.0004+0.0030*speak*sst(-0.35,0.65,noise(T*2.1,15)):S.talk>0.5?0.0006+0.0022*sst(-0.05,0.70,noise(T*1.2,15)):0)+0.0010*S.lk+0.014*low+0.0030*m2-0.0006*m3-S.brow)*Math.min(1,dt*6); { const wy=gv*(0.80+0.20*noise(T*0.9,19))+0.30*m3*(1-gv)+0.18*S.talk*(1-gv)*sst(0.1,0.8,noise(T*0.7,21)); for(let k=0;k<2;k++){ const sg=k?1:-1, i=k?B.browR:B.brow, up=S.brow*(k?0.88:1.10)+0.0009*jy+0.0010*wy+(k===S.mdS?-0.0002:0.0017)*m1; shift(i,-0.22*up-0.0002*wy,up,-sg*0.0013*wy); eul(qb,0,sg*0.205*wy*(k?0.9:1.08),0); qa.multiplyQuaternions(Qw[B.head],qb); put(i,qa); } }   /* (worry: the inner ends rise and draw together; the two sides never quite alike) */
     /* the eyes: at the target (at him: a hair toward the lens, so that their blue is seen from the side) */
     const hinv=qc.copy(Qw[B.head]).invert();
