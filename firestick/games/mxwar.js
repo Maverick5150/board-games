@@ -1643,7 +1643,7 @@
               line: noCards(yy ? yy.line : pre ? T.RULES : ""), why: yy ? yy.reasons.filter(function (q) { return !!noCards(q.text); }).slice(0, 4).map(function (q) { return [noCards(q.text), Math.abs(q.sec) >= 0.05 ? (q.sec > 0 ? "+" : "-") + T.secText(q.sec) : "", q.sec > 0.04 ? 1 : q.sec < -0.04 ? -1 : 0]; }) : [] }; }
         }
         var bt4 = !!(rc.tm && rc.tm.v === 4), lenNow = bt4 ? (rc.tm.L || rc.o.len) : rc.o.len, lapNow = rows && rows[0] && bt4 && !(rc.phase === "gate") ? Math.max(1, Math.min(rows[0].lap | 0, lenNow)) : Math.min(Math.max(ui.lap, 1), rc.o.len);   /* (brief 70: the phone's lap box is the leader's lap on the track now, the same as the TV's head) */
-        st.race = { label: ui.label, city: cal().city || cal().venue, lap: lapNow, len: lenNow, gate: rc.phase === "gate", over: rc.over, n: rc.n, inRace: s >= 0, meS: s, place: myPlace, cnt: s >= 0 ? cnt[s] : 0, tw: tw, you: you, fl: fl,
+        st.race = { label: ui.label, city: cal().city || cal().venue, lap: lapNow, len: lenNow, gate: rc.phase === "gate", over: rc.over, pz: menuUp() && !rc.over ? 1 : 0, n: rc.n, inRace: s >= 0, meS: s, place: myPlace, cnt: s >= 0 ? cnt[s] : 0, tw: tw, you: you, fl: fl,
           last: s >= 0 && ui.lastCards[s] != null ? ui.lastCards[s] : null, out: !!(mine && mine.out), dnf: mine && mine.dnf ? mine.dnf.why : null, cr: mine ? mine.crashes | 0 : 0,
           war: w ? { n: w.n, down: w.down, up: w.up, won: w.won, lost: w.lost } : null, warOn: !!(ui.war && s >= 0 && ui.war.seats.indexOf(s) >= 0), warN: ui.war ? ui.war.n : 0,
           phase: rc.phase, need: s >= 0 && ui.need.indexOf(s) >= 0 && !ui.intents[s], hs: ui.hs != null ? nm(ui.hs) : "", yellow: !!(rc.yellow && !rc.over), top: top,

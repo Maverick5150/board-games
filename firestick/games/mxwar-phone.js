@@ -285,6 +285,7 @@
         else if (R.out) { title = R.dnf === "crash" ? "Crashed out" : "Out"; sub = "Watch the rest of " + R.label + " on the TV."; }
         else if (R.over) { title = ord(R.place) + " of " + R.n; sub = st.iv ? "" : "Checkered flag. Watch the TV.";   /* (number 15: no race chip while the interview runs) */ }
         else { var py = R.you && R.you.tag === "down" ? "Down: getting going again" : ord(R.you ? R.you.place : R.place) + " of " + R.n; title = py; sub = R.label + (R.beat && R.head ? "" : " · lap " + R.lap + " of " + R.len) + (R.fast ? "" : isAuto ? " · Auto plays for you" : ""); }
+        if (R.pz && !R.over) sub = (sub ? sub + (/\.$/.test(sub) ? " " : " · ") : "") + "Paused: the Menu is open on the TV.";   /* (the race stood still with no word on the phones) */
       } else if (pn) {
         var mr = pn.res && pn.res.mine ? pn.res.mine[api.color()] : null;
         if (pn.kind === "results") {   /* mxfix1: a win said like a win ("You win Moto 2!"), a podium like a podium */
