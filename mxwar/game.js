@@ -1135,7 +1135,9 @@ function renderSeason(){
   var tp=$("teamList").closest("section"); if(tp) tp.hidden=!T.length||!!one;   /* (before round 1 there is no table: no empty box) */
   rivCal();   /* (brief 95 B: on the TV the calendar rolls to the next round) */
   barTitle();
+  fitNext(); setTimeout(fitNext,150); setTimeout(fitNext,1200);
 }
+function fitNext(){ try{ var pic=$("nextPic"), nc=pic.parentNode; if(!nc.offsetParent) return; if(!pic._fit){ pic._fit=1; pic.addEventListener("load",function(){ fitNext(); }); } nc.classList.remove("is-tight","is-tighter"); if(onTV()&&nc.scrollHeight>nc.clientHeight+2){ nc.classList.add("is-tight"); if(nc.scrollHeight>nc.clientHeight+2) nc.classList.add("is-tighter"); } }catch(e){} }   /* (more words than room on the TV card, e.g. "Los Angeles · 125 West Main Event" on two lines: the picture gets smaller, or goes, and the buttons stay inside) */
 /* number 36: the one race's name and its winner */
 function oneRound(){ return G.cal[Math.max(0,Math.min(G.cal.length-1,G.ri-(G.over?1:0)))]; }
 function oneName(){ var c=oneRound(); return MX.OneRace?MX.OneRace.name({series:G.series,rounds:G.cal},c):(c.city||c.venue||""); }
