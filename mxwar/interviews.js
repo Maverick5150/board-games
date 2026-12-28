@@ -290,9 +290,9 @@ function question(G,key,m,o,seed,wantRole,other,ctx){
   var good=!m.dnf&&m.place<=3, isW=!m.dnf&&m.place===1, un=nameUnit(G,m.id,o&&o.has,qrole), ou=other!=null&&KEPT&&KEPT.R.r[other]?nameUnit(G,KEPT.R.r[other].id,o&&o.has,qrole):null, best=null;
   L.forEach(function(l){ var q=parseQ(l); if(wantRole&&q.role!==wantRole) return; if(!ctx.lady&&q.role==='L') return; if(ctx.lady&&!wantRole&&q.role!=='L') return; if(q.tags.indexOf("w")>=0&&!isW) return; if(q.tags.indexOf("n")>=0&&good) return; if(ctx.open&&/^(q_|f_)/.test(key)&&!isOpenQ(q)) return;   /* (N5: "w" = the winner only; a question that only a special answer fits is not asked) */
     var usesL=/\{last\}/.test(q.text), usesO=/\{other\}/.test(q.text); if(usesL&&!un||usesO&&!ou) return;
-    var units=q.units.map(function(u){ return /^\{last\}[,!]$/.test(u)?un:/^\{other\}[,!?]?$/.test(u)?ou:u; }).filter(Boolean);
+    var ln=String(un||"").replace(/[,!]$/,""), lo=String(ou||"").replace(/[,!]$/,""), units=q.units.map(function(u){ return /^\{last\}[,!]?$/.test(u)?un:/^\{other\}[,!?]?$/.test(u)?ou:u.replace(/\{last\}/g,ln).replace(/\{other\}/g,lo); }).filter(Boolean);   /* (the name in the middle of a sentence too: the caption never shows the bare mark) */
     if(!units.every(function(u){ return okHas(o&&o.has,q.role,u); })) return;
-    var text=units.join(" "); if(KEPT&&KEPT.asked&&KEPT.asked[text]) return; var age=ageQ(text), h=hashS(seed+"|"+text); if(!best||age>best.age||(age===best.age&&h<best.h)) best={q:q,units:units,text:text,age:age,h:h}; });
+    var text=units.join(" ").replace(/,?\s+([.,!?])/g,"$1"); if(KEPT&&KEPT.asked&&KEPT.asked[text]) return; var age=ageQ(text), h=hashS(seed+"|"+text); if(!best||age>best.age||(age===best.age&&h<best.h)) best={q:q,units:units,text:text,age:age,h:h}; });
   if(!best) return null; if(best.age<1e9&&(best.age<K.freshQ||!/^(q_|f_)/.test(key))) return null;   /* (N5) the host's framing lines (open, close, out) are never told twice: with none fresh the interview goes without them */   /* never the same question again inside the window: the host asks something else, or nothing */   /* (only when the pool has no question that was not heard lately: counted, the proof shows how often) */ if(KEPT){ (KEPT.asked||(KEPT.asked={}))[best.text]=1; } return { who:best.q.role, text:best.text, units:best.units, key:key, ev:null, ms:estMs(best.q.role,best.text) };
 }
 /* what the add-on sentences are for a fact (all of them true by the memory's own tests) */
@@ -348,6 +348,8 @@ function talk(G,m,voice,o,ctx){
   var cl=question(G,"close",m,o,seed+"|close","C",null,ctx); if(cl&&ms+cl.ms<=LIM+3500){ steps.push(cl); prevQ="close"; ms+=cl.ms; }
   ctx.qlast=prevQ;
   var op=question(G,"open",m,o,seed+"|open","C",null,ctx); if(op&&ms+op.ms<=LIM+5000){ steps.unshift(op); ms+=op.ms; }   /* (E3: a real show opens with the reporter: "the winner is with us, ...") */
+  /* an opening that asks him something ("How are you feeling?") is his first question: the answer about his result follows it, the question about his result is not put on top of it */
+  if(op&&steps[0]===op&&/\?\s*$/.test(op.text||"")&&!/\bCan we\b/i.test(op.text)&&hf&&kept[0]===hf&&steps.length>3&&steps[1].who.charAt(0)!=="V"&&steps[2].who.charAt(0)==="V"){ if(KEPT&&KEPT.asked) delete KEPT.asked[steps[1].text]; ms-=steps[1].ms; steps.splice(1,1); }
   return { steps:steps, head:head, beats:kept.map(function(f){ return f.key; }), ms:ms };
 }
 function captionOf(G,m,c){

@@ -25,7 +25,7 @@ export function createIvCrew(lo,max){
     a[o]=hL; a[o+1]=hR; a[o+2]=kL; a[o+3]=kR; D[o]=HIP-H; D[o+1]=p.b|0; D[o+2]=H; D[o+3]=p.jk|0; return (H-HIP)*HS[p.b&3]; }
   function frame(t){ U.uT.value=t%600; RDY.value=SHEET.userData.ok?1:0; let n=0, x0=1e9, x1=-1e9, y0=1e9, y1=-1e9, z0=1e9, z1=-1e9;
     for(const p of P){ const i=n, o=i*4; if(!p.on) continue; n++; if(p.x<x0) x0=p.x; if(p.x>x1) x1=p.x; if(p.y<y0) y0=p.y; if(p.y>y1) y1=p.y; if(p.z<z0) z0=p.z; if(p.z>z1) z1=p.z; const dy=legs(p,t,i,BUF[1].array,BUF[6].array); let a=BUF[0].array; a[o]=p.x; a[o+1]=p.y+dy; a[o+2]=p.z; a[o+3]=p.th;
-      a=BUF[2].array; a[o]=p.lean; a[o+1]=p.tw; a[o+2]=p.hy; a[o+3]=p.hp; a=BUF[3].array; a[o]=p.aP; a[o+1]=p.aA; a[o+2]=PK(p.aE,p.aT); a[o+3]=0; a=BUF[4].array; a[o]=p.bP; a[o+1]=p.bA; a[o+2]=PK(p.bE,p.bT); a[o+3]=p.item;
+      a=BUF[2].array; a[o]=p.lean; a[o+1]=p.tw; a[o+2]=p.hy; a[o+3]=p.hp; a=BUF[3].array; a[o]=p.aP; a[o+1]=p.aA; a[o+2]=PK(p.aE,p.aT); a[o+3]=p.fl||0; a=BUF[4].array; a[o]=p.bP; a[o+1]=p.bA; a[o+2]=PK(p.bE,p.bT); a[o+3]=p.item;
       a=BUF[5].array; a[o]=p.c[0]; a[o+1]=p.c[1]; a[o+2]=p.c[2]; a[o+3]=0; a=BUF[7].array; a[o]=p.lk[0]; a[o+1]=p.lk[1]; a[o+2]=0; a[o+3]=0; }
     geo.instanceCount=n; mesh.visible=n>0; if(n){ const S=geo.boundingSphere; S.center.set((x0+x1)/2,(y0+y1)/2+0.95,(z0+z1)/2); S.radius=0.5*Math.sqrt((x1-x0)*(x1-x0)+(y1-y0+1.9)*(y1-y0+1.9)+(z1-z0)*(z1-z0))+1.6; }   /* (a man is 1.9 m high, his arms and a step 1.6 m round him) */
     if(n) for(const a of BUF){ a.clearUpdateRanges(); a.addUpdateRange(0,n*4); a.needsUpdate=true; } }

@@ -315,7 +315,7 @@ export function createLook(renderer,opts){
       const has=subjD!=null?subjD>0:true, d=subjD>0?subjD:cam.position.distanceTo(target)*0.62, amt=has?(1-0.5*sstep(5,16,d))*(1-sstep(18,36,d)):0, k=Math.min(1,(dt||0.016)*5);
       curDof+=(amt-curDof)*(cut?1:k); if(subjD>0) focusD+=(d-focusD)*(cut?1:Math.min(1,dt*6)); else focusD=d;
       post.setDof(F.dof?curDof:0,clamp(focusD,2.6,40));
-      if(post.setAo) post.setAo(subjD>0&&subjD<(F.aoFar||30)); if(post.setLens) post.setLens(subjD);   /* (number 33: the phone's chain focuses a long lens on the subject) */
+      if(post.setAo) post.setAo(!L.face&&subjD>0&&subjD<(F.aoFar||30),!!L.face);   /* (L.face: a face fills the picture (the reporter's interview): the grainy taps would lay smudges on her skin; the phone's chain listens to the second word only) */ if(post.setLens) post.setLens(subjD);   /* (number 33: the phone's chain focuses a long lens on the subject) */
       post.setMotion(cut?curVP:lastVP,cut?0:curDof,dt);
     }
     lastVP.copy(curVP);
