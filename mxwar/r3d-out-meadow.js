@@ -5,6 +5,7 @@ import {lin,mixc,clamp,sstep,fbm,pfbm,vnoise,rngf,getAniso,canvas} from "./r3d-u
 import {patch as landPatch,groves as landGroves} from "./r3d-land.js";   /* the far country as one painted ring, the soft patchwork of the fields (r3d-land.js) */
 import {CO,PI,TAU,lum,sat,mul,v3of,hashS,inPoly,sheetOf,photo} from "./r3d-out-base.js";
 import {eyeOrder} from "./r3d-cull.js";   /* the Fire TV budget: the ground drawn near first */
+import {soilAir} from "./r3d-dirt-light.js";   /* (the phone's tiers: the bare soil keeps the track's light) */
 import {landU as wxLandU,landFs as wxLandFs} from "./r3d-weather.js";   /* (weather team: the puddles on the trodden ground hold the sky) */
 /* ---------------- the trees and bushes ---------------- */
 export const KIND=/* (tree-atlas.js adds the other pictures of every kind) */(g=>g.MXWar&&g.MXWar.TreeAtlas&&g.MXWar.TreeAtlas.extend?g.MXWar.TreeAtlas.extend:x=>x)(typeof window!=="undefined"?window:globalThis)({ "douglas-fir":{v:["douglas-fir-1","douglas-fir-2"],con:1,t:[1.04,0.92,0.9]}, "white-pine":{v:["white-pine-1","white-pine-2"],con:0.8,t:[1.04,0.95,0.88]}, loblolly:{v:["loblolly-1","loblolly-2"],con:0.5,t:[1.06,0.92,0.76]},
@@ -229,7 +230,7 @@ function lensGrass(L,V,look,gm,q,U0,vb,wat){
   m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec4 aP; attribute vec4 aQ; attribute vec4 aC; attribute vec3 aN; uniform vec4 uGd; uniform vec3 uCs; uniform vec2 uSun2; uniform sampler2D uDt; varying vec2 vGu; varying vec4 vGc; varying vec2 vGf;\n"+GDENS)
       .replace("#include <beginnormal_vertex>","vec3 objectNormal=normalize(vec3(-aN.x*0.6,1.0,-aN.y*0.6));")   /* (the slope's own normal: a tuft on a shaded bank is as dark as the bank) */
-      .replace("#include <begin_vertex>",`vec2 tv=aP.xz-cameraPosition.xz; float dc=max(length(tv),0.01), rk=fract(aQ.y), hh=aP.w*smoothstep(rk,rk+0.06,mxGd(dc/uGd.z)*uGd.x); vec2 fw=tv/dc, rt=vec2(-fw.y,fw.x); float ro=(aQ.z-0.5)*0.7; rt=rt*cos(ro)+fw*sin(ro);
+      .replace("#include <begin_vertex>",`vec2 tv=aP.xz-cameraPosition.xz; float dc=max(length(tv),0.01), rk=fract(aQ.y), hh=aP.w*${q.lo?"1.0":"0.74"}*smoothstep(rk,rk+0.06,mxGd(dc/uGd.z)*uGd.x); vec2 fw=tv/dc, rt=vec2(-fw.y,fw.x); float ro=(aQ.z-0.5)*0.7; rt=rt*cos(ro)+fw*sin(ro);
   float py=position.y, el=clamp((cameraPosition.y-aP.y)/dc,0.0,1.2), tl=0.50*el, tw=uCs.x*476.19; vec3 up=normalize(vec3(-fw.x*tl,1.0,-fw.y*tl));
   vec2 wd=vec2(0.94,0.34); float sw=uGd.y*(0.6*sin(tw*1.9+dot(aP.xz,vec2(0.37,0.23)))+0.4*sin(tw*3.3+dot(aP.xz,vec2(-0.21,0.41))+aQ.z*6.0))*0.22;
   vec3 transformed=aP.xyz+vec3(rt.x,0.0,rt.y)*(position.x*hh*aQ.w)+up*(py*hh)+vec3(wd.x*sw,0.0,wd.y*sw)*hh*py*py;
@@ -242,8 +243,9 @@ function lensGrass(L,V,look,gm,q,U0,vb,wat){
   float gd=clamp(gc.g*1.1+vGc.y*0.6,0.0,1.0)*(1.0-0.45*uWet.x), lt=gc.r; vec3 gg=mix(uC1,uC2,vGc.w), col=mix(gg,uC3*0.95,gd)*mix(0.36+1.05*lt*lt+0.22*lt,0.52+0.86*lt,gd*0.8)*(1.0-0.30*uWet.x);   /* (the land's own greens: the foot of a blade as dark as the gaps of the ground, its lit tip brighter than the ground; straw where it is dry) */
   vec3 fc=vGf.x<0.6?vec3(0.86,0.84,0.76):vGf.x<0.85?vec3(0.80,0.66,0.12):vec3(0.62,0.42,0.58); col=mix(col,(gc.b>0.75?fc:mix(uC3,vec3(0.42,0.33,0.26),0.35))*(0.45+0.65*lt),smoothstep(0.25,0.45,gc.b));   /* (clover and daisy white, a dandelion's yellow, a little purple; seed heads pale) */
   col*=1.0+vGf.y*vGf.y*lt*lt*(0.85-0.5*gd);   /* (the sun behind the tuft: its blades glow) */
+  ${q.lo?"":"col=mix(vec3(dot(col,vec3(0.30,0.60,0.10))),col,0.82)*0.60;   /* (the PS5 look: trodden, dull grass: single blades stood out like light green spears) */"}
   diffuseColor.rgb*=col*mix(mix(uShd,vec3(1.0),0.40),vec3(1.0),min(vGc.x,1.0))*max(vGc.x,1.0); diffuseColor.a=ga; }`); };
-  m.customProgramCacheKey=()=>"mx-lensgrass8"+(q.lo?"L":"");
+  m.customProgramCacheKey=()=>"mx-lensgrass9"+(q.lo?"L":"");
   const me=new THREE.Mesh(g,m); me.name="lens-grass"; me.frustumCulled=false; me.castShadow=false; me.receiveShadow=q.rank>=2; me.visible=false; me.renderOrder=1;
   me.onBeforeRender=r=>{ U.uGms.value=r.getRenderTarget()===null?msG(r):0; };
   const hook=new THREE.Object3D(); hook.name="lens-grass-hook"; hook.isLOD=true; hook.autoUpdate=true; hook.levels=[]; hook.add(me);
@@ -310,6 +312,7 @@ export function landMesh(L,V,look,gm,mask,q,SI){
   const m=new THREE.MeshLambertMaterial({map:detailTex(!!q.lo),vertexColors:true}); m.userData.keepMaps=true; const MW=(look.mood&&look.mood.wet)||0, U={uGm:{value:gm.tex},uGr:{value:gm.rect},uGf:{value:gm.fine},uFr:{value:gm.frect},uC1:{value:v3of(c1)},uC2:{value:v3of(c2)},uC3:{value:v3of(c3)},uBare:{value:v3of(bare)},uSoil:{value:v3of(soil)},uLit:{value:v3of(lit)},uShd:{value:new THREE.Vector3(0.16,0.19,0.265)},uCs:{value:new THREE.Vector3(0,0,[0,0.16,0.20,0.24][V.c|0]||0)},
     uWet:{value:new THREE.Vector4(MW,MW>0.3?1:0,(look.mood&&look.mood.pud)||0,V.y?1:0)},uPud:{value:v3of(mul(lin((look.mood&&look.mood.hor)||"#8a939d"),0.42))},uStr:{value:v3of(mul(lin("#b39a5c"),0.62*LK))},uGt:{value:new THREE.Vector4(0,0,1,0)},uGt2:{value:new THREE.Vector4(1,1,24,0)},uGk:{value:new THREE.Vector4().fromArray((m.map.userData.gk||[1.38,1.76,2.14,2.14]).map((g,i)=>Math.min(g,[1.5,1.9,2.25,2.25][i])))}}; m.userData.mx=U; U.uKd={value:new THREE.Vector4(GP.kind==="sand"?1:0,GP.lush,0,0)}; wxLandU(U,look,!q.lo);
   { const T=look.trk, a=T?mixc(lin(T[1]),lin(T[2]),0.80):soil, l0=a[0]*0.30+a[1]*0.59+a[2]*0.11; U.uGso={value:v3of(mul(a,0.78*clamp(Math.pow(0.15/Math.max(l0,0.01),0.40),0.78,1.35)))}; }   /* (the start straight's own soil as r3d-track.js draws it, a little drier) */
+  if(!q.lo) soilAir(look,[U.uBare,U.uSoil,U.uGso]);
   if(gm.gate){ const G2=gm.gate; U.uGt.value.set(G2[0],G2[1],G2[2],G2[3]); U.uGt2.value.set(G2[4],G2[5],G2[6],V.y?1.22:1.06); }
   /* (number 30 E: the far land was smooth: bushes, clumps and the gullies of the hillsides, drawn in the shader beyond 34 m: the venue's own bushes (venues.js u) set how many and what colour; r3d-out-meadow: soft, no lit disk) */
   { const BC={"chaparral":[0.085,0.100,0.050],"sage":[0.150,0.165,0.110],"willow-shrub":[0.075,0.130,0.050],"palmetto":[0.050,0.105,0.045],"dry-grass":[0.120,0.100,0.050]}; let dn=0, cc=[0,0,0]; for(const u of (V.u||[])){ const k=BC[u[0]]||BC["chaparral"], w2=Math.min(1,u[1]); dn+=w2; cc=[cc[0]+k[0]*w2,cc[1]+k[1]*w2,cc[2]+k[2]*w2]; } if(dn>0) cc=cc.map(x=>x/dn); else cc=[0.08,0.10,0.05];

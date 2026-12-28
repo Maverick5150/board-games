@@ -11,7 +11,7 @@
    r3d-world.js calls trackMaterial() first and addTrack() where the track joins the scene; the stadium floor and the starting pad use dirtMaps() / padMaps() / SOIL from here.
    addTrack() returns {track, frame, relief}: race3d.js calls frame(dt, riders) every frame if it is set. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
-import {trackU as wxU,trackFs as wxFs} from "./r3d-weather.js";   /* (weather team: puddles that mirror the sky) */
+import {trackU as wxU,trackFs as wxFs,skyGain} from "./r3d-weather.js";   /* (weather team: puddles that mirror the sky) */
 const THREE=THREE_NS;
 import {lin,mixc,clamp,sstep,vnoise,pfbm,canvas,tex,normalTex,rngf,merge,clear,getAniso} from "./r3d-util.js";
 import {looseTile,packedTile} from "./r3d-dirt-tiles.js";
@@ -70,7 +70,7 @@ export function padMaps(sk){ return PADMAPS.all||(PADMAPS.all=dirtMaps()); }
    GL_REL: the lumps near the lens stand up. The look ray is followed down through the studio's height field in seven steps (from 6 cm above the ground to 2 cm under it) and meets the lump that hides what is behind it */
 const LUMP_ST=0.80;   /* (a stadium's lumps against the ground they lie on) */
 const UHE={value:new THREE.Vector4(1.0,1.0,1.0,7.0)};   /* (one for the lanes, the start and a stadium's floor: the ladder's switch) */
-const HID=(stad)=>({uHd:{value:stad?new THREE.Vector4(0.88,0.88,0.50,0.47):new THREE.Vector4(0.92,0.88,0.50,1.0)},uHe:UHE,uHf:{value:new THREE.Vector4(0.75,3.0,0,0)},uHc:{value:stad?new THREE.Vector3(...STAD_TINT):new THREE.Vector3(1,1,1)}});
+const HID=(stad)=>({uHd:{value:stad?new THREE.Vector4(0.88,0.88,0.50,0.44):new THREE.Vector4(0.92,0.88,0.50,1.0)},uHe:UHE,uHf:{value:new THREE.Vector4(0.75,3.0,0,0)},uHc:{value:stad?new THREE.Vector3(...STAD_TINT):new THREE.Vector3(1,1,1)}});
 const GL_REL=`uniform vec4 uHd; uniform vec4 uHe; uniform vec4 uHf; uniform vec3 uHc; uniform sampler2D uHt;
 vec2 mxRel(vec2 cu,vec2 sd,float per,vec3 vv,float vd,vec2 dx,vec2 dy){
   float k=uHe.z*(1.0-smoothstep(uHe.w*0.45,uHe.w,vd)); if(k<=0.0) return vec2(0.0);
@@ -224,7 +224,11 @@ float mxHs(vec2 p){ p=fract(p*vec2(443.897,441.423)); p+=dot(p,p.yx+19.19); retu
    lx = how much the key light comes across the lane. -> (bottom 0..1, lip 0..1, the slope across in m/m, the wall's light: + toward the lamps, - away) */
 #ifdef MX_STAD
 #define MXLAMPS 0.50
+#ifdef MX_HI
+#define MXWLIT 0.75
+#else
 #define MXWLIT 1.45
+#endif
 #else
 #define MXLAMPS 0.12
 #define MXWLIT 0.75
@@ -430,7 +434,11 @@ float mxCl=mxC.r*2.0; mxCl*=mix(1.0,sqrt(mxCl),0.75); mxCl*=mxCl*0.35+0.65;
 float mxMp=vMx.z;   /* (damp and dry patches as big as a car, 2 - 6 m) */
 float mxMc=vMx.x, mxMd=vMx.y;   /* (large damp and dry patches, 20-90 m: the colours stay alive at a distance) */
 #ifdef MX_STAD
+#ifdef MX_HI
+#define MXLIP 0.40   /* (at 0.90 the edges of the grooves were white cords) */
+#else
 #define MXLIP 0.90
+#endif
 #ifdef MX_HI
 float mxPc=1.0+(mxFm-1.0)*uHd.y*(1.0-0.80*mxRg.x);
 #else
@@ -473,7 +481,7 @@ float mxGc=mxGp*(1.0-0.80*smoothstep(0.44,0.74,mxC.r+0.16*mxBl+0.12*sin(vWxz.x*3
 const GL_COLOR=`float mxL0=dot(diffuseColor.rgb,vec3(0.30,0.59,0.11));   /* (the venue's palette, before the crumbs and tracks: what the pull below reads) */
 #ifdef MX_STAD
 #ifdef MX_HI
-diffuseColor.rgb*=uHc*uFlG*vPool*uHd.w*(1.0+0.20*mxSt)*mix(vec3(1.025,0.99,0.95),vec3(1.05,0.985,0.90),mxK)*clamp(mxLu,0.05,4.2)*   /* (the lit tiers: the film of the TV at exposure 1.42 since version 129, and the sky's light on top: as bright as the TV's lane, as the floor beside it) */
+diffuseColor.rgb*=uHc*uFlG*vPool*uHd.w*(1.0+0.20*mxSt)*mix(vec3(1.025,0.99,0.95),vec3(1.05,0.985,0.90),mxK)*clamp(mxLu,0.05,2.8)*   /* (the lit tiers: the film of the TV at exposure 1.42 since version 129, and the sky's light on top: as bright as the TV's lane, as the floor beside it) */
 #else
 diffuseColor.rgb*=uFlG*vPool*1.00*(1.0+0.30*mxSt)*mix(vec3(1.02,0.99,0.95),vec3(1.05,0.985,0.90),mxK)*clamp(mxLu,0.06,3.6)*   /* (the packed line and a groove's floor the same warm soil, a little less red: white (1,1,1) turned them grey) (1 + 0.3 x a wall: the lamp banks stand all round, a face turned away from the key still has the others' light; the TV's plain rig has one) */   /* (the clods' baked light keeps its black gaps and bright crowns: clamped to 0.3 - 1.7 they were flat pale flakes; the floor's warm brown) */
 #endif
@@ -1017,6 +1025,7 @@ function nightFrame(mats,L,Rl,q){
   const apply=(p,laps)=>{ const lv=nightLevels(p); if(Rl) Rl.m=lv.m; N.p=p; N.m=lv.m; N.wN=lv.wN;
     for(const m of mats){ const U=m&&m.userData.mx; if(!U) continue; if(U.uNight) U.uNight.value.set(lv.m,lv.wN,lv.kF,lv.kA); if(U.uTile) U.uTile.value.w=0.62+0.38*Math.min(1,lv.wN); if(U.uWear){ U.uWear.value.x=lv.ws; U.uWear.value.y=laps; } } };
   const f=function(dt,RST){
+    if(q&&!q.lo) skyGain();
     const pc=q&&q.live&&q.live.pieces, rw=pc&&pc.relief===false?0:1; if(rw!==relW){ relW=rw; for(const m of mats){ const U=m&&m.userData.mx; if(U&&U.uHe) U.uHe.value.z=rw; } }
     let Dm=0; if(RST) for(let i=0;i<RST.length;i++){ const st=RST[i]; if(st&&st.visible!==false&&typeof st.D==="number"&&st.D>Dm) Dm=st.D; }
     const laps=Dm/L, p=clamp((N.base+Math.min(N.len,laps))/Math.max(1e-6,N.total),0,1);
