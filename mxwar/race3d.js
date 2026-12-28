@@ -1986,19 +1986,29 @@ function create0(host,hooks){
   /* E3: the place is chosen by a test, once for a track and a set-up: a flat floor, nothing higher than 1.6 m within 12 m behind him along the lens (and none at the lens), the sun on his face (or, on every fourth, behind him: a rim); the set-up says where along the lap and how far from the track */
   let stageC=null, stageP={};
   const ivFree=(x,z,m,r)=>{ const F=C&&C.layout&&C.layout.floor, P=world&&world.props; if(F&&C.kind!=="outdoor"&&(x<F[0]+m||x>F[1]-m||z<F[2]+m||z>F[3]-m)) return false; return !(P&&P.near&&P.near(x,z,r,nearO)>0); };   /* (the tester: inside the stadium floor and clear of the coloured blocks: he stood behind the ad boards, the lens saw only the banner) */
-  function stagePick(wh,sn){ if(stageC!==C){ stageC=C; stageP={}; } const ck=wh[0]+"|"+wh[1].join(",")+"|"+(sn%4===0?1:0); if(stageP[ck]) return stageP[ck];
+  function stagePick(wh,sn,m){ if(stageC!==C){ stageC=C; stageP={}; } const ck=wh[0]+"|"+wh[1].join(",")+"|"+(sn%4===0?1:0); if(stageP[ck]) return stageP[ck];
     const GO=world&&world.props&&world.props.ground, G=GO&&GO.at?(x,z)=>GO.at(x,z).y:null, o={}, sl=Math.hypot(SUN.x,SUN.z)||1, sx=SUN.x/sl, sz=SUN.z/sl, pref=(sn%4===0)?-1:1; let best=null, L=C.L||600;
     if(G){ for(const dd of [0,-9,9,-18,18,-30,30,-45,45]){ const D=clamp(wh[0]*L+dd,4,L-3); for(const sg of [1,-1]) for(const lat of wh[1]){ trackXZ(D,sg*lat,o); const px=o.px, pz=o.pz, y0=o.py; let fl=0; for(let a=0;a<4;a++){ const h=Math.abs(G(px+Math.cos(a*1.571)*1.8,pz+Math.sin(a*1.571)*1.8)-y0); if(h>fl) fl=h; } if(fl>0.35||!ivFree(px,pz,2.0,1.4)) continue;
         for(let ka=0;ka<6;ka++){ const an=ka*1.0472+0.3, cx=Math.cos(an), cz=Math.sin(an); let worst=-9, bad=false;
           for(let r=3;r<=12;r+=3) for(let lt=-2;lt<=2;lt+=4){ const h=G(px-cx*r-cz*lt,pz-cz*r+cx*lt)-y0; if(h>worst) worst=h; }
           for(const r of [2.0,3.0]){ const h=G(px+cx*r,pz+cz*r)-y0; if(h>0.7||h<-1.2) bad=true; }
           for(const r of [1.2,2.4,3.6,5.6]) if(!ivFree(px+cx*r,pz+cz*r,0.8,1.0)) bad=true; if(!ivFree(px+cx*5.4+cz,pz+cz*5.4-cx,0.8,0.6)||!ivFree(px+cx*5.4-cz,pz+cz*5.4+cx,0.8,0.6)) bad=true;
-          if(bad||worst>1.6) continue; const sc=Math.max(0,worst)+fl*3+0.45*(1-pref*(cx*sx+cz*sz))+Math.abs(dd)*0.012; if(!best||sc<best.sc) best={sc:sc,x:px,z:pz,y:y0,cx:cx,cz:cz}; } } } }
+          const fit=m&&m.stageFit?m.stageFit(world,C,px,pz,cx,cz):0;   /* (r3d-interview.js: clear of the dirt; in a stadium on its floor, the stands well behind him) */
+          if(bad||worst>1.6||fit<0) continue; const sc=Math.max(0,worst)+fl*3+0.45*(1-pref*(cx*sx+cz*sz))+Math.abs(dd)*0.012+fit; if(!best||sc<best.sc) best={sc:sc,x:px,z:pz,y:y0,cx:cx,cz:cz}; } } } }
+    if(!best&&m&&m.stageAny){ trackXZ(clamp(wh[0]*L,4,L-3),wh[1][0],o); best=m.stageAny(world,C,G,o.px,o.pz,sx*pref,sz*pref); }
     if(!best){ trackXZ(C.L-30,0,o); best={x:o.px,z:o.pz,y:o.py,cx:sx,cz:sz}; }
     stageP[ck]=best; return best; }
+  /* Victoria, the woman reporter (r3d-lady-b.js: her figure is made in a worker, or on the page in short pieces): made once and kept for the page; V.interviewWoman(true) lends her to the stage (the stage waits for her the first time), false takes her away.
+     (From the white flag on, when the interviews are on and her voice is recorded, she is made in the background (V.setFlag), and once made she steps in at the next cut (V.interviewShot)) */
+  const LADY={file:"./r3d-lady-b.js",early:true};
+  let ladyObj=null, ladyP=null, ladyWant=false, ladyLite=false;
+  const ladyVoice=()=>{ try{ return !!(MX.Interviews&&MX.Interviews.ladyOn&&MX.BoothClips&&MX.BoothClips.has&&MX.Interviews.ladyOn({has:MX.BoothClips.has})); }catch(e){ return false; } };   /* (her questions are asked only once her voice is recorded (interviews.js ladyOn): until then she is not made at all) */
+  const ladyMake=()=>{ const tn=QUAL.tierName, lite=tn==="firetv"||tn==="lite"||!!(QUAL.tier&&QUAL.tier.rank===0)||LO; if(ladyObj&&ladyLite!==lite&&!(INTV&&INTV.on)){ if(reporterObj===ladyObj) V.interviewReporter(null); try{ ladyObj.dispose(); }catch(e){} ladyObj=null; ladyP=null; }   /* (both Fire TV steps build her light: the guard can step "firetv" down to "lite"; the picture got cheaper or richer: she is made again) */
+    if(!ladyP){ ladyLite=lite; ladyP=import(LADY.file).then(m=>m.createLady({THREE:THREE,lite:lite})).then(o=>{ ladyObj=o; if(ladyWant&&!(INTV&&INTV.on)) V.interviewReporter(o); return o; },e=>{ try{ console.warn("mxwar: the reporter",e); }catch(x){} return null; }); } return ladyP; };
   V.interview=function(sp){ const k=rs.findIndex(r=>r.seat===sp.seat); if(k<0||!C||!R) return false;
+    if(!!sp.lady!==ladyWant) V.interviewWoman(!!sp.lady);
     const go=m=>{ if(!m) return false; if(!INTV) INTV=m.createInterview({THREE:THREE,scene:scene,gy:gyOf,lo:LO}); if(reporterObj) INTV.reporterObj=reporterObj;
-      const su=((sp.setup|0)%m.SETUP_NAMES.length+m.SETUP_NAMES.length)%m.SETUP_NAMES.length, h0=(sp.seed|0)>>>0, pk=stagePick(m.WHERE_OF(su),h0), ext=[]; const ord=[]; for(let i=0;i<N;i++) if(i!==k) ord.push(i); ord.sort((a,b)=>((h0*2654435761+a*40503)>>>0)%9973-((h0*2654435761+b*40503)>>>0)%9973); for(let q=0;q<Math.min(2,ord.length);q++) ext.push({i:ord[q]}); const repI=ord.length>2?ord[2]:-1;
+      const su=((sp.setup|0)%m.SETUP_NAMES.length+m.SETUP_NAMES.length)%m.SETUP_NAMES.length, h0=(sp.seed|0)>>>0, pk=stagePick(m.WHERE_OF(su),h0,m), ext=[]; const ord=[]; for(let i=0;i<N;i++) if(i!==k) ord.push(i); ord.sort((a,b)=>((h0*2654435761+a*40503)>>>0)%9973-((h0*2654435761+b*40503)>>>0)%9973); for(let q=0;q<Math.min(2,ord.length);q++) ext.push({i:ord[q]}); const repI=ord.length>2?ord[2]:-1;
       const spec=Object.assign({i:k,x:pk.x,z:pk.z,y:pk.y,cx:pk.cx,cz:pk.cz,skin:0,seed:1,id:"x",voice:0,setup:su,ext:ext,rep:repI>=0?{i:repI}:null},sp);
       ivBack(); ivPos=[k].concat(ext.map(e=>e.i),repI>=0?[repI]:[]).map(i=>[i,rs[i]&&rs[i].pos?rs[i].pos.clone():null]); intShot=sp.shot||"close"; intT0=T; intLen=sp.len||20; intLevel=0; intTalk=false; intTone=0; intAsk=0; intKey=""; INTV.start(spec); INTV.camera(intShot,0); return true; };
     const lw=ladyWant&&!ladyObj?ladyP:null; if(intMod&&!lw) return go(intMod); const my=++ivTok; Promise.all([intMod||import("./r3d-interview.js"),lw]).then(a=>{ intMod=a[0]; if(my===ivTok){ if(ladyWant&&ladyObj) V.interviewReporter(ladyObj); go(a[0]); } },()=>{}); return null; };   /* (skipped before the file was there: the stage is not put up afterwards) */
@@ -2008,17 +2018,9 @@ function create0(host,hooks){
   /* the woman reporter (from a file, set by the lead): V.interviewReporter(obj) with obj={root,update?,hand?}; V.interviewLady() says whether she stands there (the two-shot and her close shot exist only then) */
   V.interviewReporter=function(o){ reporterObj=o||null; if(INTV) INTV.reporterObj=reporterObj; };
   V.interviewLady=function(){ return !!(INTV&&INTV.on&&INTV.hasLady&&INTV.hasLady()); };
-  /* the lady reporter's own figure (r3d-lady-a.js, made once): V.interviewWoman(true) lends her to the stage (the stage waits for her the first time), false takes her away */
-  /* (two teams made her, the same {root, update, hand, ownMic, dispose}: r3d-lady-a.js (team A) and r3d-lady-b.js (team B, made in a worker); the one that stands there is LADY.file. From the white flag on, when the interviews are on, she is
-     made in the background (V.setFlag), and once made she steps in at the next cut (V.interviewShot)) */
-  const LADY={file:"./r3d-lady-b.js",early:true};   /* (the join, side by side at the Fire TV build: team B's face, hair and smile read as a woman, team A's as a mask; the same 3 draw calls and about 13,700 triangles. early: made from the white flag on, only for a figure made in a worker (r3d-lady-b.js); r3d-lady-a.js would be made while the show begins, never in a race) */
-  let ladyObj=null, ladyP=null, ladyWant=false, ladyLite=false;
-  const ladyVoice=()=>{ try{ return !!(MX.Interviews&&MX.Interviews.ladyOn&&MX.BoothClips&&MX.BoothClips.has&&MX.Interviews.ladyOn({has:MX.BoothClips.has})); }catch(e){ return false; } };   /* (her questions are asked only once her voice is recorded (interviews.js ladyOn): until then she is not made at all) */
-  const ladyMake=()=>{ if(ladyP) return ladyP; const lite=QUAL.tierName==="firetv"||LO; ladyLite=lite; return ladyP=import(LADY.file).then(m=>m.createLady({THREE:THREE,lite:lite})).then(o=>{ ladyObj=o; if(ladyWant&&!(INTV&&INTV.on)) V.interviewReporter(o); return o; },e=>{ try{ console.warn("mxwar: the reporter",e); }catch(x){} return null; }); };
   V.interviewWoman=function(on){ ladyWant=!!on; if(!on){ if(ladyObj){ ladyObj.root.visible=false; if(reporterObj===ladyObj) V.interviewReporter(null); } return false; }
-    const lite=QUAL.tierName==="firetv"||LO; if(ladyObj&&ladyLite!==lite&&!(INTV&&INTV.on)){ if(reporterObj===ladyObj) V.interviewReporter(null); try{ ladyObj.dispose(); }catch(e){} ladyObj=null; ladyP=null; }   /* (the picture got cheaper or richer: she is made again) */
-    if(ladyObj){ V.interviewReporter(ladyObj); return true; }
-    ladyMake(); return null; };
+    ladyMake(); if(ladyObj){ V.interviewReporter(ladyObj); return true; } return null; };
+  V.ivDebug=function(){ return INTV; };   /* (the test bench only: the stage itself) */
   V.interviewState=function(){ return INTV&&INTV.on?{on:true,i:INTV.i,t:T-intT0,kind:INTV.kind,clip:!!(SHOW&&SHOW.on)}:{on:false}; };
   V.interviewDof=function(){ try{ const I=LOOK.post&&LOOK.post.info?LOOK.post.info():null; return !!(I&&I.dof); }catch(e){ return false; } };
   const aftO=[{x:0,z:0,hx:0,hz:0,th:0,h:0}];
