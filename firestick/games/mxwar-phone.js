@@ -278,7 +278,8 @@
         else { title = "Sign-up"; sub = "Pick your number and team when the TV asks."; }
       } else if (st.ph === "over" || (se && se.over)) { title = se && se.one ? "Race over" : "Season over"; sub = pn && pn.title ? pn.title : se ? "You finished " + ord(se.place) + " with " + plural(se.pts, "point") : ""; }
       else if (R && (st.ph === "race" || st.ph === "gate")) {
-        if (!R.inRace) { title = "Watching " + R.label; sub = "You're not in this race."; }
+        if (st.cls && !R.inRace) { title = "The " + st.cls.many + " are racing"; sub = st.cls.cls + " " + R.label + (R.over ? "" : R.beat && R.head ? "" : " \u00b7 lap " + R.lap + " of " + R.len) + ". " + st.cls.next; }   /* both classes every race day: the small class races first */
+        else if (!R.inRace) { title = "Watching " + R.label; sub = "You're not in this race."; }
         else if (R.gate && st.fly) { title = "Race day"; sub = "The TV flies over " + (st.fly.k === "camp" ? "the campground at " : "") + (st.fly.at || "the track") + ", then to the gate."; }   /* brief 118 */
         else if (R.gate) { title = "On the gate"; sub = R.label + " · " + R.n + " riders. The gate drops on the TV." + (R.cut && R.cut.rule ? " " + R.cut.rule + "." : ""); }
         else if (asking) { title = "Your turn"; sub = "Lap " + R.lap + " of " + R.len + "."; }   /* fix19 (the CEO, 2026-12-22: "I don't want the cards shown"): no war or card words */
@@ -296,6 +297,7 @@
         else if (pn.kind === "podium" || pn.kind === "final") { title = pn.title; sub = (pn.pod || []).map(function (x, i) { return (i + 1) + ". " + x; }).join(" · "); }
         else { title = pn.title || "Season standings"; sub = (pn.next ? "Next: " + pn.next : pn.rows && pn.rows.length ? "" : "Watch the TV.") + (pn.out ? " " + pn.out : "") + (pn.sus ? " · " + pn.sus : ""); }
       }
+      if (st.cls && !(R && (st.ph === "race" || st.ph === "gate")) && st.ph !== "signup" && st.ph !== "over") sub = (sub && sub !== "Watch the TV." ? sub + (/[.!]$/.test(sub) ? " " : ". ") : "") + st.cls.line;   /* (the results and the podium of the small class: no empty phone) */
       if (st.show) { title = (st.show.k === "pre" ? "Coming up" : "Highlights") + (st.race && st.race.label ? ": " + st.race.label : ""); sub = (st.show.f ? st.show.f + " \u00b7 " : "") + (st.show.cap ? st.show.cap + " \u00b7 " : "") + "On the TV."; }   /* number 14: a show is on the TV */
       var who = '<div class="mxph-who' + (asking ? " is-turn" : "") + '" style="--seat:' + esc(me.hex || "#e7ca90") + '">' + (me.plate != null ? plate(me.plate, me.mk, me.red) : '<span class="mxph-tok" aria-hidden="true">' + esc(((me.name || "?").trim().charAt(0) || "?").toUpperCase()) + "</span>") +
         "<div><h1>" + esc(title) + "</h1><p>" + esc(sub) + "</p></div></div>";

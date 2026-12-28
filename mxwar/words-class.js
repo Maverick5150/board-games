@@ -80,7 +80,59 @@ var EV={
   "A|kc_one4 kc_win kc_firstever sx|We'll talk about this night for years. A four-stroke beat them all.",
   "C|kc_one4 kc_win|The four-stroke wins it!"]
 };
-var MINE={}; Object.keys(EV).forEach(function(k){ EV[k].forEach(function(s){ MINE[s.split("|").slice(2).join("|")]=1; }); });
+/* BOTH CLASSES ON ONE RACE DAY (the lead, both\words-day.json, 2026-12-28, letter for letter; Adam C, Eric A): eve = first race of the day, hand = the small class is done, back = the small class returns for moto two, last = the last race of the day,
+   early = the look back at the small class in the big class's first show, end = the day is over. kc_dsx / kc_dmx = the home season is supercross / outdoors (SMX counts as outdoors); kc_dc125 / kc_dcLites / kc_dc250 = the SMALL class of the day; kc_dp250 / kc_dp450 / kc_dp500 = the big class.
+   They wait for their recording (recOnly) and are said once per kind and voice an evening. */
+var DAY={
+ "day_eve": [
+  "C|kc_dsx kc_dc125|The one twenty-fives kick it off tonight, and then it's the two-fifties!",
+  "C|kc_dmx kc_dc125 kc_dp250|The one twenty-fives go first today, and then it's the two-fifties!",
+  "C|kc_dmx kc_dc125 kc_dp500|The one twenty-fives go first today, and then come the big five hundreds!",
+  "C|kc_dsx kc_dcLites|The Lites go first tonight, and then it's the four-fifties!",
+  "C|kc_dmx kc_dcLites|The Lites go first today, and then it's the four-fifties!",
+  "C|kc_dsx kc_dc250 kc_dp450|The two-fifties go first tonight, and then it's the four-fifties!",
+  "C|kc_dmx kc_dc250 kc_dp450|The two-fifties go first today, and then it's the four-fifties!",
+  "A|kc_dsx|Two classes tonight, and the young guns go first.",
+  "A|kc_dmx|Two classes today, and the young guns go first.",
+  "A||Small bikes first, big bikes after. You get to see it all."
+ ],
+ "day_hand": [
+  "C|kc_dp250|Now it's time for the two-fifties!",
+  "C|kc_dp450|Now it's time for the four-fifties!",
+  "C|kc_dp500|Now it's time for the five hundreds!",
+  "C||That's it from the small bikes for now. Here come the big ones!",
+  "A||The young guns put on a show. Now the big class has to answer it.",
+  "A||Same track, more power. Watch how different it looks on the big bikes.",
+  "A|kc_dc125 kc_dp250|You step up from a one twenty-five to a two-fifty, and everything happens twice as fast.",
+  "A|kc_dp450 kc_dc250|You step up from a two-fifty to a four-fifty, and every jump comes at you faster."
+ ],
+ "day_back": [
+  "C|kc_dmx kc_dc125|The one twenty-fives are back for moto two!",
+  "C|kc_dmx kc_dcLites|The Lites are back for moto two!",
+  "C|kc_dmx kc_dc250|The two-fifties are back for moto two!",
+  "A|kc_dmx|They all know each other's lines now. Moto two is where it gets mean."
+ ],
+ "day_last": [
+  "C|kc_dmx|One race left today, and it's the big one!",
+  "A|kc_dmx|Last moto of the day. Nobody saves anything now."
+ ],
+ "day_early": [
+  "C|kc_dsx kc_dc125|Earlier tonight, the one twenty-five Main Event. Look at how it ended.",
+  "C|kc_dsx kc_dcLites|Earlier tonight, the Lites Main Event. Look at how it ended.",
+  "C|kc_dsx kc_dc250|Earlier tonight, the two-fifty Main Event. Look at how it ended.",
+  "C|kc_dmx|The small bikes went first today. Look at how it ended.",
+  "A|kc_dsx|That was some way to start the night.",
+  "A|kc_dmx|That was some way to start the day."
+ ],
+ "day_end": [
+  "C|kc_dsx|Two classes, two winners. What a night!",
+  "C|kc_dmx|Two classes, two winners. What a day!",
+  "A||The small bikes opened it, the big bikes closed it, and I'd watch it all again."
+ ]
+};
+var DAYT={}; Object.keys(DAY).forEach(function(k){ DAY[k].forEach(function(s){ var a=s.split("|"); DAYT[a.slice(2).join("|")]=k+"|"+a[0]; }); });   /* text -> kind and voice: one of each kind and voice per evening */
+var MINE={}; Object.keys(EV).forEach(function(k){ EV[k].forEach(function(s){ MINE[s.split("|").slice(2).join("|")]=1; }); }); Object.keys(DAY).forEach(function(k){ DAY[k].forEach(function(s){ MINE[s.split("|").slice(2).join("|")]=1; }); });
+var MINE0=0; Object.keys(EV).forEach(function(k){ EV[k].forEach(function(s){ MINE[s.split("|").slice(2).join("|")]=1; }); });
 var cache={};   /* race key -> engines of the field */
 function eng(Gs,name,date){ try{ var D=g.MXWarData&&g.MXWarData[Gs.sid]; if(!MX.Eng||!D||!name) return null; return MX.Eng.of(D,name,{date:date})||null; }catch(e){ return null; } }
 function field(A,Gs,date){
@@ -93,10 +145,21 @@ function man(A,Gs,ctx,date,focus){
   var e=eng(Gs,R.name,date); return e&&e.sure?e:null;
 }
 var CLS=/^125/, LITES=/^Lites/i, TWO50=/^250/;
+/* the day of two classes: its small class and its big class (raceday.js); none without it */
+function dayInfo(){ try{ var D=MX.Day; if(!D||!D.cur||!D.cur.program) return null; var pr=D.cur.program(), sm=pr&&pr.filter(function(x){ return x&&x.small; })[0], H=D.home(); if(!sm||!H) return null; return { small:String(sm.nick||""), big:String(D.nick(H).many||""), series:String(H.series||"") }; }catch(e){ return null; } }
+function eveKey(Gs){ try{ var e=MX.Day&&MX.Day.cur&&Gs?MX.Day.eve(Gs):null; return e&&e.key?String(e.key):""; }catch(e){ return ""; } }
 function ok(tag,ctx,Gs,A,focus){
   if(!Gs) return false; var k=tag.slice(3), rc=(A.race&&A.race.rc)||null, cal=(rc&&rc.cal)||(Gs.cal&&Gs.cal[Math.min(Gs.ri,Gs.cal.length-1)])||{}, date=String(cal.date||""), cls=String(Gs.cls||""), m, f, e, ev=ctx&&ctx.facts&&ctx.facts.ev;
   switch(k){
     case "cap": return true;
+    case "dsx": f=dayInfo(); return !!f&&f.series==="sx";
+    case "dmx": f=dayInfo(); return !!f&&(f.series==="mx"||f.series==="smx");
+    case "dc125": f=dayInfo(); return !!f&&f.small==="125s";
+    case "dcLites": f=dayInfo(); return !!f&&f.small==="Lites";
+    case "dc250": f=dayInfo(); return !!f&&f.small==="250s";
+    case "dp250": f=dayInfo(); return !!f&&f.big==="250s";
+    case "dp450": f=dayInfo(); return !!f&&f.big==="450s";
+    case "dp500": f=dayInfo(); return !!f&&f.big==="500s";
     case "cl125": return !!Gs.tier&&CLS.test(cls);
     case "clLites": return !!Gs.tier&&LITES.test(cls);
     case "cl250": return !!Gs.tier&&TWO50.test(cls);
@@ -122,9 +185,10 @@ function ok(tag,ctx,Gs,A,focus){
   if((m=/^y(\d{4})(?:-(\d{4}))?$/.exec(k))) return Gs.year>=+m[1]&&Gs.year<=+(m[2]||m[1]);
   return false;
 }
-var said={}, perRace={};   /* season id -> {text:1}; race key -> gate lines said */
-function can(text,Gs,race,tags){ if(!MINE[text]) return true; var s=said[Gs&&Gs.sid]; if(s&&s[text]) return false; return !(tags&&tags.indexOf("kc_cap")>=0&&race&&(perRace[race.key]|0)>=2); }
-function note(text,Gs,race,tags){ if(!MINE[text]||!Gs) return; (said[Gs.sid]=said[Gs.sid]||{})[text]=1; if(tags&&tags.indexOf("kc_cap")>=0&&race) perRace[race.key]=(perRace[race.key]|0)+1; }
+var said={}, perRace={}, dsaid={};   /* season id -> {text:1}; season id + race key -> gate lines said (two classes of one day have a "final-1" each); evening + kind + voice -> said */
+function can(text,Gs,race,tags){ if(!MINE[text]) return true; if(DAYT[text]){ var ek=eveKey(Gs); return !(ek&&dsaid[ek+"|"+DAYT[text]]); } var s=said[Gs&&Gs.sid]; if(s&&s[text]) return false; return !(tags&&tags.indexOf("kc_cap")>=0&&race&&(perRace[(Gs&&Gs.sid||"")+"|"+race.key]|0)>=2); }
+function note(text,Gs,race,tags){ if(!MINE[text]||!Gs) return; if(DAYT[text]){ var ek=eveKey(Gs); if(ek) dsaid[ek+"|"+DAYT[text]]=1; return; } (said[Gs.sid]=said[Gs.sid]||{})[text]=1; if(tags&&tags.indexOf("kc_cap")>=0&&race) perRace[Gs.sid+"|"+race.key]=(perRace[Gs.sid+"|"+race.key]|0)+1; }
 MX.ClassWords={ok:ok,can:can,note:note,mine:function(t){ return !!MINE[t]; },lines:EV};
+MX.Words.add(DAY,{recOnly:1,p:"I",t:"T3",w:[1,0],ttl:12});
 MX.Words.add(EV,{lineup_gate:{p:"I",t:"T3",w:[1,0],ttl:25},color_bike:{p:"F",t:"T0",w:[0,1],ttl:15}});
 })(typeof window!=="undefined"?window:globalThis);
