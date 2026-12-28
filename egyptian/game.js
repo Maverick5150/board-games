@@ -380,6 +380,7 @@ function startUI(){
 
 /* ================= the table: seats, geometry, cards ================= */
 var SIZES=[[11,4.3,0],[9.8,4,0],[8.8,3.7,0],[7.6,3.4,0],[6.4,3.1,0],[5.2,2.9,0],[3.4,2.9,1],[2.8,2.5,1]];   // plate width, height (rem), mini (no name)
+var SIZES_TV=[[12,5.6,0],[11,5.3,0]].concat(SIZES);   // the TV: a plate first tall enough for the name and two lines under it (the second line spilled out of the plate)
 function buildTable(){
   var t=$("etable"), cards=$("ecards");
   seatEls.forEach(function(el){ el.remove(); }); seatEls=[]; cards.innerHTML=""; pm={live:[],dead:[],hid:0,liveN:0,deadN:0}; zTop=40;
@@ -396,7 +397,8 @@ function buildTable(){
 }
 function ring(n,W,H,pw,ph,pad){
   var rx=(W-pw)/2-pad, ry=(H-ph)/2-pad, out=[], i;
-  for(i=0;i<n;i++){ var a=Math.PI+i*2*Math.PI/n, x=W/2+rx*Math.sin(a), y=H/2-ry*Math.cos(a); out.push({x:x-pw/2,y:y-ph/2,w:pw,h:ph}); }   // seat 0 at the bottom, then clockwise (to its left)
+  var sq=function(v){ return (v<0?-1:1)*Math.sqrt(Math.abs(v)); };   // a squarer ring: the plates stand nearer the corners, the middle stays free for a big pile
+  for(i=0;i<n;i++){ var a=Math.PI+i*2*Math.PI/n, x=W/2+rx*sq(Math.sin(a)), y=H/2-ry*sq(Math.cos(a)); out.push({x:x-pw/2,y:y-ph/2,w:pw,h:ph}); }   // seat 0 at the bottom, then clockwise (to its left)
   return out;
 }
 function hits(a,b,g){ return a.x<b.x+b.w+g&&b.x<a.x+a.w+g&&a.y<b.y+b.h+g&&b.y<a.y+a.h+g; }
@@ -406,7 +408,7 @@ function platesOk(rects,g,W,H){
 }
 /* the biggest pile (a fan of F cards, the challenge chip above, the pile line and the banner below) that fits in the middle of the plates */
 function fitPile(rects,W,H,rem,tv,F,chalH,infoH,banH,dy){
-  var cx=W/2, cy=H/2+(dy||0), gap=rem*.25, hi=Math.floor(rem*(tv?5.6:clamp(W/(rem*6.5),4.8,6))), lo=Math.floor(rem*2), cw, r;
+  var cx=W/2, cy=H/2+(dy||0), gap=rem*.25, hi=Math.floor(rem*(tv?8:clamp(W/(rem*4),4.8,7))), lo=Math.floor(rem*2), cw, r;   // big cards (the CEO, 2026-12-27: "They should be bigger")
   for(cw=hi;cw>=lo;cw-=2){
     var ch=cw*1.42, fw=cw*(1+(F-1)*.34), fh=ch*1.16, rw=Math.max(fw*.8,rem*(tv?10.5:10)), total=chalH+fh+infoH+banH, y0=cy-total/2;
     var bw=Math.max(rw,Math.min(W*.94,rem*(tv?14:11)));   // the banner's band is kept free this wide
@@ -428,16 +430,16 @@ function bestPile(rects,W,H,rem,tv,F,chalH,infoH,banH){
 function layout(){
   var t=$("etable"), W=t.clientWidth, H=t.clientHeight;
   if(!G||!W||!H) return false;
-  var rem=remPx(), tv=onTV(), n=G.n, pad=Math.round(rem*.35), F=tv?8:6, chalH=rem*1.7, infoH=rem*1.25, banH=rem*(tv?6.7:5), good=rem*(tv?4.4:4), best=null, pick=null, k;
-  for(k=0;k<SIZES.length;k++){
-    var sz=SIZES[k], pw=Math.round(rem*sz[0]), ph=Math.round(rem*sz[1]), rects=ring(n,W,H,pw,ph,pad);
+  var rem=remPx(), tv=onTV(), n=G.n, pad=Math.round(rem*.35), F=5, chalH=rem*1.7, infoH=rem*(tv?1.75:1.25), banH=rem*(tv?7.5:5), good=rem*(tv?6:4.8), best=null, pick=null, k, SZ=tv?SIZES_TV:SIZES;   // F: the last five cards of the pile, fanned (a double or a sandwich needs three)
+  for(k=0;k<SZ.length;k++){
+    var sz=SZ[k], pw=Math.round(rem*sz[0]), ph=Math.round(rem*sz[1]), rects=ring(n,W,H,pw,ph,pad);
     if(!platesOk(rects,rem*.2,W,H)) continue;
     var f=bestPile(rects,W,H,rem,tv,F,chalH,infoH,banH), cand={pw:pw,ph:ph,mini:!!sz[2],rects:rects,f:f};
     if(!best||(f.ok&&!best.f.ok)||(f.ok===best.f.ok&&f.cw>best.f.cw)) best=cand;
     if(f.ok&&f.cw>=good){ pick=cand; break; }
   }
   var L=pick||best;
-  if(!L){ var z=SIZES[SIZES.length-1], pw2=Math.round(rem*z[0]), ph2=Math.round(rem*z[1]), r2=ring(n,W,H,pw2,ph2,pad); L={pw:pw2,ph:ph2,mini:true,rects:r2,f:bestPile(r2,W,H,rem,tv,F,chalH,infoH,banH)}; }
+  if(!L){ var z=SZ[SZ.length-1], pw2=Math.round(rem*z[0]), ph2=Math.round(rem*z[1]), r2=ring(n,W,H,pw2,ph2,pad); L={pw:pw2,ph:ph2,mini:true,rects:r2,f:bestPile(r2,W,H,rem,tv,F,chalH,infoH,banH)}; }
   var f2=L.f, cx=W/2;
   GEO={W:W,H:H,rem:rem,tv:tv,F:F,pw:L.pw,ph:L.ph,mini:L.mini,cw:f2.cw,ch:f2.ch,step:f2.cw*.34,cx:cx,fw:f2.fw,rw:f2.rw,
     chalTop:f2.y0,fanTop:f2.y0+chalH+(f2.fh-f2.ch)/2,infoTop:f2.y0+chalH+f2.fh,banY:f2.y0+chalH+f2.fh+infoH+banH/2,rects:L.rects};
@@ -452,8 +454,8 @@ function layout(){
   hit.style.left=Math.round(cx-hw/2)+"px"; hit.style.top=Math.round(GEO.chalTop+chalH)+"px"; hit.style.width=Math.round(hw)+"px"; hit.style.height=Math.round(f2.fh+infoH)+"px";
   var bt=GEO.banY-banH/2, bb=GEO.banY+banH/2, lo2=0, hi2=W;   // the banner is as wide as the free gap between the plates beside it (at most 16 rem)
   L.rects.forEach(function(r){ if(r.y<bb+2&&r.y+r.h>bt-2){ if(r.x+r.w/2<cx) lo2=Math.max(lo2,r.x+r.w+rem*.25); else hi2=Math.min(hi2,r.x-rem*.25); } });
-  var bwid=Math.round(Math.max(rem*9,Math.min(W*.94,rem*(tv?22:16),2*Math.min(cx-lo2,hi2-cx))));
-  bn.style.left=Math.round(cx)+"px"; bn.style.top=Math.round(GEO.banY)+"px"; bn.style.maxWidth=bwid+"px"; bn.style.setProperty("--bw",bwid+"px");
+  var bwid=Math.round(Math.max(rem*9,Math.min(W*.94,rem*(tv?27:16),2*Math.min(cx-lo2,hi2-cx))));   // the TV: wide enough that the line under the title stays on one line
+  bn.style.left=Math.round(cx)+"px"; bn.style.top=Math.round(bt)+"px"; bn.style.maxWidth=bwid+"px"; bn.style.setProperty("--bw",bwid+"px");   // the banner hangs from the top of its band: a second line grows down, never over the pile line
   return true;
 }
 function T(p){ return "translate("+p.x.toFixed(1)+"px,"+p.y.toFixed(1)+"px) rotate("+(p.r||0)+"deg) scale("+(p.k==null?1:p.k)+")"; }
@@ -559,6 +561,10 @@ function chalChip(){
     else if(G.chal) t=nm(G.chal.s)+"'s "+faceWord(G.chal.id)+" · "+G.chal.left+" left";
   }
   t=youFix(t); if(c.textContent!==t) c.textContent=t;
+  if(t&&c.scrollWidth>c.clientWidth+1){   // a narrow chip: the short words (the Challenger tag on the plate says who), never cut short with dots
+    var t2=youFix(G.phase==="collect"&&G.col&&G.col.why==="challenge"?nm(G.col.s)+" wins":G.chal?faceWord(G.chal.id)+" \u00b7 "+G.chal.left+" left":t);
+    if(c.textContent!==t2) c.textContent=t2;
+  }
 }
 
 /* ---------- the standings rail (TV, sideways phone, tablet): always sorted, leader first ---------- */
@@ -701,7 +707,7 @@ async function banner(title,sub,ms,kind){
   $("ebannerT").textContent=youFix(title); $("ebannerS").textContent=sub?youFix(sub):"";
   b.className="eg-banner is-on"+(kind?" is-"+kind:"");
   if(!reduced()&&b.animate){
-    try{ var a=b.animate([{opacity:0,transform:"translate(-50%,-50%) scale(.6)"},{opacity:1,transform:"translate(-50%,-50%) scale(1.06)",offset:.16},{opacity:1,transform:"translate(-50%,-50%) scale(1)",offset:.26},{opacity:1,transform:"translate(-50%,-50%) scale(1)",offset:.84},{opacity:0,transform:"translate(-50%,-50%) scale(.96)"}],{duration:ms,easing:"ease-out"}); b._a=a; await a.finished; }
+    try{ var a=b.animate([{opacity:0,transform:"translate(-50%,0) scale(.6)"},{opacity:1,transform:"translate(-50%,0) scale(1.06)",offset:.16},{opacity:1,transform:"translate(-50%,0) scale(1)",offset:.26},{opacity:1,transform:"translate(-50%,0) scale(1)",offset:.84},{opacity:0,transform:"translate(-50%,0) scale(.96)"}],{duration:ms,easing:"ease-out"}); b._a=a; await a.finished; }
     catch(e){ if(tok!==bannerTok) return; await sleep(ms); }
   } else await sleep(ms);
   if(tok===bannerTok){ b.classList.remove("is-on"); b._a=null; }
