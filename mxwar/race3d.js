@@ -159,7 +159,7 @@ function create0(host,hooks){
   const VIEW={cam:cam,leaderIdx:leaderIdx,get flying(){ return FLY.on; },   /* (r3d-pregate.js: the gate's own pictures rest while the flight is on) */
     hurt:i=>{ const r=rs[i]; if(HOMES||!r||!V.injOf) return false; const c=r.crash; if(c&&c.hq!==undefined) return c.hq; const q=V.injOf(r.seat), h=!!(q&&q.out&&q.sev>=3); if(c) c.hq=h; return h; },   /* number 9: a man the model has hurt in his fall: no replay of it, no close look at him later (the camera stays with the race) */
     get C(){ return C; }, get world(){ return world; }, get rs(){ return rs; }, get gate(){ return gate; }, get marshal(){ return marshal; }, get scene(){ return scene; }, get renderer(){ return renderer; }, get list(){ return list; }, get opts(){ return QUAL.options(LO); },   /* (the opening show before the gate: r3d-pyro.js, r3d-pregate.js) */
-    get T(){ return T; }, get lapNo(){ return lapNo; }, get lenLaps(){ return lenLaps; }, get mode(){ return mode; },
+    get T(){ return T; }, get lapNo(){ return lapNo; }, get lenLaps(){ return lenLaps; }, get mode(){ return mode; }, get year(){ return lastRace&&lastRace.year?lastRace.year|0:0; },
     /* (brief 84) is the leader, as he is drawn, on the race's real last lap? A timed race knows its number of laps only when its clock has run out (beat.js tm.Lf); lenLaps is the estimate it began with. null: not a race of the beat model */
     get finalLap(){ const tm=LIVE&&LIVE.G&&LIVE.G.tm; if(!tm||tm.v!==4||!C) return null; if(tm.fmt&&tm.Lf==null) return false; const r=rs[leaderIdx()]; return !!r&&r.D>=MX.Course.lapStartD(C,tm.L); },
     get holdInfo(){ return holdInfo; }, get yellow(){ return yellow; }, get lapPlan(){ return lapPlan; }, get meSeats(){ return meSeats; }, rivalry:(a,b)=>rvOf&&rvOf[a<b?a+"|"+b:b+"|"+a]||0,
@@ -881,6 +881,7 @@ function create0(host,hooks){
   V.setModel=function(G0,o){
     castStop("model");
     LIVE=G0&&G0.tm&&MX.Time&&MX.Time.walker?{G:G0,walk:L1.wrap(MX.Time.walker(G0),G0),clock:(o&&typeof o.clock==="function")?o.clock:()=>0,ct:-1,rate:1,yk:-1,yw:[],ord:null}:null;
+    if(world&&world.ctx&&world.ctx.screenFmt) world.ctx.screenFmt(G0&&G0.tm);   /* (the big screen: a race on the clock shows its minutes, not a guessed number of laps) */
     { const L=G0&&G0.tm&&G0.tm.rv; rvOf=null; if(L&&L.length){ rvOf={}; L.forEach(x=>{ rvOf[x[0]+"|"+x[1]]=x[2]; }); } }   /* brief 95 B: the rivals on this gate, for the cameras (r3d-cams.js actScan) */
     if(C&&R&&LIVE) rowsByStart(G0);
     if(C) MX.Course.road(C,slOn());   /* (brief 91: a race with the gate start goes by the start road as it is ridden, every other one by the road as traced, as ever) */
@@ -2120,7 +2121,7 @@ function create0(host,hooks){
     if(!R) return;
     cam.updateMatrixWorld();
     const show2=[], camP=cam.position, th=Math.tan(cam.fov*PI/360)*2, px=tv()?clamp(Math.round((GL.innerHeight||1080)/36),15,30):24;   /* TV tags scale with the screen like its text */
-    const rpl=CAMS.replaying()||FLY.on;   /* (nor in the flight before the race) brief 72: no number tags in a replay (they would sit over the live riders, not the replayed ones) */
+    const rpl=CAMS.replaying()||FLY.on||ivOn();   /* (nor in the flight before the race, nor in an interview: the tester saw a "67" over a head behind him) brief 72: no number tags in a replay (they would sit over the live riders, not the replayed ones) */
     rs.forEach((r,i)=>{ if(rpl||(r.gone&&!r.crash)||!r.pos){ tagAt(R,i,null,0); return; } show2.push([camP.distanceTo(r.pos),i]); });
     const max=3, mine=new Set(meSeats.concat(redSeat>=0?[redSeat]:[]));
     show2.sort((a,b)=>(mine.has(b[1])-mine.has(a[1]))||a[0]-b[0]);   /* the person's and the red plate first, then the nearest */
