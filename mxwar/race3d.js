@@ -1340,7 +1340,7 @@ function create0(host,hooks){
     if(r.crash){ crashPose(i,r,tw,dt); return; }
     let landed=false, impact=0;   /* this frame the bike touches down, and how hard: the axles' downward speed just before (m/s) */
     if(!r.init||dt<=0){
-      initAxle(r.F,gF,aF,r.v); initAxle(r.Rr,gR,aR,r.v); r.init=true; r.eF=r.eR=null;   /* (scale: the wheels are placed afresh too: wheelExt) */
+      initAxle(r.F,gF,aF,r.v); initAxle(r.Rr,gR,aR,r.v); if(!r.init&&r.jLP){ r.jLP.on=0; r.jLP.yP=null; } r.init=true; r.eF=r.eR=null;   /* (scale: the wheels are placed afresh too: wheelExt) */
       // [hook:motion]
       r.rem=false;
       // [/hook:motion]
