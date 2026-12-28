@@ -12,7 +12,7 @@
      landed, a few drops on the dirt under him. No wounds, no gore. */
 import {rng} from "./r3d-brawl-plan.js";
 const PI=Math.PI, TAU=PI*2, clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t, sst=(a,b,x)=>{ const t=clamp((x-a)/((b-a)||1e-9),0,1); return t*t*(3-2*t); }, G=(x,s)=>Math.exp(-(x*x)/(s*s));
-const SKIN=[0xc6967a,0xb48163,0x9c694b,0x7d513a,0x5e3c2a], HAIR=[0x1e1611,0x2a1d14,0x3a2a1c,0x121010,0x46321f,0x4e4843], BLOODHEX=0x7a0a0c, NSP=64;
+const SKIN=[0xd9ab8e,0xc6967a,0xb48163,0x9c694b,0x7d513a,0x5e3c2a], NSK=6, HAIR=[0x1e1611,0x2a1d14,0x3a2a1c,0x121010,0x46321f,0x4e4843], BLOODHEX=0x7a0a0c, NSP=64;
 
 /* ---------------- shapes (built once) ---------------- */
 const NS=40, TH=new Float64Array(NS); for(let i=0;i<NS;i++){ const t=-1+2*i/NS; TH[i]=PI*(0.45*t+0.55*t*t*t); }   /* (round the head: dense at the face, sparse at the back) */
@@ -163,7 +163,8 @@ function secGeo(o){
   /* the trunk */
   const t0=g.p.length/3;
   for(let r=0;r<TOR.length;r++){ const T=TOR[r], w=T[0], y0=T[1];
-    for(let i=0;i<NTS;i++){ const a=i/NTS*TAU, c=Math.cos(a), s=Math.sin(a); sup(c,s,T[2],T[3],T[4],2.5,2.3,SO); const x=SO[0], z=SO[1], y=y0+(T[6]||0)*(c<0?c*c:0), yp=w===1?y+0.26:y, yc=w===1?y:y-0.26; let nx=x/(T[2]*T[2]), nz=z/(T[4]*T[4]), ny=r===TOR.length-1?0.9*Math.hypot(nx,nz):r===0?-0.4*Math.hypot(nx,nz):0; const nl=Math.hypot(nx,ny,nz)||1;
+    const bw=o.bw||1, bf=1+(o.bb||0)*(w===0?0.7:w===0.5?1:Math.max(0,1-y0/0.20));   /* (his build: broader, a belly over the belt) */
+    for(let i=0;i<NTS;i++){ const a=i/NTS*TAU, c=Math.cos(a), s=Math.sin(a); sup(c,s,T[2]*bf*bw,T[3]*bw,T[4]*bw,2.5,2.3,SO); const x=SO[0], z=SO[1], y=y0+(T[6]||0)*(c<0?c*c:0), yp=w===1?y+0.26:y, yc=w===1?y:y-0.26; let nx=x/(T[2]*T[2]), nz=z/(T[4]*T[4]), ny=r===TOR.length-1?0.9*Math.hypot(nx,nz):r===0?-0.4*Math.hypot(nx,nz):0; const nl=Math.hypot(nx,ny,nz)||1;
       let cl=T[5]===0?o.trou:T[5]===2?o.band:T[5]===3?o.top:o.vest; if(r>=TOR.length-3&&c>0.86) cl=o.top;   /* (the vest's V at the neck: the dark top) */
       vtx(g,x,y,z,ao(cl,r===0?0.55:r===1?0.85:1)); R(0,w,x,yp,yc,z,nx/nl,ny/nl,nz/nl); } }
   stitchN(g,t0,TOR.length,NTS);
@@ -182,7 +183,7 @@ function secGeo(o){
   /* the arms and the legs (shaded where a crease is: in the elbow, behind the knee, the armpit, between the legs, where the trousers break over the boot) */
   for(let L=0;L<4;L++){ const arm=L<2, sg=L&1?1:-1, rows=[];
     for(const r of arm?ARM:LEG){ const l=r[0], c0=r[5];
-      rows.push({f:FR(0,L,l,arm&&l>0?sst(0.02,0.26,l):0), s:l, sec:(c,s)=>{ const u=(c>=0?r[1]:r[2])*c, v=(s>=0?r[4]:r[3])*s;
+      const gk=arm?(o.ar||1):(o.lr||1); rows.push({f:FR(0,L,l,arm&&l>0?sst(0.02,0.26,l):0), s:l, sec:(c,s)=>{ const u=(c>=0?r[1]:r[2])*c*gk, v=(s>=0?r[4]:r[3])*s*gk;
         const k=(arm?(c0===1?0.82:c0===2?0.30:1)*(1-0.30*Math.max(0,c)*G(l,0.035))*(1-0.30*Math.max(0,-s)*G(l+0.30,0.05))
           :(c0===1?0.85:c0===2?0.28:1)*(1-0.26*Math.max(0,c)*G(l,0.045))*(1-0.40*Math.max(0,-s)*G(l+0.45,0.06))*(1-0.12*Math.max(0,-c)*G(l-0.37,0.012)))*(1-0.06*Math.max(0,-s));
         return [u,v,ao(arm?(c0===3?o.skin:o.top):o.trou,k)]; }}); }
@@ -214,7 +215,8 @@ export function createBrawlLook(THREE,o){
   const lin=(hex,k)=>{ col.setHex(hex); return [col.r*(k||1),col.g*(k||1),col.b*(k||1)]; };
   /* the sizes: built once with a neutral man, rebuilt (same counts) for each fight */
   const neutral={skin:lin(SKIN[1]),hair:lin(HAIR[1]),lip:lin(0x8a4a3e),ws:1,ls:1,js:1,ns:1,hT:0.005,hO:1,hf:0.068,ht:0.052,nape:-0.055,stub:0};
-  const RG=(c,r)=>{ c.push(r); return c; }, SECL=(o,v)=>({skin:o.skin,top:RG(lin(0x474c56),0.92),vest:RG(lin(v||0xd6e63c),0.82),band:RG(lin(0xb4b6b4),0.42),trou:RG(lin(0x3e4451),0.90),boot:RG(lin(0x161616),0.45)});   /* (the security: bright vests over black; cotton and twill matte, the light bands and the boots' leather with a sheen) */
+  const SB3=[{bw:1.05,bb:0.10,ar:1.08,lr:1.05,top:0x2c2f35,trou:0x2a2d33},{bw:0.96,bb:0,ar:0.96,lr:0.97,top:0x434b5c,trou:0x3e4451},{bw:1.10,bb:0.20,ar:1.12,lr:1.09,top:0x3b3e44,trou:0x33363d}];   /* (the security: a stocky one, a lean one, a heavy one) */
+  const RG=(c,r)=>{ c.push(r); return c; }, SECL=(o,v,j)=>{ const B=SB3[j||0]; return {skin:o.skin,top:RG(lin(B.top),0.92),vest:RG(lin(v||0xd6e63c),0.82),band:RG(lin(0xb4b6b4),0.42),trou:RG(lin(B.trou),0.90),boot:RG(lin(0x161616),0.45),bw:B.bw,bb:B.bb,ar:B.ar,lr:B.lr}; };   /* (the security: bright vests over black; cotton and twill matte, the light bands and the boots' leather with a sheen) */
   const h0=headGeo(neutral), h2=headGeo(Object.assign({},neutral,{cap:{c:[0.02,0.02,0.025]}}),false,true), n0=neckGeo(neutral), m0=helmGeo([0.5,0.1,0.1],[0.9,0.9,0.9],[0.02,0.02,0.02]), b0=secGeo(SECL(neutral));
   const HV=h0.p.length/3, HV2=h2.p.length/3, NV0=n0.p.length/3, MV=m0.p.length/3, BV=b0.p.length/3, DV=7, NSR=24, NV=2*HV+3*HV2+5*NV0+2*MV+3*BV+(NSP+NSR)*DV;
   const pos=new Float32Array(NV*3), nor=new Float32Array(NV*3), colr=new Float32Array(NV*3), rgh=new Float32Array(NV).fill(0.55);
@@ -229,7 +231,8 @@ export function createBrawlLook(THREE,o){
   const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.55,metalness:0.0,side:THREE.DoubleSide});
   mat.onBeforeCompile=sh=>{ /* (each vertex says how rough it is: the same one draw) */
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float rgh;\nvarying float vRgh;").replace("#include <begin_vertex>","#include <begin_vertex>\n\tvRgh=rgh;");
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying float vRgh;").replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n\troughnessFactor=vRgh;"); };
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying float vRgh;").replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n\troughnessFactor=vRgh;")
+      .replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n\treflectedLight.indirectDiffuse+=diffuseColor.rgb*0.14;"); };   /* (a soft fill: under the stadium's lights faces and skin went near black, 25-50 of 255) */
   const mesh=new THREE.Mesh(dgeo,mat); mesh.name="mx-brawl-look"; mesh.frustumCulled=false; mesh.castShadow=false; mesh.receiveShadow=false; mesh.visible=false;
   /* a part's base shape (local) and colours from a built geometry */
   function setBase(P,g){ P.bp=Float32Array.from(g.p); P.bn=normals(g); P.c0=Float32Array.from(g.c); P.r0=g.r&&g.r.length===P.n?Float32Array.from(g.r):null; P.th=Float32Array.from(g.th); P.y=Float32Array.from(g.y); colr.set(P.c0,P.s*3); aC.needsUpdate=true; if(g.r&&g.r.length===P.n){ rgh.set(g.r,P.s); aR.needsUpdate=true; } }
@@ -356,13 +359,15 @@ export function createBrawlLook(THREE,o){
   function spot(kind,man,t,x,y,z,rw,rt,ex){ if(SPOTS.length>=NSP) return; const s={kind,man,t,x,y,z,rw,rt,hand:0,wx:0,wz:0,set:false,dk:0}; if(ex) Object.assign(s,ex); SPOTS.push(s); }
   function makeSpots(F){ SPOTS=[]; const PL=F.plan(), r=rng(PL.seed*7.31+3.7);
     for(const b of BL){ const man=F.role(0)===b.who?0:1, other=1-man, ro=b.who;
-      let t=b.t+0.7; for(let i=0;i<14;i++){ const sm=i===3||i===9; spot(1,man,t,0.158,0.05+0.17*r(),(r()-0.5)*0.17,sm?0.060:0.016+0.020*r(),sm?0.016:0.012+0.008*r(),{dk:r()}); t+=0.5+0.9*r(); }
+      let t=b.t+0.7; for(let i=0;i<14;i++){ const sm=i===3||i===9; spot(1,man,t,0.158,0.05+0.17*r(),(r()-0.5)*0.17,sm?0.040:0.012+0.016*r(),sm?0.016:0.012+0.008*r(),{dk:r()}); t+=0.5+0.9*r(); }
       let ng=0; for(const w of PL.blows){ if(w.who===ro||w.land!==1||w.t<b.t||ng>=3) continue; spot(2,other,w.t+0.04,0,0,0,0.028,0.014,{hand:w.hand}); ng++; }
-      t=b.t+1.4; for(let i=0;i<7;i++){ spot(3,man,t,0,0,0,0.012+0.016*r(),0.004,{ox:(r()-0.5)*0.30,oz:(r()-0.5)*0.30}); t+=1.1+1.6*r(); } }
+      t=b.t+1.4; for(let i=0;i<5;i++){ spot(3,man,t,0,0,0,0.008+0.010*r(),0.004,{ox:(r()-0.5)*0.16,oz:(r()-0.5)*0.16}); t+=1.3+1.8*r(); } }
     /* the dirt they pick up on the ground: smears on the back and the shoulders of both when they go down */
     const D=PL.down; if(D) for(let k=0;k<2;k++) for(let i=0;i<5;i++){ const bk=k===(F.role(0)===D.bot?0:1)?1:0.5; spot(1,k,D.tFall+0.15+0.5*r(),-0.150+0.02*r(),0.02+0.20*r(),(r()-0.5)*0.22,(0.035+0.035*r())*bk,0.012,{col:DIRT,dk:r()}); }
     nSp=SPOTS.length;
-    for(let i=0;i<nSp;i++){ const c=SPOTS[i].col||BLD, P=SP[i]; for(let v=0;v<DV;v++){ colr[(P.s+v)*3]=c[0]; colr[(P.s+v)*3+1]=c[1]; colr[(P.s+v)*3+2]=c[2]; rgh[P.s+v]=SPOTS[i].col?0.95:0.30; } } aC.needsUpdate=true; aR.needsUpdate=true;
+    /* (blood soaks into the jersey and into the dirt: darker and dull there, never a bright wet red under the lights; wet only on the glove) */
+    for(let i=0;i<nSp;i++){ const Q=SPOTS[i], P=SP[i], kb=Q.col?1:Q.kind===1?0.72+0.16*(Q.dk||0):Q.kind===3?0.48:1, c=Q.col||BLD, rr=Q.col?0.95:Q.kind===1?0.62:Q.kind===3?0.80:0.38;
+      for(let v=0;v<DV;v++){ const e=v===0?1:0.86; colr[(P.s+v)*3]=c[0]*kb*e; colr[(P.s+v)*3+1]=c[1]*kb*e; colr[(P.s+v)*3+2]=c[2]*kb*e; rgh[P.s+v]=rr; } } aC.needsUpdate=true; aR.needsUpdate=true;
     /* the spray off a head (or a body) that is hit: sweat, dirt off the face, blood once he bleeds (thrown away from the fist, falling) */
     SPRAY=[]; for(const w of PL.blows){ const head=w.land===1||w.kind==="down"&&w.land!==3, body=w.land===2; if(!head&&!body) continue; const man=F.role(0)===w.who?1:0, n=head?7:3, bt=BL.find(x=>x.who!==w.who&&x.t<w.t);
       for(let i=0;i<n;i++){ const ty=bt&&i<2?2:head&&i<5?0:1; SPRAY.push({t:w.t+0.012*i,man:man,head:head,ty:ty,f:0.9+1.6*r(),u:(w.kind==="down"?0.4:0.7)+1.3*r(),sd:(r()-0.5)*2.2,life:0.30+0.25*r(),sz:0.0045+0.006*r(),nx:r()-0.5,ny:r()-0.3,nz:r()-0.5,set:false,ox:0,oy:0,oz:0,dx:0,dz:0}); } }
@@ -413,20 +418,21 @@ export function createBrawlLook(THREE,o){
       const lieY=gy(H.px,H.pz)+(ty?0.150:0.128); H.py=lerp(H.py,lieY,Math.min(1,dt*5)); }
     put(P,H.e,H.px,H.py,H.pz); }
   /* ---------------- one fight ---------------- */
-  let lastF=null;
+  let lastF=null, SI0=0;
   const unpack=v=>{ v=Math.round(v); const q=k=>{ const x=((v/Math.pow(256,k))|0)&255; return (x/255)*(x/255); }; return [q(0),q(1),q(2)]; };   /* (r3d-gear.js packRGB) */
   function hashStr(s){ let h=2166136261>>>0; s=String(s||""); for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h>>>0; }
   function begin(F,R){
     const S=F.scene, PL=F.plan(); lastS=S; lastF=F; BL=PL.bleed||[];
     for(let k=0;k<2;k++){ const i=k?S.b:S.a, nm=R&&R.list&&R.list[i]?(R.list[i].name||"")+"|"+(R.list[i].num||R.list[i].n||""):"s"+i+"|"+PL.seed, hs=hashStr(nm), r=rng((hs%100000)/100000+0.123);
-      const si=hs%5, sk=lin(SKIN[si],0.92), hr=lin(si>=3?HAIR[3]:HAIR[(hs>>>4)%6],0.80), lp=[sk[0]*0.78,sk[1]*0.52,sk[2]*0.50];   /* (the hair always darker than the skin: it must read) */
+      let si=hs%NSK; if(k===1&&Math.abs(si-SI0)<2) si=(SI0+2+(hs>>>8)%(NSK-3))%NSK; if(k===0) SI0=si;   /* (the two men never look alike: their skins at least two shades apart) */
+      const sk=lin(SKIN[si],0.95), hr=lin(si>=4?HAIR[3]:HAIR[(hs>>>4)%6],0.80), lp=[sk[0]*0.78,sk[1]*0.52,sk[2]*0.50];   /* (the hair always darker than the skin: it must read) */
       const man={skin:sk,hair:hr,lip:lp,ws:0.97+0.07*r(),ls:0.98+0.05*r(),js:0.96+0.12*r(),ns:0.90+0.30*r(),hT:0.0035+0.003*r(),hO:0.92+0.08*r(),hf:0.060+0.016*r(),ht:0.044+0.014*r(),nape:-0.062+0.016*r(),stub:r()<0.55?0.18+0.22*r():0};
       setBase(HD[k],headGeo(man)); HD[k].painted=false; const ng=neckGeo(man); NG[k]=ng; setBase(NK[k],ng); hide(HD[k]); hide(NK[k]); }
     /* the security men: everyday faces, short or shaved hair (from the fight's seed) */
-    for(let j=0;j<3;j++){ const r=rng(PL.seed*5.77+j*1.913+0.31), si=Math.floor(r()*5)%5, sk=lin(SKIN[si],0.92), hr=lin(si>=3?HAIR[3]:HAIR[Math.floor(r()*6)%6],0.80);
+    for(let j=0;j<3;j++){ const r=rng(PL.seed*5.77+j*1.913+0.31), si=Math.floor(r()*NSK)%NSK, sk=lin(SKIN[si],0.92), hr=lin(si>=4?HAIR[3]:HAIR[Math.floor(r()*6)%6],0.80);
       const man={skin:sk,hair:hr,lip:[sk[0]*0.78,sk[1]*0.52,sk[2]*0.50],ws:0.98+0.08*r(),ls:0.98+0.05*r(),js:1.0+0.10*r(),ns:0.95+0.25*r(),hT:0.003+0.003*r(),hO:0.84+0.14*r(),hf:0.062+0.014*r(),ht:0.046+0.012*r(),nape:-0.060+0.014*r(),stub:r()<0.5?0.25:0,nb:1.0};
       man.cap=j===1?null:{c:j===0?lin(0x141518):lin(0x1c2638)}; if(!man.cap){ man.hT=0.003; man.hO=0.96; man.hf=0.064; }   /* (two in dark caps, one bare-headed with his hair clipped short) */
-      setBase(HD[2+j],headGeo(man,false,true)); const ng=neckGeo(man); NG[2+j]=ng; setBase(NK[2+j],ng); const bg=secGeo(SECL(man,j===2?0xe2cf3a:0xd6e63c)); setBase(SB[j],bg); SB[j].rk=Float32Array.from(bg.rk); hide(HD[2+j]); hide(NK[2+j]); hide(SB[j]); }
+      setBase(HD[2+j],headGeo(man,false,true)); const ng=neckGeo(man); NG[2+j]=ng; setBase(NK[2+j],ng); const bg=secGeo(SECL(man,j===2?0xe2cf3a:0xd6e63c,j)); setBase(SB[j],bg); SB[j].rk=Float32Array.from(bg.rk); hide(HD[2+j]); hide(NK[2+j]); hide(SB[j]); }
     GOK[0]=GOK[1]=GOK[2]=false; TW.fill(0);   /* (the ways their elbows and knees bend, the turn of their forearms: found again) */
     F.secOwn=true; F.look=API;   /* (r3d-brawl.js: the crew's figures are not wanted now; F.look: for the tests) */
     makeSpots(F);

@@ -186,8 +186,10 @@ export function createBrawlCam(F){
     { const hv=Math.tan(FOV*PI/360), tx=O.tx-O.x, tz=O.tz-O.z, dl=Math.hypot(tx,tz)||1e-6;
       for(let k=0;k<2;k++){ const H=k?HB:HA, dx=H[0]-O.x, dz=H[2]-O.z, al=(dx*tx+dz*tz)/dl; if(al<0.6) continue; const up=(H[1]+0.17-O.y)/al-hv*0.86; if(up>(O.ty-O.y)/dl) O.ty=O.y+up*dl; } }
     /* his hands: a slow small drift, a step's bob when he walks */
-    const wk=clamp(Math.hypot(O.vx,O.vz)/1.2,0,1), hx=0.018*Math.sin(t*0.73+O.n)+0.010*Math.sin(t*1.9), hy=0.014*Math.sin(t*0.61+1.3)+0.008*Math.sin(t*2.3)+0.012*wk*Math.sin(t*11.0), hz=0.018*Math.sin(t*0.67+2.1)+0.010*Math.sin(t*1.7);
-    E.set(O.x+hx,O.y+hy,O.z+hz); T.set(O.tx+0.6*hz+0.012*Math.sin(t*0.9),O.ty+0.6*hy,O.tz-0.6*hx+0.012*Math.cos(t*0.8));
-    RG.fov=FOV; RG.roll=0.006*Math.sin(t*0.53)+0.004*Math.sin(t*1.4)+0.004*wk*Math.sin(t*5.5); RG.near=0.25; RG.clr=0.5; RG.follow=false; return cutNow; }
+    /* (a phone in a hand: a few centimetres of slow sway, a quicker tremor, a degree or two of roll; he flinches when a big punch lands) */
+    let jo=0; for(const b of P.blows){ const u=t-b.t; if(u>0&&u<0.45&&b.land===1&&b.pw>0.8) jo+=Math.exp(-u*8)*Math.sin(u*38); }
+    const wk=clamp(Math.hypot(O.vx,O.vz)/1.2,0,1), hx=0.030*Math.sin(t*0.73+O.n)+0.013*Math.sin(t*1.9)+0.005*Math.sin(t*4.7+1.1), hy=0.022*Math.sin(t*0.61+1.3)+0.010*Math.sin(t*2.3)+0.005*Math.sin(t*5.3)+0.014*wk*Math.sin(t*11.0)+0.012*jo, hz=0.030*Math.sin(t*0.67+2.1)+0.013*Math.sin(t*1.7)+0.005*Math.sin(t*4.1+0.4);
+    E.set(O.x+hx,O.y+hy,O.z+hz); T.set(O.tx+0.6*hz+0.020*Math.sin(t*0.9)+0.006*Math.sin(t*3.1),O.ty+0.6*hy+0.010*Math.sin(t*1.3+0.7),O.tz-0.6*hx+0.020*Math.cos(t*0.8)+0.006*Math.cos(t*2.9));
+    RG.fov=FOV; RG.roll=0.020*Math.sin(t*0.53)+0.010*Math.sin(t*1.4+0.5)+0.004*Math.sin(t*3.9)+0.006*wk*Math.sin(t*5.5)+0.010*jo; RG.near=0.25; RG.clr=0.5; RG.follow=false; return cutNow; }
   return { rig, state:()=>({x:O.x,y:O.y,z:O.z,tx:O.tx,ty:O.ty,tz:O.tz,d:O.d,n:O.n,fk:O.fk}), pos:()=>O.ok&&O.S===F.scene?O:null };   /* (pos: where the operator stands now, for r3d-brawl.js; no copy) */
 }

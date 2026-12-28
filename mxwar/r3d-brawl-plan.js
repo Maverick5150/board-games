@@ -100,7 +100,7 @@ function trade(P,r,t,tired){ let a=t, b=t+0.18+0.12*r(); const n=2+Math.floor(r(
   for(let i=0;i<n;i++){ add(0,a,i); add(1,b,i); a+=0.55+0.15*r()+0.1*tired; b+=0.55+0.15*r()+0.1*tired; }
   return Math.max(a,b)+0.3; }
 /* a clinch: the winner holds the other man's jersey at the shoulder with his lead hand and throws short uppercuts and hooks with the other */
-function clinch(P,r,t,tired,key){ const w=P.win, lead=P.lead[w], rear=1-lead, n=3+Math.floor(r()*2); P.hold.push({who:w,hand:lead,t0:+t.toFixed(3),t1:+(t+0.55+n*0.45).toFixed(3)}); key(t+0.3,0.82,0);
+function clinch(P,r,t,tired,key){ const w=P.win, lead=P.lead[w], rear=1-lead, n=3+Math.floor(r()*2); P.hold.push({who:w,hand:lead,t0:+t.toFixed(3),t1:+(t+0.55+n*0.45).toFixed(3)}); key(t+0.3,0.66,0);
   let tt=t+0.5; for(let i=0;i<n;i++){ const last=i===n-1, kd=last?"upper":"body"; P.blows.push({t:+(tt+0.22).toFixed(3),t0:+tt.toFixed(3),who:w,hand:rear,kind:kd,land:last?(r()<0.7?1:3):2,pw:0.75}); tt+=(last?0.42:0.30)+0.06*r()+0.06*tired; }
   return tt+0.3; }
 /* a headlock: one man has the other's head under his arm (the lead arm round the neck), the other bent over, his arms round the first man's waist; two short uppercuts into the face, a punch back to the ribs; then the man held drives through and both go down */
