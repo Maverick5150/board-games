@@ -1811,7 +1811,7 @@
     function modelRate(rc) { return Math.max(0.05, (rc.tm.p0 || rc.tm.p || 55) / Math.max(0.5, lapMs() / 1000)); }   /* (p0: the researched lap, before the race's pace: the race clock runs at one second a second) */
     var rowsMemo = { t: -1, k: -1, rows: null };
     function liveRows() {   /* one computation per clock instant: a push to every phone reads it once */
-      if (!modelOn()) return null;
+      if (!modelOn() || ui.noShow && ui.rc.over) return null;   /* (skipped to the finish: the picture's clock stays where the skip came, so its rows are that moment's order; the model's finish (ui.order) is the truth: a phone said "12th of 20" while the TV called its rider 6th) */
       var t = rv.clock(), k = ui.rc.tm.k;
       if (rowsMemo.rows && rowsMemo.t === t && rowsMemo.k === k) return rowsMemo.rows;
       var rws = rv.rows(), rm = rmap(); if (rws && rm && rws.length !== rm.length) rws = null;   /* the picture still holds the race before (a Main of 22, then a heat of 20): its rows are not this race's */
