@@ -119,7 +119,7 @@ function pre(G,segs,info){
   var L=[], st=stops(8,hills.slice(0,1));
   st.forEach(function(x,j){ var tk=[]; if(x.fact){ tk.push({ sub:"pfact", id:x.fact, role:"C", key:1, alt:{ sub:"pfact", id:x.fact, role:"A" } }); tk.push({ sub:"pfact", id:x.fact, role:"A", fol:1, np:1 }); tk.push({ sub:"tech", sec:"hill" }); }
     else { if(j%2===0) tk.push({sub:"bridge"}); tk.push({ sub:"tech", sec:x.type, key:1, alt:j%2===0?null:{sub:"bridge"} }); tk.push({sub:"tech",sec:"any"}); }   /* (no word left on how this spot is ridden: the picture of it with its name carries the stop, with one line) */   /* (a stop whose hard spot has no line free is not flown: the card would name it in silence) */
-    L.push(act("THE TRACK",x.name,"A lap of "+(venue||city)+" \u00b7 "+(j+1)+" of "+st.length,"venue",tk,{ scene:"lap", sec:x, min:10500, ms:11000, max:24000 })); });
+    L.push(act("THE TRACK",x.name,"A lap of "+(venue||city)+" \u00b7 "+(j+1)+" of "+st.length,"venue",tk,{ scene:"lap", sec:x, min:10500, ms:11000, max:24000, ride:1 })); });   /* (ride: a man of the field rides through the spot from the first frame, show-ui.js: never an empty track) */
   /* S: the season (the round-one card "opens the season" carries it) */
   var S=byTag["THE CROWD"]||act("THE SEASON","The story so far","What the season has been","venue",[]); S.cam=S.cam==="crowd"?"venue":S.cam; S.scene=S.scene||"air";
   S.talk=T([{sub:"gstory",role:"C"},{sub:"gstory",role:"A",fol:1},"story_lead","story_second","series_defending","career","series_defendingIn","series_mostTitles","series_nth","series_firstChamp","story_second#2"]); S.min=6000; S.act=1; S.rs=1;
@@ -131,22 +131,29 @@ function pre(G,segs,info){
   more.sort(function(a,b){ return a.n-b.n; }); if(more.length>9){ var off=(ri*7)%more.length; more=more.slice(off).concat(more.slice(0,off)); }   /* (another part of the field every round: the history of the same nine men is told by round three) */
   more.slice(0,9).forEach(function(x){ var R=G.riders[x.id]; W.push(act("ONE TO WATCH",R.name,R.bike&&R.bike!=="Privateer"?R.bike:"",'rider',[{ sub:"pre_lead", aId:x.id, lead:"form", any:1, alt:{ sub:"bridge" } },{ sub:"hist", id:x.id, any:1 }],{ ids:[x.id], plate:R.plate, min:7000 })); shown[x.id]=1; });
   /* B: the bikes; F: the fans; Q: the qualifying; J: the picks; R: the rivals; K: the stakes */
-  var B=[act("THE BIKES","The machines","Built for "+(city||"this track"),"crew",[{sub:"bridge"},{sub:"bike"},{sub:"bike"}],{ min:7000, venue:1 })];   /* (venue: the crews and the fans in their own picture first, then the riders ride under the talk: show-ui.js live1) */
+  var B=[act("THE BIKES","The machines","Built for "+(city||"this track"),"venue",[{sub:"bridge"},{sub:"bike"},{sub:"bike"}],{ min:7000 })];   /* (2026-12-28: riders ride under the talk of the bikes from the first frame: never a bike without its rider on the screen) */
   var F=[act("THE FANS",city||"The crowd","In the stands today","crowd",[{sub:"crowd",role:"C"},{sub:"crowd",role:"A"},{sub:"crowd",role:"C"}],{ min:6500, venue:1 })];
   var J=[], fp=byTag["THE PICKS"], gp=[{sub:"gpicks",role:"C"},{sub:"gpicks",role:"A",fol:1}]; if(fp){ fp.talk=T(gp); fp.act=1; fp.rs=1; fp.min=4000; J.push(fp); }   /* (the people's picks first, then the booth's own) */
   J.push(act("THE PICKS","The picks","Adam and Eric","gate",(fp?[]:gp).concat(["wes_pick","analyst_pick","career#2"]),{ min:3000 }));
   var Rv=[]; if(byTag.RIVALS&&byTag.RIVALS.ids&&byTag.RIVALS.ids.length===2){ var rv=byTag.RIVALS; rv.talk=T([{ sub:"pre_rival", aId:rv.ids[0], dId:rv.ids[1] },{ sub:"pre_rival", role:"A", fol:1, aId:rv.ids[0], dId:rv.ids[1] }]); rv.act=1; rv.rs=1; rv.min=6000; Rv.push(rv); }
   var K=act("THE STAKES",info.label||"The first race","What is at stake","gate",[{sub:"stakes",role:"C"},{sub:"stakes",role:"A",fol:1}],{ min:6500 });
   var K2=act("AT THE GATE",info.label||"The first race","The gate drops soon","gate",[{sub:"go",role:"C"},{sub:"tech",sec:"start"},{sub:"title"},{sub:"go",role:"A",fol:1}],{ min:7000 });   /* (the riders at the gate, live, to the end of the show: show-ui.js keeps the gate's picture) */
-  var parts={ L:L, S:[S], W:W, B:B, F:F, Q:[], J:J, R:Rv }, Mm=mem(), pi=hs(seed)%PATS.length; if(Mm.pat.length&&Mm.pat[Mm.pat.length-1]===pi) pi=(pi+1)%PATS.length;
+  /* 2026-12-28 (show-formats.js): the day's FORMAT puts these parts in its own order (its own opening picture, first sentence and ending); the four old orders are what is left without it */
+  var spareC=more.slice(9,15).map(function(x){ var R=G.riders[x.id]; return act("ONE TO WATCH",R.name,R.bike&&R.bike!=="Privateer"?R.bike:"","rider",[{ sub:"pre_lead", aId:x.id, lead:"form", any:1, alt:{ sub:"bridge" } },{ sub:"hist", id:x.id, any:1 }],{ ids:[x.id], plate:R.plate, min:6000 }); });
+  var fo=null; try{ fo=MX.ShowFormats&&MX.ShowFormats.pre?MX.ShowFormats.pre(G,{ head:head, P:P, L:L, S:S, W:W, B:B, F:F, J:J, Rv:Rv, K:K, K2:K2, game:game, mk:act, ri:ri, race:race, venue:venue, city:city, flown:!!info.flown, spare:spareC },info):null; }catch(e){ fo=null; }
+  var out;
+  if(fo&&fo.length){ out=fo; }
+  else { var parts={ L:L, S:[S], W:W, B:B, F:F, Q:[], J:J, R:Rv }, Mm=mem(), pi=hs(seed)%PATS.length; if(Mm.pat.length&&Mm.pat[Mm.pat.length-1]===pi) pi=(pi+1)%PATS.length;
   Mm.pat.push(pi); if(Mm.pat.length>6) Mm.pat.shift(); memSave(Mm);
-  var out=head.concat([P]); PATS[pi].forEach(function(k){ (parts[k]||[]).forEach(function(s){ if(out.indexOf(s)<0) out.push(s); }); });
+  out=head.concat([P]); PATS[pi].forEach(function(k){ (parts[k]||[]).forEach(function(s){ if(out.indexOf(s)<0) out.push(s); }); });
   game.forEach(function(s){ if(out.indexOf(s)<0&&s.tag!=="THE PLACE"&&s.tag!=="THE CROWD"&&!(L.length&&s.tag==="THE TRACK")) out.push(s); });   /* (a card of the day this plan does not know keeps its place before the stakes) */
-  out.push(K);   /* (no "stay right there" in the middle of it: the race's own title line closes the pre-game, at the gate: K2 is the last card of all) */
+  out.push(K); }   /* (no "stay right there" in the middle of it: the race's own title line closes the pre-game, at the gate: K2 is the last card of all) */
   /* the race's own part after the pre-game: the lap from the air was the track's picture, the men of the pre-game are not shown twice */
   rest=rest.filter(function(s){ if(L.length&&s.tag==="THE TRACK"&&s.cam==="venue") return false; if(s.tag==="AT THE GATE"&&!s.talk) return false; if(s.cam==="rider"&&s.ids&&s.ids[0]&&shown[s.ids[0]]) return false; return true; });
+  var len=out.len, spr=out.spare, spAt=out.spareAt, fmt=out.fmt;
   out=out.concat(rest); out.push(K2); segs.length=0; out.forEach(function(s){ segs.push(s); });
-  PREF.order=out; PREF.spare=more.slice(9).map(function(x){ return x.id; }); PREF.stops=st;
+  if(len){ segs.len=len; segs.spare=spr||[]; segs.spareAt=spAt||null; segs.fmt=fmt; }
+  PREF.order=out.concat(spr||[]); PREF.spare=more.slice(15).map(function(x){ return x.id; }); PREF.stops=st;
   return true;
 }
 
@@ -155,28 +162,31 @@ function copy(o){ var c={}; for(var k in o) c[k]=o[k]; return c; }
 function post(G,segs,info){
   info=info||{}; words(); var Kp=MX.Show&&MX.Show.last&&MX.Show.last(); if(!Kp||!Kp.R) return false;
   var clips=[], pts=null, nxt=null, i; segs.forEach(function(s){ if(s.k==="clip") clips.push(s); else if(s.k==="points") pts=s; else if(s.k==="next") nxt=s; });
-  var fin=clips.length&&clips[clips.length-1].last?clips.pop():null, cold=clips.length&&clips[0].cold?clips.shift():null, hsc=null;
-  clips.forEach(function(s){ if(s.m&&s.m.k==="holeshot") hsc=s; });
-  var half=Math.max(1,Math.ceil(clips.length/2)), A=clips.slice(0,half), Bq=clips.slice(half);
-  var nearC=null; Bq.concat(fin?[fin]:[]).forEach(function(s){ if(s.m&&(s.m.k==="near"||s.m.k==="finish")&&s.m.gap!=null&&s.m.gap<0.5&&!nearC) nearC=s; });
-  var again=null; if(hsc){ again=copy(hsc); again.m=copy(hsc.m); again.again=1; again.title=null; again.ms=7600; again.tag="The start"; again.lt=copy(hsc.lt||{}); again.lt.l2="The start again \u00b7 from the other side"; again.m.t0+=250; again.m.t1+=250; again.m.tm+=250; }
-  var where=info.where||"", label=info.label||"The race", out=[];
-  function twice(s,l2){ var x=copy(s); x.m=copy(s.m); x.again=1; x.title=null; x.last=0; x.ms=7600; x.lt=copy(s.lt||{}); x.lt.l2=l2; x.m.t0+=250; x.m.t1+=250; x.m.tm+=250; return x; }
-  if(cold) out.push(cold); A.forEach(function(s){ out.push(s); }); if(again) out.push(again);
-  Bq.forEach(function(s){ out.push(s); if(s===nearC) out.push(twice(s,"Again, from the other side \u00b7 "+(s.lt&&s.lt.l2||""))); });   /* (the close one the live picture may have missed: twice, the second time from the other side) */
-  if(fin){ out.push(fin); if(fin===nearC) out.push(twice(fin,"The finish \u00b7 from the other side")); }
-  if(out.length&&!out[0].title&&segs.length&&segs[0].title) out[0].title=segs[0].title;
+  var where=info.where||"", label=info.label||"The race";
   var res={ k:"title", ms:6000, min:5000, tag:"THE RESULT", big:label, small:"How it finished", eyebrow:where, ids:[], talk:T(["winner","rundown_a","rundown_c","transfers_c","transfers_a","moto_c","moto_a"]), act:1, rs:1, roll:"result" };
-  out.push(res);
   var slot=!!info.slot, cv=convs(G,Kp);
   function cseg(c){ var t=c.L.map(function(l,j){ return { sub:"conv", g:c.g, i:j, role:l[0] }; }); return { k:"title", ms:9000, min:6000, tag:"THE TALK", big:label, small:where, eyebrow:"Adam and Eric", ids:[], talk:t, act:1, rs:1, conv:c.g, roll:"conv", rm:c.m }; }
+  var ptsS=null; if(pts){ pts.talk=T(["overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]); pts.min=4000; pts.act=1; pts.rs=1; ptsS=pts; }
+  else if(info.endRound) ptsS={ k:"title", ms:4500, min:2500, tag:"THE ROUND", big:label, small:"The night in the points", eyebrow:where, ids:[], talk:T(["overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]), act:1, rs:1 };
+  var wrap={ k:"title", ms:4500, min:2500, tag:"THE WRAP", big:"The night in the season", small:"", eyebrow:where, ids:[], talk:T(["pick_good","wrap_story","pick_res","wrap_you","wrap_story#2","wrap_story#3","wrap_you#2"]), act:1, rs:1 };
+  /* 2026-12-28 (show-formats.js): the day's FORMAT chooses the plays (ten and more of this race, each once) and their order, the place of the interview and the ending */
+  var fo=null; try{ fo=MX.ShowFormats&&MX.ShowFormats.post?MX.ShowFormats.post(G,{ Kp:Kp, ms:info.ms, res:res, pts:ptsS, wrap:wrap, nxt:nxt, cv:cv, cseg:cseg, slot:slot },info):null; }catch(e){ fo=null; }
+  if(fo&&fo.length){ segs.length=0; fo.forEach(function(s){ segs.push(s); }); segs.len=fo.len; segs.spare=fo.spare||[]; segs.spareAt=fo.spareAt||null; segs.fmt=fo.fmt; return true; }
+  /* (without the formats: the old programme) */
+  var fin=clips.length&&clips[clips.length-1].last?clips.pop():null, cold=clips.length&&clips[0].cold?clips.shift():null, hsc=null;
+  clips.forEach(function(s){ if(s.m&&s.m.k==="holeshot") hsc=s; });
+  var half=Math.max(1,Math.ceil(clips.length/2)), A=clips.slice(0,half), Bq=clips.slice(half), out=[];
+  if(cold) out.push(cold); A.forEach(function(s){ out.push(s); });
+  Bq.forEach(function(s){ out.push(s); });
+  if(fin) out.push(fin);
+  if(out.length&&!out[0].title&&segs.length&&segs[0].title) out[0].title=segs[0].title;
+  out.push(res);
   if(slot) out.push({ k:"slot", slot:"interview", ms:0, min:0, max:150000, tag:"INTERVIEW", part:0, more:true });
   if(cv[0]) out.push(cseg(cv[0]));
-  if(pts){ pts.talk=T(["overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]); pts.min=4000; pts.act=1; pts.rs=1; out.push(pts); }
-  else if(info.endRound) out.push({ k:"title", ms:4500, min:2500, tag:"THE ROUND", big:label, small:"The night in the points", eyebrow:where, ids:[], talk:T(["overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]), act:1, rs:1 });
+  if(ptsS) out.push(ptsS);
   if(slot) out.push({ k:"slot", slot:"interview", ms:0, min:0, max:150000, tag:"INTERVIEW", part:1 });
   if(cv[1]) out.push(cseg(cv[1]));
-  out.push({ k:"title", ms:4500, min:2500, tag:"THE WRAP", big:"The night in the season", small:"", eyebrow:where, ids:[], talk:T(["pick_good","wrap_story","pick_res","wrap_you","wrap_story#2","wrap_story#3","wrap_you#2"]), act:1, rs:1 });
+  out.push(wrap);
   if(nxt) out.push(nxt);
   segs.length=0; out.forEach(function(s){ segs.push(s); });
   return true;
@@ -220,11 +230,12 @@ function play(p,sg,ms){
   var on=false; try{ on=!!(V.preInfo&&V.preInfo()); }catch(e){ on=false; }
   try{ D.el.classList.toggle("is-3d",on); }catch(e){}
   if(!on) D.pfail=Date.now();
-  if(on){ D.pfail=0; D.pic={ key:p.key, k:p.k, id:p.id||null, t:Date.now(), ms:sp.ms, lap:!!p.lap, s0:p.s0 }; D.used[p.key]=(D.used[p.key]|0)+1; D.n++; D.log.push({ at:Date.now(), key:p.key, seg:D.si });
+  if(on){ D.pfail=0; D.pic={ key:p.key, k:p.k, id:p.id||null, t:Date.now(), ms:sp.ms, lap:!!p.lap, s0:p.s0 }; D.cur=(p.seats||[]).map(function(s){ var r=(D.api&&D.api.race)||(D.G&&D.G.race); return r&&r.r&&r.r[s]?r.r[s].id:null; }).filter(function(x){ return x!=null; }); D.used[p.key]=(D.used[p.key]|0)+1; D.n++; D.log.push({ at:Date.now(), key:p.key, seg:D.si });
     fids(p).forEach(function(f){ D.seen[f]=1; }); if(p.lap&&p.s0!=null){ var ln=Math.max(70,Math.min(150,sp.ms/1000*24)); D.flown.push(p.s0,p.s0+ln/2,p.s0+ln); } }
   return on;
 }
 function firstPic(sg){
+  if(sg.open&&sg.scene&&sg.cam==="venue"&&!sg.sec){ var op={ k:"venue", scene:sg.scene, v:0, key:sg.scene+"|0", mk:sg.scene }; if(fresh(op)) return op; }   /* (the format's own opening picture: the arrival opens from the air) */
   if(sg.sec) return lapPic(sg,0);
   if(sg.cam==="rider"&&sg.ids&&sg.ids[0]) return riderPic(sg.ids[0])||bpic("venue");
   if(sg.cam==="crowd") return bpic("crowd"); if(sg.cam==="crew") return bpic("crew"); if(sg.cam==="gate") return bpic("gate")||spare();
@@ -259,10 +270,48 @@ function reel(G,kind,sg,used){
     try{ q=MX.Show.reel(G,kind,{ ids:[id], tag:"" },u2); }catch(e){ q=null; } }
   return q;
 }
-function reelOn(sg){ if(D&&D.on&&D.seg===sg) D.reel=true; }
+function reelOn(sg,q){ if(D&&D.on&&D.seg===sg){ D.reel=true; if(q&&q.K&&q.K.R&&q.m) D.cur=idsOf(q.K.R,q.m); } }
+/* ---------------- 5. THE MAN IN THE PICTURE WHILE HIS NAME IS SPOKEN (the brief: "pick play and sentence together") ----------------
+   D.cur: the ids of the men the picture shows now (the play of a clip, the reel's play under a card, the pre-game's picture of one man or two). booth.js asks lineReady(line) before
+   a line of a show is said: a line that names a man who is not in the picture waits (2.4 s at most) while the picture goes to him (the reel cuts to his play at once: show-ui.js
+   reelNow; on a card of the pre-game's own pictures, his picture). canShow(ids): a man the picture can never show (not in any race of today, not in the field) is not named. */
+function idsOf(R,m){ var o=[]; if(!R||!R.r||!m) return o; [m.a,m.d].forEach(function(s){ if(s!=null&&s>=0&&R.r[s]&&o.indexOf(R.r[s].id)<0) o.push(R.r[s].id); }); return o; }
+function shown(ids){ var c=D&&D.cur||[]; return ids.length>0&&c.indexOf(ids[0])>=0; }
+/* the men a sentence names in its words (the venue's and the series' talk carries no ids): today's field by name; a man of the history book who is not here cannot be in the picture, so the sentence is not said */
+var NM=null, NMK="", COMMON=/^(Sun|Bell|Ward|Hart|Smith|Bailey|Henry|Johnson|Jones|Hill|Rice|Moore|Young|Long|Gray|Grant|Price|Ball|Hand|Rose|Wise|Ward)$/;
+function nameMap(){ var G=D&&D.G; if(!G||!G.riders) return null; var key=(G.year||"")+"|"+(G.sid||G.series||""); if(NM&&NMK===key) return NM; NMK=key; NM={ last:{}, full:{}, hist:{} };
+  for(var id in G.riders){ var n=String(G.riders[id].name||""); if(!n) continue; NM.full[n]=id; var ln=n.split(" ").slice(-1)[0]; if(ln.length>=3) (NM.last[ln]=NM.last[ln]||[]).push(id); }
+  try{ var H=g.MXWarHistory; if(H&&H.p&&H.s) H.p.forEach(function(i){ var n=H.s[i]; if(!n||NM.full[n]) return; var ln=String(n).split(" ").slice(-1)[0]; if(ln.length>=4&&!NM.last[ln]) NM.hist[ln]=1; }); }catch(e){}
+  return NM; }
+function textNames(text){ var N=nameMap(), ids=[], gone=false, t=String(text||""), f; if(!N) return { ids:ids, gone:false };
+  for(f in N.full) if(t.indexOf(f)>=0&&ids.indexOf(N.full[f])<0) ids.push(N.full[f]);
+  t.replace(/[A-Z][a-zA-Z'\-]{2,}/g,function(w,at){ var Lw=N.last[w]; if(Lw&&Lw.length===1){ if(ids.indexOf(Lw[0])<0) ids.push(Lw[0]); } else if(!Lw&&N.hist[w]&&!(at===0&&COMMON.test(w))) gone=true; return w; });
+  return { ids:ids, gone:gone }; }
+function lineReady(L){
+  if(!D||!D.on||!L) return true; var f=L.facts||{}, ids=(f.named||[]).filter(function(x){ return x!=null; });
+  var tn=textNames(L.text); if(tn.gone) return "drop"; tn.ids.forEach(function(x){ if(ids.indexOf(x)<0) ids.push(x); });
+  if(!ids.length) return true;
+  if(shown(ids)) return true;
+  var sg=D.seg; if(sg&&sg.k==="clip"){ var c0=D.cur||[]; return ids.some(function(x){ return c0.indexOf(x)>=0; })?true:"drop"; }   /* (a play's call names its own men: a line about other men is left over from the play before, never said over this one) */
+  if(D.wantL===L.id) return false; D.wantL=L.id;
+  if(!sg||sg.k==="slot") return true;
+  if(D.reel||D.kind==="post"){ D.q=ids.slice(); try{ if(MX.ShowUI&&MX.ShowUI.reelNow&&MX.ShowUI.reelNow()) return false; }catch(e){} return true; }
+  if(!sg.rs||!sg.talk||sg.sec) return true;
+  var on=ids.filter(function(id){ return seatOf(id)>=0; }), p=null; if(on.length>=2) p=pairPic(on[0],on[1]); else if(on.length===1) p=riderPic(on[0]);
+  if(p&&play(p,sg,7800)) return false;
+  return true;
+}
+/* a man the picture can show: in today's field (the race on the gate or one of today's races) */
+function canShow(ids){
+  if(!ids||!ids.length) return true; var G=D&&D.G||null; if(!G) return true; var ok={};
+  try{ var r=(D.api&&D.api.race)||G.race; if(r&&r.r) r.r.forEach(function(p){ ok[p.id]=1; }); }catch(e){}
+  try{ (MX.Show.day?MX.Show.day(G):[]).forEach(function(Kp){ if(Kp&&Kp.R&&Kp.R.r) Kp.R.r.forEach(function(p){ ok[p.id]=1; }); }); var K0=Kp(); if(K0&&K0.R&&K0.R.r) K0.R.r.forEach(function(p){ ok[p.id]=1; }); }catch(e){}
+  for(var i=0;i<ids.length;i++) if(ids[i]!=null&&!ok[ids[i]]) return false; return true;
+}
 function seg(V,G,api,sg,el,kind,rl){
   if(!D||!D.on||D.el!==el){ off(null,true); D={ on:true, V:V, G:G, api:api, el:el, kind:kind, used:{}, seen:{}, flown:[], seg:null, pic:null, n:0, si:-1, seed:(G&&G.year||"")+"|"+(G&&G.ri|0)+"|"+kind, conv:[], log:[], q:[] }; if(kind==="pre"&&PREF&&PREF.flown) D.seen.air=1; if(kind==="pre"&&PREF&&PREF.stops) PREF.stops.forEach(function(x){ D.flown.push(x.s0,x.s0+60,x.s0+120); D.stopK=(D.stopK||{}); D.stopK[Math.round(x.s0/30)]=x.s0; });   /* (the lap's own stops are kept for their cards) */   /* (the flight was the place from the air: not again) */ D.tm=setInterval(tick,400); }
-  D.seg=sg; D.si++; D.segT=Date.now(); D.rm0=0; D.q=[]; D.reel=!!rl; D.pic=null;
+  D.seg=sg; D.si++; D.segT=Date.now(); D.rm0=0; D.q=[]; D.reel=!!rl; D.pic=null; D.wantL=null;
+  if(sg.k==="clip"&&sg.m){ var Kc=sg.K||Kp(); D.cur=Kc&&Kc.R?idsOf(Kc.R,sg.m):[]; } else if(!rl) D.cur=[];
   if(sg.conv&&D.conv.indexOf(sg.conv)<0) D.conv.push(sg.conv);
   if(kind==="pre"){ if(rl||!sg.rs||!sg.talk||!V||!V.pre||sg.k==="clip"||sg.k==="photo") return false; var fp=firstPic(sg)||lapFill(18)||spare(); return play(fp,sg,sg.sec?Math.min(12000,sg.ms||10500):fp&&fp.k==="rider"?10500:8200); }
   return false;
@@ -277,8 +326,9 @@ function tick(){
   play(p,sg,sg.sec?9000:7600);
 }
 /* booth.js, as a show's line starts: the man it names is the next play of the reel (or, on a card of the show's own pictures, his picture) */
+var NL=0;   /* (the lines said in the shows: show-ui.js cuts a play over which nobody speaks) */
 function line(L){
-  if(!D||!D.on||!L) return; var sg=D.seg; if(!sg) return; var f=L.facts||{}, ev=String(L.ev||""), ids=(f.named||[]).slice();
+  NL++; if(!D||!D.on||!L) return; var sg=D.seg; if(!sg) return; var f=L.facts||{}, ev=String(L.ev||""), ids=(f.named||[]).slice();
   if(D.reel||D.kind==="post"){ if(ids.length) D.q=ids.slice(); return; }
   if(!sg.rs||!sg.talk||sg.sec||sg.k==="clip"||sg.k==="photo") return;
   ids=ids.filter(function(id){ return seatOf(id)>=0; });
@@ -295,6 +345,6 @@ function off(V,quiet){
   LAST={ log:d.log, conv:d.conv, used:d.used };
 }
 var LAST=null;
-MX.RaceShow={ pre:pre, post:post, seg:seg, line:line, off:off, reel:reel, reelOn:reelOn, convs:convs, facts:facts, stops:stops, CONV:CONV, words:words, last:function(){ return LAST; }, on:function(){ return !!(D&&D.on); }, pic:function(){ return D&&D.pic?D.pic.key:null; } };
+MX.RaceShow={ pre:pre, post:post, seg:seg, line:line, off:off, reel:reel, reelOn:reelOn, convs:convs, facts:facts, stops:stops, CONV:CONV, words:words, lineReady:lineReady, canShow:canShow, last:function(){ return LAST; }, on:function(){ return !!(D&&D.on); }, pic:function(){ return D&&D.pic?D.pic.key:null; }, cur:function(){ return D&&D.cur?D.cur.slice():[]; }, said:function(){ return NL; }, textNames:textNames };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.RaceShow;
 })(typeof window!=="undefined"?window:typeof globalThis!=="undefined"?globalThis:this);
