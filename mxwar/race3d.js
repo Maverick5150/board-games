@@ -1114,8 +1114,8 @@ function create0(host,hooks){
           if(bq&&LIVE&&!r.air){ const room=Math.max(0,SBMAX+(inside>0.02?SBX:0)-sb0), svM=Math.sqrt(2*CAP_A*room); if(sbv>svM){ sbv=Math.max(svM,Math.min(sbv,(r.sbv||0)-2*CAP_A*dtP)); if(r.air) r.vAir=vl-sbv; } }   /* (in the air too: a flight that would cross the cap eases its speed instead of stepping) */
           sbv=Math.min(sbv,vl-vmin);
           sb=sb0+sbv*dtP; if(r.air&&sb<0) r.jG=true;   /* (17b: nothing brakes or pushes a bike in the air: a flight may bring him a little ahead of his schedule (he hands it back on the ground), or leave him a little further behind it than the cap allows) */
-          if(r.air?sb<-4.5:sb<sbF){ if(!r.air&&sb0>=-2.4){ sbv=Math.max(sbv,Math.min(1,(r.sbv||0)+8*dtP)); sb=sb0+sbv*dtP; }   /* (17b: the floor is soft: he comes back to his schedule off the gas, never in one picture) */
-            const hard=r.air?-4.5:-2.4, hf=sb0<hard?-6:hard; if(sb<hf){ sb=Math.max(hf,Math.min(sb0,hard+0.4)); sbv=Math.max(Math.min(0,(sb-sb0)/dtP),sbv); sb=sb0+sbv*dtP; if(r.air) r.vAir=vl-sbv; } }   /* (back on his schedule: he rides it, in the air too) */
+          if(r.air?sb<-9:sb<sbF){ if(!r.air&&sb0>=-2.4){ sbv=Math.max(sbv,Math.min(1,(r.sbv||0)+8*dtP)); sb=sb0+sbv*dtP; }   /* (17b: the floor is soft: he comes back to his schedule off the gas, never in one picture) */
+            const hard=r.air?-9:-2.4, hf=sb0<hard?-9.5:hard; if(sb<hf){ sb=Math.max(hf,Math.min(sb0,hard+0.4)); sbv=Math.max(Math.min(0,(sb-sb0)/dtP),sbv); sb=sb0+sbv*dtP; if(r.air) r.vAir=vl-sbv; } }   /* (back on his schedule: he rides it, in the air too) */
           /* (brief 74, defect 5: at the cap he rode his schedule straight into the tail of a bike in his lane that was itself held back: 4 of the 9 nose-in-tail moments of a 150 s race)
              while he is inside the bike ahead the cap gives a little more, SBX (1.2 m); once clear the plan's usual catch-up brings him back under SBMAX, never a jump forward */
           if(LIVE){ const capT=SBMAX+(inside>0.02?SBX:0)+(bq?0.6:0)+(r.air?3:0);   /* (brief 76: the hard cap 0.6 m past the soft one: only what the easing cannot take) */
@@ -1709,7 +1709,7 @@ function create0(host,hooks){
     /* his speed IN THE AIR: the schedule flies every arc at its design speed A.vx and the cards' gap rate scales it (the rider's own speed over the
        schedule's at this point); planning with the speed on the face (braking to the lip) made the flight floaty (implied gravity 7.9) */
     const vs=MX.Course.vOfD(C,Math.max(0,r.D)), q=clamp((r.vi!=null?r.vi:r.v)/Math.max(1,vs),0.55,1.35), rt=C.rate||1;
-    const A=a.A, d=A.b-A.a, v0=clamp(MX.Course.vOfD(C,Math.max(0,r.D+2.5))/Math.max(1,vs),0.85,1.18)*vs*q, v=LIVE&&mode==="race"&&r.sb!=null?lipV(r,v0,d):v0, lat=r.lat,   /* (no quicker than leaves him 2 m ahead of his schedule when he lands: he would have to be braked in the air) */ gAt=u=>MX.Course.ground(C,A.a+u,lat);
+    const A=a.A, d=A.b-A.a, v0=clamp(MX.Course.vOfD(C,Math.max(0,r.D+2.5))/Math.max(1,vs),0.85,1.18)*vs*q, v=LIVE&&mode==="race"&&r.sb!=null?lipV(r,v0):v0, lat=r.lat,   /* (the speed he comes with, r3d-flow.js: a flight that brings him ahead of his schedule hands it back on the dirt) */ gAt=u=>MX.Course.ground(C,A.a+u,lat);
     r.jH=null;
     { const P=r.crashPlan; if(P&&P.A===A&&P.cz&&!P.cz.late&&P.D-r.D<90){   /* brief 98: THE JUMP GONE WRONG: too much gas = he flies past the landing slope (as much higher as that takes), short = down on its edge; the same speed over the ground, true gravity */
         const df=MX.Course.wrap(C,P.s-(JCZ[P.cz.k]||0)-A.a), dx=P.cz.k==="over"?df-0.35:P.cz.k==="short"?df-0.35:df; if(dx>3&&dx<Math.max(d,(A.b0||0)-A.a)+17){ const t2=(gAt(dx)-A.ya)/dx+G*dx/(2*v*v); J=r.jF={A:A,a:A.a,d:dx,ya:A.ya,tan:t2,v:v,bad:P.cz.k}; r.jDone=A; const x=MX.Course.wrap(C,s-J.a); return x<=J.d?arcY(J,x):null; } } }
