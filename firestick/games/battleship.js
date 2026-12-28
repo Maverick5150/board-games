@@ -169,15 +169,15 @@
     Q + ".bs-call.is-calm b{color:var(--accent-bright)}",
     Q + ".bs-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;justify-items:center;align-items:start}",
     Q + ".bs-side{display:flex;flex-direction:column;gap:6px;min-width:0}",
-    Q + ".bs-hd{display:flex;align-items:center;gap:12px;height:56px;font:700 30px/1.1 var(--font-ui);color:var(--text-1);white-space:nowrap}",
+    Q + ".bs-hd{display:flex;align-items:center;gap:12px;height:56px;font:700 38px/1.1 var(--font-ui);color:var(--text-1);white-space:nowrap}",
     Q + ".bs-hd h2{margin:0;font:inherit;display:flex;min-width:0;max-width:100%;white-space:nowrap}.bs-hd h2 span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}",
-    Q + ".bs-hd .bs-wat{flex:none;font:600 32px/1.1 var(--font-ui);color:var(--text-2)}",
+    Q + ".bs-hd .bs-wat{flex:none;font:600 38px/1.1 var(--font-ui);color:var(--text-2)}",
     Q + ".bs-side.is-shooter .bs-hd h2 span:first-child{text-decoration:underline;text-decoration-color:var(--seat);text-decoration-thickness:4px;text-underline-offset:6px}",
     Q + ".bs-row{display:flex;gap:18px;align-items:flex-start}",
     Q + ".bs-chart{position:relative;display:grid;flex:none;grid-template-columns:calc(var(--cs) * .7) repeat(var(--n), var(--cs));grid-template-rows:calc(var(--cs) * .7) repeat(var(--n), var(--cs));user-select:none}",
     Q + ".bs-chart::before{content:'';position:absolute;left:calc(var(--cs) * .7);top:calc(var(--cs) * .7);right:0;bottom:0;border-radius:6px;background:linear-gradient(135deg,var(--bs-sea-hi),var(--bs-sea) 55%,#062119);box-shadow:inset 0 0 0 3px var(--seat,#8ec1ab),0 10px 26px rgba(0,0,0,.5)}",
     Q + ".bs-side.is-target .bs-chart::before{box-shadow:inset 0 0 0 3px var(--seat,#8ec1ab),0 0 0 4px #fff3c4,0 0 34px rgba(255,236,160,.55)}",
-    Q + ".bs-lab{display:grid;place-items:center;font:700 max(32px,calc(var(--cs) * .4))/1 var(--font-ui);color:var(--accent-bright);position:relative}",
+    Q + ".bs-lab{display:grid;place-items:center;font:800 max(38px,calc(var(--cs) * .45))/1 var(--font-ui);color:var(--accent-bright);position:relative;text-shadow:0 0 .08em #000,0 0 .08em #000,0 .05em .1em #000}",   /* Dec 2026: 26 px or more in the TV picture */
     Q + ".bs-c{position:relative;box-sizing:border-box;border:1px solid var(--bs-line)}",
     Q + ".bs-c i{position:relative;display:block;width:100%;height:100%;z-index:4}",
     Q + ".bs-c i::before,.bs-c i::after{content:'';position:absolute;pointer-events:none}",
@@ -195,11 +195,12 @@
     Q + ".bs-hull.is-v{left:calc(var(--cs) * (.7 + var(--c)) + var(--cs) * .14);top:calc(var(--cs) * (.7 + var(--r)) + var(--cs) * .07);height:calc(var(--cs) * var(--len) - var(--cs) * .14);width:calc(var(--cs) * .72);border-radius:calc(var(--cs) * .2) calc(var(--cs) * .2) calc(var(--cs) * .45) calc(var(--cs) * .45)}",
     Q + ".bs-hull.is-sunk{background:linear-gradient(180deg,#9b8f8c,#5d514e);opacity:.9}",
     Q + ".bs-tag{position:absolute;z-index:5;pointer-events:none;transform:translate(-50%,-50%);padding:1px 12px;border-radius:999px;background:rgba(4,23,16,.9);box-shadow:0 0 0 2px #ffd06a;font:700 22px/1.25 var(--font-ui);color:#ffe9a8;white-space:nowrap}",
+    Q + ".bs-tag{padding:1px 6px;font:800 38px/1.15 var(--font-ui);letter-spacing:-.01em}" + Q + ".bs-tag.is-v{transform:translate(-50%,-50%) rotate(-90deg)}",   /* the sunk ships' names, readable from the sofa */
     Q + ".bs-fl{position:absolute;z-index:6;pointer-events:none;border-radius:50%;background:radial-gradient(circle,#fff6d6,#ffc85a 40%,rgba(255,90,30,0) 72%)}",
     Q + ".bs-rip{position:absolute;z-index:6;pointer-events:none;border-radius:50%;border:4px solid var(--bs-ring)}",
     Q + ".bs-fleet{list-style:none;margin:0;padding:0;display:grid;gap:8px;width:var(--lw);flex:none}",
     Q + ".bs-fleet li{display:grid;gap:4px;padding:6px 12px 8px;border-radius:10px;background:rgba(4,23,16,.6);box-shadow:inset 0 0 0 1px var(--bs-line)}",
-    Q + ".bs-fleet b{font:700 23px/1.1 var(--font-ui);color:var(--text-1)}",
+    Q + ".bs-fleet b{font:700 38px/1.1 var(--font-ui);color:var(--text-1)}",
     Q + ".bs-fleet .bs-len{display:flex;gap:4px}",
     Q + ".bs-fleet .bs-len i{display:block;width:22px;height:22px;border-radius:4px;background:#8fa3ad;box-shadow:inset 0 0 0 2px #1a272e}",
     Q + ".bs-fleet li.is-sunk{background:rgba(60,10,6,.7);box-shadow:inset 0 0 0 2px var(--bs-hit)}",
@@ -207,7 +208,7 @@
     Q + ".bs-fleet li.is-sunk .bs-len i{background:var(--bs-hit);box-shadow:inset 0 0 0 2px #4a0c06;position:relative}",
     Q + ".bs-fleet li.is-sunk .bs-len i::after{content:'';position:absolute;inset:3px;background:linear-gradient(45deg,transparent 40%,#fff 40% 60%,transparent 60%),linear-gradient(-45deg,transparent 40%,#fff 40% 60%,transparent 60%)}",
     Q + ".bs-fleet li.is-hurt .bs-len i.is-hit{background:var(--bs-hit)}",
-    Q + ".bs-count{margin:2px 0 0;font:700 32px/1.2 var(--font-ui);color:var(--accent-bright)}",
+    Q + ".bs-count{margin:2px 0 0;max-width:var(--lw);font:700 38px/1.15 var(--font-ui);color:var(--accent-bright)}",
     Q + ".bs-note{margin:0;font:600 22px/1.25 var(--font-ui);color:var(--text-2)}",
     Q + ".bs-stats{list-style:none;margin:2px 0 0;padding:8px 12px;display:grid;gap:3px;border-radius:10px;background:rgba(4,23,16,.7);box-shadow:inset 0 0 0 1px var(--bs-line);font:600 22px/1.25 var(--font-ui);color:var(--text-1)}",
     Q + ".bs-stats:empty{display:none}",
@@ -356,11 +357,14 @@
     function mid(t, r0, c0, r1, c1) { var cs = CS; return { x: cs * (.7 + (c0 + c1 + 1) / 2), y: cs * (.7 + (r0 + r1 + 1) / 2) }; }
     function renderTags(t) {
       var ch = chartEl[t], old = ch.querySelectorAll(".bs-tag"), i; for (i = 0; i < old.length; i++) old[i].remove();
-      D.sunk[t].forEach(function (x) {
-        var a = x.cells[0], b = x.cells[x.cells.length - 1], p = mid(t, a[0], a[1], b[0], b[1]), el = document.createElement("span");
-        el.className = "bs-tag"; el.setAttribute("data-sunk", x.ship); el.style.left = p.x + "px"; el.style.top = p.y + "px"; el.textContent = x.name; ch.appendChild(el);
-        var hw = el.offsetWidth / 2, W = CS * (.7 + SZ);   // a name wider than a short ship stays on its own chart (never over the fleet list next to it)
-        if (hw > 0 && W > 2 * hw + 4) el.style.left = Math.max(CS * .7 + hw + 2, Math.min(W - hw - 2, p.x)) + "px";
+      D.sunk[t].forEach(function (x) {   // Dec 2026: along the ship, turned for an upright one; a name longer than its ship leans toward the open water at one end, and stays on its chart
+        var r0 = SZ, r1 = -1, c0 = SZ, c1 = -1; x.cells.forEach(function (q) { r0 = Math.min(r0, q[0]); r1 = Math.max(r1, q[0]); c0 = Math.min(c0, q[1]); c1 = Math.max(c1, q[1]); });
+        var v = r1 > r0, p = mid(t, r0, c0, r1, c1), el = document.createElement("span"), open = function (r, c) { return r >= 0 && c >= 0 && r < SZ && c < SZ && !D.grids[t][r * SZ + c]; };
+        el.className = "bs-tag" + (v ? " is-v" : ""); el.setAttribute("data-sunk", x.ship); el.style.left = p.x + "px"; el.style.top = p.y + "px"; el.textContent = x.name; ch.appendChild(el);
+        var w = el.offsetWidth, over = (w - CS * x.cells.length) / 2, f1 = v ? open(r0 - 1, c0) : open(r0, c0 - 1), f2 = v ? open(r1 + 1, c0) : open(r0, c1 + 1), lo = CS * .7 + w / 2 + 2, hi = CS * (.7 + SZ) - w / 2 - 2;
+        if (!w || hi < lo) return;
+        var mv = over > 0 && f1 !== f2 ? (f2 ? over : -over) : 0;
+        if (v) el.style.top = Math.max(lo, Math.min(hi, p.y + mv)) + "px"; else el.style.left = Math.max(lo, Math.min(hi, p.x + mv)) + "px";
       });
     }
     function renderFleet(t) {
@@ -510,7 +514,7 @@
           stats.shots++; var t = st.t, cell = cn(st.r, st.c);
           if (!volleyCells) aim(t, [[st.r, st.c]], true);
           H.sfx("cannon"); await wait(volleyCells ? 360 : 620);
-          aim(t, [[st.r, st.c]], false); PURE.applyStep(D, st, SZ); paintCell(t, st.r * SZ + st.c); markLast(t, st.r, st.c);
+          aim(t, [[st.r, st.c]], false); PURE.applyStep(D, st, SZ); paintCell(t, st.r * SZ + st.c); markLast(t, st.r, st.c); if (D.sunk[t].length) renderTags(t);
           if (st.res === "miss") {
             stats.misses++; H.sfx("discard"); callOut(cell + ": MISS", "water only", "miss");
             fx(t, st.r, st.c, "bs-rip", 1, sp(620), [{ transform: "scale(.2)", opacity: .95 }, { transform: "scale(1.6)", opacity: 0 }]);

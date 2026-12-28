@@ -8,7 +8,7 @@ const AUDIO = "mxwar-audio-1";
 // The big pictures (mxwar/art/*.webp: crowds, skies, soils, trees, about 15 MB) are NOT in the install list: a device keeps only the ones its venue and picture
 // setting really draw, fetched the first time they are used, in a cache of their own that a new VERSION never empties. A later use is answered from it at once
 // and asks the server in the background with If-None-Match (a 304 costs nothing); a changed picture replaces the kept one. Bump ART to drop them all.
-const ART = "mxwar-art-1";
+const ART = "mxwar-art-2";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js", "./data/index.js", "./data/history.js", "./race.js", "./time.js", "./round.js", "./season.js", "./journal.js", "./memory.js", "./truth.js", "./words.js", "./words-41.js", "./announce-lines.js", "./intensity-data.js", "./intensity.js", "./announce.js", "./brain.js", "./art.js", "./track.js", "./booth.js", "./setbox.js","./saynames.js", "./sayclose.js", "./namebank.js","./game.js",
   /* [bcast] */ "./mxsound.js", "./mxmusic.js", /* [/bcast] */
   "../ui/theme.css", "../ui/voice.css", "../ui/ui.js","../ui/getapp.js", "../ui/icons.js", "../ui/picker.js", "../ui/voice.js",
@@ -63,7 +63,7 @@ ASSETS.push("./r3d-crew-body.js", "./r3d-crew-skin.js", "./r3d-crew-cards.js", "
 ASSETS.push("./r3d-crowd-cells.js");   // the people in the stands: where each of the 64 is on the sheet (the pictures, art/stand2-*.webp, are fetched when a stadium is built)
 ASSETS.push("./r3d-era.js", "./r3d-era-looks.js", "./r3d-era-bike.js", "./r3d-era-livery.js");   // the older seasons (1974 to 2019): periods and makers' colours, the bikes of their time, their printed graphics
 ASSETS3D.push("./r3d-people-light.js");   // the people's own light: the sky round a standing man and the bounce of the sunlit ground (r3d-people.js and the crew read it; a line of its own)
-ASSETS.push("./race-show.js", "./show-talk.js");   // the long pre-game and post-game shows (race-show.js) and the talk of the shows (a line of its own)
+ASSETS.push("./race-show.js");   // the long pre-game and post-game shows (race-show.js) and the talk of the shows (a line of its own)
 
 // Updates: a new VERSION re-downloads every asset (cache "reload" skips the browser's HTTP cache, so cache-first icons are fresh too)
 // and takes over at once (skipWaiting + clients.claim). Pages and scripts are network-first, so a published update loads on the

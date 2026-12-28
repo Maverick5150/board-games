@@ -15,9 +15,8 @@ const ss=(a,b,x)=>{ const k=x<=a?0:x>=b?1:(x-a)/(b-a); return k*k*(3-2*k); };
 export const AP={tg:null,act:null};   /* (the test bench: this frame's targets and who counts) */
 export function apartPrepare(rs,T,dt){
   const n=rs.length; if(n>px.length){ const m=n+16; px=new Float32Array(m); pz=px.slice(); py=px.slice(); nx=px.slice(); nz=px.slice(); hh=px.slice(); tg=px.slice(); nt=px.slice(); ee=px.slice(); ez=px.slice(); act=new Uint8Array(m); SD=new Int8Array(m*m); CAP=m; }
-  AP.tg=tg; AP.act=act;
   if(T>=TAIL&&dt>0){ for(let i=0;i<n;i++){ const r=rs[i], a=r.aoD||0; if(a){ r.lat+=a; if(r.latP!=null) r.latP+=a; r.vl=(r.vl||0)+(r.aoV||0); r.aoD=0; r.aoV=0; } r.ao=0; } return; }   /* (what is left of it becomes his real place across the track: not a centimetre moves in the picture) */
-  const on=T>0&&T<TAIL&&dt>0;
+  const on=T>0&&T<TAIL&&dt>0; AP.tg=tg; AP.act=act;
   for(let i=0;i<n;i++){ const r=rs[i], f=r.fr; if(!f||r.gone||r.crash||r.fx||!on){ act[i]=0; tg[i]=0; continue; } act[i]=1; const th=f.th, s=Math.sin(th), c=Math.cos(th); nx[i]=-s; nz[i]=c; px[i]=f.x-s*r.lat+(r.seam?r.seam.x:0); pz[i]=f.z+c*r.lat+(r.seam?r.seam.z:0); hh[i]=th+(r.psi||0)+(r.seam?r.seam.h:0);   /* (what the cameras call his heading: without the back end's slide) */ py[i]=r.pos?r.pos.y:0; tg[i]=0; { let qx=0, qz=0; if(r.apx!==undefined&&r.pos){ qx=r.pos.x-r.apx; qz=r.pos.z-r.apz; const m=qx*qx+qz*qz; if(m>1){ const k=1/Math.sqrt(m); qx*=k; qz*=k; } } ee[i]=qx; ez[i]=qz; } }   /* (ee, ez: what the lean, the stance and the wheelbase add to his drawn place, as it was last frame) */
   /* the sides two riders met on, let go when they are clear (along, or a metre across beyond what they need), or not both counted */
   for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){ const q=i*CAP+j; if(!SD[q]) continue; if(!act[i]||!act[j]){ SD[q]=0; continue; } const dx=px[i]-px[j]+ee[i]-ee[j], dz=pz[i]-pz[j]+ez[i]-ez[j], ci=Math.cos(hh[i]), si=Math.sin(hh[i]), f=dx*ci+dz*si, l=-dx*si+dz*ci;

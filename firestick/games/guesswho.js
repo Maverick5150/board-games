@@ -207,15 +207,15 @@
     Q + ".gw-main{flex:1;min-height:0;display:grid;grid-template-columns:var(--sw,560px) minmax(0,1fr) var(--sw,560px);column-gap:22px;align-items:start}",
     Q + ".gw-main[hidden],.gw-pickp[hidden],.gw-end[hidden],.gw-foot[hidden]{display:none}",
     Q + ".gw-side{display:flex;flex-direction:column;gap:8px;min-width:0}",
-    Q + ".gw-hd{display:flex;align-items:center;gap:12px;min-height:44px;font:700 30px/1.1 var(--font-ui);color:var(--text-1);white-space:nowrap}",
+    Q + ".gw-hd{display:flex;align-items:center;gap:12px;min-height:44px;font:700 38px/1.1 var(--font-ui);color:var(--text-1);white-space:nowrap}",
     Q + ".gw-hd h2{margin:0;font:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis}",
     Q + ".gw-side.is-turn .gw-hd h2{text-decoration:underline;text-decoration-color:var(--seat);text-decoration-thickness:4px;text-underline-offset:6px}",
     Q + ".gw-side.is-turn .gw-hd::after{content:'';flex:none;border-left:20px solid var(--seat);border-top:12px solid transparent;border-bottom:12px solid transparent}",
-    Q + ".gw-cnt{margin:0;font:700 32px/1.2 var(--font-ui);color:var(--accent-bright);white-space:nowrap;min-height:38px}",
-    Q + ".gw-gal{display:grid;grid-template-columns:repeat(var(--cols,6),var(--fw,88px));gap:8px;justify-content:start;padding:8px;border-radius:12px;background:rgba(29,23,14,.7);box-shadow:inset 0 0 0 3px var(--seat,#bda180)}",
+    Q + ".gw-cnt{margin:0;font:700 38px/1.1 var(--font-ui);color:var(--accent-bright);white-space:nowrap;min-height:42px}",
+    Q + ".gw-gal{display:grid;grid-template-columns:repeat(var(--cols,6),var(--fw,88px));gap:8px var(--gg,8px);justify-content:start;padding:8px calc(8px + var(--gx,0px));border-radius:12px;background:rgba(29,23,14,.7);box-shadow:inset 0 0 0 3px var(--seat,#bda180)}",
     Q + ".gw-f{position:relative;display:flex;flex-direction:column;align-items:center;width:var(--fw,88px);transition:opacity .45s,filter .45s}",
     Q + ".gw-f svg{display:block;width:var(--fw,88px);height:calc(var(--fw,88px) * 1.2)}",
-    Q + ".gw-f .gw-n{font:600 30px/1.2 var(--font-ui);letter-spacing:-.03em;color:var(--text-1);white-space:nowrap;max-width:calc(100% + 12px);margin-inline:-6px;overflow:hidden;text-overflow:clip}",
+    Q + ".gw-f .gw-n{font:700 37px/1.02 var(--font-ui);margin-top:2px;letter-spacing:-.03em;color:var(--text-1);white-space:nowrap;max-width:calc(100% + var(--gg,8px) - 4px);margin-inline:calc(2px - var(--gg,8px) / 2);overflow:hidden;text-overflow:clip}",   /* Dec 2026: 26 px or more in the TV picture; the columns are spread so two names never touch */
     Q + ".gw-f.is-out{opacity:.3;filter:grayscale(.85)}",
     Q + ".gw-f.is-out::after{content:'';position:absolute;left:6%;top:3%;width:88%;height:calc(var(--fw,88px) * 1.2 * .94);pointer-events:none;background:linear-gradient(45deg,transparent 46%,#f6efdc 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,#f6efdc 46% 54%,transparent 54%)}",
     Q + ".gw-f.is-out .gw-n{text-decoration:line-through;text-decoration-thickness:3px}",
@@ -461,12 +461,14 @@
       var a = $("gwMain"); if (!a || !a.isConnected || a.hidden) return false;
       var aw = a.clientWidth, ah = a.clientHeight; if (!aw || !ah) return false;
       var u = remPx() / 24, dp = Math.max(1, Math.round(g.devicePixelRatio || 1));   // u: the page's size against 1920 x 1080 (a Fire TV app's page is 960 x 540)
-      var gap = 22 * u, pad = 16 * u, gp = 8 * u, hd = (44 + 34 + 16 + 16) * u;
+      var gap = 22 * u, pad = 16 * u, gp = 8 * u, hd = (44 + 42 + 16 + 16) * u, NW = 102 * u, NP = NW + 4 * u;   // NW: the widest name ("Soren" in 37 px is 101 px), NP: the narrowest column it needs (Dec 2026)
       var midW = clamp(Math.floor(aw * .24), 340 * u, 600 * u), sideW = Math.floor((aw - midW - 2 * gap) / 2);
       var fwW = (sideW - pad - (COLS - 1) * gp) / COLS, fwH = ((ah - hd - 3 * gp) / 4 - 40 * u) / 1.2;
       FW = Math.max(36 * u, Math.floor(Math.min(fwW, fwH) * dp) / dp);
-      var gw = COLS * FW + (COLS - 1) * gp + pad;
-      root.style.setProperty("--fw", FW + "px"); root.style.setProperty("--sw", gw + "px");
+      var gg = Math.max(gp, Math.ceil((NP - FW) * dp) / dp), gx = Math.max(0, Math.ceil(((NW - FW) / 2 - 6 * u) * dp) / dp);   // a face plus its gap is never narrower than a name; the outer names stay on the board
+      if (COLS * FW + (COLS - 1) * gg + pad + 2 * gx > sideW) FW = Math.max(36 * u, Math.floor((sideW - pad - 2 * gx - (COLS - 1) * gg) / COLS * dp) / dp);
+      var gw = COLS * FW + (COLS - 1) * gg + pad + 2 * gx;
+      root.style.setProperty("--fw", FW + "px"); root.style.setProperty("--sw", gw + "px"); root.style.setProperty("--gg", gg + "px"); root.style.setProperty("--gx", gx + "px");
       return true;
     }
 
