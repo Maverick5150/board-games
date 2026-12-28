@@ -15,13 +15,13 @@ const MID=168, K=255/MID;   /* a texel of 168 is the multiplier 1.0 (the colour 
    loose six-sided lattice 19 m apart; the floor's map is multiplied by it when it is baked, and the track's dirt (r3d-track.js, stadiums) reads the SAME lattice per vertex, so a lane and the floor beside it
    lie in the same light. The lattice is a formula (POOL_GLSL / poolAt), not a list: the floor of a big stadium holds 60 pools and the shader looks only at the 9 nearest */
 export const POOLL={value:new THREE.Vector4(0,0,0,0)}, POOLK={value:new THREE.Vector2(1,0)};   /* the lattice's corner x, z, its seed, on; 1 / the floor's mean (the soil's middle stays where it was) */
-export const POOL_GLSL="float mxPoolAt(vec2 p){ float m=0.0, r0=floor((p.y-uPoolL.y)/16.454);\n  for(int i=-1;i<=1;i++){ float r=r0+float(i), off=mod(r,2.0)>0.5?0.5:0.0, c0=floor((p.x-uPoolL.x)/19.0-off);\n    for(int j=-1;j<=1;j++){ float c=c0+float(j), h1=fract(c*0.6180339887+r*0.7548776662+uPoolL.z), h2=fract(c*0.5698402910+r*0.3247179572+uPoolL.z*1.7), h3=fract(c*0.4142135624+r*0.8708286934+uPoolL.z*2.3), h=7.0+2.0*h3;\n      vec2 q=vec2(uPoolL.x+(c+off+0.5)*19.0+(h1-0.5)*4.0,uPoolL.y+(r+0.5)*16.454+(h2-0.5)*4.0); m=max(m,1.0-smoothstep(h-3.2,h+3.2,length(p-q))); } }\n  return 0.40+0.60*m; }";
+export const POOL_GLSL="float mxPoolAt(vec2 p){ float m=0.0, r0=floor((p.y-uPoolL.y)/16.454);\n  for(int i=-1;i<=1;i++){ float r=r0+float(i), off=mod(r,2.0)>0.5?0.5:0.0, c0=floor((p.x-uPoolL.x)/19.0-off);\n    for(int j=-1;j<=1;j++){ float c=c0+float(j), h1=fract(c*0.6180339887+r*0.7548776662+uPoolL.z), h2=fract(c*0.5698402910+r*0.3247179572+uPoolL.z*1.7), h3=fract(c*0.4142135624+r*0.8708286934+uPoolL.z*2.3), h=7.0+2.0*h3;\n      vec2 q=vec2(uPoolL.x+(c+off+0.5)*19.0+(h1-0.5)*4.0,uPoolL.y+(r+0.5)*16.454+(h2-0.5)*4.0); m=max(m,1.0-smoothstep(h-3.2,h+3.2,length(p-q))); } }\n  return 0.62+0.38*m; }";
 const fr=v=>v-Math.floor(v);
 function poolAt(L,x,z){ let m=0; const r0=Math.floor((z-L[1])/16.454);   /* (the same as POOL_GLSL, number for number: 19 m apart, rows 16.45 m, the pools 14 - 18 m wide where they are at half) */
   for(let r=r0-1;r<=r0+1;r++){ const off=(r&1)?0.5:0, c0=Math.floor((x-L[0])/19-off);
     for(let c=c0-1;c<=c0+1;c++){ const h1=fr(c*0.6180339887+r*0.7548776662+L[2]), h2=fr(c*0.5698402910+r*0.3247179572+L[2]*1.7), h3=fr(c*0.4142135624+r*0.8708286934+L[2]*2.3), h=7+2*h3;
       const qx=L[0]+(c+off+0.5)*19+(h1-0.5)*4, qz=L[1]+(r+0.5)*16.454+(h2-0.5)*4, d=Math.hypot(x-qx,z-qz), t=Math.min(1,Math.max(0,(d-(h-3.2))/6.4)); m=Math.max(m,1-t*t*(3-2*t)); } }
-  return 0.40+0.60*m; }
+  return 0.62+0.38*m; }
 
 /* the lanes' polylines as paths grouped by half width, so a stroke of one width is one path: no beads where round caps overlap */
 function lanePaths(C,grow,lapOnly){
@@ -103,7 +103,7 @@ export function* clodTileSteps(){
 /* The mip chain drawn here, not by the GPU (difference 1 c, the fourth way: a high-pass after the mip): each level is the box average of the one above, and then its LIGHT (R) is pushed
    away from level n + 2 (bilinear, four times coarser) by HPG[n]: where the chain has averaged the clods of 4 - 15 cm toward one tone, 6 - 20 m from the lens, their light and their gaps
    come back. Level 0 (the lens) is left as it is; slopes and crowns (gba) are the plain average. No sample and no pass more at run time: the same texture, the same memory. */
-const HPG=[0,1.1,2.4,2.8,2.4,1.5,0.7,0,0,0];   /* (a third more since the clods are smaller: a clod of 3 cm is gone by level 2) */
+const HPG=[0,0.6,1.2,1.4,1.2,0.75,0.35,0,0,0];   /* (a third more since the clods are smaller: a clod of 3 cm is gone by level 2) */   /* (the join, the eight pictures: at 2.4 - 2.8 the far floor read as golf-ball gravel from the high lens and the chase, on the lanes and off them; half that: packed clay with its clods still in it) */
 export function* clodMips(o,N,G){
   yield;
   const L=[{data:o,width:N,height:N}]; let w=N, src=o;
