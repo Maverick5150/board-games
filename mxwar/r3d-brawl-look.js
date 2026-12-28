@@ -168,8 +168,9 @@ export function createBrawlLook(THREE,o){
   const pos=new Float32Array(NV*3), nor=new Float32Array(NV*3), colr=new Float32Array(NV*3);
   const idx=[]; let at=0;
   function part(g,n){ const P={s:at,n:n,bp:null,bn:null,on:false,c0:null}; if(g){ for(const i of g.ix) idx.push(i+at); } at+=n; return P; }
-  const HD=[part(h0,HV),part(h0,HV),part(h2,HV2),part(h2,HV2),part(h2,HV2)], NK=[0,1,2,3,4].map(()=>part(n0,NV0)), HM=[part(m0,MV),part(m0,MV)], SB=[0,1,2].map(()=>part(b0,BV)), SP=[];
+  const HD=[part(h0,HV),part(h0,HV)], NK=[part(n0,NV0),part(n0,NV0)], HM=[part(m0,MV),part(m0,MV)], SP=[];
   for(let i=0;i<NSP;i++){ const P=part(null,DV); for(let k=0;k<6;k++) idx.push(P.s,P.s+1+k,P.s+1+(k+1)%6); SP.push(P); }
+  const I_SEC=idx.length; for(let j=0;j<3;j++){ HD.push(part(h2,HV2)); NK.push(part(n0,NV0)); } const SB=[0,1,2].map(()=>part(b0,BV));   /* (the security's parts come last: drawn only once one of them is there) */
   const dgeo=new THREE.BufferGeometry(), aP=new THREE.BufferAttribute(pos,3), aN=new THREE.BufferAttribute(nor,3), aC=new THREE.BufferAttribute(colr,3); aP.setUsage(THREE.DynamicDrawUsage); aN.setUsage(THREE.DynamicDrawUsage); aC.setUsage(THREE.DynamicDrawUsage);
   dgeo.setAttribute("position",aP); dgeo.setAttribute("normal",aN); dgeo.setAttribute("color",aC); dgeo.setIndex(new THREE.BufferAttribute(NV<65535?new Uint16Array(idx):new Uint32Array(idx),1)); dgeo.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e5);
   const mesh=new THREE.Mesh(dgeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.55,metalness:0.0,side:THREE.DoubleSide})); mesh.name="mx-brawl-look"; mesh.frustumCulled=false; mesh.castShadow=false; mesh.receiveShadow=false; mesh.visible=false;
@@ -334,6 +335,7 @@ export function createBrawlLook(THREE,o){
     paintT-=dt; if(paintT<=0){ paintT=0.1; for(let k=0;k<2;k++) if(HD[k].on) paint(k,T,PL); }
     /* the security men */
     for(let j=0;j<3;j++){ const J=F.secJ?F.secJ(j):null, k=2+j; if(!J){ hide(HD[k]); hide(NK[k]); hide(SB[j]); continue; } frames(k,J); put(HD[k],RH[k],HO[k][0],HO[k][1],HO[k][2]); neck(k); poseSec(SB[j],J,k); }
+    dgeo.setDrawRange(0,SB[0].on||SB[1].on||SB[2].on?idx.length:I_SEC);
     for(const H of HL) if(H.h) helmStep(H,F,men,T,dt);
     /* the drops */
     for(let i=0;i<nSp;i++){ const s=SPOTS[i], P=SP[i]; if(T<s.t||!HD[s.man].on&&s.kind!==3){ hide(P); continue; }
@@ -345,5 +347,5 @@ export function createBrawlLook(THREE,o){
       EW[0]=tx*rw; EW[1]=ty*rw; EW[2]=tz*rw; EW[3]=nx*rt; EW[4]=ny*rt; EW[5]=nz*rt; EW[6]=bx*rw*(s.kind===1&&s.rw>0.02?0.4:1); EW[7]=by*rw*(s.kind===1&&s.rw>0.02?0.4:1); EW[8]=bz*rw*(s.kind===1&&s.rw>0.02?0.4:1);
       put(P,EW,cx,cy,cz); }
     for(let i=nSp;i<NSP;i++) if(SP[i].on) hide(SP[i]); }
-  const API={mesh,update,reset,begin,stats:()=>({spots:nSp,verts:NV,tris:idx.length/3}),dbg:()=>HL}; return API;
+  const API={mesh,update,reset,begin,stats:()=>({spots:nSp,verts:NV,tris:idx.length/3,trisNoSec:I_SEC/3,drawn:Math.min(dgeo.drawRange.count,idx.length)/3}),dbg:()=>HL}; return API;
 }

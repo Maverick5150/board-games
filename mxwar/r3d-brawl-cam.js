@@ -6,6 +6,13 @@
    r3d-cams.js rigFight() hands the frame to rig() (the brawl's camRig) with X = {sees, floor, asp}: the cameras' own sight test and dirt. Nothing is allocated per frame. */
 const PI=Math.PI, TAU=PI*2, clamp=(x,a,b)=>x<a?a:x>b?b:x, sst=(a,b,x)=>{ const t=clamp((x-a)/((b-a)||1e-9),0,1); return t*t*(3-2*t); };
 const wrap=a=>{ while(a>PI) a-=TAU; while(a<-PI) a+=TAU; return a; };
+/* a lying bike is the line between its wheels' ends (the axles 0.74 m either side of its middle, the wheels round them): how near a point and a sight line come to it */
+const BL=1.25, NP=[0,0];
+function nearSeg(px,pz,ax,az,bx,bz){ const vx=bx-ax, vz=bz-az, L=vx*vx+vz*vz||1e-9; let u=((px-ax)*vx+(pz-az)*vz)/L; u=u<0?0:u>1?1:u; NP[0]=ax+u*vx; NP[1]=az+u*vz; return Math.hypot(px-NP[0],pz-NP[1]); }
+const crs=(ax,az,bx,bz,cx,cz)=>(bx-ax)*(cz-az)-(bz-az)*(cx-ax);
+/* how far out along his line (ca, sa) from the middle he must stand for a man at (rx, rz) from it to be r away */
+function away(need,rx,rz,ca,sa,r){ const ur=ca*rx+sa*rz, q=r*r-rx*rx-rz*rz+ur*ur; return q>0?Math.max(need,ur+Math.sqrt(q)):need; }
+function segSeg(a,b,c,d,e,f,g,h){ if(crs(a,b,c,d,e,f)*crs(a,b,c,d,g,h)<0&&crs(e,f,g,h,a,b)*crs(e,f,g,h,c,d)<0) return 0; return Math.min(nearSeg(a,b,e,f,g,h),nearSeg(c,d,e,f,g,h),nearSeg(e,f,a,b,c,d),nearSeg(g,h,a,b,c,d)); }
 const FOV=31, EYE=1.4, NEAR=4.0, WALK=1.5, TURN=0.32;
 
 export function createBrawlCam(F){
@@ -15,7 +22,11 @@ export function createBrawlCam(F){
   const eyeY=(X,x,z,gy)=>Math.max(F.gy(x,z),gy-0.5)+EYE;
   function inside(X,x,z){ const R=X.rect(); if(!R) return true; const cx=(R[0]+R[1])/2, cz=(R[2]+R[3])/2, rx=(R[1]-R[0])/2-2.4, rz=(R[3]-R[2])/2-2.4, dx=(x-cx)/rx, dz=(z-cz)/rz; return dx*dx*dx*dx+dz*dz*dz*dz<=1; }
   /* can a man at (x, z) see both, heads and bodies? */
-  function clear(X,x,z,gy){ const g=F.gy(x,z); if(!(g>-1e8)||g>gy+1.3||X.floor(x,z)>g+0.5||!inside(X,x,z)) return false; PE.x=x; PE.z=z; PE.y=eyeY(X,x,z,gy); return X.sees(PE,PA,0.12)&&X.sees(PE,PB,0.12)&&X.sees(PE,QA,0.2)&&X.sees(PE,QB,0.2); }
+  function clear(X,x,z,gy){ const g=F.gy(x,z); if(!(g>-1e8)||g>gy+1.3||X.floor(x,z)>g+0.5||!inside(X,x,z)) return false;
+    /* the two bikes: he does not stand at one, and none lies across his view of a man (behind the men they are welcome in the picture) */
+    const M=F.men(); for(let k=0;k<2;k++){ const b=M[k].bike; if(!b) continue; const c=Math.cos(b.h)*BL, s=Math.sin(b.h)*BL, ax=b.x-c, az=b.z-s, bx=b.x+c, bz=b.z+s; if(nearSeg(x,z,ax,az,bx,bz)<1.6) return false;
+      for(let j=0;j<2;j++){ const ex=x+(M[j].x-x)*0.85, ez=z+(M[j].z-z)*0.85; if(segSeg(x,z,ex,ez,ax,az,bx,bz)<0.55) return false; } }
+    PE.x=x; PE.z=z; PE.y=eyeY(X,x,z,gy); return X.sees(PE,PA,0.12)&&X.sees(PE,PB,0.12)&&X.sees(PE,QA,0.2)&&X.sees(PE,QB,0.2); }
   /* the best place round them: as near the angle he wants and the 4 m as can be, on the ground of the men */
   function search(X,cx,cz,gy,goal,d0,far){ let ok=false; BEST.s=1e9;
     for(let i=0;i<3;i++){ const d=d0+i*1.1; for(let q=0;q<(far?16:7);q++){ const da=(q&1?1:-1)*Math.ceil(q/2)*0.39, a=goal+da, x=cx+Math.cos(a)*d, z=cz+Math.sin(a)*d, sc=Math.abs(da)+0.55*(d-d0)+1.2*Math.abs(F.gy(x,z)-gy);
@@ -31,11 +42,15 @@ export function createBrawlCam(F){
     const led=t>P.tWalk+1.2, cx=(ax+bx)/2, cz=(az+bz)/2, gy=F.gy(cx,cz);
     /* how far he stands: 4 m, more when they are far apart (both in, with room either side); the picture's width from its height and the screen */
     const asp=clamp(X.asp(),0.4,3), hv=Math.tan(FOV*PI/360), hh=hv*asp, side=Math.abs(Math.sin(O.az-Math.atan2(uz,ux)));
-    const span=gap*Math.max(0.35,side)+0.9; O.dw=Math.max(O.dw,NEAR); const need=Math.max(O.dw,(span/2+0.35)/hh,1.06/hv);
+    const span=gap*Math.max(0.35,side)+0.9; O.dw=Math.max(O.dw,NEAR); let need=Math.max(O.dw,(span/2+0.35)/hh,1.06/hv);
+    /* a man who comes at him (dragged, staggering): he gives way, 3.3 m from a fighter, 2.6 m from a security man */
+    { const ca=Math.cos(O.az), sa=Math.sin(O.az); for(let k=0;k<2;k++) need=away(need,M[k].x-cx,M[k].z-cz,ca,sa,3.3);
+      if(F.secJ) for(let j=0;j<3;j++){ const J=F.secJ(j); if(J) need=away(need,J[0]-cx,J[2]-cz,ca,sa,2.6); } need=Math.min(need,10); }
     if(!led) O.d+=(need-O.d)*Math.min(1,dt*(need>O.d?1.6:0.5));
     /* where he wants to be: off the line, a third of the way round behind one man's shoulder, on the side he is on now */
     const base=Math.atan2(uz,ux), sd=O.ok?(wrap(O.az-base)>0?1:-1):((P.seed*13.7)%1<0.5?1:-1), back=(Math.floor(P.seed*977)%2?1:-1);
-    let goal=base+sd*PI/2+back*sd*0.42; if(O.hold>t) goal=O.want;
+    const s0=P.sec&&P.sec.length?P.sec[0].t:P.tSep;   /* (when the security comes, side on: the men who pull stand behind each fighter, on the line, left and right in the picture) */
+    let goal=base+sd*PI/2+back*sd*0.42*(1-sst(s0-2.5,s0-0.5,t)); if(O.hold>t) goal=O.want;
     if(!O.ok||snap&&!clear(X,O.x,O.z,gy)){
       /* the first frame of the fight (or a cut that finds him blocked): the best place round them */
       let a=goal, d=O.d; if(search(X,cx,cz,gy,goal,O.d,true)){ a=BEST.a; d=BEST.d; }
@@ -52,7 +67,9 @@ export function createBrawlCam(F){
         if(O.bad>0.5){ O.bad=0; if(search(X,cx,cz,gy,O.az,NEAR,true)){ O.want=BEST.a; O.dw=BEST.d; O.hold=t+3.5;
           if((Math.abs(wrap(BEST.a-O.az))>1.0||BEST.d>O.d+1.5)&&t-O.cut>3){ O.az=BEST.a; O.d=Math.max(O.d,BEST.d); O.x=cx+Math.cos(O.az)*O.d; O.z=cz+Math.sin(O.az)*O.d; O.y=eyeY(X,O.x,O.z,gy); O.vx=O.vz=0; O.cut=t; O.n++; snap=true; cutNow=true; } } } } }
     /* his feet: a damped walk to the spot (never faster than a man walks); led off: he stays */
-    if(!snap&&dt>0){ const px=led?O.x:cx+Math.cos(O.az)*O.d, pz=led?O.z:cz+Math.sin(O.az)*O.d, w=1.8, e=Math.exp(-w*dt);
+    if(!snap&&dt>0){ let px=led?O.x:cx+Math.cos(O.az)*O.d, pz=led?O.z:cz+Math.sin(O.az)*O.d; const w=1.8, e=Math.exp(-w*dt);
+      /* (he never steps within 2 m of a bike: a step back that would end there goes round it) */
+      if(!led) for(let k=0;k<2;k++){ const b=M[k].bike; if(!b) continue; const c=Math.cos(b.h)*BL, s=Math.sin(b.h)*BL, dl=nearSeg(px,pz,b.x-c,b.z-s,b.x+c,b.z+s); if(dl<2.0&&dl>1e-4){ const nx=NP[0], nz=NP[1]; px=nx+(px-nx)/dl*2.0; pz=nz+(pz-nz)/dl*2.0; } }
       let nx=px+(O.x-px+(O.vx+w*(O.x-px))*dt)*e, nz=pz+(O.z-pz+(O.vz+w*(O.z-pz))*dt)*e, vx=(nx-O.x)/dt, vz=(nz-O.z)/dt; const sp=Math.hypot(vx,vz); if(sp>WALK){ vx*=WALK/sp; vz*=WALK/sp; nx=O.x+vx*dt; nz=O.z+vz*dt; }
       O.vx=vx; O.vz=vz; O.x=nx; O.z=nz; O.y+=(eyeY(X,O.x,O.z,gy)-O.y)*Math.min(1,dt*4); }
     /* what he looks at: the middle of the two, at the middle of a man's height (lower when they are on the ground); led off: the man who started it, as he goes */
