@@ -1911,7 +1911,8 @@ export function createCams(VIEW){
   const busy9=(age,e)=>{ const D=DR(); if(!D) return ""; actScan(); const w=D.busy(ACT,bigNow(),age,e); if(w) RPX.why="waits: "+w; return w; };
   function jobFor(e,A){ const J=newJob(A,e,false); J.src=e; J.k00=0.2; JOB=J; }
   /* number 38: a moment of the last lap (or one that found no quiet spell) that the picture missed: once, after the winner's show, when nobody who matters is about to come to the line */
-  function afterFlag(T){ const D=DR(); if(!D||RPX.set==="off"||mode!=="auto"||VIEW.show||RPX.pf||T-RPX.finT<3||T-RPX.finT>60||T-RPX.lastT<4||!REC){ RPX.dbg.pf=[VIEW.show?1:0,RPX.pf|0,+(T-RPX.finT).toFixed(1),+(T-RPX.lastT).toFixed(1)].join(); return; } if(JOB){ if(JOB.src!==KEPT.e){ JOB=null; return; } jobTurn(!D.soon(9),false); if(RP) RPX.pf=1; return; } pickKept(T); const e=KEPT.e; RPX.dbg.pf="k"+(e?e.k+KEPT.done+D.soon(12):"-"); if(!e||!KEPT.done||e.sc<4||D.soon(12)||KEPT.Q.length<8) return; const A=onRing(KEPT.Q,()=>windowOf(e,T)); if(A) jobFor(e,A); else keepDrop(); }
+  function afterFlag(T){ const D=DR(); if(VIEW.fight&&VIEW.fight.on) return;   /* (a fight after the flag waits for this replay; none starts while it is on) */
+    if(!D||RPX.set==="off"||mode!=="auto"||VIEW.show||RPX.pf||T-RPX.finT<3||T-RPX.finT>60||T-RPX.lastT<4||!REC){ RPX.dbg.pf=[VIEW.show?1:0,RPX.pf|0,+(T-RPX.finT).toFixed(1),+(T-RPX.lastT).toFixed(1)].join(); return; } if(JOB){ if(JOB.src!==KEPT.e){ JOB=null; return; } jobTurn(!D.soon(9),false); if(RP) RPX.pf=1; return; } pickKept(T); const e=KEPT.e; RPX.dbg.pf="k"+(e?e.k+KEPT.done+D.soon(12):"-"); if(!e||!KEPT.done||e.sc<4||D.soon(12)||KEPT.Q.length<8) return; const A=onRing(KEPT.Q,()=>windowOf(e,T)); if(A) jobFor(e,A); else keepDrop(); }
   function replayAuto(){
     if(RP||VIEW.mode!=="race") return;
     const T=+VIEW.T||0; BUD=clamp((T-autoT)*90,1.5,14); autoT=T;
@@ -2092,7 +2093,7 @@ export function createCams(VIEW){
   function force(spec){ const s=Object.assign({pri:99,min:1e9,max:1e9,why:"test"},spec); if(s.type==="wide"||s.type==="bcast") lapWide=VIEW.lapNo; setShot(s); return shot; }
 
   return {
-    get shot(){ return shot; }, subject:function(){ return shot&&shot.subj!=null?shot.subj:-1; }, replaying:function(){ return !!RP; }, get replayT(){ return RP?RP.tp:-1; },   /* (brief 93: replayT = the race time a replay is showing, -1 = live: the blocks beside the track are drawn as they were then) */   /* (the engine sounds' two cheap reads, every frame: the rider the lens follows, and a replay on) */
+    get shot(){ return shot; }, subject:function(){ return shot&&shot.subj!=null?shot.subj:-1; }, replaying:function(){ return !!RP; }, replayDue:function(){ if(RP||JOB) return true; if(!VIEW.finished||RPX.finT<0||RPX.set==="off"||mode!=="auto"||!REC||(+VIEW.T||0)-RPX.finT>60) return false; if(!RPX.finDone) return true; return !!(DR()&&!RPX.pf&&KEPT.e&&KEPT.done&&KEPT.e.sc>=4&&KEPT.Q.length>=8); },   /* (after the flag: a replay still to come; the fight waits for it) */ get replayT(){ return RP?RP.tp:-1; },   /* (brief 93: replayT = the race time a replay is showing, -1 = live: the blocks beside the track are drawn as they were then) */   /* (the engine sounds' two cheap reads, every frame: the rider the lens follows, and a replay on) */
     get shotLog(){ return shotLog; }, get featLog(){ return featLog; }, get target(){ return cTarget; }, get focus(){ return cFocus; }, get keep(){ return KEEP; }, camS:camS,
     /* a new course: the grid of the dirt's heights (so no camera sits inside a jump), the corners; a new race: forget the shots */
     buildGrid:function(){ HG=heightGrid(); sightGrid(); buildCorners(); RAILS=null; }, way:way,
