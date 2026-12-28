@@ -649,7 +649,7 @@ function closeRoom(msg){
 /* step 10 colour pick (Trouble, Sorry!, and Risk since brief 58): the lobby message lists the game's colours (colors), so a phone shows a picker with the colours
    other phones hold greyed out; a phone sends {t:"color"} and the host moves its seat when that colour is free. Other games: no list. */
 function pickColors(){ return chosenGame==="trouble"||chosenGame==="sorry"||chosenGame==="risk"||!!(plugE()&&plugE().pickColors); }   // Risk (brief 58): the army colours ARE the seat colours the phones picked (red, blue, green, yellow, black, pink, the solo page's colour names)
-function broadcastLobby(){ var m={t:"lobby", players:Object.keys(players).map(function(p){return players[p];})}; if(pickColors()&&!psMode) m.colors=ORDER().slice(); send(m, true); }
+function broadcastLobby(){ var m={t:"lobby", players:Object.keys(players).map(function(p){return players[p];})}; if(pickColors()&&!psMode) m.colors=ORDER().slice(); if(psMode) m.saved=1; send(m, true); }   // (saved: a saved game goes on; a phone offers no new rider for it)
 
 function onMsg(o){
   if(o&&o.pid&&typeof o.pid==="string") lastSeen[o.pid]=Date.now();
@@ -1741,7 +1741,7 @@ function psLobbyDraw(){
 }
 function psAdNote(){ var P=PSV(), ad=P&&P.adapters&&P.adapters[chosenGame]; return ad&&typeof ad.note==="string"?ad.note:""; }   // brief 78: a game's own plain sentence about what its save keeps (Scattergories: the round in progress)
 function psFocusId(id){ var nf=$(id); if(nf&&!nf.disabled){ var B=BG(); if(B&&B.focus&&B.focus.enabled&&B.focus.set) B.focus.set(nf); else nf.focus(); if(id==="psCont"){ var rc=document.querySelector(".lobby .rcol"); if(rc) rc.scrollTop=0; } } }   // (brief 120: the first focus of a lobby sits further down, so the list had scrolled and the words above Continue, whose game and how long ago, were out of sight on a TV)
-function psEnter(){ if(!psEnv) return; psMode=true; psDelArm=0; psLobbyDraw(); psFocusId($("psGo")&&!$("psGo").disabled?"psGo":"psNew"); }
+function psEnter(){ if(!psEnv) return; psMode=true; psDelArm=0; broadcastLobby(); psLobbyDraw(); psFocusId($("psGo")&&!$("psGo").disabled?"psGo":"psNew"); }
 function psLeave(){ psMode=false; renderLobby(); broadcastLobby(); psLobbyDraw(); psFocusId("psCont"); }   // "Start a new game instead": the ordinary lobby again (the same room, the phones stay)
 function psDelete(){
   var b=$("psDel"); if(!b) return;
@@ -3486,6 +3486,7 @@ function playScatter(){
         var chips=ev.entries.filter(function(e){ return e.slot===i&&e.raw; }).map(function(e){ var c=e.status==="ok"?"ok":e.status==="dup"?"dup":"invalid", rf=G.o.judge==="ref"&&e.by==="Referee"&&e.status!=="ok"; return '<span class="ch '+c+(rf?' ref':'')+'"><span class="w">'+esc(G.players[e.p].name)+'</span>'+esc(e.raw)+(e.pts?' <b>+'+e.pts+'</b>':'')+(rf?' <span class="x">· Referee: '+esc(e.reason||"scratched")+'</span>':'')+'</span>'; }).join("")||'<span style="opacity:.5">—</span>';
         return '<div class="scCt ans"><span>'+(i+1)+'.</span>'+(G.keyword?'<b class="scKL">'+esc(s.letter)+'</b> — ':'')+esc(s.label)+'<br>'+chips+'</div>'; }).join("")+'</div>'+
       '<div class="scP">'+G.players.map(function(p,i){ return i; }).sort(function(a,b){ return ((tot[b]||0)-(tot[a]||0))||(a-b); }).map(function(i){ var p=G.players[i]; return '<div style="border-color:'+cols[i]+'">'+esc(p.name)+' <b>+'+(tot[i]||0)+'</b></div>'; }).join("")+'</div>';
+    if(SU.tvFit) SU.tvFit(el);   // scatter/ui.js: a list too long for the screen scrolls inside it, the newest category in view
   }
   function drawScored(){
     var el=$("scTv"); if(!el) return;
