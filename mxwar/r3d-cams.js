@@ -1453,7 +1453,8 @@ export function createCams(VIEW){
     let n=0, minD=1e9, leadD=-1e9, d1=-1e9, d2=-1e9, d3=-1e9;
     for(let i=0;i<rs.length;i++){ const q=rs[i]; if((q.gone&&!q.crash)||!q.pos) continue; n++; if(q.D<minD) minD=q.D; if(q.D>leadD) leadD=q.D; if(q.D>d1){ d3=d2; d2=d1; d1=q.D; } else if(q.D>d2){ d3=d2; d2=q.D; } else if(q.D>d3) d3=q.D; }
     if(!n){ E.copy(gateCam(g)); T.set(g.x,g.y+0.85,g.z); cFocus.copy(T); RG.fov=50; RG.roll=0; RG.near=0.5; RG.clr=1.0; RG.follow=false; return; }
-    const hsT=!!(racing&&story&&story.src==="booth"&&story.kind==="holeshot"&&(+VIEW.T||0)<(story.until||0)+1), lim=Math.min(leadD-(hsT?7:16),d3-0.01);   /* (E1: while Adam names the man who has the holeshot the frame closes on the front: he is big enough to be seen) */   /* the frame set: within 16 m of the leader, and always the first three */
+    if(racing&&story&&story.src==="booth"&&story.kind==="holeshot"&&(+VIEW.T||0)<(story.until||0)+1) K.hs=true;   /* (E2: once closed on the front for the holeshot line, it stays closed: no zoom back out when the line ends) */
+    const hsT=!!K.hs, lim=Math.min(leadD-(hsT?7:16),d3-0.01);   /* (E1: while Adam names the man who has the holeshot the frame closes on the front: he is big enough to be seen) */   /* the frame set: within 16 m of the leader, and always the first three */
     let m=0, sx=0, sy=0, sz=0; for(let i=0;i<rs.length;i++){ const q=rs[i]; if((q.gone&&!q.crash)||!q.pos||q.D<lim) continue; m++; sx+=q.pos.x; sy+=q.pos.y; sz+=q.pos.z; }
     sx/=m; sy/=m; sz/=m;
     const gw=g.gw||14, back=clamp(gw*0.62+8,13,28)*(port?1.55:1), hgt=clamp(9+gw*0.28,12,20)*(port?1.2:1), follow=27*(port?1.3:1);   /* (high: the gate's truss and banner, 5-7 m up, must not cross the field as it launches) */
