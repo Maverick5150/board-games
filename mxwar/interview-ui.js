@@ -28,7 +28,8 @@ function kept(){ try{ return MX.Interviews&&MX.Interviews.last&&MX.Interviews.la
 function eventTitle(G){ var kd=kept(), nm=kd&&kd.city||"", kind=kd&&kd.kind==="main"?"Main Event":kd&&kd.kind==="moto"?"Moto":"", lab=kd&&kd.label||"", dc=""; try{ if(MX.Day&&G&&MX.Day.small(G)) dc=MX.Day.nick(G).cls+" "; }catch(e){} return (nm||"")+(kind?" - "+dc+kind:(lab&&nm?" - "+dc+lab:""))||lab||"The race"; }   /* (the smaller class says its class: "Race winner, 125 West Main Event, Los Angeles") */
 function eventSub(G){ var kd=kept(); if(kd&&kd.one) return (kd.year||G.year||"")+" "+(kd.sname||G.seriesName||"")+" - single race"; return (kd&&kd.year||G.year||"")+" "+(kd&&kd.sname||G.seriesName||"")+(kd&&kd.rn!=null&&kd.rounds?" - Round "+kd.rn:""); }
 var SAD=/^(fall|dnf|s_bad|back|passed|l_lost|l_held|t_ruts|t_whoops|t_rough)/, GLAD=/^(win|took_lead|c_win|p2|pass$|l_pass|climb)/, MOVE=/^(pass|battle|l_push|l_out|t_in|t_out|s_hole|alone)/;
-function toneOf(s,p){ var ks=s.ks||[], k=ks.length?String(ks[0]):""; if(SAD.test(k)) return 2; if(MOVE.test(k)) return 3; if(GLAD.test(k)||p.why==="win") return 1; return 0; }
+var HARD=/(q_dnf|q_fall|q_back|f_fall)/, HARDW=/tough one|better luck|wasn't the day/i, NICE=/(q_win|q_p2|q_p3|q_climb|f_pass|f_fast)/, NICEW=/congratulations|celebrate|enjoy the moment|great stuff/i;   /* (her own lines: serious about a fall or a lost race, bright about a win: r3d-lady-b.js moves and looks that way) */
+function toneOf(s,p){ if(s.who==="L"){ var q=(s.key||"")+" "+(s.ks||[]).join(" "), w=s.text||""; return HARD.test(q)||HARDW.test(w)?2:NICE.test(q)||NICEW.test(w)?1:0; } var ks=s.ks||[], k=ks.length?String(ks[0]):""; if(SAD.test(k)) return 2; if(MOVE.test(k)) return 3; if(GLAD.test(k)||p.why==="win") return 1; return 0; }
 function lowerEvent(G){ var kd=kept(), t=eventTitle(G).split(" - "); return t.length>1?t[1]+", "+t[0]:t[0]; }
 var lastSetup=-1;
 function specOf(G,p,k){

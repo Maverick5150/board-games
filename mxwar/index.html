@@ -1224,17 +1224,17 @@
   html[data-tv] .mx-cal__c span{margin-left:.4rem} html[data-tv] .mx-cal__c, html[data-tv] .mx-cal__w{overflow:visible} html[data-tv] .mx-cal li{line-height:1.3}
   html[data-tv] .mx-next{gap:.5rem} html[data-tv] .mx-next__t{line-height:1.2}
   html[data-tv] .mx-next .bg-btn{min-height:2.75rem}
-  html[data-tv] body.mx-v-season, html[data-tv] body.mx-v-race{overflow:hidden}   /* (one screen: no scroll bar) */
+  html[data-tv] body.mx-v-season:not(.mx-in-setup), html[data-tv] body.mx-v-race:not(.mx-in-setup){overflow:hidden}   /* (one screen: no scroll bar; the Menu opened from a race scrolls like the start page) */
   /* the TV race fills the screen: the top bar floats over the picture, and the bars fade after a few seconds (game.js HUD); the timing list, the clock and the caption stay */
   html[data-tv] body.mx-3d.mx-v-race{--hudtop:4.5rem}
   html[data-tv] body.mx-3d.mx-v-race.mx-hud-off{--hudtop:0rem}
-  html[data-tv] body.mx-3d.mx-v-race .bg-topbar{position:fixed; left:0; right:0; top:0; background:linear-gradient(180deg,rgba(7,9,18,.94),rgba(7,9,18,.7) 70%,rgba(7,9,18,0)); box-shadow:none; transition:opacity .45s ease, transform .45s ease}
+  html[data-tv] body.mx-3d.mx-v-race:not(.mx-in-setup) .bg-topbar{position:fixed; left:0; right:0; top:0; background:linear-gradient(180deg,rgba(7,9,18,.94),rgba(7,9,18,.7) 70%,rgba(7,9,18,0)); box-shadow:none; transition:opacity .45s ease, transform .45s ease}
   html[data-tv] body.mx-3d.mx-v-race .mx-race{height:100vh; padding-top:0}
   html[data-tv] body.mx-3d .mx-rhead{margin-top:calc(.75rem + var(--hudtop,0rem)); transition:margin-top .45s ease}
   html[data-tv] body.mx-3d .mx-tower{padding-top:calc(.75rem + var(--hudtop,0rem)); transition:padding-top .45s ease}
   html[data-tv] body.mx-3d .mx-capband, html[data-tv] body.mx-3d .mx-table, html[data-tv] body.mx-3d .mx-cambtn{transition:bottom .45s ease, opacity .45s ease}
   html[data-tv] body.mx-3d .mx-acts, html[data-tv] body.mx-3d .mx-stat, html[data-tv] body.mx-3d .mx-logw, html[data-tv] body.mx-3d .mx-race::before{transition:opacity .45s ease}
-  html[data-tv] body.mx-hud-off .bg-topbar{opacity:0; pointer-events:none; transform:translateY(-100%)}
+  html[data-tv] body.mx-hud-off:not(.mx-in-setup) .bg-topbar{opacity:0; pointer-events:none; transform:translateY(-100%)}   /* (the Menu over a race keeps its bar: it used to float, see-through, over the page's own words) */
   html[data-tv] body.mx-hud-off .mx-race{--tvbar:0rem}
   html[data-tv] body.mx-hud-off .mx-acts, html[data-tv] body.mx-hud-off .mx-stat, html[data-tv] body.mx-hud-off .mx-logw, html[data-tv] body.mx-hud-off .mx-cambtn, html[data-tv] body.mx-hud-off .mx-race::before{opacity:0; pointer-events:none}
   html[data-tv] body.mx-3d.mx-atgate #lapChip, html[data-tv] body.mx-3d.mx-atgate .mx-yc{visibility:hidden}   /* (at the gate the clock lay over the START banner: the length of the race stands in the timing list instead) */
@@ -1276,7 +1276,7 @@
   html[data-tv] body.mx-3d:not(.mx-std) .mx-yc .mx-yc__top{flex-wrap:wrap}
   html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__laps, html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__line, html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__why, html[data-tv] body.mx-3d:not(.mx-std) .mx-yc__red{display:none}
   html[data-tv] body.mx-3d:not(.mx-std) .mx-rhead{display:none}
-  html[data-tv] body.mx-3d:not(.mx-std) .mx-capband{left:1.25rem; width:min(36rem,56%)}
+  html[data-tv] body.mx-3d:not(.mx-std) .mx-capband{left:1.25rem; width:min(47rem,62%)}   /* (a caption is one line when it fits: at 36rem most lines broke in two with half the picture free; the right third stays the rider's) */
   html[data-tv] body.mx-3d:not(.mx-std) .mx-capband .bgv-cap__text{font-family:var(--mx-cond); font-weight:600; font-size:1.3rem; letter-spacing:.01em; line-height:1.15}
   html[data-tv] body.mx-3d:not(.mx-std) .mx-capband .bgv-cap{max-width:100%; padding-block:.15rem}
   html[data-tv] body.mx-3d .mx-banner:not(.is-flag), html[data-tv] body.mx-3d .mx-banner.is-yellow:not(.is-flag){top:calc(.6rem + var(--hudtop,0rem)); bottom:auto; left:50%; right:auto; width:max-content; max-width:calc(100% - 34rem); display:flex; align-items:baseline; justify-content:center; flex-wrap:wrap; gap:0 .5rem; padding:.2rem .8rem .25rem; border-radius:.4rem; text-wrap:balance}
@@ -1638,6 +1638,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
 <script src="../ui/voice.js"></script>
 <script src="booth.js"></script>
 <script src="boothclips.js"></script>
+<script src="exchanges-28.js"></script><script src="exchanges.js"></script>
 <script src="game.js"></script>
 <script src="setbox.js"></script>
 <script src="../ui/getapp.js" data-name="Motocross War" data-page="mxwar/index.html"></script>
