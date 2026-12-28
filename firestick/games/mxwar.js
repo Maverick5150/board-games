@@ -2573,7 +2573,7 @@
         [500, 1500].forEach(function (ms) { setTimeout(function () { if (first && first.isConnected && panelRes === res && !p.contains(document.activeElement) && !sheetOpen()) setFocus(first); }, ms); });   /* a sheet that was just closed (the picks) or the race view going away gives the focus back to nothing a moment later: the remote's OK must still find the button */
         if (o.countdown && first && !reduced()) {
           var left = Math.max(5, Math.round(dl(o.countdown) / 1000));
-          var tick = function () { var sm = first.querySelector("small"); if (sm) sm.textContent = (first.getAttribute("data-sub") ? first.getAttribute("data-sub") + " · " : "") + "in " + left + " s"; };
+          var tick = function () { var sm = first.querySelector("small"); if (sm) sm.textContent = (first.getAttribute("data-sub") ? first.getAttribute("data-sub") + " · " : "") + "in\u00a0" + left + "\u00a0s"; };   /* (the button never breaks "in 88 s" over two lines) */
           tick();
           panelT = setInterval(function () { if (!H.live() || panelRes !== res) { stopCountdown(); return; } if (document.hidden) return; left--;
             if (left <= 0 && left > -10 && o.hold && o.hold()) { var sm = first.querySelector("small"); if (sm) sm.textContent = first.getAttribute("data-sub") || ""; return; }   /* fix61: its time is up, but a line is still to be said over it (10 s at most) */
@@ -3116,7 +3116,7 @@
     function fanWho() {
       var f = ui.fan, of = f.f.bonus ? 6 : 5, out = G.humans.map(function (h, k) { var c = SEATS[k].color, s = f.f.sheets["h" + k] || { p: [] }, n = s.p.filter(Boolean).length + (s.b ? 1 : 0), rd = f.ready[k];
         return { n: G.riders[h].name, hex: hex(k), cpu: !H.isPhone(c), rd: !!rd, t: rd === "skip" ? "No picks" : rd ? "Ready" : H.isAway(c) ? "Away" : n ? n + " of " + of : "Choosing" }; });
-      Object.keys(f.f.sheets).forEach(function (key) { var s = f.f.sheets[key]; if (s.kind !== "human") out.push({ n: s.name, hex: "#c99f5e", rd: true, t: "Ready" }); });
+      Object.keys(f.f.sheets).forEach(function (key) { var s = f.f.sheets[key]; if (s.kind !== "human") out.push({ n: s.name, hex: "#c99f5e", rd: true, t: s.kind === "booth" ? "Commentator" : "Ready" });   /* (Adam and Eric pick too: said so, they read as two more players) */ });
       return out;
     }
     function renderPicks() {
