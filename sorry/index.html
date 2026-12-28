@@ -87,7 +87,7 @@
     background:linear-gradient(180deg,rgba(8,10,21,0),var(--ink-1) 32%)}
   .sr-dock #startBtn{flex:1 1 0; min-width:0}
   .sr-dock.has-resume #startBtn{padding-inline:.75rem}
-  .sr-resume{flex:1 1 0; min-width:0; padding:.5rem .75rem; border-radius:var(--r-lg)}
+  .sr-resume{flex:1 1 0; min-width:0; padding:.5rem .75rem; border-radius:var(--r-lg); white-space:normal}   /* "Turn 28 · 2 players · Dec 28, 5:04 AM" wraps inside the button (on TV it ran out of it) */
   .sr-resume > span{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; min-height:2.75rem}
   .sr-resume.bg-btn--secondary .bg-btn__sub, .sr-dock #startBtn.bg-btn--secondary .bg-btn__sub{color:var(--text-2)}
 
@@ -171,7 +171,7 @@
   .sr-mini{flex:none; display:grid; place-items:center; width:3rem; height:4rem; border-radius:.5rem; color:var(--accent-paper); font:400 1.75rem/1 var(--font-display);
     background:radial-gradient(95% 70% at 50% 15%, var(--paper-50) 0%, var(--paper-100) 62%, var(--paper-300) 100%);
     box-shadow:inset 0 0 0 .1875rem var(--paper-50), inset 0 0 0 calc(.1875rem + 1px) var(--accent-paper), 0 0 0 2px var(--ink-1), 0 0 0 4px var(--seat)}
-  .sr-mini.is-word{font-size:var(--fs-micro); letter-spacing:.01em}
+  .sr-mini.is-word{font-size:var(--fs-micro); letter-spacing:.01em; width:auto; min-width:3rem; padding:0 .45rem}   /* the word is wider than a number: the card grows with it (on TV "Sorry!" ran out of the 3rem card) */
   #moveSub{margin:0 0 1rem}   /* room for the first option's focus ring and TV lift (the best move leads the list and takes the focus) */
   /* the move sheet keeps the board in view (step 4 review): a lighter scrim (the move sheet is this page's only sheet); on a phone
      the board scrolls up under the top bar and the sheet takes the room below it (peek(), when the screen is tall enough); on TV
@@ -265,6 +265,7 @@
     html:not([data-tv]) .sr-hero{padding-top:5.5rem}
     html:not([data-tv]) .sr-hero .bg-hero__layer{bottom:0; aspect-ratio:auto; background-size:cover; background-position:50% 40%}
   }
+  .bg-topbar__name{padding-bottom:.16em; margin-bottom:-.16em}   /* the clip of the title cut the tail of the y in "Sorry!"; the margin keeps the bar's layout */
 </style>
 <script src="../sound.js"></script>
 <script src="../skins.js"></script>
@@ -1124,6 +1125,7 @@ function declareWinner(c){
 function endTurnOrAgain(c,v,moved){
   if(v===2){   // official rules: a 2 always draws again, even when it could not be played
     card=null; currentActions=[]; actionsEl.innerHTML="";
+    { const t=stats.turns; stats.turns=Math.max(0,t-1); takeSnap(); stats.turns=t; }   // the save is this player's next draw, so closing the page now keeps the move of the 2 (loading it counts the turn again: one less here)
     setStatus(`${dot(c)} Drew a 2 — ${isHuman[c]?"<b>draw again!</b>":"draws again…"}`);
     if(isHuman[c]){ showDeck(); } else { later(aiTurn,1050); }
   } else {
@@ -1244,7 +1246,7 @@ const seatPreview=document.getElementById("seatPreview");
 const svToastEl=document.getElementById("svtoast");
 // winGen: the game whose end was handled; winShown: the game whose Victory screen opened; result: the Menu offers "See the result";
 // picking: the sheet is closing because a move was picked
-const ui={strip:"", turnKey:"", meta:{}, table:"", winGen:-1, winShown:-1, result:false, picking:false, peek:false};
+const ui={strip:"", turnKey:"", meta:{}, table:"", winGen:-1, winShown:-1, result:false, picking:false, peek:false, cont:false};   // cont: a fresh page offers Continue for the saved game
 function BG(){ return window.BGUI||null; }
 function onTV(){ return document.documentElement.hasAttribute("data-tv"); }
 function icon(n){ const B=BG(); return B&&B.icon?B.icon(n):""; }
@@ -1376,11 +1378,12 @@ function moveText(c,a){
   else { detail=fromTo(c,p.loc,end(p)); if(a.k==='swap'||a.k==='sorry') detail+=" · "+pawnName(a.target,c)+" to "+sq(c,end(a.target)); }
   return {token:String(n), label, desc:[lead].concat(notes).join(" "), detail};
 }
-function bestIndex(acts){ let b=0, bs=-1e9; acts.forEach((a,i)=>{ const s=scoreAction(a); if(s>bs){ bs=s; b=i; } }); return b; }   // the computer's own pick
+function ownBack(a){ if(a.k==='split'||a.k==='pass') return 0; const L=outcome(a), c=a.p.color; return pawns[c].filter(q=>q.loc.t!=='start'&&L.get(q).t==='start').length; }   // own pawns a slide sends back to Start
+function bestIndex(acts){ let b=0, bs=-1e9; acts.forEach((a,i)=>{ const s=scoreAction(a)-ownBack(a)*150; if(s>bs){ bs=s; b=i; } }); return b; }   // the computer's old pick, never a slide over our own pawn while another move is there (the mark said "best" for it)
 function fillMoveSheet(c,v,acts){
   const word=(v==='sorry'), best=acts.length>1?bestIndex(acts):-1, chev=icon("chevron");
   sheetCard.textContent=word?"Sorry!":String(v); sheetCard.classList.toggle("is-word",word); sheetCard.setAttribute("data-seat",SEAT[c]);
-  document.getElementById("moveEyebrow").textContent=(humanCount>1||named(c)?pn(c):"You")+" drew "+(word?"a Sorry! card":(v===8||v===11?"an ":"a ")+v);
+  document.getElementById("moveEyebrow").textContent=(humanCount>1||named(c)?pn(c):"You")+" drew "+(word?"a Sorry!":(v===8||v===11?"an ":"a ")+v);   // "a Sorry!": one line on the TV beside the card
   document.getElementById("moveTitle").textContent=acts.length>1?"Choose your move":"Your move";
   document.getElementById("moveSub").textContent=CARD_TEXT[v]+"."+(best>=0?" The best move is marked.":"");
   const order=acts.map((a,i)=>i); if(best>0){ order.splice(best,1); order.unshift(best); }   // the marked best move leads the list (data-i keeps the pick)
@@ -1544,7 +1547,7 @@ function humanList(){ const B=BG(); return (nameUI&&B&&B.names)?nameUI.names():n
 function syncStart(){
   skEach(); { const nc=document.getElementById("nameCard"), ns=nc&&nc.closest("section"); if(ns) ns.hidden=!humanCount; }   // brief 124: 0 people = watch the computers play: no name or colour to pick
   const total=Math.min(4,Math.max(2,humanCount+cpuCount)), cols=seatsFor(total), tv=onTV();
-  const resumable=armed&&players.length>0&&!gameOver;
+  const resumable=(armed&&players.length>0&&!gameOver)||ui.cont;
   // mid-game the dock leads with Resume (gold) and keeps "New game" beside it as the secondary
   startLabel.textContent=resumable?"New game":"Start Sorry!";
   dockEl.classList.toggle("has-resume",resumeBtn.style.display!=="none");   // two buttons side by side: equal widths
@@ -1623,20 +1626,36 @@ function loadGame(d){
   players=d.players; isHuman=d.isHuman; cpuNames=(d.cpuNames&&typeof d.cpuNames==="object")?d.cpuNames:{}; humanNames=(d.humanNames&&typeof d.humanNames==="object")?d.humanNames:{}; pawns=d.pawns; turn=d.turn; deck=d.deck; humanCount=d.humanCount!=null?d.humanCount:humanCount; cpuCount=d.cpuCount!=null?d.cpuCount:cpuCount;
   cpuList=skClean(d.skills); setSkill(d.skill); aiBrains={};   // optional field: saves from before the brain are Normal; a loaded game starts its brains fresh
   setSpeed(d.speed);   // optional field: saves from before Game speed play at Medium
-  card=null; gameOver=false; busy=false; armed=true;
+  card=null; gameOver=false; busy=false; armed=true; ui.cont=false;
   stats=readStats(d.stats); clockOn(); ui.result=false;   // saves from before the stats field start fresh counters
   setHumanSeg(); drawCpuSeg();                            // the New game pickers show the loaded game's player counts
   buildStrip();
   buildBoard(); beginTurn();
 }
-startBtn.addEventListener("click",()=>{ Sound.skip(); armed=true; startGame(humanCount, cpuCount, true); showSetup(false); });
-resumeBtn.addEventListener("click",()=>{ showSetup(false); });
+startBtn.addEventListener("click",()=>{ Sound.skip(); ui.cont=false; armed=true; startGame(humanCount, cpuCount, true); showSetup(false); });
+resumeBtn.addEventListener("click",()=>{
+  if(ui.cont&&!armed){   // a fresh page: Continue the last game (the same path as "Continue last game" under Save and load)
+    const au=document.querySelector('#svbar button[data-a="au"]'); if(au&&!au.disabled) au.click();
+    if(!armed){ ui.cont=false; resumeBtn.style.display="none"; syncStart(); }
+    return;
+  }
+  showSetup(false);
+});
+/* a fresh page with an unfinished game saved: the dock offers Continue (gold) next to New game, so it is on screen without scrolling down to Save and load (as in Snakes and the newer games) */
+function contOffer(){
+  ui.cont=false; if(armed) return false;
+  let a=null; try{ a=Saves.get?Saves.get("sorry","auto"):null; }catch(e){ a=null; }
+  const d=a&&a.data; if(!d||!Array.isArray(d.players)||!d.players.length||!d.pawns) return false;
+  ui.cont=true; resumeBtn.style.display="block"; document.getElementById("resumeLabel").textContent="Continue";
+  document.getElementById("resumeSub").textContent="Turn "+Math.max(1,readStats(d.stats).turns)+" · "+d.players.length+" players"+(Saves.when&&a.ts?" · "+Saves.when(a.ts):"");
+  syncStart(); return true;
+}
 menuBtn.addEventListener("click",()=>{
   // offer Resume only when a game is actually in progress, or "See the result" when the game has just ended and its Victory
   // screen is still to come (the Menu was opened in the moment between the winning move and the Victory screen)
   const B=BG(), result=gameOver&&armed&&players.length>0&&ui.winShown!==gen&&!!(B&&B.win);
   resumeBtn.style.display = ((players.length>0 && !gameOver) || result) ? "block" : "none";
-  ui.result=false; document.getElementById("resumeLabel").textContent="Resume";
+  ui.result=false; ui.cont=false; document.getElementById("resumeLabel").textContent="Resume";
   document.getElementById("resumeSub").textContent=gameOver?"":"Turn "+Math.max(1,stats.turns)+" · "+(players[turn]?pn(players[turn]):"");
   saveBar.refresh();
   showSetup(true);
@@ -1652,7 +1671,7 @@ menuBtn.addEventListener("click",()=>{
 const homeBtn=document.getElementById("homeBtn");
 function backStep(){   // the page's own steps, once nothing is open on top
   if(!setupShown()){ menuBtn.click(); return "menu"; }
-  if(resumeBtn.style.display!=="none"){ resumeBtn.click(); return "resume"; }
+  if(resumeBtn.style.display!=="none"&&!ui.cont){ resumeBtn.click(); return "resume"; }   // on a fresh page Back still goes to all games
   return false;
 }
 
@@ -1734,6 +1753,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.documentElement.classList.add("sr-luxe");
   if(B.icon) document.querySelectorAll("[data-icon]").forEach(el=>{ if(!el.querySelector("svg")) el.insertAdjacentHTML("afterbegin",B.icon(el.getAttribute("data-icon"))); });
   saveBar.refresh();
+  if(ui.cont&&!armed) focusTV(resumeBtn);   // TV: a saved game waits on Continue
   ui.strip=""; ui.table=""; uiSync();
   document.addEventListener("bgui:win",ev=>{ document.documentElement.classList.toggle("sr-lock",!!(ev.detail&&ev.detail.open)); });
   document.addEventListener("bgui:tv",()=>{ deviceCopy(); syncStart(); ui.table=""; uiSync(); });
@@ -1744,7 +1764,7 @@ deviceCopy();
 buildBoard();
 startGame(1,1);
 saveBar.refresh();
-showSetup(true);
+showSetup(true); contOffer();
 
 if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
 })();
