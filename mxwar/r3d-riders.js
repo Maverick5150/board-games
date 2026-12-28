@@ -19,9 +19,10 @@ import {SEAT_BD} from "./r3d-rider-seat.js";
 import {buildRider,NB} from "./r3d-rider-model.js";
 import {helmWords} from "./r3d-helmet.js";   /* the helmet team: the words on the helmets */
 export {NB};   /* (brief 72: the cams' lite replay ring copies NB*12 floats a rider from R.bones) */
-import {newRig,poseRide,poseBody,poseKick,poseJoints,jointsOf,workStep,blendStart,blendStep} from "./r3d-rider-pose.js";
+import {newRig,poseRide,poseBody,poseKick,poseJoints,jointsOf,workStep,blendStart,blendStep,_SKO} from "./r3d-rider-pose.js";
 export {jointsOf};   /* (number 8: how he is drawn now, for the fall that starts from it: race3d.js) */
 import {applyApparel,AP_VERT_DECL,AP_VERT_SET} from "./r3d-rider-apparel.js";   /* the outfit painted in the fragment shader (polish step) */
+import {HAND_VS,handsInit,handsPose,handsCommit} from "./r3d-hand.js";   /* (2026-12-28: the gloves are hands: the fingers bent in the shader by a few numbers a hand, r3d-hand.js) */
 import {clothSheet} from "./r3d-rider-cloth.js";   /* the cloth package: the folds baked from a cloth simulation */
 import {dressList} from "./r3d-era.js";   /* the periods: a maker's colours by year */
 import {gearTexture,gearCell,gearSet,packRGB} from "./r3d-gear.js";   /* number 30: the race gear: the atlas of printed layouts, who wears what */
@@ -90,6 +91,7 @@ attribute vec4 aSkin; attribute vec4 aFx; attribute vec4 aInstA; attribute vec4 
 uniform highp sampler2D uBones; uniform float uTime;
 #ifdef MX_FING
 attribute vec4 aFing; attribute vec3 aFlexN;
+${HAND_VS}
 #endif
 #ifdef MX_WRINKLE
 varying vec3 vMxP; varying float vMxK;
@@ -113,6 +115,7 @@ vec4 mxR0,mxR1,mxR2; mxRows(mxR0,mxR1,mxR2);
 vec3 mxN=normal;
 #ifdef MX_FING
  mxN+=aFlexN*mxFx();
+ if(aFing.w>2.5){ mxHP=position; mxHand(mxHP,mxN); mxHD=true; }   /* (r3d-hand.js: a finger of the glove, bent at its joints) */
 #endif
 vec3 objectNormal=normalize(vec3(dot(mxR0.xyz,mxN),dot(mxR1.xyz,mxN),dot(mxR2.xyz,mxN)));
 #ifdef USE_TANGENT
@@ -126,9 +129,15 @@ const SKIN_POS=`
 #endif
 vec4 mxP=vec4(position,1.0);
 #ifdef MX_FING
- mxP.xyz+=aFing.xyz*(aFing.w>1.5?mxFx():(aFing.w>0.5?aInstD.y:(aFing.w<-0.5?aInstD.z:0.0)));
+ if(aFing.w>2.5){ if(!mxHD){ vec3 mxNn=normal; mxHP=position; mxHand(mxHP,mxNn); } mxP.xyz=mxHP; } else mxP.xyz+=aFing.xyz*(aFing.w>1.5?mxFx():0.0);
 #endif
 vec3 transformed=vec3(dot(mxR0,mxP),dot(mxR1,mxP),dot(mxR2,mxP));
+#ifdef MX_HELMOFF
+ if(uHelmOff[int(clamp(aInstA.x,0.0,63.0)+0.5)]>0.5) transformed=vec3(0.0,-1.0e4,0.0);   /* (N4: a man in a fight whose helmet is off: the shell is gone from his head, r3d-fight-props.js draws his own head) */
+#endif
+#ifdef MX_FACEOFF
+ if(aSkin.x>3.5&&aSkin.x<4.5&&aSkin.y>3.5&&aSkin.y<4.5&&aSkin.w<0.001&&uHelmOff[int(clamp(aInstA.x,0.0,63.0)+0.5)]>0.5) transformed=vec3(0.0,-1.0e4,0.0);   /* (N4: the body's own face plate, a loft on the head bone alone, goes with the helmet: the bare head of the fight is drawn in its place) */
+#endif
 #ifdef MX_WRINKLE
  vMxP=position; vMxK=clamp(0.25+aFx.y*1.4,0.0,1.0);
 #endif
@@ -147,7 +156,7 @@ const SKIN_COLOR=`
 function skinMat(mat,U,kind,opts){
   opts=opts||{};
   mat.onBeforeCompile=sh=>{
-    sh.uniforms.uBones=U.uBones; sh.uniforms.uTime=U.uTime;
+    sh.uniforms.uBones=U.uBones; sh.uniforms.uTime=U.uTime; if(U.uHands) sh.uniforms.uHands=U.uHands;
     if(opts.apparel) applyApparel(sh,opts.apparel,opts.kind||"cloth",opts.G);
     if(kind==="main"){ sh.uniforms.uMxKeep=MX_KEEP; sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\n"+KEEP_FS_DECL)
       /* (milestone 2 polish, director notes D3 / N3: the chase subject rides WITH the lens, so the camera motion blur smeared his own body and bike into ghosts; inside the keep sphere the
@@ -155,6 +164,8 @@ function skinMat(mat,U,kind,opts){
       .replace("#include <opaque_fragment>","#include <opaque_fragment>\n if(uMxMask>1.5||uMxMask>0.5&&mxKept()) gl_FragColor.a=0.0;"); sh.uniforms.uMxMask=MX_MASK; }
     if(kind==="main") sh.fragmentShader=KEY_RIM(sh.fragmentShader);   /* (light and shadow team: the bright edge toward the key light, r3d-key.js) */
     if(kind==="main") sh.fragmentShader=sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n/* the near-lens fade (director note D12: no body ever fills the lens): a dithered dissolve between 1.15 m and 0.5 m from the camera (milestone 2 polish; was 1.7 / 0.8); never the chase subject (milestone 2 merge: r3d-util.js MX_KEEP) */\n { float mxZ=vViewPosition.z; if(mxZ<1.15&&!mxKept()){ float mxA=smoothstep(0.5,1.15,mxZ); if(mxA<fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))))) discard; } }");
+    if(kind==="main"&&opts.kind==="shell"){ sh.uniforms.uHelmOff=U.uHelmOff; sh.vertexShader="#define MX_HELMOFF\nuniform float uHelmOff[64];\n"+sh.vertexShader; }
+    if(kind==="main"&&opts.kind==="cloth"&&opts.fing){ sh.uniforms.uHelmOff=U.uHelmOff; sh.vertexShader="#define MX_FACEOFF\nuniform float uHelmOff[64];\n"+sh.vertexShader; }
     if(opts.fing) sh.vertexShader="#define MX_FING\n"+sh.vertexShader;   /* (brief 115: the near rider's fingers) */
     if(opts.wrinkle&&!opts.apparel){ sh.vertexShader="#define MX_WRINKLE\n"+sh.vertexShader;
       sh.fragmentShader="#define MX_WRINKLE\nvarying vec3 vMxP; varying float vMxK;\n"+sh.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\n { float w=sin(vMxP.y*46.0+2.2*sin(vMxP.x*29.0+vMxP.z*35.0))*0.55+sin(vMxP.y*83.0+vMxP.z*41.0+1.7)*0.25; diffuseColor.rgb*=1.0+0.06*w*vMxK; }"); }
@@ -168,7 +179,7 @@ function skinMat(mat,U,kind,opts){
     if(opts.atlas) vs=vs.replace("#include <uv_vertex>","#include <uv_vertex>\n#ifdef USE_MAP\n vMapUv=vec2((aInstC.z+uv.x)*uGrid.x,1.0-(aInstC.w+1.0-uv.y)*uGrid.y);\n#endif");
     sh.vertexShader=vs;
   };
-  mat.customProgramCacheKey=()=>"mx-skin-"+kind+"-"+(opts.tag||"")+(opts.atlas?"-atlas":"")+(opts.rim?"-rim":"")+(opts.rimLo?"-rl":"")+(opts.wrinkle&&!opts.apparel?"-wr":"")+(opts.apparel?"-ap"+opts.apparel+(opts.kind||""):"")+(opts.fing?"-fg":"");   /* (a key of its own per material: three.js only calls onBeforeCompile for a program it has not built yet, so a second material with the same key would never get its uniforms) */
+  mat.customProgramCacheKey=()=>"mx-skin-"+kind+"-"+(opts.tag||"")+(opts.atlas?"-atlas":"")+(opts.rim?"-rim":"")+(opts.rimLo?"-rl":"")+(opts.wrinkle&&!opts.apparel?"-wr":"")+(opts.apparel?"-ap"+opts.apparel+(opts.kind||""):"")+(opts.fing?"-fg":"")+(opts.kind==="shell"?"-ho":"")+(opts.kind==="cloth"&&opts.fing?"-fo":"");   /* (a key of its own per material: three.js only calls onBeforeCompile for a program it has not built yet, so a second material with the same key would never get its uniforms) */
   return mat;
 }
 /* an instanced geometry (a plain Mesh drawn instanced: no instance matrix) over a source geometry, sharing the per-instance attributes */
@@ -189,7 +200,7 @@ export function createRiders(list,opts){
   /* ---- the skinned riders ---- */
   const boneData=new Float32Array(n*NB*12), boneTex=new THREE.DataTexture(boneData,NB*3,n,THREE.RGBAFormat,THREE.FloatType);
   boneTex.minFilter=boneTex.magFilter=THREE.NearestFilter; boneTex.generateMipmaps=false; boneTex.needsUpdate=true;
-  const U={uBones:{value:boneTex},uTime:{value:0}}, G={gear:{value:GT},gearL:{value:Math.log2(GT.image.width/1024)},num:{value:A.tex},numG:{value:new THREE.Vector3(1/A.cols,1/A.rows,128*aScale*(A.PS||1))}};
+  const HD=handsInit(n), U={uBones:{value:boneTex},uTime:{value:0},uHelmOff:{value:new Float32Array(64)},uHands:{value:HD.tex}}, G={gear:{value:GT},gearL:{value:Math.log2(GT.image.width/1024)},num:{value:A.tex},numG:{value:new THREE.Vector3(1/A.cols,1/A.rows,128*aScale*(A.PS||1))}};
   G.words={value:helmWords(THREE,opts.year)}; G.helmY={value:+opts.year||0};   /* the helmets' words: eight of the game's own sponsor names (r3d-helmet.js) */
   G.gearH={value:fineNone()}; G.gearHR={value:new THREE.Vector3(-1,-1,-1)};   /* (the faces package, 19e: the close riders' finer outfit, see fineStep) */
   clothSheet(G,lo||(opts.texMax||2048)<=512);   /* (G.cloth, G.clothG: the sheet arrives a moment later; the FIRE TV tier keeps half of it) */
@@ -260,8 +271,11 @@ export function createRiders(list,opts){
     pb:new Float32Array(n*PB),   /* brief 72: what poseBike was given this frame, a rider a row (the bike's world matrix, the suspension, the wheels, the mud, the bars, the red plate): the cams' lite replay ring records it */
     rig:list.map((r,i)=>newRig(i,r.name,r.dev,opts.year)),bones:boneData,boneTex,U,hiInst,loInst,nHi:Math.max(0,opts.riderHi!=null?opts.riderHi:(lo?3:8)),nHiMax:opts.riderHiMax|0,bigPx:opts.riderBigPx||0,sz:new Float32Array(n),dt:1/60,t:0,order:[],lod:new Int8Array(n),stats:{hi:0,lo:0,tris:hiModel.tris}};
   grp.userData.R=R;   /* (r3d-look.js: the shadows under the bikes are thrown by the riders as drawn) */
+  R.hd=HD;   /* (r3d-hand.js: what each hand does, the texture of the fingers) */
   /* scratch */
   R._m=new THREE.Matrix4(); R._q=new THREE.Quaternion(); R._e=new THREE.Euler(0,0,0,"YZX"); R._v=new THREE.Vector3(); R._s=new THREE.Vector3(1,1,1);
+  R.pinHi=new Uint8Array(n);   /* (N4: R.pinHi[i]=1 keeps rider i on the full model) */
+  R.helmOff=U.uHelmOff.value;   /* (N4: R.helmOff[i]=1 takes rider i's helmet off his head for the fight scene) */
   R.G=G;   /* (the apparel's uniforms: the cloth sheet, the gear atlas) */
   R.print=printNew(R,opts);   /* (r3d-crisp.js: the near print, G.numH / G.numHR) */
   if(FINE_LIVE) fineEnd(FINE_LIVE); R.fine=GT.image.width<=1024?{t:0,done:0,year:opts.year,slot:[-1,-1,-1],b:new Int32Array(3),tex:null,data:null}:null; if(R.fine) FINE_LIVE=R;
@@ -293,6 +307,7 @@ export function poseRider(R,i,B,st){
     if(rig.to.ev===1){ st.lens=0; R.lens[i]=0; rig.to.ft=0.45; filmSpawn(R,i,e,st,rig.to); }
     if(rig.to.ft>0){ rig.to.ft-=R.dt; if(rig.to.ft>0) R.lens[i]=-rig.to.ft/0.45; else rig.to.ft=0; } }   /* (brief 82: the film is off: the lens is clean, the film leaves the hand; E5: and the clean lens flashes for 0.45 s: a negative lens in the shader) */   /* (brief 82: the film is off: the lens is clean, the film leaves the hand) */
   blendStep(rig,R.bones,base,ref,R.dt);
+  handsPose(R,i,st,mode==="body"?null:_SKO);   /* (r3d-hand.js: the fingers' pose, the wrist of a hand off its grip) */
   if(R.fl[i*16]!==0) filmStep(R,i,R.dt);
   if(R.shown) R.shown[i]=1;
 }
@@ -442,7 +457,8 @@ export function commit(R,cam,dt,hp){
     else score=i;
     if(R.me[i]) score*=0.3;
     if(R.lod[i]===1) score-=1.5;   /* brief 91 round 1: a rider who has the full model keeps it unless another is at least 1.5 m nearer (a row is 1 m apart; the camera moving along it must not swap them) (a standing row: every rider about as far from the lens, the choice flipped with every tiny move: numbers and helmet stripes popped on and off) */
-    if(R.force===i) score=-1e3;   /* (brief 100: the rider the camera is on after a fall is always the first: the full model) */
+    if(R.force===i) score=-1e3;
+    if(R.pinHi&&R.pinHi[i]) score=-2e3-i;   /* (N4: the two men in a fight always have the full model: their helmets come off, their faces are seen) */   /* (brief 100: the rider the camera is on after a fall is always the first: the full model) */
     order.push(i,score); }
   /* sort the (index, score) pairs by score (n is at most 40) */
   if(R.fine) fineStep(R,dt,hpx*2); if(R.print) printStep(R,dt,hpx*2);
@@ -462,6 +478,7 @@ export function commit(R,cam,dt,hp){
   const S=R.S; S.hiBody.geometry.instanceCount=nh; S.hiHelmet.geometry.instanceCount=nh; S.loBody.geometry.instanceCount=nl;
   if(S.hiShadow){ S.hiShadow.geometry.instanceCount=nh; S.hiShadow.visible=nh>0; }
   S.hiBody.visible=S.hiHelmet.visible=nh>0; S.loBody.visible=nl>0; R.stats.hi=nh; R.stats.lo=nl;
+  handsCommit(R,nh,H);   /* (r3d-hand.js: the fingers into their texture, the levers as the bike shows them) */
   R.boneTex.needsUpdate=true;
 }
 export function setRed(R,list){ /* the red plate moved: redraw the atlas */ const A=atlas(list,R.aScale||1,R.wear); R.A.tex.image=A.canvas; R.A.tex.needsUpdate=true; }

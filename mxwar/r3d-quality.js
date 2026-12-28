@@ -13,6 +13,7 @@ const THREE=THREE_NS;
 import {setAniso} from "./r3d-util.js";
 import {createBench} from "./r3d-perf-bench.js";
 import {createWarm} from "./r3d-perf-warm.js";
+import {createUpscaler,readUpStore} from "./r3d-upscale.js";   /* N3: the sharp upscale of a picture that is smaller than the screen (the Fire TV) */
 const GL=typeof window!=="undefined"?window:globalThis;
 /* the REAL clock: the capture harness replaces performance.now with a virtual one, and a GPU probe or a GPU sample must be timed with the wall clock */
 const nowMs=(GL.Performance&&GL.Performance.prototype&&GL.Performance.prototype.now&&GL.performance)?()=>GL.Performance.prototype.now.call(GL.performance):()=>Date.now();
@@ -385,8 +386,8 @@ export function createQuality(env){
   const dev={mobile:/Android|iPhone|iPad|iPod|Mobile/i.test(ua),dpr:GL.devicePixelRatio||1,cores:(GL.navigator&&navigator.hardwareConcurrency)||0,mem:(GL.navigator&&navigator.deviceMemory)||0};
   Object.defineProperty(dev,"tv",{get:isTV,enumerable:true});   /* live: the app may set data-tv after the view is made */
   /* 1. what GPU: a throwaway context, so the renderer can be made with the right attributes (MSAA cannot be changed later) */
-  let gpu0={cls:1,family:"unknown",string:"",software:false}, hdrOK=true;
-  try{ const c=document.createElement("canvas"), g=c.getContext("webgl2")||c.getContext("webgl"); if(g){ gpu0=classifyGpu(gpuString(g)); hdrOK=!!(GL.WebGL2RenderingContext&&g instanceof GL.WebGL2RenderingContext&&(g.getExtension("EXT_color_buffer_float")||g.getExtension("EXT_color_buffer_half_float"))); const lc=g.getExtension("WEBGL_lose_context"); if(lc) lc.loseContext(); } }catch(e){}
+  let gpu0={cls:1,family:"unknown",string:"",software:false}, hdrOK=true, gl2ok=false;
+  try{ const c=document.createElement("canvas"), g=c.getContext("webgl2")||c.getContext("webgl"); if(g){ gl2ok=!!(GL.WebGL2RenderingContext&&g instanceof GL.WebGL2RenderingContext); gpu0=classifyGpu(gpuString(g)); hdrOK=!!(GL.WebGL2RenderingContext&&g instanceof GL.WebGL2RenderingContext&&(g.getExtension("EXT_color_buffer_float")||g.getExtension("EXT_color_buffer_half_float"))); const lc=g.getExtension("WEBGL_lose_context"); if(lc) lc.loseContext(); } }catch(e){}
   /* 2. which tier: an explicit request > a stored choice for this GPU > the GPU class (then the probe) */
   let source="gpu", want=null;
   const req=urlParam("quality")||urlParam("tier")||(GL.DEMO?urlParam("q"):null)||document.documentElement.getAttribute("data-quality");
@@ -406,11 +407,21 @@ export function createQuality(env){
   /* MSAA (fixed when the renderer is made): only where the frame is drawn straight to the screen. Under the post chain (BALANCED and up) the chain's own FXAA does the edges and a multisampled
      canvas would only add a 4x buffer and a resolve to a full-screen pass (milestone 2, measured in BG_audit/sprint/mxvis2/perf/). A GPU without half-float targets runs no chain: MSAA then. */
   const msaaQ=urlParam("msaa");
-  const msaaWanted=msaaQ==="0"?false:msaaQ==="1"?true:(!LO0&&(TIERS[tierId].msaa||!hdrOK));
+  const upQ=urlParam("up"), upWanted=gl2ok&&upQ!=="0"&&(upQ==="1"||!TIERS[tierId].post.on||tierId==="firetv"||tierId==="lite");   /* (N3: a tier without the post chain draws into a target of the ladder's size and the sharp pass puts it on the full-size canvas: its anti-aliasing is the target's own 4x multisampling, the canvas needs none) */
+  const upStored=(upWanted&&upQ!=="1")?readUpStore(gpu0.string):null, upOn0=upWanted&&(upQ==="1"||!!(upStored&&upStored.level!=="off"));   /* (the answer of the self-test on this GPU: the canvas needs no multisampling of its own when the pass is on; until a device has answered, the canvas is the plain way's) */
+  const msaaWanted=upOn0?false:msaaQ==="0"?false:msaaQ==="1"?true:(!LO0&&(TIERS[tierId].msaa||!hdrOK));
   const renderer=new THREE.WebGLRenderer({antialias:msaaWanted,powerPreference:"high-performance",alpha:false,stencil:false,preserveDrawingBuffer:false});
   const maxAniso=renderer.capabilities.getMaxAnisotropy()||1;
   const Q={renderer:renderer,dev:dev,gpu:gpu0,fixed:false,stats:{prDrops:0,prRaises:0,shadowDrop:false,sheds:0,upMoves:0,reverts:0,probeMs:0},events:[]};
   Q.weakGPU=gpu0.cls<=0;
+  const UP=upWanted?createUpscaler(renderer,{gpu:gpu0.string,fake:parseFloat(urlParam("upfake"))||0,fakeLight:parseFloat(urlParam("upfakel"))||0}):null; Q.up=UP; renderer.__mxUp=UP;
+  if(UP&&UP.ok){
+    const sq=parseFloat(urlParam("sharp")); if(sq>=0&&sq<=1) UP.sharp=sq; const mq=urlParam("upmode"); if(mq!=null&&mq!=="") UP.modeForce=+mq|0;
+    { const ul=String(urlParam("uplim")||"").split(",").map(parseFloat); if(ul.length===3&&ul.every(x=>x>0)) UP.lim={extra:ul[0],frame:ul[1],budget:ul[2]}; }
+    if(upQ==="1"){ UP.forced=true; UP.setLevel("full","forced by ?up=1"); }
+    else if(upStored){ UP.fromStore=true; UP.setLevel(upStored.level,"remembered for this GPU: "+upStored.why); UP.upMs=upStored.extra||0; }
+    else UP.why="not tested yet";
+  }
   /* 3. the probe: only when nobody decided and the GPU is not known to be weak (the probe may move the prior one tier either way) */
   Q.probe=null;
   if(!want&&!tvStick&&gpu0.cls>=1&&env.probe!==false&&!gpu0.software){
@@ -441,7 +452,7 @@ export function createQuality(env){
   function setRung(){
     const e=eff(); RG=buildRungs(e,LOcur,phoneOn&&!LOcur?(phoneW>0?phoneW:-1):0,floorSi);
     ladder=createLadder({T:phoneOn&&phoneW>0?1000/(phoneFps||30):1000/targetFps(),rungs:RG.rungs,k0:RG.k0,cost:k=>rungCost(RG.rungs[k],e),upMargin:phoneOn&&(phoneW>0||e.pieces)?0.7:0,dwell:phoneOn&&(phoneW>0||e.pieces)?10:(isTV()&&e.res.floorW?4:0),banK:(!phoneOn&&isTV()&&e.res.floorW)?2:0});   /* (N3: a TV that stepped down climbs back sooner: a step is tried again after 4 s, not 7, and a rung that failed rests 2 dwells, not 3) */   /* (a phone that draws for the TV keeps 30 % of the frame free: it must not grow hot in 20 minutes) */
-    rung=RG.rungs[ladder.k]; recompute();
+    rung=RG.rungs[ladder.k]; recompute(); if(UP) UP.setOn(!e.post.on);
   }
   /* what the pieces are at a rung (live.pieces; the warm-up asks for every rung's too) */
   function piecesOf(r,e){ const P=e.pieces; return {soft:!!(r.soft&&P),casters:!!(r.casters&&P),crumbs:P?(r.crumbs||0):0,blades:P?Math.min(P.blades||0,r.crumbs||0):0,mb:!!(r.mb&&P),ao:!!(r.ao&&P),shafts:!!(r.shafts&&P),puddles:!!(P&&P.puddles&&r.crumbs>=0.5),shsize:r.shsize||e.shadow.size}; }
@@ -576,7 +587,7 @@ export function createQuality(env){
     fence=null;
   }
   Q.adapt=function(dt,ms){
-    frameNo++; sinceSample++;
+    frameNo++; sinceSample++; if(UP&&UP.ok&&UP.on&&!UP.failed&&UP.level!=="off") UP.watch(dt,ms);
     if(!GL.DEMO) Q.frameCost(ms);   /* (fix2: the frame spacing of skipFrame; the capture harness keeps its own pace) */
     const benchRunning=Q.bench&&Q.bench.running();
     if(fence) pollFence();   /* (no frame-start poll happened: a loop without the shadowed requestAnimationFrame) */
@@ -588,13 +599,15 @@ export function createQuality(env){
     if(Q.bench) Q.bench.frame(dt,ms,work);
     if(Q.fixed||(benchHold&&tier.pieces)) return;
     watchCut(); if(pendPR) pendT+=dt;
-    const a=ladder.frame(dt,work,ms,late);
+    let a=ladder.frame(dt,work,ms,late);
+    /* (N3 safety net) the ladder would step DOWN while the sharp pass is on: the pass goes first (it may be the cost), the picture keeps its size, and the ladder measures afresh */
+    if(a&&a.to>a.from&&UP&&UP.ok&&UP.on&&UP.level!=="off"&&UP.active()){ UP.request("off","the ladder wanted a step down ("+a.why+")"); ladder.k=a.from; Q.stats.upOff=(Q.stats.upOff||0)+1; emit("up",{off:true,why:a.why}); a=null; }
     if(a){ if(a.why.indexOf("revert")===0) Q.stats.reverts++; else if(a.to>a.from) Q.stats.sheds++; else Q.stats.upMoves++; applyRung(a.why,true); calmSince=0; }   /* sheds = every step down the chain (resolution or an effect), upMoves = every step back up, reverts = a try up that was undone */
     else { calmSince+=dt; if(calmSince>20&&nowMs()-persistT>15000){ persistT=nowMs(); Q.save(); calmSince=0; } }
     /* the ladder is at the bottom and OUR frames still run long: the tier itself is too high for this device (an automatic choice only): drop it now, the world follows with the next race */
     /* (fix2) FIRE TV demotes too: to FIRE TV LITE (an automatic FIRE TV only; a person's pick holds) */
     const canDemote=source!=="url"&&source!=="manual"&&(tier.rank>0||tierId==="firetv");
-    if(ladder.k>=ladder.n-1&&canDemote&&ladder.mean>ladder.T*1.25&&ladder.med>ladder.T*1.15&&ladder.own()){ lowT+=dt; if(lowT>10){ lowT=0; Q.demote("the ladder is at its floor and frames still run "+ladder.mean.toFixed(0)+" ms"); } } else lowT=0;
+    if(ladder.k>=ladder.n-1&&canDemote&&ladder.mean>ladder.T*1.25&&ladder.med>ladder.T*1.15&&ladder.own()){ lowT+=dt; if(lowT>10){ lowT=0; if(UP&&UP.ok&&UP.on&&UP.level!=="off"&&UP.active()){ UP.request("off","the ladder is at its floor and frames still run long"); emit("up",{off:true,why:"floor"}); } else Q.demote("the ladder is at its floor and frames still run "+ladder.mean.toFixed(0)+" ms"); } } else lowT=0;
     /* (milestone 2 merge) THE DEVICE IS TOO SLOW FOR 3D: the lowest tier it may use (LITE; or a FIRE TV picked by hand) at the bottom of its ladder and OUR frames still run long for 10 s.
        Q.tooSlow is set once and the "slow" event fires (race3d.js: V.tooSlow(), hooks.slow(info)): a phone or desktop game may run the 2D track from the next race; the
        Party TV only reports it and stays in 3D (fix2). The view never switches itself off mid-race. */
@@ -653,7 +666,7 @@ export function createQuality(env){
   Q.demote=function(why){ const r=ORDER.indexOf(tierId); if(r<0) return null; return Q.stepDown(r===0?"lite":ORDER[r-1],"auto-demote",why); };
   Q.summary=function(){ const e=eff(); return {tier:tierId,label:TIERS[tierId].label,effective:e.id,source:source,gpu:gpu0.string,gpuClass:gpu0.cls,family:gpu0.family,probeMs:Q.probe?Q.probe.ms:null,
     target:targetFps(),rung:ladder.k,rungs:ladder.n,scale:live.scale,pr:+pr.toFixed(2),prCap:+prCap.toFixed(2),shadows:live.shadows,tv:dev.tv,mobile:dev.mobile,dpr:dev.dpr,lo:LOcur,msaa:!!msaaWanted,
-    ladderMean:+(ladder.mean||0).toFixed(1),ladderMed:+(ladder.med||0).toFixed(1),external:ladder.external,why:ladder.why,gpuLate:Q.stats.gpuLate,finishes:Q.stats.finishes,deferred:Q.stats.deferred||0,atCut:Q.stats.atCut||0,frames:frameNo}; };
+    up:UP&&UP.ok?UP.status().up:"off",upMs:UP&&UP.ok?UP.upMs:0,upWhy:UP?(UP.why||UP.failed||""):"no WebGL2 or ?up=0",upLevel:UP&&UP.ok?UP.level:"off",ladderMean:+(ladder.mean||0).toFixed(1),ladderMed:+(ladder.med||0).toFixed(1),external:ladder.external,why:ladder.why,gpuLate:Q.stats.gpuLate,finishes:Q.stats.finishes,deferred:Q.stats.deferred||0,atCut:Q.stats.atCut||0,frames:frameNo}; };
 
   /* ---- memory ---- */
   Q.memory=function(scene){ const t=texBudget(scene,eff()), i=renderer.info.memory, h=GL.performance&&performance.memory; return {textures:t.count,texMB:t.MB,texBudgetMB:t.budgetMB,texOver:t.over,biggest:t.biggest,geometries:i.geometries,glTextures:i.textures,heapMB:h?+(h.usedJSHeapSize/1048576).toFixed(1):null}; };

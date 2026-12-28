@@ -41,6 +41,8 @@
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/announce-lines.js"); if (j >= 0 && t.indexOf("../mxwar/places.js") < 0) t.splice(j, 0, "../mxwar/places.js"); } })();
   /* number 39: racecraft and the form of the day (mxwar/racecraft.js), as above; the phones never load it */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/racecraft.js") < 0) t.splice(j + 1, 0, "../mxwar/racecraft.js"); } })();
+  /* both classes every race day: mxwar/raceday.js (MXWar.Day) loads right after the season */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/season.js"); if (j >= 0 && t.indexOf("../mxwar/raceday.js") < 0) t.splice(j + 1, 0, "../mxwar/raceday.js"); } })();
   /* number 19: the riders' style traits (mxwar/styles.js) load before racecraft.js, as above */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/racecraft.js"); if (j >= 0 && t.indexOf("../mxwar/styles.js") < 0) t.splice(j, 0, "../mxwar/styles.js"); } })();
   /* number 19: the rider card (mxwar/rcard.js; the phones load it and the traits too, for the card they open from a name) */
@@ -61,6 +63,9 @@
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/rivals.js"); if (j >= 0 && t.indexOf("../mxwar/rough.js") < 0) t.splice(j + 1, 0, "../mxwar/rough.js", "../mxwar/rough-ui.js"); var a = t.indexOf("../mxwar/announce.js"); if (a >= 0 && t.indexOf("../mxwar/words-10.js") < 0) t.splice(a, 0, "../mxwar/words-10.js"); } })();
   /* number 9 in Party too: injuries (mxwar/injury.js), after rough-ui.js as on the solo page; only a season made from now on carries the mark (G.o.injuries), a saved one rides as before; the phones never load it */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/rough-ui.js"); if (t.indexOf("../mxwar/injury.js") < 0) t.splice(j >= 0 ? j + 1 : t.length, 0, "../mxwar/injury.js"); } })();
+  /* the long pre-game and post-game of a round (mxwar/race-show.js), right after the talk of the shows (show-talk.js); the phones never load it */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/show-talk.js"); if (j >= 0 && t.indexOf("../mxwar/race-show.js") < 0) t.splice(j + 1, 0, "../mxwar/race-show.js"); } })();
+(function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/race-show.js"); if (j >= 0 && t.indexOf("../mxwar/show-formats.js") < 0) t.splice(j + 1, 0, "../mxwar/show-formats.js"); } })();
   var tvDefs = {}, phoneDefs = {}, loaded = {}, loading = {};
   function get(id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; }
   function loadOne(src) {

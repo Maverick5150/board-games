@@ -69,3 +69,7 @@ Add your lines between your heading and its end marker only (this keeps the role
   licence `mxwar/assets/fonts/OFL-BarlowCondensed.txt`. The page names it "MXW Barlow Condensed" (`@font-face`) for the phone's timing board, the cards chip and a results name that would be cut
   (mxfix1); Party Mode loads the same files. The same files and family name as the visual pack's ("ui skin").
 <!-- end race screen fonts -->
+
+<!-- N3: the sharp upscale -->
+- `mxwar/r3d-upscale.js` (2026-12-27): the picture of a Fire TV is drawn smaller than the screen and put on the canvas by one pass: a Catmull-Rom cubic filter in five bilinear taps (the weights are the textbook Catmull-Rom spline; the five-tap form is the published technique "Bicubic in 5 taps" of Jimenez / MJP, no code copied), held to the four nearest source pixels, then a contrast-adaptive sharpen after the idea of AMD FidelityFX CAS (MIT licence, https://github.com/GPUOpen-Effects/FidelityFX-CAS; written here from the idea, no code copied). No licence text needs to travel with it.
+<!-- end N3 -->

@@ -107,7 +107,7 @@ function newSeason(season,index,opts,humans,seed){
     fmt:season.format,status:season.status,o:o,rs:(seed==null?Math.floor(Math.random()*4294967296):seed)>>>0,
     fm:1,riders:{},roster:[],humans:[],priv:[],formats:{},cal:[],ri:0,round:null,race:null,rmap:null,rkey:null,
     results:[],pts:{},st:{},last:null,over:false,log:[],ai:{}};
-  if(season.tier){ G.tier=season.tier; G.k=season.k||"s"; G.base=season.base||null; G.region=season.region||null; G.cc=season.cc||null; }   /* the smaller class (class.js): a season of it says so, the premier class has none of these */
+  if(season.tier){ G.tier=season.tier; G.k=season.k||"s"; G.bsid=season.base||null; G.region=season.region||null; G.cc=season.cc||null; }   /* the smaller class (class.js): a season of it says so, the premier class has none of these */
   if(o.quali==="on") G.qs=G.rs;   /* (fix49: the season's own seed, the root of every qualifying time and form) */
   var used={}, i, holder={};
   /* v2 (the CEO ~18:25): every rider of the season has their OWN number. The packer gives every rider a number (the real one where a
@@ -254,7 +254,7 @@ function next(G){
     return {t:"race",live:true,ri:G.ri,round:cal,key:G.rkey,label:raceLabel(G),kind:G.race.kind,i:lr?lr.i:0,len:G.race.o.len,lapS:lapOf(G),fl:G.race.fl||0,src:(lr&&lr.src)||"rule",lsrc:(lr&&lr.lsrc)||"venue",b:(lr&&lr.b)||0,bs:(lr&&lr.bs)||"",px:(lr&&lr.px)||0,real:lr?Round.realRace(cal,RG.F,lr.kind,lr.i):null,n:G.race.n,humanIn:G.rmap.some(isHuman.bind(null,G))}; }
   if(!RG){ var F=calFormat(G,cal), lapS=Round.nightLap(cal)||Round.lapTime(G.series,G.year,cal); r=F.qual.length?{label:F.qual[0].label+(F.qual[0].races>1?" 1":""),kind:F.qual[0].kind}:{label:F.finals.races>1?F.finals.label+" 1":F.finals.label,kind:F.finals.kind};
     var inf=Round.raceInfo(F,r.kind,0,G.o,lapS,G.year,cal);
-    return {t:"race",live:false,ri:G.ri,round:cal,key:null,label:r.label,kind:r.kind,i:0,len:inf.len,lapS:inf.lap,fl:inf.fl,src:inf.src,lsrc:inf.lsrc,b:inf.base||0,bs:inf.bsrc||"",px:inf.px||0,real:inf.R,n:null,humanIn:true,newRound:true}; }
+    return {t:"race",live:false,ri:G.ri,round:cal,key:null,label:r.label,kind:r.kind,i:0,len:inf.len,lapS:inf.lap,fl:inf.fl,src:inf.src,lsrc:inf.lsrc,b:inf.base||0,bs:inf.bsrc||"",px:inf.px||0,real:inf.R,n:null,humanIn:G.humans.length>0,newRound:true}; }
   r=Round.current(RG); ent=Round.entrants(RG)||[];
   return {t:"race",live:false,ri:G.ri,round:cal,key:r.key,label:r.label,kind:r.kind,i:r.i,len:r.len,lapS:r.lap>0?r.lap:lapOf(G),fl:r.fl||0,src:r.src||"rule",lsrc:r.lsrc||"venue",b:r.b||0,bs:r.bs||"",px:r.px||0,real:Round.realRace(cal,RG.F,r.kind,r.i),n:ent.length,humanIn:ent.some(isHuman.bind(null,G))};
 }
@@ -553,6 +553,36 @@ function endRound(G){
   return ev;
 }
 
+/* both classes every race day (raceday.js): the showdown of the smaller class is ONE race with the same 22 men in both regions' seasons. It is raced in one of them (`from`); this season (G, the other region) takes its result without a Race:
+   the places by NAME, the points as the race paid them (when this round pays: cal.title), the results, the standings and the books filled as endRound does. A rider this season does not know is left out. G must be at that round (nothing under way). src: that result of `from` (default its last). */
+function takeRound(G,from,src){
+  if(!G||!from||G.over||G.round||G.race||!from.results||!from.results.length) return false;
+  src=src||from.results[from.results.length-1]; var cal=G.cal[G.ri]; if(!src||!cal) return false;
+  var byName={}, id; for(id in G.riders) byName[String(G.riders[id].name).toLowerCase()]=id;
+  function map(x){ var R=from.riders[x], k=R?String(R.name).toLowerCase():""; return k&&byName[k]?byName[k]:null; }
+  var cls=[], pts={}, wins={}, hs={}, main=[], places={}, races;
+  src.cls.forEach(function(x){ var m=map(x); if(!m) return; cls.push(m); if(cal.title&&src.pts&&src.pts[x]) pts[m]=src.pts[x]; if(src.wins&&src.wins[x]) wins[m]=src.wins[x]; });
+  (src.main||[]).forEach(function(x){ var m=map(x); if(m) main.push(m); });
+  for(id in (src.hs||{})){ var mh=map(id); if(mh) hs[mh]=src.hs[id]; }
+  cls.forEach(function(m,p){ places[m]=[p+1]; });
+  races=(src.races||[]).map(function(r){ var rs=(r.res||[]).map(map).filter(Boolean); return {key:r.key,label:r.label,kind:r.kind,res:rs,hs:r.hs!=null?map(r.hs):null,why:r.why||null,len:r.len}; });
+  races.forEach(function(r){ var fin=r.kind==="main"||r.kind==="moto"; (r.res||[]).forEach(function(x){ var s=stOf(G,x); s.races++; if(fin) s.finals++; }); if(r.hs!=null&&(r.kind==="main"||r.kind==="moto")){ var sh=stOf(G,r.hs); sh.hsAll++; sh.hs++; } });
+  cls.forEach(function(x,p){
+    var s=stOf(G,x); s.rounds++;
+    if(pts[x]) G.pts[x]=(G.pts[x]||0)+pts[x];
+    if(wins[x]) s.wins+=wins[x];
+    (places[x]||[]).forEach(function(pl){ s.pl[pl]=(s.pl[pl]||0)+1; });
+    if(p<3&&main.indexOf(x)>=0) s.pod++;
+    if(main.indexOf(x)>=0&&(!s.best||p+1<s.best)) s.best=p+1;
+  });
+  G.results.push({ri:G.ri,n:cal.n,city:cal.city,venue:cal.venue,date:cal.date,title:cal.title,tc:src.tc,fmt:src.fmt,winner:cls[0],cls:cls,pts:pts,wins:wins,hs:hs,main:main,races:races});
+  log(G,"Round "+(G.ri+1)+" "+(cal.city||cal.venue)+": "+G.riders[cls[0]].name+" wins the night.","round");
+  var ev=[{e:"roundDone",ri:G.ri,winner:cls[0],cls:cls,pts:pts}];
+  G.ri++;
+  if(G.ri>=G.cal.length||G.one){ G.over=true; var L=standings(G); if(!G.one){ log(G,G.riders[L[0].id].name+" is the "+G.year+" champion.","champion"); ev.push({e:"seasonOver",champion:L[0].id,standings:L.map(function(y){ return y.id; })}); } else ev.push({e:"seasonOver",one:1,champion:cls[0],standings:L.map(function(y){ return y.id; })}); }
+  return ev;
+}
+
 /* ---------------- championship standings: every rider their own place ---------------- */
 function lastCmp(G,a,b){
   for(var k=G.results.length-1;k>=0;k--){
@@ -794,7 +824,7 @@ function check(G){
   return err;
 }
 
-MX.Season={styDev:styDev,styAfter:styAfter,timeInfo:timeInfo,raceFmt:raceFmt,simRaceAsync:simRaceAsync,adoptTime:adoptTime,upgrade:upgrade,lapOf:lapOf,rlOf:rlOf,firstLapOf:firstLapOf,roundRaces:roundRaces,attachTiming:attachTiming,VER:VER,MAXH:MAXH,defaultOpts:defaultOpts,normalize:normalize,newSeason:newSeason,next:next,startRound:startRound,startRace:startRace,apply:apply,step:step,simRace:simRace,
+MX.Season={styDev:styDev,styAfter:styAfter,timeInfo:timeInfo,raceFmt:raceFmt,simRaceAsync:simRaceAsync,adoptTime:adoptTime,upgrade:upgrade,lapOf:lapOf,rlOf:rlOf,firstLapOf:firstLapOf,roundRaces:roundRaces,attachTiming:attachTiming,VER:VER,MAXH:MAXH,defaultOpts:defaultOpts,normalize:normalize,newSeason:newSeason,next:next,startRound:startRound,startRace:startRace,apply:apply,step:step,simRace:simRace,takeRound:takeRound,
   standings:standings,rename:rename,nextSeason:nextSeason,addHumans:addHumans,nextChoices:nextChoices,nextWords:nextWords,careerLine:careerLine,carryWords:carryWords,redPlate:redPlate,cuts:cuts,snapshot:snapshot,check:check,raceSeat:raceSeat,humanSeats:humanSeats,rider:rider,calFormat:calFormat,ratingOf:ratingOf,RT:RT};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Season;
 })(typeof window!=="undefined"?window:globalThis);

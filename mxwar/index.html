@@ -93,7 +93,6 @@
   .mx-field{display:grid; gap:.15rem}
   .mx-field .bg-row__desc{margin-top:0}
   #seriesSeg{grid-template-columns:repeat(3,minmax(0,1fr))}
-  #classSeg{grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr)); margin-top:.5rem} #classSeg[hidden]{display:none} #classSeg button{white-space:nowrap; padding-inline:.4rem}
   #lengthSeg{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mx-vdesc{margin:.875rem 0 0; padding:.75rem .875rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge);
     font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
@@ -1215,7 +1214,7 @@
   html[data-tv] .mx-hero .bg-eyebrow{display:none} html[data-tv] .mx-hero .bg-hero__title{font-size:var(--fs-3xl)} html[data-tv] .mx-hero .bg-hero__pitch{font-size:var(--fs-sm)}
   html[data-tv] .mx-sec--names{order:0} html[data-tv] .mx-col--b .mx-sec--names .bg-section{margin-top:.75rem}
   html[data-tv] .mx-dock{padding-top:1rem} html[data-tv] .mx-set{margin-top:1rem} html[data-tv] .mx-back{margin-top:1rem}
-  html[data-tv] #seriesSeg, html[data-tv] #classSeg{gap:.35rem} html[data-tv] #seriesSeg button, html[data-tv] #classSeg button{padding-inline:.25rem; white-space:nowrap} .bg-topbar__name{line-height:1.25; overflow:visible; height:auto} #barEyebrow{line-height:1.3; overflow:visible}
+  html[data-tv] #seriesSeg{gap:.35rem} html[data-tv] #seriesSeg button{padding-inline:.25rem; white-space:nowrap} .bg-topbar__name{line-height:1.25; overflow:visible; height:auto} #barEyebrow{line-height:1.3; overflow:visible}
   .mx-pvbig .bg-pk__text{display:none}   /* (the year's picture already says the year, the series and the rounds) */
   /* TV season page: one screen. The top bar already says the year and the round, so the heading block is only the progress line */
   html[data-tv] .mx-shead > :not(.mx-prog){display:none} html[data-tv] .mx-shead{min-height:0}
@@ -1325,7 +1324,6 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
       <section class="mx-sec mx-sec--series" aria-labelledby="seriesHead">
         <div class="bg-section"><h2 class="bg-eyebrow" id="seriesHead" data-stage-text>Series and year</h2></div>
         <div class="bg-seg bg-seg--text" id="seriesSeg" role="group" aria-labelledby="seriesHead"></div>
-        <div class="bg-seg bg-seg--text" id="classSeg" role="group" aria-label="Class" hidden></div>
         <button class="mx-scard bg-focus" id="seasonCard" type="button" aria-haspopup="dialog"></button>
         <div class="bg-seg bg-seg--text" id="oneSeg" role="group" aria-label="The whole season or one race" style="margin-top:.75rem"><button type="button" data-one="0" aria-pressed="true">Whole season</button><button type="button" data-one="1" aria-pressed="false">One race</button></div>
         <button class="mx-scard bg-focus" id="roundCard" type="button" aria-haspopup="dialog" hidden style="margin-top:.75rem"></button>
@@ -1615,14 +1613,14 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
 <script src="beat.js"></script>
 <script src="round.js"></script>
 <script src="season.js"></script>
-<script src="styles.js"></script><script src="rcard.js"></script><script src="racecraft.js"></script><script src="quali.js"></script><script src="fantasy.js"></script><script src="rivals.js"></script>
+<script src="styles.js"></script><script src="rcard.js"></script><script src="racecraft.js"></script><script src="quali.js"></script><script src="raceday.js"></script><script src="fantasy.js"></script><script src="rivals.js"></script>
 <script src="rough.js"></script><script src="rough-ui.js"></script>
 <script src="injury.js"></script>
 <script src="fights.js"></script><script src="words-11.js"></script>
 <script src="words-15.js"></script><script src="interviews.js"></script><script src="interview-ui.js"></script>
 <script src="places.js"></script>
 <script src="course.js"></script><script src="layouts.js"></script><script src="onerace.js"></script><script src="trackpick.js"></script><script src="trackshot.js"></script><script src="data/tracks.js"></script><script src="data/real.js"></script><script src="data/ground.js"></script><script src="data/culture-places.js"></script><script src="data/riderlore.js"></script><script src="site.js"></script><script src="causes.js"></script>
-<script src="journal.js"></script><script src="show.js"></script><script src="show-talk.js"></script><script src="photos.js"></script><script src="show-pics.js"></script><script src="show-ui.js"></script><script src="show-look.js"></script>
+<script src="journal.js"></script><script src="show.js"></script><script src="show-talk.js"></script><script src="race-show.js"></script><script src="show-formats.js"></script><script src="photos.js"></script><script src="show-pics.js"></script><script src="show-ui.js"></script><script src="show-look.js"></script>
 <script src="memory.js"></script>
 <script src="truth.js"></script><script src="words.js"></script><script src="booth-memory.js"></script><script src="words-41.js"></script><script src="words-class.js"></script>
 <script src="words-9.js"></script>

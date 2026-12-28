@@ -126,10 +126,11 @@ function create(o){
     var got=null;
     if(line.units&&recOn()) try{ MX.BoothClips.warm(line); }catch(e){}   /* number 28: the packs of this line are loaded while it waits in the queue */
     var w0=now(), wmax=line.pri>0?600:Math.min(2600,Math.max(600,(line.est||1500)*2.4)); function go(){ if(done) return;   /* E1 (v131): the picture leads: a line that is not an interruption waits (0.6 s at most) until the camera has gone to what it is about (E2: a TV shot runs 3.5 s, r3d-cams.js MIN_SHOT: a talk line, which is news of no second, up to 2.6 s; a call of what happens now no longer than before) */
-      if(!line.interrupt&&typeof o.cutReady==="function"&&now()-w0<wmax){ var ok=true; try{ ok=o.cutReady(line.id); }catch(e){ ok=true; } if(!ok){ setTimeout(go,40); return; } }
+      var shw=!!(MX.RaceShow&&MX.RaceShow.on&&MX.RaceShow.on()&&MX.RaceShow.lineReady); if(shw) wmax=2400;   /* (2026-12-28: a line of a show waits for the man it names to be in the picture: race-show.js) */
+      if(!line.interrupt&&(shw||typeof o.cutReady==="function")&&now()-w0<wmax){ var ok=true; try{ ok=shw?MX.RaceShow.lineReady(line):o.cutReady(line.id); }catch(e){ ok=true; } if(ok==="drop"){ setTimeout(fin,0); return; } if(!ok){ setTimeout(go,40); return; } }
     try{
       got=V.speak(line.text,{who:line.who,say:line.say,tier:tier,interrupt:line.interrupt,priority:line.pri,ttl:line.ttl,line:ln,energy:S.energy==="calm"?null:S.energy,
-        onStart:function(){ onAir=line; try{ if(typeof o.onVoice==="function") o.onVoice(line.id); }catch(e){} try{ if(A) A.lineStart(id,now()); }catch(e){} if(fl) fallDuck(fl,line.est||1800); roar(S.energy,tier,line.est); },
+        onStart:function(){ onAir=line; try{ if(typeof o.onVoice==="function") o.onVoice(line.id); }catch(e){} try{ if(A) A.lineStart(id,now()); }catch(e){} try{ if(MX.RaceShow&&MX.RaceShow.line) MX.RaceShow.line(line); }catch(e){} if(fl) fallDuck(fl,line.est||1800); roar(S.energy,tier,line.est); },
         onEnd:function(){ fin(); }});
     }catch(e){ got=null; }
     if(got==null) setTimeout(fin,0);
@@ -267,6 +268,7 @@ function create(o){
   B.warmAhead=function(Gs){ warmAheadFor(Gs||null); };
   B.feed=function(Gs,evs){
     if(!ann||!on()||!Gs) return;
+    if(MX.Day&&MX.Day.quiet) return;   /* (a race simulated quietly for the other class of the day is neither announced nor remembered) */
     sync(); syncNames(); warmAheadFor(Gs);
     evs=evs||[];
     for(var i=0;i<evs.length;i++) if(evs[i]&&evs[i].e==="race") fed[Gs.sid+"|"+evs[i].ri+"|"+evs[i].key]=true;
@@ -294,11 +296,13 @@ function create(o){
   function showNext(txt){ txt=String(txt||""); if(/last chance|lcq/i.test(txt)) return "lcq"; if(/semi/i.test(txt)) return "semi"; if(/heat/i.test(txt)) return "heat"; if(/moto/i.test(txt)) return "moto"; if(/main/i.test(txt)) return "main"; return "none"; }
   function showSpec(seg,n,kind,tNow){ return MX.ShowTalk&&MX.ShowTalk.spec?MX.ShowTalk.spec(seg,n,kind,tNow):null; }   /* (N5: the mapping lives in show-talk.js, shared by the solo page, the Party TV and the node tool) */
   B.showIdle=function(){ try{ return B.queue().length===0&&!(V&&V.speaking&&V.speaking()); }catch(e){ return true; } };   /* N5: the talk of a long show is over (nothing waits, nobody speaks): show-ui.js moves to the next picture */
+  B.showQuiet=function(ms){ try{ if(V&&V.speaking&&V.speaking()) return false; var t=now(); return !B.queue().some(function(x){ return x&&!x.extra&&(x.due==null||x.due>=t-300)&&(x.due==null||x.due<=t+(ms|0))&&(x.exp==null||x.exp>t); }); }catch(e){ return true; } };   /* (2026-12-28: nobody speaks and nobody will within ms: show-ui.js ends a silent play on its next cut) */
   B.showSeg=function(seg,i,n,kind){
-    try{ if(MX.ShowTalk) MX.ShowTalk.idle=B.showIdle; }catch(e){}
+    try{ if(MX.ShowTalk){ MX.ShowTalk.idle=B.showIdle; MX.ShowTalk.quiet=B.showQuiet; } }catch(e){}
     try{ if(MX.Engine&&MX.Engine.showBed) MX.Engine.showBed(seg&&seg.k==="clip"?0.3:1); }catch(e){}
     sync(); if(!ann||!on()||held||quiet||!seg) return true;
     var t=now(); try{ if(i===0&&ann.showNew) ann.showNew(t); }catch(e){}   /* (N5: the first picture of a show: the shows' memory moves on one show) */
+    try{ if(ann.showCut&&i>0&&B.showLastK==="clip") ann.showCut(t); }catch(e){} B.showLastK=seg.k;   /* (2026-12-28: the lines still waiting for the play before are not said over this one) */
     try{ if(ann.showBegin(t,seg.ms)&&V) V.stop(); }catch(e){}
     var sp=null; try{ sp=showSpec(seg,n,kind,t); }catch(e){ sp=null; }
     var q0=0; try{ q0=B.queue().length; }catch(e){}

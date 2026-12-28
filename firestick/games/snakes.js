@@ -408,7 +408,11 @@
       H.markTurn(host, "t" + (busy && mover >= 0 ? mover : G.cur));
       $("snpTurn").textContent = "Turn " + G.turn;
     }
-    function renderLog() { var l = $("snpLog"); if (!l) return; l.innerHTML = G.log.slice(n > 4 ? -3 : -4).map(function (e) { return "<li>" + esc(String(e.t).replace(/ → /g, " to ")) + "</li>"; }).join(""); }
+    function renderLog() { var l = $("snpLog"); if (!l) return; l.innerHTML = G.log.slice(n > 4 ? -3 : -4).map(function (e) { return "<li>" + esc(String(e.t).replace(/ → /g, " to ")) + "</li>"; }).join(""); fitLog(l); }
+    function fitLog(l) {   // whole lines only: when long lines wrap and no longer all fit, the oldest goes (it was sliced in half at the top)
+      function top() { return l.getBoundingClientRect().top + (parseFloat(getComputedStyle(l).paddingTop) || 0) - 1; }
+      for (var li = l.firstElementChild; li && li.nextElementSibling && li.getBoundingClientRect().top < top(); li = li.nextElementSibling) li.style.display = "none";
+    }
     function say(r) {
       var el = $("snpSay"); if (!el) return;
       if (!r || !G.players[r.s]) { el.innerHTML = ""; return; }
