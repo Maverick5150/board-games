@@ -1112,6 +1112,7 @@
      first lap), the corner hole, the gate, each lap's standings and laps decided, crashes, the yellow flag, the flags, the riding clock. */
   /* the TV's Menu (firestick/index.html #pmMenu) pauses a race as the solo Menu does: the race clock and the announcers wait while it is open */
   function menuUp() { var el = document.getElementById("pmMenu"), B = window.BGUI; try { return !!(el && B && B.sheet && B.sheet.isOpen(el)); } catch (e) { return false; } }
+  var rvFight = null;   /* number 11: the fight's plain line and its moments go to the game (its log, the phones, the announcers: start() sets it) */
   var rvLive = false;   /* a race is on the TV: the Menu's line says the race waits (menuNote below) */
   function raceView(host, host3) {
     var T = null, nop = function () { };
@@ -1147,7 +1148,7 @@
        race clock does not run, the gate does not drop, no lap's cards turn) while the view loads (at most LOADMAX) or warms; onRelease(fn) says when it goes on */
     /* number 32 (games/mxwar-remote.js): A PHONE DRAWS. RM = the link to the phone; R3 = the view that answers from it; L3 = this TV's own 3D view, asleep while R3 is the picture (built a while after the phone's
        picture runs, so it is there at once when the phone leaves). V3 is the one that counts; everything below works on V3 as before */
-    var RM = window.MXRemote && window.MXRemote.tv || null, R3 = null, L3 = null, lRace = null, lOn = false, genL = 0, rTry = 0, offRM = null, lastRp = null, lastGate = null, lastFlag = null, lastRed = null, standT = 0, backT = 0;
+    var RM = window.MXRemote && window.MXRemote.tv || null, R3 = null, L3 = null, lRace = null, lOn = false, genL = 0, rTry = 0, offRM = null, lastRp = null, lastGate = null, lastFlag = null, lastRed = null, standT = 0, backT = 0, noBack = null;
     var injF = null;   /* number 9: who of this race is hurt in a fall (the game's answer, set once: rv.injury) */
     function far() { return !!R3 && V3 === R3; }
     /* (the CEO, 2026-12-26: "The entire app just shut off on the Fire Stick", in a race his phone was drawing: the phone's film AND a sleeping 3D race of the TV's own were too much for its memory) LEAN = a Fire TV: it keeps ONE of the two:
@@ -1164,13 +1165,14 @@
     }
     /* in a race the TV draws itself: the phone gets ready behind the picture, then it takes over */
     function comeBack() {
-      if (dead || !RM || !RM.usable() || far()) return; if (!race || !live) { if (!race && st3 !== "loading") { pick(); released(); } return; } if (st3 === "loading" || holding()) { clearTimeout(backT); backT = setTimeout(comeBack, 3000); return; } if (!farView()) return;
+      if (dead || !RM || !RM.usable() || far() || race && noBack === race) return; if (!race || !live) { if (!race && st3 !== "loading") { pick(); released(); } return; } if (st3 === "loading" || holding()) { clearTimeout(backT); backT = setTimeout(comeBack, 3000); return; } if (!farView()) return;
       var t = ++rTry, r0 = race, go = function () { if (t !== rTry || dead || race !== r0 || R3.lost) return; if (!R3.flowing()) { setTimeout(go, 200); return; }
         rest3(); gen3++; prep = false; V3 = R3; st3 = "on"; window.__mxpv3 = V3; eyes(); diag("on", "drawn by a phone"); show(); stand(20000); if (RM.say) RM.say("The picture comes from " + R3.name + "'s phone"); };
       try { R3.setRace(race); dress(R3); if (model) R3.setModel(model, { clock: clock }); R3.quiet(); R3.warm().then(go, function () { }); } catch (e) { }
     }
     /* the phone's picture is gone (the hook of the far view): the TV's own at once; the race clock never waited for it */
     function fell(why, name) {
+      if (/^(slow|dead|late|nopic|error)$/.test(why)) noBack = race;   /* (a phone that could not hold the picture is not taken again in this race, as it says: every new try made a Fire TV throw its own picture away and build it again, a hold card each time; the next race tries it again, lighter. A phone that slept or came back keeps coming back) */
       if (!far()) return; rTry++; gen3++; prep = false; clearTimeout(standT); V3 = L3 && !L3.lost ? L3 : null; window.__mxpv3 = V3;
       if (RM.say && why !== "off" && why !== "bump") RM.say("The TV draws the picture again: " + (why === "sleep" ? name + "'s phone went to sleep" : why === "slow" ? name + "'s phone was too slow" : name + "'s phone is gone"));
       diag("on", "the phone's picture ended: " + why);
@@ -1195,9 +1197,10 @@
     var freshT = 0;
     function show() {
       var a = is3(), hd = holding(), fr = false; try { fr = !!(a && !hd && live && V3.fresh && V3.fresh()); } catch (e) { } if (fr) { clearTimeout(freshT); freshT = setTimeout(function () { if (!dead) show(); }, 90); }   /* (fr: the first pictures of this race are still being drawn: the loading picture stays, never a black screen) */
-      T.setLive(live && !document.hidden && !menuUp() && (noHold || !hd)); rvLive = live && !dead;
+      T.setLive(live && !document.hidden && !menuUp() && (noHold || !hd && !fr));   /* (fr too: a race picked up again ran on behind its loading card while the TV drew its first pictures: 2 s nobody saw) */ rvLive = live && !dead;
       if (wasLive !== !!T.live) { wasLive = !!T.live; if (liveFn) try { liveFn(wasLive); } catch (e) { } } T.show(live && !a && !(st3 === "loading" && hd)); if (V3) { try { V3.show(live && a); } catch (e) { } }
       var mn = host3 && host3.parentNode; if (mn && mn.classList) mn.classList.toggle("is-3dhold", !!(live && (hd || fr))); if (mn && live && (hd || fr) && window.MXWar && MXWar.GateHold) { MXWar.GateHold.cal(mn.querySelector(".mxp-v3hold"), race && race.cal || {}, !!race && race.series === "mx", race ? { series: race.series, year: race.year || 0, round: race.round || (race.cal && race.cal.n) || 1 } : null); }
+      var ht = model && model.phase && mn && live && (hd || fr) && mn.querySelector(".mxp-v3hold__t"), hw = model && model.phase === "gate" ? "The riders roll up to the gate" : "Back to the race"; if (ht && ht.textContent !== hw) ht.textContent = hw;   /* (the card in the race, while this TV makes its picture again after the phone's ended: it said the riders roll up to the gate) */
       if (modeFn) try { modeFn(a); } catch (e) { }
     }
     function apply3() {
@@ -1256,7 +1259,7 @@
       setTimeout(function () { if (!dead && st3 === "off" && !far()) { load(); show(); } }, 400);
     }
     function make(m) {
-        var mv = m.create(host3, { onLap: nop, onFinish: nop, fight: function (t) { logLine(t); pushSoon(); }, lost: function () { gone(mv); },
+        var mv = m.create(host3, { onLap: nop, onFinish: nop, fight: function (t) { if (rvFight) rvFight("log", t); }, fightEv: function (ev, a, b) { if (rvFight) rvFight(ev, a, b); }, lost: function () { gone(mv); },
           guard: function (i) { lowered = true; diag("on", "stepped down quietly: " + ((i && i.why) || "")); },   /* (the view's own guard: frames over 60 ms for 5 s, or the heap near its limit) */
           /* fix2: TOO SLOW NEVER LEAVES 3D ON THE TV. The quality ladder has already stepped down to FIRE TV LITE; the view keeps drawing at its lowest cost and the
              race clock stays on real time (the clock is the 2D track's, never the frame rate): only the diagnostic records it */
@@ -1419,6 +1422,7 @@
 
     /* ---------- the announcers: the TV calls the race (the phones never load the voice: they stay silent). Same booth, same calls as mxwar/game.js ---------- */
     var booth = null;
+    rvFight = function (ev, a, b) { try { if (ev === "log") { logLine(a); pushSoon(); } else if (booth && booth.phase && G) booth.phase("fight", { ev: ev, a: a, b: b }); } catch (e) { } };
     function annOn() { return !!(booth && booth.callsRace()); }
     function annFeed(ev) { if (ev && ev.length && ev[0] && ev[0].e === "gate" && typeof beatOn === "function" && beatOn()) { bInit(); ev = bt.bb.beat(ui.rc, ev); }   /* mxbeat: the drop of a beat race reaches the booth through the bridge */
       if (booth && G) try { booth.feed(G, ev); } catch (e) { } }
@@ -1587,7 +1591,7 @@
       });
       return keep.join(" \u00B7 ").replace(/\s{2,}/g, " ").replace(/^\s+|\s+$/g, "");
     }
-    function logLine(t) { t = noCards(t); if (!t) return; ui.log.push(t); if (ui.log.length > 12) ui.log.shift(); var l = $("mxpLog"); if (l) l.innerHTML = ui.log.slice(-3).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join(""); }
+    function logLine(t) { t = noCards(t); if (!t || ui.log[ui.log.length - 1] === t) return; ui.log.push(t);   /* (never the same line twice in a row: every phone once showed "#61 Ann passes #51 Justin Barcia for 6th." twice) */ if (ui.log.length > 12) ui.log.shift(); var l = $("mxpLog"); if (l) l.innerHTML = ui.log.slice(-3).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join(""); }
     function say(e) { try { var t = BR && BR.react(G, e); if (t) logLine(t); } catch (x) { } }
     function status(t) { H.status(esc(t)); }
 
@@ -1619,7 +1623,8 @@
       var id = G.humans[k], R = id ? G.riders[id] : null; if (!R) return st;
       st.me = { name: R.name, plate: R.plate, bike: R.bike, mk: A.mk(R.bike), red: R.id === redId(), hex: hex(k) };
       var L = S.standings(G), my = L.filter(function (r) { return r.id === id; })[0];
-      st.season = { year: G.year, name: SHORTS[G.series] + (G.tier ? " " + G.cls : ""), ri: Math.min(G.ri + 1, G.cal.length), nr: G.cal.length, city: (cal().city || cal().venue), place: my ? my.place : 0, pts: my ? my.pts : 0, of: L.length, leader: L.length && L[0].pts > 0 ? L[0].name : "", over: G.over, one: G.one ? 1 : 0, pic: (!G.over && !G.one && MX.TrackPick && MX.TrackPick.info(G.sid, G.ri) || {}).small || "" };   /* (the next round's little photograph for the phone) */
+      var shR = !G.round && G.results.length && (ui.rc || ui.pinfo && /^(results|podium|fantasy)$/.test(ui.pinfo.kind)) ? G.results[G.results.length - 1].ri : G.ri, shC = G.cal[shR] || cal();   /* (a finished round's last race, its interviews, results, podium and points: the phones said round 2 of 17 and the next city under Anaheim's Main Event, while the TV said round 1) */
+      st.season = { year: G.year, name: SHORTS[G.series] + (G.tier ? " " + G.cls : ""), ri: Math.min(shR + 1, G.cal.length), nr: G.cal.length, city: (shC.city || shC.venue), place: my ? my.place : 0, pts: my ? my.pts : 0, of: L.length, leader: L.length && L[0].pts > 0 ? L[0].name : "", over: G.over, one: G.one ? 1 : 0, pic: (!G.over && !G.one && MX.TrackPick && MX.TrackPick.info(G.sid, G.ri) || {}).small || "" };   /* (the next round's little photograph for the phone) */
       var rc = ui.rc;
       if (rc && (ui.ph === "race" || ui.ph === "gate")) {
         var s = sOfK(k), RS = RC.standings(rc), cnt = disp ? disp.cnt : rc.r.map(function (p) { return p.pk.length; }), mine = null, order = ui.order.length ? ui.order : RS.map(function (r) { return r.s; });
@@ -1684,7 +1689,8 @@
       var t = rv.clock(), sig = ""; ui.rc.r.forEach(function (p, s) { if (p.human) { var a = MX.Rough.ask(ui.rc, s, t); if (a) sig += s + ":" + a.id + ","; } });
       if (sig !== rgSig) { rgSig = sig; pushNow(); }
     }
-    twTimer = setInterval(function () { try { roughPush(); } catch (e) { }  if (ui.rc && (ui.ph === "race" || ui.ph === "gate") && !document.hidden && ui.rc.tm) { try { renderTower(null); } catch (e) { } try { placePush(); } catch (e) { } } }, 250);
+    twTimer = setInterval(function () { try { roughPush(); } catch (e) { }  if (ui.rc && (ui.ph === "race" || ui.ph === "gate") && !document.hidden && ui.rc.tm) { try { renderTower(null); } catch (e) { } try { placePush(); } catch (e) { } try { clockChip(); } catch (e) { } } }, 250);
+    function clockChip() { var rc = ui.rc; if (!beatOn() || ui.ph !== "race" || rc.phase === "gate") return; if ($("mxpLapC").getAttribute("data-h") !== (rc.over && !ui.flagged ? "Checkered flag" : MX.Beat.clockHead(rc, rv.clock()))) chips(); }   /* (the chip was only redrawn at the end of a hand: the first hand after the drop is several seconds long, so the TV said 3:00 while the phones said 2:55) */
     /* ONE TRUTH (brief 70): a person's place on the track changed: the phones hear it within about a second (the 5 s push alone left a phone's place up to 5 s behind the TV tower) */
     var placeSig = "", placeAt = 0;
     function placePush() {
@@ -1812,7 +1818,7 @@
     function modelRate(rc) { return Math.max(0.05, (rc.tm.p0 || rc.tm.p || 55) / Math.max(0.5, lapMs() / 1000)); }   /* (p0: the researched lap, before the race's pace: the race clock runs at one second a second) */
     var rowsMemo = { t: -1, k: -1, rows: null };
     function liveRows() {   /* one computation per clock instant: a push to every phone reads it once */
-      if (!modelOn()) return null;
+      if (!modelOn() || ui.noShow && ui.rc.over) return null;   /* (skipped to the finish: the picture's clock stays where the skip came, so its rows are that moment's order; the model's finish (ui.order) is the truth: a phone said "12th of 20" while the TV called its rider 6th) */
       var t = rv.clock(), k = ui.rc.tm.k;
       if (rowsMemo.rows && rowsMemo.t === t && rowsMemo.k === k) return rowsMemo.rows;
       var rws = rv.rows(), rm = rmap(); if (rws && rm && rws.length !== rm.length) rws = null;   /* the picture still holds the race before (a Main of 22, then a heat of 20): its rows are not this race's */
@@ -2024,7 +2030,8 @@
     /* ---- number 14: the shows on the TV (mxwar/show.js builds them, show-ui.js draws them over the TV page; the same code as the solo page): pre = before the gate, post = after the flag, before the results.
        The phones get one line (SHW) and a Skip button; OK on the remote, a tap or Skip on any phone ends the show at once. */
     var SHW = { on: false, kind: "", cap: "", i: 0, n: 0 };
-    function showCap(seg) { return seg.k === "clip" ? (seg.tag ? seg.tag + ": " : "") + (seg.lt ? seg.lt.name + " " + seg.lt.l2 : "") : (seg.k === "photo" && seg.lt ? (seg.tag || "Last week") + ": " + seg.lt.name : (seg.big || seg.tag || "")); }
+    function showCap(seg) { var l2 = seg.lt && seg.lt.l2 ? seg.lt.l2.charAt(0).toLowerCase() + seg.lt.l2.slice(1) : "";   /* (one sentence on the phones: "Chloe takes the lead", not "Chloe Takes"; a look back says so: before the LCQ, "Heat 1: ..." read as if Heat 1 came next) */
+      return seg.k === "clip" ? (seg.tag ? (seg.back ? "Look back at " : "") + seg.tag + ": " : "") + (seg.lt ? seg.lt.name + " " + l2 : "") : (seg.k === "photo" && seg.lt ? (seg.tag || "Last week") + ": " + seg.lt.name : (seg.big || seg.tag || "")); }
     async function tvShow(kind, flown) {
       if (!MX.ShowUI || !MX.Show || !H.live() || SHW.on) return "none";
       try { var w3 = Date.now(); while (rv.state3D && rv.state3D() === "loading" && H.live() && Date.now() - w3 < 20000) await raw(150); } catch (e) { }   /* (the 3D picture is still loading: the show waits for it, it is never played on dark cards) */
@@ -2188,7 +2195,7 @@
       var rc = ui.rc, R = st.race; if (!R || !beatOn()) return; bInit();
       var ct = rv.clock(), lk = MX.Beat.nextLock(rc);
       R.beat = 1; if (fastB()) { R.fast = 1; R.hz = MX.Beat.dOf(rc.tm); R.hw = handWord(); } R.k = rc.battle + 1; R.lock = isFinite(lk) ? Math.round(lk) : -1; R.clk = { t: Math.round(ct), run: !!(rv.running() && ui.ph === "race" && !rc.over), rate: +modelRate(rc).toFixed(4) };
-      R.head = MX.Beat.clockHead(rc, ct); R.len = rc.tm.L; R.lap = Math.max(1, ui.lap);
+      R.head = MX.Beat.clockHead(rc, ct); R.len = rc.tm.L; R.lap = rc.over || rc.tm.flag != null && ct >= rc.tm.flag ? rc.tm.L : Math.max(1, ui.lap);   /* (from the flag on: the race's laps, all of them; the leader over the line after it is no lap more, and a skipped timed race ran to its own count: the phones read "5 lap of 4", "10 lap of 11") */
       if (s >= 0) { var wn = MX.Causes && MX.Beat.whyNow ? MX.Causes.now(rc, s, ct) : null; R.dw = wn ? MX.Causes.brief(wn.why, wn.o >= 0 ? nameOfSeat(wn.o) : "") : ""; }   /* brief 98: why he is down (or out), as the solo page's own line says it */
       if (s >= 0) { var w4 = bWalk(s, ct); R.downTo = w4 && w4.state === "down" ? Math.round(w4.h1) : 0; R.down = bDownLeft(s, ct); R.fin = !!rc.tm.r[s].fin; R.mine = rc.pick[s] && rc.r[s].pk.length ? rc.r[s].pk[0] : null; R.need = RC.need(rc).indexOf(s) >= 0 && !rc.pick[s];
         var bl = MX.Beat.beatLine(rc, s, nameOfSeat); R.bline = bl ? bl.text : ""; R.pile = !!(rc.pile && rc.pile.indexOf(s) >= 0 && rc.battle <= 2); R.own = rc.r[s].own | 0; R.autoN = rc.r[s].auto | 0; R.hand = handSt(s); }
@@ -2260,6 +2267,7 @@
     async function beatEnd(rc) {
       var lastIn = 0; rc.tm.r.forEach(function (R) { var t = R.fin ? R.fin.t : R.dnf ? R.dnf.t : 0; if (t > lastIn) lastIn = t; });
       for (var i = 0; i < 2400; i++) { if (!H.live() || skipQ) return; var c = rv.tick(); if (c >= lastIn + 600) break; await raw(Math.min(250, Math.max(30, lastIn + 600 - c))); }
+      for (var k = 0; k < 640; k++) { var fv = null; try { fv = rv.view ? rv.view() : null; } catch (e) { fv = null; } if (!H.live() || skipQ || !fv || !fv.fightBusy || !fv.fightBusy()) break; await raw(250); }   /* (number 11: a fight after the flag is seen whole before the ruling and the results) */
       if (MX.RoughUI && !skipQ && ui.lastDone && ui.lastDone.rough) { try { await MX.RoughUI.rulings(ui.lastDone, G, banner); } catch (x) { } }   /* number 10: the officials' ruling in the race's graphics */
       pushNow();
     }
@@ -2572,7 +2580,7 @@
         [500, 1500].forEach(function (ms) { setTimeout(function () { if (first && first.isConnected && panelRes === res && !p.contains(document.activeElement) && !sheetOpen()) setFocus(first); }, ms); });   /* a sheet that was just closed (the picks) or the race view going away gives the focus back to nothing a moment later: the remote's OK must still find the button */
         if (o.countdown && first && !reduced()) {
           var left = Math.max(5, Math.round(dl(o.countdown) / 1000));
-          var tick = function () { var sm = first.querySelector("small"); if (sm) sm.textContent = (first.getAttribute("data-sub") ? first.getAttribute("data-sub") + " · " : "") + "in " + left + " s"; };
+          var tick = function () { var sm = first.querySelector("small"); if (sm) sm.textContent = (first.getAttribute("data-sub") ? first.getAttribute("data-sub") + " · " : "") + "in\u00a0" + left + "\u00a0s"; };   /* (the button never breaks "in 88 s" over two lines) */
           tick();
           panelT = setInterval(function () { if (!H.live() || panelRes !== res) { stopCountdown(); return; } if (document.hidden) return; left--;
             if (left <= 0 && left > -10 && o.hold && o.hold()) { var sm = first.querySelector("small"); if (sm) sm.textContent = first.getAttribute("data-sub") || ""; return; }   /* fix61: its time is up, but a line is still to be said over it (10 s at most) */
@@ -2613,6 +2621,7 @@
         n.classList.add("is-cond"); if (!cut() || !t || t.nodeType !== 3 || !A.initialName) return;
         var full = t.nodeValue, k = full.indexOf(" ("), head = k >= 0 ? full.slice(0, k) : full.replace(/\s+$/, ""), ini = A.initialName(head) + full.slice(head.length);
         if (ini !== full) { n.setAttribute("data-full", full); n.setAttribute("title", full.trim()); t.nodeValue = ini; }
+        var ot = cut() && n.parentNode ? n.parentNode.querySelector(".mxp-out") : null, om = ot && /^out, back at round (\d+)$/.exec(ot.textContent); if (om) ot.textContent = "back at round " + om[1];   /* (the name keeps its room: the standings showed "J. Co..." beside "out, back at round 3") */
       });
       /* review fix: measured again once the condensed face (mxwar/assets/fonts/) has loaded: a fallback face measured first can take an initial for nothing */
       if ((kind === "results" || kind === "podium" || kind === "final" || kind === "standings") && document.fonts && document.fonts.load) try {
@@ -2636,6 +2645,9 @@
       if (mine.length) { out = out.slice(0, Math.max(1, max - 1 - mine.length)); out.push({ sep: true }); out = out.concat(mine); }
       return out;
     }
+    /* a continued evening shows its results from G.last, which keeps the officials' rulings as {rl, raw, n, wr} and the fight as its record: read them as the race's own raceDone event has them
+       (season.js; the rulings as a list was a TypeError that sent a whole saved evening back to the games, every time it was continued on its results) */
+    function lastAsDone(L) { if (!L) return L; var o = {}, k; for (k in L) o[k] = L[k]; if (L.rough && !Array.isArray(L.rough)) o.rough = L.rough.rl && L.rough.rl.length ? L.rough.rl : null; if (L.fight && !L.fight.l) o.fight = { key: L.fight.key, l: L.fight.rule && L.fight.rule.l || [], at: L.fight.at }; return o; }
     function resultTags(e, id, p) {
       var t = "";   /* fix19: no cards held shown (was brief-47's tag) */
       if (e.toMain && e.toMain.indexOf(id) >= 0) t += '<span class="mxp-tag">' + (e.kind === "main" || e.kind === "moto" ? "Main" : "to the " + (roundFinals(e) === "moto" ? "motos" : "Main")) + "</span>";
@@ -2696,7 +2708,7 @@
       ui.lastRes = { label: e.label, order: e.order.slice(), city: c.city || c.venue };
       var TX = e.tm || last.tm || null, Tt = MX.Time, tmap = {}, topT = null;
       if (TX && Tt) TX.rows.forEach(function (r) { tmap[r[0]] = { laps: r[1], t: r[2], dnf: !!r[3] }; if (topT == null && !r[3]) topT = r; });
-      function timeCell(id, i) { var x = tmap[id]; if (!x || !topT) return ""; if (x.dnf) return "DNF"; if (i === 0) return Tt.fmtRace(x.t); var dl0 = topT[1] - x.laps; return dl0 > 0 ? "+" + dl0 + (dl0 > 1 ? " Laps" : " Lap") : Tt.fmtGap((x.t - topT[2]) / 1000); }
+      function timeCell(id, i) { var x = tmap[id]; if (!x || !topT) return ""; if (x.dnf) return e.dnf && e.dnf[id] && e.dnf[id].why === "crash" ? "" : "DNF"; if (i === 0)   /* (a fall's DNF has its own tag, "DNF lap 1": the row said DNF twice) */ return Tt.fmtRace(x.t); var dl0 = topT[1] - x.laps; return dl0 > 0 ? "+" + dl0 + (dl0 > 1 ? " Laps" : " Lap") : Tt.fmtGap((x.t - topT[2]) / 1000); }
       var fastTxt = TX && TX.best ? "Fastest lap: #" + G.riders[TX.best.id].plate + " " + String(G.riders[TX.best.id].name || "").split(" ").pop() + " " + Tt.fmtLap(TX.best.t) + " (lap " + TX.best.k + ")" : "";
       var rowsX = capRows(e.order, 40).map(function (x) { var tc = x.sep ? "" : timeCell(x.id, x.p - 1); return x.sep ? '<li class="is-sep" aria-hidden="true">...</li>' : resLi(x.id, x.p, (tc ? '<span class="mxp-rt">' + esc(tc) + "</span>" : "") + resultTags(e, x.id, x.p - 1)); }).join("");
       var nxt = ui.pendRound ? null : nextRace(), rvT = rvOn() ? MX.Rivals.after(G) : "", ijT = MX.Injury ? MX.Injury.after(G) : "";   /* brief 95 B: what the race did between two rivals */
@@ -2705,9 +2717,9 @@
       for (;;) {
         var ch = await panel({ kind: "results", sim: simmed, eyebrow: roundOf(e.ri) + " · " + (c.city || c.venue) + (simmed ? " · skipped" : ""), title: e.label + " results",
           sub: resultLine(e),
-          sum: (MX.RoughUI && e.rough ? MX.RoughUI.sheet(e, G, "mxp-rule") : "") + (rvT ? '<p class="mxp-rvl"><b>Rivals:</b> ' + esc(rvT) + "</p>" : "") + (ijT ? '<p class="mxp-rvl">' + esc(ijT) + "</p>" : "") + '<div class="mxp-sum"><span class="mxp-chip is-hot">Holeshot: ' + esc(e.hs != null ? G.riders[e.hs].name : "none") + '</span>' + (TX && topT ? "" : '<span class="mxp-chip">' + plural(last.battles || 0, "lap") + "</span>") + (fastTxt ? '<span class="mxp-chip">' + esc(fastTxt) + "</span>" : "") + "</div>" + fightP(),
+          sum: (MX.RoughUI && e.rough ? MX.RoughUI.sheet(e, G, "mxp-rule") : "") + (rvT || ijT ? '<p class="mxp-rvl"' + (rvT && ijT ? ' style="-webkit-line-clamp:3"' : "") + ">" + (rvT ? "<b>Rivals:</b> " + esc(rvT) + (ijT ? " " : "") : "") + esc(ijT) + "</p>" : "") /* (one box for the rivals and the injury news: in two boxes they stood on the same spot, one over the other) */ + '<div class="mxp-sum"><span class="mxp-chip is-hot">Holeshot: ' + esc(e.hs != null ? G.riders[e.hs].name : "none") + '</span>' + (TX && topT ? "" : '<span class="mxp-chip">' + plural(last.battles || 0, "lap") + "</span>") + (fastTxt ? '<span class="mxp-chip">' + esc(fastTxt) + "</span>" : "") + "</div>" + fightP(),
           body: '<ol class="mxp-res" aria-label="Results">' + rowsX + "</ol>", buttons: btns, countdown: 20000,
-          info: { kind: "results", title: e.label + " results", res: resultsFor(e), rows: phRows(capRows(e.order, 22), function (id, p) { return (timeCell(id, p - 1) + " " + tagTxt(resultTags(e, id, p))).trim(); }) } });
+          info: { kind: "results", title: e.label + " results", res: resultsFor(e), rows: phRows(capRows(e.order, 22), function (id, p) { return (timeCell(id, p - 1) + " " + tagTxt(resultTags(e, id, p - 1))).trim(); }) } });   /* (resultTags counts places from 0, as the TV's rows: the phones showed every rider the points of the place behind him) */
         if (ch !== "stand") { annLeave(ui.pendRound ? "round" : ""); return ch; }   /* brief 106: the results are closed: nothing more is said about that race */
         await standingsPanel(false);
       }
@@ -2921,16 +2933,17 @@
       for (var t = 0; t < 400; t++) { var x = 2 + Math.floor(Math.random() * 98); if (!used[x]) return x; }
       for (x = 2; x < 1000; x++) if (!used[x]) return x; return 999;
     }
+    function suHint() { var w = SEATS.filter(function (s, j) { return H.isPhone(s.color) && ui.picks[j] && !ui.picks[j].ready; }).map(function (s) { return H.name(s.color); }); if (ui.ph === "signup" && w.length) H.hint("Waiting for " + (w.length > 3 ? w.length + " riders" : listNames(w)) + " · on your phones"); }   /* (the host's ask() names the last phone it asked: "Waiting for Cat" while Ann and Ben chose too) */
     function renderSignup() {
       if (ui.ph !== "signup") return;
-      var box = $("mxpSu"); if (!box) return;
+      suHint(); var box = $("mxpSu"); if (!box) return;
       box.style.setProperty("--cols", String(n > 12 ? 4 : n > 6 ? 3 : n > 2 ? 2 : Math.max(1, n)));
       box.innerHTML = ui.picks.map(function (p, j) {
         var c = SEATS[j].color, cpu = !H.isPhone(c), tok = esc((p.name.trim().charAt(0) || "?").toUpperCase());
         return '<div class="mxp-suc' + (p.ready ? " is-ready" : "") + '" style="' + H.seatStyle(hex(j)) + '"><span class="mxp-tok" aria-hidden="true">' + tok + "</span><b>" + esc(p.name) + (cpu ? cpuIco() : "") + "</b>" +
-          "<span>" + (p.ready ? '<span class="mx-pl" style="' + A.mkStyle(p.bike) + '">' + p.num + "</span>" : "") + (p.bike ? '<span class="mx-mk" style="' + A.mkStyle(p.bike) + '">' + esc(p.bike) + "</span>" : "") + (p.ready ? "" : cpu ? "Computer" : H.isAway(c) ? "Away: picked for them" : "Choosing" + (ui.suLeft != null ? " · " + ui.suLeft + " s" : "...")) + "</span></div>";
+          "<span>" + (p.ready ? '<span class="mx-pl" style="' + A.mkStyle(p.bike) + '">' + p.num + "</span>" : "") + (p.bike && p.ready ? '<span class="mx-mk" style="' + A.mkStyle(p.bike) + '">' + esc(p.bike) + "</span>" : "") + (p.ready ? "" : cpu ? "Computer" : H.isAway(c) ? "Away: picked for them" : "Choosing" + (ui.suLeft != null ? " · " + ui.suLeft + " s" : "...")) + "</span></div>";
       }).join("");
-      var t = $("mxpTeams"); if (t) { var cnt = {}; ui.picks.forEach(function (p) { if (p.bike) cnt[p.bike] = (cnt[p.bike] || 0) + 1; }); t.innerHTML = Object.keys(cnt).map(function (b) { return '<span class="mx-mk" style="' + A.mkStyle(b) + '">' + esc(b) + '</span><span class="mxp-cnt">' + cnt[b] + "</span>"; }).join(" "); }
+      var t = $("mxpTeams"); if (t) { var cnt = {}; ui.picks.forEach(function (p) { if (p.bike && p.ready) cnt[p.bike] = (cnt[p.bike] || 0) + 1; });   /* (a team shows once it is chosen: the phone may start on another one, the one its rider chose last time) */ t.innerHTML = Object.keys(cnt).map(function (b) { return '<span class="mx-mk" style="' + A.mkStyle(b) + '">' + esc(b) + '</span><span class="mxp-cnt">' + cnt[b] + "</span>"; }).join(" "); }
     }
     async function signup() {
       var si = seasonInfo(cfg.sid), makes = makesOf(D), taken = {};
@@ -2958,6 +2971,7 @@
           } else autoPick(j);
           renderSignup(); pushNow(); check();
         });
+        suHint();
       }
       var phonesN = SEATS.filter(function (s) { return H.isPhone(s.color); }).length;
       var pr = panel({ kind: "signup", ph: "signup", eyebrow: D.year + " " + LONG[D.series] + " · " + D.cls + " · sign-up", title: "Riders, pick your number and team",
@@ -3110,7 +3124,7 @@
     function fanWho() {
       var f = ui.fan, of = f.f.bonus ? 6 : 5, out = G.humans.map(function (h, k) { var c = SEATS[k].color, s = f.f.sheets["h" + k] || { p: [] }, n = s.p.filter(Boolean).length + (s.b ? 1 : 0), rd = f.ready[k];
         return { n: G.riders[h].name, hex: hex(k), cpu: !H.isPhone(c), rd: !!rd, t: rd === "skip" ? "No picks" : rd ? "Ready" : H.isAway(c) ? "Away" : n ? n + " of " + of : "Choosing" }; });
-      Object.keys(f.f.sheets).forEach(function (key) { var s = f.f.sheets[key]; if (s.kind !== "human") out.push({ n: s.name, hex: "#c99f5e", rd: true, t: "Ready" }); });
+      Object.keys(f.f.sheets).forEach(function (key) { var s = f.f.sheets[key]; if (s.kind !== "human") out.push({ n: s.name, hex: "#c99f5e", rd: true, t: s.kind === "booth" ? "Commentator" : "Ready" });   /* (Adam and Eric pick too: said so, they read as two more players) */ });
       return out;
     }
     function renderPicks() {
@@ -3230,7 +3244,7 @@
     }
     while (H.live() && (!G.over || from)) {
       var r;
-      if (from) r = { done: G.last, simmed: !!(at && at.sim) };
+      if (from) r = { done: lastAsDone(G.last), simmed: !!(at && at.sim) };
       else if (G.race) r = { done: await raceShow(), simmed: false };
       else {
         var ch = pend; pend = null;

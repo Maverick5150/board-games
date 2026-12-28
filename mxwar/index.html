@@ -611,7 +611,7 @@
   .mx-sum{display:flex; flex-wrap:wrap; gap:.4rem; margin:0 0 .75rem}
   .mx-sacts{display:flex; flex-wrap:wrap; gap:.625rem; margin:0 calc(-1 * var(--focus-room)); padding:var(--focus-room)}
   .mx-sacts .bg-btn{flex:1 1 10rem; min-width:0}
-  #resBox .mx-res, #fullBox .mx-res{max-height:min(46vh,26rem); overflow-y:auto; overscroll-behavior:contain; padding-right:.2rem}
+  #resBox .mx-res, #fullBox .mx-res{max-height:min(46vh,26rem); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; padding-right:.2rem}   /* (the tester: overflow-y alone let the rows' slide-in put a sideways scrollbar under the phone's list) */
   /* v2 the battle board: every rider's place, the card turned this lap (and the war cards), the cards held, won or lost this lap; the lap log */
   .mx-bd__h{margin:0 0 .4rem; font:var(--fw-ui) var(--fs-micro)/1.35 var(--font-ui); color:var(--text-2)}
   .mx-bd{display:grid; gap:.2rem; margin:0 0 .75rem; padding:0 .2rem 0 0; list-style:none; max-height:min(48vh,27rem); overflow-y:auto; overscroll-behavior:contain}
@@ -787,6 +787,7 @@
   .mx-tops{display:grid; gap:.2rem; margin:0 0 .75rem; padding:0; list-style:none}
   .mx-tops li{display:flex; align-items:center; gap:.45rem; font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-1)}
   .mx-tops li.is-me{color:var(--gold-100)}
+  .mx-tops li.mx-tops__h{font:var(--fw-ui-strong) var(--fs-xs)/1.2 var(--font-ui); letter-spacing:.08em; text-transform:uppercase; color:var(--text-3)}
   .mx-line{margin:0 0 .75rem; font:var(--fw-ui) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
   .mx-line b{color:var(--text-1)}
   .mx-winhome{margin-top:.75rem}
@@ -794,7 +795,7 @@
   #winBox .mx-wgo{grid-column:1 / -1}
   #winBox .mx-pod{margin-bottom:.75rem}
   #winBox .mx-res{max-height:min(24vh,14rem); overflow-y:auto; width:min(100%,26rem); margin-inline:auto; text-align:left}
-  html:not([data-tv]) #winBox .bg-win__card{max-height:calc(100vh - .5rem); overflow-y:auto; overscroll-behavior:contain}
+  html:not([data-tv]) #winBox .bg-win__card{max-height:calc(100vh - .5rem); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain}   /* (the tester: overflow-y alone made the other axis scroll too: the buttons' focus room, 12 px each side, put a sideways scrollbar on the phone) */
   @media (orientation: portrait) and (max-width: 36em){
     html:not([data-tv]) #winBox .mx-res{max-height:7.5rem}
     html:not([data-tv]) #winBox .mx-pod{margin:.25rem auto .5rem}
@@ -804,6 +805,9 @@
     html:not([data-tv]) #winBox .mx-pod__c[data-p="3"] .mx-pod__step{height:2.2rem}
     html:not([data-tv]) #winBox .bg-win__sub{font-size:var(--fs-sm)}
     html:not([data-tv]) #winBox .bg-win__title{font-size:var(--fs-3xl)}
+    html:not([data-tv]) #winBox #winStats{display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:.35rem}   /* (the tester: four pills in two rows pushed Menu half off a 915-pixel phone: one row) */
+    html:not([data-tv]) #winStats .bg-stat{min-width:0; padding:.3rem .2rem}
+    html:not([data-tv]) #winBox .bg-win__medal{width:7rem; height:5.95rem; margin-bottom:.5rem}   /* (and a smaller trophy: the card's last link fits a 915-pixel phone) */
   }
   @media (orientation: portrait) and (max-width: 36em) and (max-height: 50em){
     /* brief 107 fix: with the browser's bars showing, Next season must be on the screen when the champion opens: a smaller trophy, the buttons right after the list, the stats pills under them */
@@ -1618,7 +1622,7 @@ window.Skins=window.Skins||{apply:function(){},mode:function(){return "classic";
 <script src="words-15.js"></script><script src="interviews.js"></script><script src="interview-ui.js"></script>
 <script src="places.js"></script>
 <script src="course.js"></script><script src="layouts.js"></script><script src="onerace.js"></script><script src="trackpick.js"></script><script src="data/tracks.js"></script><script src="data/real.js"></script><script src="data/ground.js"></script><script src="data/culture-places.js"></script><script src="data/riderlore.js"></script><script src="site.js"></script><script src="causes.js"></script>
-<script src="journal.js"></script><script src="show.js"></script><script src="show-talk.js"></script><script src="photos.js"></script><script src="show-pics.js"></script><script src="show-ui.js"></script><script src="show-look.js"></script>
+<script src="journal.js"></script><script src="show.js"></script><script src="show-talk.js"></script><script src="race-show.js"></script><script src="photos.js"></script><script src="show-pics.js"></script><script src="show-ui.js"></script><script src="show-look.js"></script>
 <script src="memory.js"></script>
 <script src="truth.js"></script><script src="words.js"></script><script src="booth-memory.js"></script><script src="words-41.js"></script><script src="words-class.js"></script>
 <script src="words-9.js"></script>

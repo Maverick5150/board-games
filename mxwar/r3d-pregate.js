@@ -22,10 +22,10 @@ export function createPreGate(env){
   function sortRow(){ const rs=V.rs; ord.length=0; for(let i=0;i<rs.length;i++){ const q=rs[i]; if(q&&q.pos&&!(q.gone&&!q.crash)) ord.push(i); } ord.sort((a,b)=>rs[a].lat-rs[b].lat); }
   function rowAt(f,o){ const rs=V.rs, n=ord.length, g=clamp(f,0,n-1), i=Math.floor(g), j=Math.min(n-1,i+1), k=g-i, a=rs[ord[i]].pos, b=rs[ord[j]].pos; o[0]=lerp(a.x,b.x,k); o[1]=lerp(a.y,b.y,k)-1.0; o[2]=lerp(a.z,b.z,k); return o; }
   const P=[0,0,0], Q=[0,0,0];
-  /* the show: flames and the dimmed house (env.pyro, r3d-pyro.js), and the name of the rider who is introduced in the corner of the picture (the page's own caption card: .mx-fly on the solo page, .mxp-fly on the TV) */
+  /* the show: flames and the dimmed house (env.pyro, r3d-pyro.js; the tester: not before 1990, as at the finish), and the name of the rider who is introduced in the corner of the picture (the page's own caption card: .mx-fly on the solo page, .mxp-fly on the TV) */
   const esc=t=>String(t==null?"":t).replace(/[&<>]/g,c=>c==="&"?"&amp;":c==="<"?"&lt;":"&gt;");
   function lotShow(on){ if(LOT&&lotOn!==on){ lotOn=on; LOT.show(on); } }
-  function show(k,dim,half,who){ GATE.who=who==null?-1:who; if(PY){ if(k>0||dim>0){ PY.set(V.gate,half,k,dim); pyroOn=true; } else if(pyroOn){ PY.end(); pyroOn=false; } }
+  function show(k,dim,half,who){ GATE.who=who==null?-1:who; if(PY&&!(V.year>0&&V.year<1990)){ if(k>0||dim>0){ PY.set(V.gate,half,k,dim); pyroOn=true; } else if(pyroOn){ PY.end(); pyroOn=false; } }
     if(typeof document==="undefined") return; let el=document.getElementById("mxIntro");
     if(who==null||who<0){ if(el&&introIdx!==-1){ el.classList.remove("is-on"); introIdx=-1; } return; }
     if(who===introIdx) return; const host=document.getElementById("arena")||document.getElementById("mxpMain"); if(!host) return; if(!el){ el=document.createElement("div"); el.id="mxIntro"; el.className=document.getElementById("arena")?"mx-fly":"mxp-fly"; host.appendChild(el); }

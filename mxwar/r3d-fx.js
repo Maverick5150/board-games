@@ -234,7 +234,7 @@ export function createFx(opts){
   const logn=(med,s,a,b)=>clamp(med*Math.exp(s*gauss()),a,b);
   const FX={group:grp,lo:lo,tier:T.n,budget:1,off:OFF,time:0}; GL.__mxfx=FX; { const rn=makeRain(look,lo?"lo":"hi"); if(rn) grp.add(rn); }   /* (weather team: the rain, one draw call, r3d-weather.js) */   /* (tests: the live effects object) */
   const noop=()=>{};
-  if(OFF){ FX.kickPuff=noop; FX.inputs=FX.rider=FX.step=FX.crashStart=FX.crashStep=FX.setBudget=FX.dispose=FX.focus=FX.debug=noop; FX.stats=()=>({tier:T.n,off:true}); FX.hash=()=>({off:true}); FX.emit=noop; FX.part={n:0,life:new Float32Array(0)}; return FX; }
+  if(OFF){ FX.kickPuff=FX.quiet=noop; FX.inputs=FX.rider=FX.step=FX.crashStart=FX.crashStep=FX.setBudget=FX.dispose=FX.focus=FX.debug=noop; FX.stats=()=>({tier:T.n,off:true}); FX.hash=()=>({off:true}); FX.emit=noop; FX.part={n:0,life:new Float32Array(0)}; return FX; }
 
   /* ================= CLODS: an InstancedMesh of rocks ================= */
   const NC=T.clods, cPos=new Float32Array(NC*3), cVel=new Float32Array(NC*3), cLife=new Float32Array(NC), cRad=new Float32Array(NC), cSc=new Float32Array(NC*3), cAx=new Float32Array(NC*3),
@@ -733,6 +733,7 @@ export function createFx(opts){
     for(let k=0;k<NK*4;k++){ k2+=(kP[k]>-1e5?kP[k]:0)*(1+(k%5))+kV[k]*(1+(k%3)); }
     return {clods:[a,b2,c].map(x=>+x.toFixed(5)),sprites:[+d.toFixed(5),+e2.toFixed(5)],specks:+k2.toFixed(4),live:[cLive,liveK,liveP,liveH],simT:+simT.toFixed(6),FRAME:FRAME,sd:sd,mote:mm?+mm.uniforms.uT.value.toFixed(6):null,budget:FX.budget,PS:[PS.c,PS.k,PS.p,PS.h].map(x=>+x.toFixed(4)),burst:burst.length,focus:focus.map(o=>[o.on,+o.x.toFixed(3),+o.z.toFixed(3)])};
   };
+  FX.quiet=function(on){ rocks.visible=specks.visible=!on; };   /* (the interview: nobody rides, nothing flies: two draw calls and 15,600 triangles less on the Fire TV while it runs) */
   FX.setBudget=function(f){ FX.budget=clamp(f,0.05,1); FX.pinned=f<1; };   /* (a budget set from outside is kept: the self-adapting ladder only brings back what it took) */
   FX.emit=function(x,y,z,vx,vy,vz,size,life,dirt){ if(size>0.3) puff(x,y,z,vx,vy,vz,size,0.5,life,0.25,dirt||COL.dust,0.2,1.5,y-0.3); else clod(x,y,z,vx,vy,vz,Math.max(0.006,size*0.4),life,dirt||COL.clod,y-0.1,-1,0,0); };
   FX.stats=function(){ return {tier:T.n,clods:cLive,clodPool:NC,specks:liveK,speckPool:NK,puffs:liveP,puffPool:NPF,haze:liveH,hazePool:NHZ,motes:T.motes,lens:T.lens,budget:FX.budget,veil:{cov:+veil.cov.toFixed(3),gain:+veil.gain.toFixed(3),cap:VEIL},regulator:{c:+PS.c.toFixed(2),k:+PS.k.toFixed(2),p:+PS.p.toFixed(2),r:+PS.r.toFixed(2)},grit:liveR,gritPool:NR,big:bigLive,lying:lN,marks:mN,markPool:NM,hot:hotRider()}; };

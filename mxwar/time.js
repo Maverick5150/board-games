@@ -691,7 +691,7 @@ function you(G,s,k,f,nameOf){
   var parts=[];
   if(out.crash==="out") out.head="Crashed out on lap "+k;
   else if(fin){
-    var g=out.gain; out.head="Lap "+k+": "+fmtLap(out.time)+(Math.abs(g)<0.05?", a typical lap":", "+secText(g,1)+(g>0?" faster":" slower")+" than a typical lap");
+    var g=out.gain; var tl=k===1&&tm.fl>0?" first lap":" lap"; out.head="Lap "+k+": "+fmtLap(out.time)+(Math.abs(g)<0.05?", a typical"+tl:", "+secText(g,1)+(g>0?" faster":" slower")+" than a typical"+tl);   /* (lap 1 is held against a real first lap: "58.9, 2.0 s faster than a typical lap" beside a fastest lap of 1:06.4) */
     if(out.moved>0) parts.push("up "+out.moved+(out.moved>1?" places":" place")+" to "+ordText(out.to)); else if(out.moved<0) parts.push("down "+(-out.moved)+(out.moved<-1?" places":" place")+" to "+ordText(out.to)); else if(k>1) parts.push("still "+ordText(out.to));
     else parts.push(ordText(out.to)+" after the first lap");
   }
@@ -723,7 +723,7 @@ function eventLine(G,e,nameOf,me){
 }
 
 /* the crash rules in one sentence (the War decides them; the model only adds the seconds): shown on the gate card of the hub and the phones */
-var RULES="A bad crash puts a rider down and back on the bike; the worst puts him out of the race. A crash brings a yellow flag.";   /* (fix19: no cards in the words) */
+var RULES="A bad crash puts a rider down and back on the bike; the worst puts the rider out of the race. A crash brings a yellow flag.";   /* (fix19: no cards in the words) */
 /* mxbeat: the gate panel of a beat race teaches the 10-second rule before the first card (ACTION-PLAN-v3.md 2.3) and the CEO's gate-drop pile-up */
 var RULES_BEAT_FAST="The riders ride the real clock. A rider can go down in the pile-up off the gate. The places when the flag falls are the result.";   /* (fix19: no cards in the words) */
 function rulesBeat(tm){ return tm&&tm.D>0&&tm.D<5000?RULES_BEAT_FAST:RULES_BEAT; }
