@@ -1,10 +1,11 @@
 /* MOTOCROSS WAR 3D - THE WET DAY (weather team). Rain you can see: wet soil, water that lies in the ruts and hollows of the dirt and on the trodden ground beside it and shows the sky upside down, and the rain itself.
    (1) PUDDLES: a patch for the dirt's pixel shader (r3d-track.js calls trackU / trackFs, three lines) and for the trodden ground of the meadow (r3d-out-meadow.js calls landU / landFs). Where the ground is low it
        holds water: an edge that wanders (the ground under it pushed about by up to 0.4 m: no edge runs straight), a dark wet rim 15 cm wide outside it, and inside it the SKY'S OWN PICTURE (the cloud panorama of the
-       round's mood, r3d-sky.js) upside down, as bright as the dome draws it (the same correction for the film, r3d-look.js SKY_FILM): a third of it looking down (dark glass), still two fifths at 60 degrees from the zenith, two thirds at 17 over the ground, all of it at a flat
-       angle; at its foot the dark far land (a stadium: the stands and the lamp banks); near the far edge of a pool its own bank. While it rains, rings. No extra mesh, no extra pass, no extra texture but the sky's.
-   (2) WET SOIL: on a rain day the soil keeps 0.84 of a dry day's light, deeper and, under the rain's cold light, warmer (after a shower 0.91, a grey day 0.95; a stadium's wet clay 0.87). The old gain of 1.42 was made
-       for the film before version 133: it made pale sand. (4) The tyre marks of r3d-fx.js are not drawn on the water (marksMat).
+       round's mood, r3d-sky.js) upside down, as bright as the dome draws it (the same correction for the film, r3d-look.js SKY_FILM): a fifth of it looking down (dark glass), a quarter at 60 degrees from the zenith, three fifths at 17 over the ground, all of it at a
+       flat angle (the owner's verdict 6); at its foot the dark far land (a stadium: the stands and the lamp banks, row on row of lamps). Under it the mud, thick and brown, a little darker than the wet ground beside
+       it. Only on the level (under 3 degrees, none past 6). While it rains, rings. No extra mesh, no extra pass, no extra texture but the sky's.
+   (2) WET SOIL: on a rain day the soil keeps 0.84 of a dry day's light, under the rain's grey light grey-brown (verdict 6), after a shower 0.91 and its red earth kept, a grey day 0.95; a stadium's watered clay 0.63,
+       browner. The old gain of 1.42 was made for the film before version 133: it made pale sand. (4) The tyre marks of r3d-fx.js are not drawn on the water (marksMat).
    (3) RAIN: one draw call of slanted streaks, drawn in screen space (a vertex shader that moves them with the clock, nothing allocated per frame), near ones longer and fainter far ones shorter; r3d-fx.js adds the
        mesh to its group (two lines). Only on a round whose mood says it rains (M.rain).
    The model never reads any of this: pictures only. A dry round's materials are not touched (trackFs / landFs give their shader back as it came). */
@@ -26,7 +27,7 @@ const WXR={value:new THREE.Vector2(0,0)};
    light (the rain's grey sky): an evening's gold sun is warm enough, and lifted it made terracotta (#693b26 for #62442c). A stadium's watered clay: 0.87 and a little browner (it was the dry grey-taupe).
    (the art director asked 0.65: measured on the start straight of Washougal it put the soil at 0.17 and the whole picture at 0.21, under his own goals of 0.20 - 0.28 and 0.24 - 0.41) */
 function soilK(M,stadium){ const w=Math.max(0,Math.min(1,(M.wet||0)/0.9));
-  if(stadium){ const k=1-0.20*w; return [k*(1+0.10*w),k*(1-0.02*w),k*(1-0.30*w)]; }
+  if(stadium){ const k=1-0.55*w; return [k*(1+0.15*w),k*(1-0.04*w),k*(1-0.40*w)]; }   /* (review 4: at 0.87 the watered clay under the lamps read as dry khaki sand, 0.32 on the start straight and 0.47 in the whoops, the picture 0.34 at night) */
   const s=lin(M.sunC||"#fff0d8"), cold=Math.max(0,Math.min(1,(1.25-s.r/Math.max(s.b,1e-3))/0.4)), k=1-0.16*w; return [k*(1+0.05*w*cold),k*(1-0.03*w),k*(1-(0.46-0.31*cold)*w)]; }   /* (verdict 6: under the grey sky of the rain grey-brown, as in the owner's pictures (colour 0.24, it was 0.50 to 0.65: orange); a warm evening after it keeps its red earth) */
 
 /* the uniforms of the dirt's material: the sky as the water sees it */
@@ -133,8 +134,10 @@ float mxPup=abs(dot(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),no
 #else
 float mxPup=abs(dot(normalize(vNormal),normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz)));
 #endif
-float mxLev=smoothstep(0.9945,0.9986,mxPup+(mxVn2.x-0.5)*0.004);   /* (water lies on the level: all of it under 3 degrees, none past 6 (from 8 to 17 it lay on the side of a hill, down a berm and on
-   a roller's face, review 3); the pools' own noise bends the line where the slope begins, which ran straight along the mesh's triangles) */
+vec2 mxVlg=wxGw(vec2(dFdx(mxPup),dFdy(mxPup)),mxJx,mxJy);
+float mxLev=smoothstep(0.9945,0.9986,mxPup+(mxVn2.x-0.5)*0.002+((mxVn2.x-0.5)*0.9+(mxVn1.x-0.5)*0.5)*min(length(mxVlg),0.02));   /* (water lies on the level: all of it under 3 degrees, none past 6 (from 8
+   to 17 it lay on the side of a hill, down a berm and on a roller's face, review 3). Where the slope begins its line runs along a row of the mesh's triangles: the pools' own noise moves it up to 0.4 m
+   either way, so many metres of it as the ground's tilt changes in one, a ruler's edge along the foot of a berm, review 4) */
 /* (it gathers in the hollows; the crumbs show through its edge at a fifth of what they did: no zebra in it; the slope lowers the field, so the edge it makes wanders with the rest) */
 float mxVe=(0.88-mxT.b)*0.18-mxPc0*0.25-(1.0-mxLev)*1.6, mxVew=fwidth(mxVe)*0.6, mxVFc=mxVc+mxVk+mxVe, mxVFb=mxVb+mxVk+mxVe;
 vec2 mxVsc=vec2(dot(mxVtx,mxVgc)+dot(mxJx,mxVgr),dot(mxVty,mxVgc)+dot(mxJy,mxVgr)), mxVsb=vec2(dot(mxJx,mxVgb),dot(mxJy,mxVgb));   /* (the fields' slopes on the screen, per pixel) */
@@ -147,6 +150,9 @@ float mxPud=uWetK.y>0.0?max(mxPu1,mxPu2):0.0;
 float mxVrc=clamp(1.0+mxVdc/0.15,0.0,1.0), mxVrb=clamp(1.0+mxVdb/0.15,0.0,1.0), mxPr2=clamp(1.0+mxPg/0.30,0.0,1.0), mxPrim=uWetK.y>0.0?max(max(mxVrc*mxVrc*mxVfc,mxVrb*mxVrb),0.6*mxPr2*mxPr2)*(1.0-mxPud)*(0.35+0.65*mxLev):0.0;   /* (the wet ring: darkest at the water, gone at 15 cm, no ink line) */`;
 /* the soil: a wet day's gain (not under the water: GL_COLOR darkens that), the rim darker and warmer still (after r3d-track.js GL_COLOR, on the soil as it is drawn) */
 const RIM=`diffuseColor.rgb*=mix(uWxS,vec3(1.0),mxPud)*mix(vec3(1.0),vec3(0.62,0.55,0.48),0.70*mxPrim);\n`;
+/* (and under the water the crumbs and the ruts at a fifth of their contrast: the water is thick brown and lies flat over them (it showed them at three fifths: a tyre's rut ran on through a pool as if it
+   were glass, review 4). r3d-track.js's baked light mxLu is what draws them; its middle is 0.75 - 0.95 on the tracks measured) */
+const RIM_LU=`diffuseColor.rgb*=mix(uWxS,vec3(1.0),mxPud)*mix(vec3(1.0),vec3(0.62,0.55,0.48),0.70*mxPrim)*pow(0.8/clamp(mxLu,0.06,3.4),0.8*mxPud);\n`;
 /* the mirror: what the water shows is the sky above it, never brighter than that sky (a pool that is whiter than the clouds reads as snow), the mud under it showing through where it is shallow or looked into
    from above; toward the bright gap in the clouds a path of broken glitter runs over water and wet mud, and nowhere else */
 const MIR=`vec3 wV=normalize(vViewPosition), wN=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); float wc=clamp(dot(wN,wV),0.0,1.0);
@@ -156,7 +162,8 @@ if(uWetK.x>0.2&&mxPud<0.99){ float wh=(mxC.g-0.5)*1.2+(mxC.b-0.5)*0.8+(mxM.g-0.5
 #ifdef MX_RUT
   wlow=max(wlow,clamp(mxDp*2.0,0.0,1.0));
 #endif
-  float wf=(0.10+0.66*pow(1.0-wc,3.0))*(0.35+0.65*max(wlow*smoothstep(0.906,0.985,mxPup),mxPrim))*smoothstep(0.2,0.5,uWetK.x)*(1.0-mxPud);   /* (the ruts shine more only where water stays in them, under 10 degrees, none past 25: down a jump's face the riders' line was a grey waterfall, review 3) */
+  float wf=(0.10+0.66*pow(1.0-wc,3.0))*(0.35+0.65*wlow*smoothstep(0.906,0.985,mxPup))*smoothstep(0.2,0.5,uWetK.x)*(1.0-mxPud);   /* (the ruts shine more only where water stays in them, under 10 degrees, none past 25: down a jump's face the riders' line was a grey waterfall, review 3;
+     the rim round a pool no more than the ground beside it: it is the dark ring, and shining it drew a pale halo round every pool from the riders' cameras, review 4) */
   outgoingLight=mix(outgoingLight,wxSkyC(reflect(wG,vec3(0.0,1.0,0.0))),wf);   /* (the sheen of a wet ground: a film of water that holds the sky, dull from above, bright toward a flat look, most in the bottoms of the ruts and the hollows) */
   if(uWxK.x>0.5&&uWxK.z<0.5) outgoingLight+=(vec3(0.016,0.017,0.019)*(0.25+1.1*wGl)+uWxSc*uWxK.w*0.12*wGb*smoothstep(0.20,0.55,wh))*smoothstep(0.10,0.50,wh)*(0.35+0.65*(1.0-wc))*(1.0-mxPud)*(0.25+0.75*wFar); }   /* (the shine on the flanks of the wet crumbs and ruts that look to the light) */
 if(mxPud>0.01||mxPrim>0.01){
@@ -164,16 +171,18 @@ if(mxPud>0.01||mxPrim>0.01){
   vec2 wt=(mxC.gb-0.5)*0.01*smoothstep(0.03,0.012,mxPm)+vec2(0.004,-0.003)*wr+wxRing(vWxz,mxPm);   /* (the water is never quite still; the crumbs under it tilt it a fifth of what they did) */
   if(uWxK.z>0.5){ vec2 wsd=normalize(wG.xz+vec2(1e-5)), wsp=vec2(dot(vWxz,vec2(-wsd.y,wsd.x))*16.0,dot(vWxz,wsd)*3.5); wt+=wsd*(wxN(wsp)-0.5)*0.045+vec2(-wsd.y,wsd.x)*(wxN(wsp+vec2(5.2,1.3))-0.5)*0.015; }   /* (a stadium: the rain on the pools draws the lamps out in streaks toward the eye, broken; still water held them as white or grey plates) */
   float wq=-dot(mxPn,normalize(wG.xz+vec2(1e-5)));
-  vec3 ww=wxWater(outgoingLight,wV,wN,wt,smoothstep(0.0,0.15,mxPd),1e3);   /* (no far bank: reckoned from the edge's own field it tore a pool into brown stripes and drew a dark rim round every one: art director, verdict 6) */
+  vec3 ww=wxWater(outgoingLight,wV,wN,wt,smoothstep(0.0,0.08,mxPd),1e3);   /* (no far bank: reckoned from the edge's own field it tore a pool into brown stripes and drew a dark rim round every one: art director, verdict 6.
+     Shallow within 8 cm of its edge: over 15 the edge was a soft blur, a halo from the riders' cameras, review 4) */
   ww+=uWxSc*uWxK.w*(1.0-uWxK.y)*wGb*smoothstep(0.15,1.05,wr+(mxC.r-0.5)*0.32)*(0.55+0.9*(1.0-wc))*0.5;
-  outgoingLight=mix(outgoingLight,ww,clamp(mxPud+mxPrim*0.10*(1.0-wc),0.0,1.0)); }
+  outgoingLight=mix(outgoingLight,ww,clamp(mxPud+mxPrim*0.04*(1.0-wc),0.0,1.0)); }
 `;
 export function trackFs(f,look){
   if(!(look&&look.puddles>0)) return f;
   const a="float mxPud=uWetK.y*smoothstep(0.80,0.50,mxT.b*mix(1.0,mxC.a,0.5)+0.12*mxMc);";
   if(f.indexOf(a)<0||f.indexOf("#include <opaque_fragment>")<0||f.indexOf("#include <alphamap_fragment>")<0) return f;
   f=f.replace(/uSheen\*mxPud\*\(fr\*0\.30\+sp\*uTun\.w\*8\.0\+0\.\d+\)/,"uSheen*(mxPud*0.0)");   /* (the sky does the shining now: the old lamp glare in the water is gone (a tenth of it still drew a pale ring where a pixel is half water)) */
-  return f.replace("#include <common>","#include <common>\n"+PARS).replace(a,PUD).replace("#include <alphamap_fragment>",RIM+"#include <alphamap_fragment>").replace("#include <opaque_fragment>",MIR+"#include <opaque_fragment>");
+  const rim=/float mxLu=/.test(f.slice(0,f.indexOf(a)))?RIM_LU:RIM;
+  return f.replace("#include <common>","#include <common>\n"+PARS).replace(a,PUD).replace("#include <alphamap_fragment>",rim+"#include <alphamap_fragment>").replace("#include <opaque_fragment>",MIR+"#include <opaque_fragment>");
 }
 
 /* ---------------- the meadow's trodden ground (r3d-out-meadow.js): its puddles, the same water ---------------- */
