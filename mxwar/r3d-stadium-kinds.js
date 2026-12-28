@@ -110,3 +110,6 @@ export function inWindow(win,rf){ if(!win) return 0; let d=Math.abs(((rf-win.at)
 /* a building with a shut roof over the floor (the sky is not seen, the weather is kept out) */
 export function isClosed(kind){ const r=kind&&kind.roof; return !!r&&r!=="open"&&r!=="hole"&&r!=="canopy"; }
 export const KINDS=T;
+
+/* (L8 number 2: the floor between the lamps was dark in two buildings: 0.12 in Seattle's strip before the camera, 0.15 in Anaheim's; his stadiums read 0.18 to 0.29. The gain on the floor and the track's own light, per building.) */
+export function floorGain(look){ const id=kindOf(look).id; return id==="seattle"?1.6:(id==="angel"||id==="anaheim80")?1.4:1; }

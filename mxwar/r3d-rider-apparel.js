@@ -6,6 +6,7 @@
    applyApparel(sh, level, kind, G): patches a three.js shader (kind "cloth" = the body, "shell" = the near rider's helmet); G = {gear, gearL, num, numG}: the uniforms. */
 import {REG,MAP,NUMB,CELL,COLS,ROWS} from "./r3d-gear.js";
 import {CLOTH_R} from "./r3d-rider-cloth.js";   /* the cloth package: the folds, seams and flutter baked from a cloth simulation (one sheet under every layout) */
+import {GEAR} from "./r3d-key.js";   /* (L9: the dirt's numbers) */
 import {PRINT_GLSL,printHook} from "./r3d-crisp.js";   /* crystal clear surfaces: the near print (the three biggest riders' numbers at twice the fineness) */
 import {HELM_FS_DECL,HELM_FS_PAINT,HELM_FS_BUMP} from "./r3d-helmet.js";   /* the helmet team: the new helmet's paint (shell designs, the mirror lens, strap, visor, chin bar) */
 import {handPaint} from "./r3d-hand.js";   /* (2026-12-28: the glove that is a hand: its paint) */
@@ -57,6 +58,9 @@ vec3 apCloth(vec4 g,vec3 a,vec3 b,vec3 c,float k){ return ((a*g.r+b*g.g+c*g.b)*0
 vec3 apMix(vec4 g,vec3 a,vec3 b,vec3 c){ return (a*g.r+b*g.g+c*g.b)*0.84+vec3(0.70,0.71,0.73)*g.a+vec3(0.0085); }
 /* THE CLOTH (r3d-rider-cloth.js): the sheet's normal in the part's own (u, v) (x along u, y along v) and its light / dark (z); the frame it turns in (d view position / du, / dv); how much of it applies; the knit near the lens */
 uniform sampler2D uCloth; uniform vec4 uClothG;
+#ifdef MX_GRIME
+uniform sampler2D uMudT; uniform vec4 uMxDirt; uniform vec3 uMxDirtC;
+#endif
 vec3 apCN=vec3(0.0), apCU=vec3(0.0), apCV=vec3(0.0); float apCW=0.0; vec2 apKn=vec2(0.0);
 /* one read: R = the region (0..1 of the sheet), q = (u, v) in it, gu / gv = d(u, v) / d(rest position) (exact: no seam where u wraps, the right mip level) */
 vec3 apClothAt(vec4 R,vec2 q,vec3 gu,vec3 gv,vec3 dPx,vec3 dPy){ vec2 sq=R.xy+clamp(q,vec2(0.002),vec2(0.998))*R.zw, gx=vec2(dot(gu,dPx),dot(gv,dPx))*R.zw, gy=vec2(dot(gu,dPy),dot(gv,dPy))*R.zw; return textureGrad(uCloth,sq,gx,gy).rgb*2.0-1.0; }
@@ -170,6 +174,32 @@ ${HELM_FS_PAINT}
    else if(part<4.5){ cov=0.66*(0.80+0.20*smoothstep(-0.60,-0.92,P.y)); dcov=0.12; gm=max(gm,0.40); }   /* (boots 60 %: the splashes and, below, the cake) */
    else { cov=0.12; dcov=0.05; }
   #endif
+  #ifdef MX_GRIME
+  /* L9: THE DIRT OF THE PHONE'S PICTURE (the owner's pictures: brown to the knees, splats thrown up over the back, a film of dust, more on a wet day): the bikes' own mud field (r3d-bike.js mudTexture), read twice:
+     splats drawn out upwards, their edges bent by the finer noise (the round splashes read as printed dots), a coat that creeps up from the boots, dust over all of it; the number keeps clean */
+  { float ga=mud*uMxDirt.x, wt=0.15;
+    #ifdef MX_APPAREL_HELMET
+    wt=(part>8.5&&part<9.5)?0.0:((part>9.5&&part<10.5)||(part>6.5&&part<7.5))?0.26:0.17;
+    #else
+    if(part<0.5) wt=P.x<0.008?0.20+0.46*(1.0-smoothstep(0.02,0.42,P.y)):0.12+0.26*(1.0-smoothstep(0.0,0.30,P.y));
+    else if(part<1.5) wt=0.15+0.20*(1.0-smoothstep(-0.05,0.25,P.y));
+    else if(part<2.5) wt=0.28;
+    else if(part<3.5) wt=0.20+0.42*(1.0-smoothstep(-0.62,-0.22,P.y));
+    else if(part<4.5){ wt=0.46+0.50*smoothstep(-0.66,-0.92,P.y); ga=max(ga,0.32); }
+    #endif
+    wt*=mix(1.0,0.08,apNm);
+    vec2 uv=vec2(P.y,P.z+P.x*1.31)+vApI.w*vec2(3.3,7.7);
+    vec4 m2=texture2D(uMudT,uv*vec2(2.7,4.1)+0.37), m1=texture2D(uMudT,uv*vec2(0.78,1.35)+(m2.gb-0.5)*0.045);
+    float d1=clamp(ga*(0.04+0.95*wt),0.0,0.94), d2=clamp(ga*(0.10+1.0*wt),0.0,0.97), nz=m1.g*0.6+m2.b*0.4, nk=smoothstep(0.22,0.78,nz);
+    float s1=mix(smoothstep(0.965-d1,1.035-d1,m1.r),d1*0.30,smoothstep(3.0,8.0,mpp*690.0)), s2=mix(smoothstep(0.965-d2,1.035-d2,m2.r),d2*0.30,smoothstep(1.5,4.5,mpp*2100.0));
+    float thr=1.0-ga*wt*1.10, coat=smoothstep(thr-0.06,thr+0.06,nk), mm=max(coat*0.86,max(s1,s2*0.85)), fl=clamp(ga*(0.10+0.85*wt),0.0,1.0)*(0.45+0.75*m2.g)*mix(1.0,0.25,apNm);
+    #ifdef MX_APPAREL_HI
+    float mt=0.6*apN(P*vec3(26.0,34.0,26.0)+vApI.w*1.7)+0.4*apN(P*82.0+3.1); c*=0.92+0.16*mt;                       /* the cloth's mottling */
+    #endif
+    c=mix(c,uMxDirtC*1.7,fl*0.24*(1.0-0.70*uMxDirt.y)); c*=1.0-0.30*uMxDirt.y*fl;
+    c=mix(c,uMxDirtC*mix(1.45,0.38,nk)*(1.0-0.35*uMxDirt.y),mm*0.90);   /* (thick where the coat is deep: dark; its thin dry rim pale) */
+    apMk=max(mm*0.9,fl*0.35); apRm=min(apRm,0.35); }
+  #else
   { float nmk=mix(1.0,0.05,apNm); vec2 uv=vec2(P.z+P.x*1.31,P.y)+vApI.w*vec2(7.7,3.3), uvB=vec2(uv.x*0.80-uv.y*0.60,uv.x*0.60+uv.y*0.80)+9.1;
     float dn=gm*cov*nmk/0.26;
     #ifdef MX_APPAREL_HELMET
@@ -195,6 +225,7 @@ ${HELM_FS_PAINT}
     #endif
     c=mix(c,mix(vec3(0.045,0.026,0.013),vec3(0.20,0.125,0.066),sh*sh),mm*0.93);
     apMk=max(mm*0.9,dm*0.4); }
+  #endif
   #ifdef MX_APPAREL_HI
    #ifdef MX_APPAREL_HELMET
     if(part>8.5&&part<9.5){ apRo=0.08; apMe=0.0; apCc=0.0;   /* the goggle lens: lacquered glass (the faces package: what it mirrors is painted from the world's direction above; a metal mirror of the sky map showed the same specks in every lens) */
@@ -232,7 +263,12 @@ ${HELM_FS_PAINT}
 /* the materials (level 2, physically based tiers): roughness / metalness per part and mud, then the sheen and the clear coat (lights_physical_fragment) */
 const AP_FS_ROUGH=`
 #if defined(MX_APPAREL) && defined(MX_APPAREL_HI)
- roughnessFactor=mix(apRo<0.0?roughnessFactor:apRo,0.93,apMk); metalnessFactor=mix(max(metalnessFactor,apMe),0.0,apMk);
+#ifdef MX_GRIME
+ roughnessFactor=mix(apRo<0.0?roughnessFactor:apRo,mix(0.93,0.42,uMxDirt.y),apMk);
+#else
+ roughnessFactor=mix(apRo<0.0?roughnessFactor:apRo,0.93,apMk);
+#endif
+ metalnessFactor=mix(max(metalnessFactor,apMe),0.0,apMk);
 #endif
 `;
 const AP_FS_PHYS=`
@@ -256,6 +292,9 @@ const AP_FS_PHYS=`
 const AP_FS_SHADE=`
 #ifdef MX_APPAREL
  reflectedLight.directDiffuse*=apSd; reflectedLight.directSpecular*=apSd;
+ #if defined(MX_GRIME) && defined(USE_CLEARCOAT)
+ clearcoatSpecularIndirect*=uMxDirt.z;
+ #endif
 #endif
 `;
 const AP_FS_EMIS=`
@@ -301,8 +340,9 @@ if(apCW>0.0&&uClothG.x>0.0){
 
 /* patch a skin material's shader for the apparel: level 1 flat panels, 2 + noise / creases / mud (kind "shell" = the helmet) */
 export function applyApparel(sh,level,kind,G){
+  if(G.mudT){ sh.uniforms.uMudT={value:G.mudT}; sh.uniforms.uMxDirt=GEAR.dirt; sh.uniforms.uMxDirtC=GEAR.dirtC; }
   sh.uniforms.uWords=G.words; sh.uniforms.uHelmY=G.helmY||{value:0}; sh.uniforms.uGear=G.gear; sh.uniforms.uGearL=G.gearL; sh.uniforms.uGearH=G.gearH; sh.uniforms.uGearHR=G.gearHR; sh.uniforms.uNum=G.num; sh.uniforms.uNumG=G.numG; sh.uniforms.uCloth=G.cloth; sh.uniforms.uClothG=G.clothG; printHook(sh.uniforms,G);
-  const hi=level>=2, helmet=kind==="shell", defs="#define MX_APPAREL\n"+(hi?"#define MX_APPAREL_HI\n":"")+(helmet?"#define MX_APPAREL_HELMET\n":"");
+  const hi=level>=2, helmet=kind==="shell", defs="#define MX_APPAREL\n"+(hi?"#define MX_APPAREL_HI\n":"")+(helmet?"#define MX_APPAREL_HELMET\n":"")+(G.mudT?"#define MX_GRIME\n":"");
   sh.vertexShader=defs+sh.vertexShader;
   let fs=defs+sh.fragmentShader;
   fs=fs.replace("#include <common>","#include <common>\n"+AP_FS_DECL);

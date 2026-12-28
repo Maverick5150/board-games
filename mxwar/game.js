@@ -1369,8 +1369,10 @@ document.addEventListener("keydown",function(e){ if(!flyOn()||e.repeat||sheetUp(
 var v3relT=0, GATE3D=1500;
 function gateWait3D(){ return race3D()?Math.max(0,v3relT+GATE3D-Date.now()):0; }
 /* the card over the 3D picture while it gets ready (index.html .mx-v3hold: its light bar is moved by the compositor, so it keeps moving while the page builds) */
+var lostCard=false;   /* (L8: the browser took the 3D window away: the game's own "getting ready" card stands over the race window until the picture is back, never the browser's white box with a sad face) */
 function holdUI(){
-  var fr=!!(!hold3D()&&race3D()&&V3.fresh&&V3.fresh()), on=!!(G&&ui.rc&&ui.view==="race"&&!setupShown()&&(hold3D()||fr)); if(fr){ clearTimeout(holdUI.t); holdUI.t=setTimeout(holdUI,90); }   /* (fr: the first pictures are still being drawn) */
+  if(lostCard&&(v3state==="failed"||v3state==="slow"||(v3state==="on"&&race3D()&&!hold3D()&&!(V3.fresh&&V3.fresh())))) lostCard=false; if(lostCard){ clearTimeout(holdUI.t2); holdUI.t2=setTimeout(holdUI,400); }
+  var fr=!!(!hold3D()&&race3D()&&V3.fresh&&V3.fresh()), on=!!(G&&ui.rc&&ui.view==="race"&&!setupShown()&&(hold3D()||fr||lostCard)); if(fr){ clearTimeout(holdUI.t); holdUI.t=setTimeout(holdUI,90); }   /* (fr: the first pictures are still being drawn) */
   if(on!==document.body.classList.contains("mx-3dhold")) document.body.classList.toggle("mx-3dhold",on);
   if(on){ var t=$("v3holdT"), w=ui.rc.phase==="gate"?"The riders roll up to the gate":"The 3D race is getting ready"; if(t&&t.textContent!==w) t.textContent=w; if(window.MXWar&&MXWar.GateHold){ var cl=G.cal&&G.cal[Math.min(G.ri,G.cal.length-1)]||{}; MXWar.GateHold.cal($("v3hold"),cl,G.series==="mx",{series:G.series,year:G.year,round:cl.n||(G.ri+1)}); } }
 }
@@ -1380,6 +1382,7 @@ function to2D(){ if(V3) try{ V3.show(false); }catch(e){} mode3D(); drawGfx(); if
 var lostN=0;
 /* 2026-12-27 (the Fire Stick): a lost graphics context no longer ends the 3D for the visit. The view is let go and made again once or twice at FIRE TV LITE (the smaller picture, fewer spectators: mxwar/r3d-guard.js); the race rides on in 2D meanwhile and comes back to 3D by itself (load3D) */
 function lost3D(){
+  lostCard=true; try{ holdUI(); }catch(e){}   /* (at once, before the page does anything else) */
   if(lostN++>=2||!want3D()||!window.__mxwar){ var d=V3; v3state="failed"; to2D(); if(d){ V3=null; if(window.__mxv3===d) window.__mxv3=null; try{ if(d.dispose) d.dispose(); }catch(e){} } return; }   /* (the dead view goes too: its canvas, world and textures) */
   var v=V3; V3=null; v3state="off"; if(window.__mxv3===v) window.__mxv3=null; try{ if(v&&v.dispose) v.dispose(); }catch(e){}
   try{ document.documentElement.setAttribute("data-quality","lite"); }catch(e){}

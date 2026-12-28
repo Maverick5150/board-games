@@ -23,13 +23,14 @@ export function groundU(look){ return look?look.dirtU||(look.dirtU={value:new TH
 /* r3d-track.js tells how the built ground is coloured (linear, its middle) */
 export function groundRef(look,c){ if(look) look.dirtRef=[c[0],c[1],c[2]]; }
 /* where the flat, sunlit ground of a soil belongs in the finished picture (0..1, as the eye sees it): the ruts and the shade pull the picture's middle a little under it */
-const want=look=>0.30+0.09*sstep(0.05,0.28,look.dirtY!=null?look.dirtY:0.1)-0.02*clamp(look.wet||0,0,1);
+/* (the PS5 look: the phone's tiers a step darker, the middle of his seven grounds lies at 0.20 to 0.32) */
+const want=(look,full)=>(full?0.265:0.30)+0.09*sstep(0.05,0.28,look.dirtY!=null?look.dirtY:0.1)-0.02*clamp(look.wet||0,0,1);
 /* r3d-look.js calls this whenever it has set the lights of a venue: S = {sun, hemi, amb, fill, SUN}, film(r, g, b, exposure, out) = the view's own curve, full = the lit tiers (their sky map adds light of its own) */
 export function groundLight(look,S,film,e,full){
   if(!look||!look.dirtU||!look.dirtRef) return; const R=look.dirtRef, sy=Math.max(0.05,S.SUN.y), fy=Math.max(0,S.fill.position.y)/Math.max(1,S.fill.position.length()), C=["r","g","b"], o=[0,0,0], q=[0,0,0];
   const up=l=>l&&l.intensity>0?l.intensity*Math.max(0,l.position.y)/Math.max(1e-3,l.position.length()):0, ru=up(S.rim), ku=up(S.kick);   /* (part 8: the lit tiers' rim and kick light the flat ground too: counted, or the ground came out a third brighter there than on the TV) */
   for(let i=0;i<3;i++) q[i]=R[i]/Math.PI*(S.sun.intensity*sy*S.sun.color[C[i]]+S.hemi.intensity*S.hemi.color[C[i]]+S.amb.intensity*S.amb.color[C[i]]+S.fill.intensity*fy*S.fill.color[C[i]]+(ru?ru*S.rim.color[C[i]]:0)+(ku?ku*S.kick.color[C[i]]:0));
-  const T=want(look); let lo=0.02, hi=30; for(let n=0;n<40;n++){ const k=Math.sqrt(lo*hi); film(q[0]*k,q[1]*k,q[2]*k,e,o); if(0.2126*o[0]+0.7152*o[1]+0.0722*o[2]<T) lo=k; else hi=k; }
+  const T=want(look,full); let lo=0.02, hi=30; for(let n=0;n<40;n++){ const k=Math.sqrt(lo*hi); film(q[0]*k,q[1]*k,q[2]*k,e,o); if(0.2126*o[0]+0.7152*o[1]+0.0722*o[2]<T) lo=k; else hi=k; }
   const sl=S.sun.intensity*sy*(0.3*S.sun.color.r+0.6*S.sun.color.g+0.1*S.sun.color.b), hl=S.hemi.intensity*(0.3*S.hemi.color.r+0.6*S.hemi.color.g+0.1*S.hemi.color.b)+S.amb.intensity;
   look.dirtU.value.set(clamp(Math.sqrt(lo*hi)*(full?FULL:1),0.35,2.8),clamp(sl/Math.max(1e-3,sl+hl)/0.64,0.45,1.1));
 }
@@ -46,12 +47,27 @@ export const LUMP_DK=0.60;
 /* (part 8: the phone's crumbs and clods (r3d-phonegfx.js) have a real shade, from a shadow map and their own sides: at LUMP_DK, the sky's light a tenth and their faces flat they were black glass shards.
    Now the soil's own tone at 0.86, a third of the sky in their shade (lumpSoil), and their normals two thirds those of a round lump: a lit shoulder and a dark side, as the look target asks) */
 const LUMP_PH=0.86;
-export function lumpTones(look){ return look&&look.trk?[0,1,2].map(i=>{ const c=soilRich(linOf(look.trk[i]),i===0,LUMP_PH); return new THREE.Color(c[0],c[1],c[2]); }):null; }
+export function lumpTones(look){ return look&&look.trk?[0,1,2].map(i=>{ const c=mudOn(soilRich(linOf(look.trk[i]),i===0,LUMP_PH),look); return new THREE.Color(c[0],c[1],c[2]); }):look&&look.soilRGB?[0,1,2].map(i=>{ const c=look.soilRGB[i]; return new THREE.Color(c[0],c[1],c[2]); }):null; }   /* (a stadium of the lit tiers: r3d-track.js has set its soil) */
 /* (part 8, the art director: "the outdoor track is too grey and pale", the middle of the ground at saturation 0.12 to 0.39 where his pictures have 0.45 and more. The palettes of venues.js are pale, greyish brown;
    the ground was even drawn 16 % toward grey. Now it keeps its venue's brightness and a part of its own hue, but its colour is drawn 60 % (the dry crust 48 %) toward a damp, rich brown, #603d24, the middle of
    #5d3b21 .. #6b4a30: Millville stays black, Southwick sandy, Budds Creek red; none of them grey. Linear rgb in and out, k = how dark (the ground 0.62, a lump 0.60)) */
 const RICH=(()=>{ const c=linOf("#603d24"), l=lum(c); return c.map(x=>x/l); })();
 export function soilRich(a,dry,k){ const l=lum(a), p=dry?0.48:0.6, r=a.map((x,i)=>{ const q=x/Math.max(1e-6,l); return Math.max(0.10,q+(RICH[i]-q)*p); }), m=l/lum(r)*(k==null?1:k); return r.map(x=>x*m); }
-export function lumpSoil(m,look){ if(!(look&&look.trk)) return m; const U=groundU(look); if(m.envMapIntensity!=null&&m.envMapIntensity<0.3) m.envMapIntensity=0.3;
+/* (the PS5 look) RAIN: his day in the rain is grey-brown mud (#584c4e, colour 0.27; ours 0.45): the soil of the place six tenths of the way to it, as bright as it was. The phone's tiers only: the ground's shader takes it as uHc, its lumps in their colours */
+const MUD=(()=>{ const c=linOf("#5c5048"), l=lum(c); return c.map(x=>x/l); })();
+export function mudTint(look){ const M=look&&look.mood; if(!(look&&look.trk&&M&&M.rain)) return [1,1,1]; const a=soilRich(linOf(look.trk[1]),false,1), l=lum(a), t=a.map((x,i)=>x+(MUD[i]*l-x)*0.60), m=l/lum(t); return t.map((x,i)=>x*m/a[i]); }
+const mudOn=(c,look)=>{ const t=mudTint(look); return [c[0]*t[0],c[1]*t[1],c[2]*t[2]]; };
+export {mudOn};
+/* (the PS5 look) a STADIUM's lumps at the lit tiers lie in the light of the floor they came from: they were painted in the soil's raw colour, two to three times as bright as the ground: pale gravel on dark clay. One uniform for the
+   clods, the pebbles and the phone's crumbs; r3d-track.js sets x (the ground's own gain, a little drier on top) when it builds the lanes */
+/* and its colour: the clay of venues.js came out orange on the screen (#4c2a17, colour 0.68; his two stadiums #48372d and #654e40: 0.44 and 0.38). Red down, green and blue up, the brightness kept: a dark, dull brown.
+   The ground's shader takes it as a uniform (uHc), everything that lies on it or flies off it takes it in its own colours (stadSoil) */
+export const STAD_TINT=[0.80,1.23,1.80];
+export function stadSoil(c){ return [c[0]*STAD_TINT[0],c[1]*STAD_TINT[1],c[2]*STAD_TINT[2]]; }
+export function stadU(look){ return look?look.lumpU||(look.lumpU={value:new THREE.Vector2(1,1)}):{value:new THREE.Vector2(1,1)}; }
+export function lumpSoil(m,look){ if(!(look&&look.trk)){ const V=stadU(look); m.userData.mx={uGk:V}; m.envMapIntensity=0.35;
+    m.onBeforeCompile=sh=>{ sh.uniforms.uGk=V; sh.vertexShader=sh.vertexShader.replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nobjectNormal=normalize(mix(objectNormal,normalize(position*vec3(1.0,1.6,1.0)+vec3(0.0,1e-4,0.0)),0.50));"); sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec2 uGk;").replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=uGk.x;"); };
+    m.customProgramCacheKey=()=>"mx-lump-s1"; return m; }
+  const U=groundU(look); if(m.envMapIntensity!=null&&m.envMapIntensity<0.3) m.envMapIntensity=0.3;
   m.onBeforeCompile=sh=>{ sh.uniforms.uGk=U; sh.vertexShader=sh.vertexShader.replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nobjectNormal=normalize(mix(objectNormal,normalize(position*vec3(1.0,1.6,1.0)+vec3(0.0,1e-4,0.0)),0.62));"); sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec2 uGk;").replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=uGk.x;").replace("#include <aomap_fragment>",ROUGH_SOIL+"#include <aomap_fragment>"); };
   m.customProgramCacheKey=()=>"mx-lump-g2"; return m; }
