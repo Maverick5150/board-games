@@ -92,7 +92,7 @@ export const TIERS={
     riders:{full:12,mid:10,near:30,far:80},riderHi:5,bikeLod:[6,14],bikeHi:3,dirtTier:"hi",replay:true,
     stadium:{twinkle:true,roofBanks:18,heroSigns:22,shaftI:0.065},   /* (twinkle: the phone flashes of a crowd that does not move; an animated crowd has its own) */
     tex:{max:1024,aniso:8,budgetMB:96},
-    pieces:{soft:true,casters:true,crumbs:0.45,blades:0.6,mb:false,shafts:true,puddles:false,shadowSize:1536},   /* (number 33, the phone's picture: the pieces r3d-phonegfx.js and the ladder's phone cuts switch, one by one) */
+    pieces:{soft:true,casters:true,crumbs:0.45,blades:0.6,mb:false,shafts:true,puddles:false,relief:true,shadowSize:1536},   /* (number 33, the phone's picture: the pieces r3d-phonegfx.js and the ladder's phone cuts switch, one by one) */
     budget:{calls:90,tris:350000,geoMB:16}},
   ultra:{id:"ultra",rank:3,label:"ULTRA",aliases:["max"],fps:60,fpsTV:60,lo:false,msaa:false,
     note:"big GPUs: 2048 soft shadows, 900 particles, every rider detailed, 2x pixel ratio, 1920 wide on a TV",
@@ -106,9 +106,11 @@ export const TIERS={
     riders:{full:22,mid:0,near:60,far:120},riderHi:10,bikeLod:[12,34],bikeHi:8,dirtTier:"hi",replay:true,
     stadium:{twinkle:true,roofBanks:18,heroSigns:22,shaftI:0.065},
     tex:{max:2048,aniso:16,budgetMB:192},
-    pieces:{soft:true,casters:true,crumbs:1,blades:1,mb:false,shafts:true,puddles:true,shadowSize:2048},
+    pieces:{soft:true,casters:true,crumbs:1,blades:1,mb:false,shafts:true,puddles:true,relief:true,shadowSize:2048},
     budget:{calls:140,tris:600000,geoMB:32}}
 };
+/* L9: "struct" = the phone's film sets every point against what lies round it (r3d-phone-post.js: two small passes and one more read a point): a piece of its own, the ladder takes it out before the light shafts */
+TIERS.high.pieces.struct=true; TIERS.ultra.pieces.struct=true;
 /* FIRE TV LITE (fix2, 2026-12-19: the CEO's Party TV fell from the 3D race to the 2D map). The step UNDER the FIRE TV floor, for the weakest sticks (a Mali-G31 /
    PowerVR GE8300 class GPU, 1-1.5 GB shared): 960 wide at most (CSS upscales it), 30 fps, no shadows, no post, the smallest dust pools, the crowd as cut-outs
    only, 2 riders in full detail (6 more mid, the rest low), 256 px textures, tighter call and triangle budgets. Never chosen by the GPU string or the probe:
@@ -151,7 +153,8 @@ const CUTS=[["s"],["s"],["fx",0.6],["dof"],["bloomHalf"],["shadows"],["s"],["cro
 /* THE PHONE'S CUTS (number 33): a phone that draws for the TV (or a phone / laptop that plays alone on HIGH / ULTRA) is cut in this order: the size of the picture first (the last size
    step is 1280 of 1920: the floor, 720p), then the dear pieces one by one, the cheap-to-see ones first: motion blur, depth of field, the light shafts, the bloom at full size,
    the shadows thrown by fences and blocks, half the dust, half the crumbs and blades near the lens, the shadow map's size. Never cut: the crowd, the dirt, the riders, their shadows (the last rung). */
-const PCUTS=[["s"],["s"],["s"],["s"],["mb"],["dof"],["ao"],["shafts"],["bloomHalf"],["casters"],["fx",0.6],["crumbs",0.5],["s"],["shsize"],["fx",0.35],["bloom"],["shadows"]];
+const PCUTS=[["s"],["s"],["s"],["s"],["mb"],["dof"],["ao"],["shafts"],["bloomHalf"],["casters"],["fx",0.6],["relief"],["crumbs",0.5],["s"],["shsize"],["fx",0.35],["bloom"],["shadows"]];
+PCUTS.splice(PCUTS.findIndex(c=>c[0]==="shafts"),0,["struct"]);
 function nearestStep(v){ let b=0,bd=9; STEPS.forEach((s,i)=>{ const d=Math.abs(s-v); if(d<bd){ bd=d; b=i; } }); return b; }
 /* phone: 0 / false = the ordinary cuts; a number > 0 = the phone's cuts for a picture that many pixels wide at the most (the size steps stop where the picture would get under 1280 wide, the floor: 720p);
    -1 = the phone's cuts relative to the screen (a phone or laptop that plays alone: five size steps) */
@@ -159,7 +162,8 @@ export function buildRungs(tier,noBonus,phone,maxSi){
   const s0=Math.min(nearestStep(tier.res.start||1),maxSi==null?9:maxSi), P=tier.pieces||{}, ph=!!(phone&&(tier.pieces||phone>0));
   let floor=4; if(phone>0){ floor=0; STEPS.forEach((v,i)=>{ if(v*phone>=1279) floor=i; }); }
   const st={si:s0,shadows:!!tier.shadow.real,fx:1,dof:!!tier.post.dof,bloom:tier.post.bloom?(tier.post.bloomScale||1):0,post:!!tier.post.on,crowdAnim:!!tier.crowd.anim,
-    mb:!!P.mb,ao:tier.post.on&&tier.pieces?true:false,soft:!!P.soft,shafts:!!P.shafts&&!!tier.post.shafts,casters:!!P.casters,crumbs:P.crumbs||0,shsize:P.shadowSize||tier.shadow.size};
+    mb:!!P.mb,ao:tier.post.on&&tier.pieces?true:false,soft:!!P.soft,shafts:!!P.shafts&&!!tier.post.shafts,casters:!!P.casters,relief:!!P.relief,crumbs:P.crumbs||0,shsize:P.shadowSize||tier.shadow.size};
+  st.struct=!!(P.struct&&tier.post.on);
   const rungs=[Object.assign({},st)];
   (ph?PCUTS:CUTS).forEach(c=>{
     const n=Object.assign({},st); let did=false;
@@ -168,8 +172,10 @@ export function buildRungs(tier,noBonus,phone,maxSi){
       case "mb": if(n.mb){ n.mb=false; did=true; } break;
       case "ao": if(n.ao){ n.ao=false; did=true; } break;
       case "soft": if(n.soft){ n.soft=false; did=true; } break;
+      case "struct": if(n.struct){ n.struct=false; did=true; } break;
       case "shafts": if(n.shafts){ n.shafts=false; did=true; } break;
       case "casters": if(n.casters){ n.casters=false; did=true; } break;
+      case "relief": if(n.relief){ n.relief=false; did=true; } break;   /* (the lumps of the dirt that stand up near the lens: r3d-track.js GL_REL) */
       case "crumbs": if(n.crumbs>0.2){ n.crumbs*=c[1]; did=true; } break;
       case "shsize": if(n.shsize>1024){ n.shsize=1024; did=true; } break;
       case "fx": if(n.fx>c[1]){ n.fx=c[1]; did=true; } break;
@@ -189,7 +195,7 @@ export function buildRungs(tier,noBonus,phone,maxSi){
 /* the relative frame cost of a rung (arbitrary units, from the measured split of the base frame: ~35% fixed calls / triangles, ~40% fill, ~10% shadow pass,
    ~10% post, ~5% particles); only RATIOS are used, to predict whether one rung up would still hold the frame rate */
 export function rungCost(r,tier){
-  const s=STEPS[r.si]; return 0.35+0.40*s*s+(r.shadows&&tier.shadow.real?0.10*((r.shsize||1024)>1024?1.4:1):0)+(r.post?0.10*(0.4+0.6*(r.bloom||0)+(r.dof?0.5:0)):0)+(r.mb?0.30*s*s:0)+0.05*r.fx+(r.soft?0.03:0)+(r.casters?0.025:0)+0.02*(r.crumbs||0)+(r.shafts?0.02:0);
+  const s=STEPS[r.si]; return 0.35+0.40*s*s+(r.shadows&&tier.shadow.real?0.10*((r.shsize||1024)>1024?1.4:1):0)+(r.post?0.10*(0.4+0.6*(r.bloom||0)+(r.dof?0.5:0)):0)+(r.mb?0.30*s*s:0)+0.05*r.fx+(r.soft?0.03:0)+(r.casters?0.025:0)+(r.relief?0.03:0)+0.02*(r.crumbs||0)+(r.shafts?0.02:0);
 }
 
 /* ---------------------------------------------------------------- THE LADDER: a pure controller (no GL, no clock: tested on simulated devices in BG_audit/sprint/mxvis/perf/ladder-sim.js
@@ -442,8 +448,8 @@ export function createQuality(env){
   let LOcur=LO0, pr=1, prCap=1, RG=null, ladder=null, rung=null, lastW=0, lastH=0, fixedPR=false;
   let pendPR=0, pendT=0, pendMax=0, pendWhy="", floorSi=STEPS.length-1;   /* a resolution step waiting for a camera cut (applyRung) */
   let phoneOn=false, phoneFps=30, phoneW=0;
-  const live={pieces:{soft:false,casters:false,crumbs:0,blades:0,mb:false,ao:false,shafts:false,puddles:false,shsize:1024},tier:tierId,shadows:false,shadowSize:1024,particleScale:1,crowdAnim:true,scale:1,pr:1,post:{on:false,bloom:false,bloomScale:1,aa:"none",dof:false,shafts:false}};
-  Q.live=live;
+  const live={pieces:{soft:false,casters:false,crumbs:0,blades:0,mb:false,ao:false,shafts:false,puddles:false,relief:false,shsize:1024},tier:tierId,shadows:false,shadowSize:1024,particleScale:1,crowdAnim:true,scale:1,pr:1,post:{on:false,bloom:false,bloomScale:1,aa:"none",dof:false,shafts:false}};
+  Q.live=live; renderer.__mxLive=live;   /* (the phone's film reads its own piece, "struct", from here) */
   const listeners=[];
   Q.onChange=fn=>{ listeners.push(fn); return ()=>{ const i=listeners.indexOf(fn); if(i>=0) listeners.splice(i,1); }; };
   const emit=(what,info)=>{ Q.events.push({t:+(nowMs()/1000).toFixed(1),what:what,info:info}); if(Q.events.length>60) Q.events.shift(); for(let i=0;i<listeners.length;i++){ try{ listeners[i](what,info,live); }catch(e){} } };
@@ -455,12 +461,13 @@ export function createQuality(env){
     rung=RG.rungs[ladder.k]; recompute(); if(UP) UP.setOn(!e.post.on);
   }
   /* what the pieces are at a rung (live.pieces; the warm-up asks for every rung's too) */
-  function piecesOf(r,e){ const P=e.pieces; return {soft:!!(r.soft&&P),casters:!!(r.casters&&P),crumbs:P?(r.crumbs||0):0,blades:P?Math.min(P.blades||0,r.crumbs||0):0,mb:!!(r.mb&&P),ao:!!(r.ao&&P),shafts:!!(r.shafts&&P),puddles:!!(P&&P.puddles&&r.crumbs>=0.5),shsize:r.shsize||e.shadow.size}; }
+  function piecesOf(r,e){ const P=e.pieces; return {soft:!!(r.soft&&P),casters:!!(r.casters&&P),crumbs:P?(r.crumbs||0):0,blades:P?Math.min(P.blades||0,r.crumbs||0):0,mb:!!(r.mb&&P),ao:!!(r.ao&&P),shafts:!!(r.shafts&&P),puddles:!!(P&&P.puddles&&r.crumbs>=0.5),relief:!!(r.relief&&P),shsize:r.shsize||e.shadow.size}; }
   function recompute(){
     const e=eff(), r=rung||RG.rungs[RG.k0];
     live.tier=e.id; live.shadows=!!(e.shadow.real&&r.shadows); live.shadowSize=e.shadow.size; live.particleScale=r.fx; live.crowdAnim=!!(e.crowd.anim&&r.crowdAnim);
     live.scale=STEPS[r.si]; live.pieces=piecesOf(r,e);
     if(r.shsize&&e.pieces) live.shadowSize=r.shsize;
+    live.pieces.struct=!!(r.struct&&e.pieces);
     Object.assign(live.post,{on:!!(e.post.on&&r.post),bloom:!!(e.post.bloom&&r.bloom>0),bloomScale:r.bloom||e.post.bloomScale,aa:r.post?e.post.aa:"none",dof:!!(e.post.dof&&r.dof),shafts:!!(e.post.shafts&&r.post)});
   }
   setRung();

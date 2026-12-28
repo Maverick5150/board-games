@@ -89,10 +89,10 @@ vec2 wxRing(vec2 p,float m){ if(uWxR.y<0.5||uWxK.x<0.5||m>0.012) return vec2(0.0
 /* the water's light. lit = the mud under it as the light left it, V = to the eye, N = up (view space), t = the tilt of its face (world x, z), w = how deep (0 at the edge), bk = metres to its far edge along the look */
 vec3 wxWater(vec3 lit,vec3 V,vec3 N,vec2 t,float w,float bk){
   vec3 N2=normalize(N+(viewMatrix*vec4(t.x,0.0,t.y,0.0)).xyz), D=(vec4(reflect(-V,N2),0.0)*viewMatrix).xyz; D.y=max(D.y,0.004); D=normalize(D);
-  float c=clamp(dot(N2,V),0.0,1.0), q=1.0-smoothstep(0.05,0.75,c), F=(0.18+0.82*q*q)*(0.55+0.45*w);   /* (a third of the sky looking down, still two fifths at 60 degrees from the zenith (the least the art director allows:
+  float c=clamp(dot(N2,V),0.0,1.0), q=1.0-smoothstep(0.05,0.75,c), F=(0.07+0.93*q*q)*(0.55+0.45*w);   /* (a third of the sky looking down, still two fifths at 60 degrees from the zenith (the least the art director allows:
      from above a puddle is dark glass, mud with the sky on it; at three quarters there it was snow), two thirds at 17 degrees over the ground, all of it at a flat look; at its very edge a film over the mud) */
   vec3 sk=mix(lit*0.45,wxMirror(D),smoothstep(0.05,0.11,bk*D.y/max(length(D.xz),1e-3)));   /* (a ray that leaves at a flat angle meets the bank, 8 cm high, before the sky: its face, in its own shade (lit it drew a pale ring)) */
-  return mix(lit*0.22+uWxHor*vec3(0.20,0.14,0.08),sk,F); }   /* (under it the mud, brown and thick: a track's water is not clear, and the prints of the tyres do not show through it) */
+  return mix(lit*0.17+uWxHor*vec3(0.15,0.10,0.055),sk,F); }   /* (under it the mud, brown and thick: a track's water is not clear, and the prints of the tyres do not show through it) */
 `;
 /* the water on the dirt: coverage by the lowness of the ground (hollows of the relief, the crumbs' cavity, the floor of a rut, the foot of a face) and long pools in the ruts and wider ones laid by the riding
    line's own coordinates; its edge in metres (each field over its own slope: wxNd), a pixel soft; the rim outside it, 15 cm */
@@ -132,6 +132,11 @@ float mxPup=abs(dot(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),no
 float mxPup=abs(dot(normalize(vNormal),normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz)));
 #endif
 float mxLev=smoothstep(0.958,0.991,mxPup);   /* (water lies on the level: all of it under 8 degrees, none past 17) */
+#ifndef FLAT_SHADED
+{ vec3 mxNw=normalize((vec4(vNormal,0.0)*viewMatrix).xyz); vec2 mxNa=dFdx(mxNw.xz), mxNb=dFdy(mxNw.xz); float mxDt=mxJx.x*mxJy.y-mxJx.y*mxJy.x;
+  float mxDv=(mxNa.x*mxJy.y-mxNb.x*mxJx.y-mxNa.y*mxJy.x+mxNb.y*mxJx.x)/(abs(mxDt)>1e-9?mxDt:1e-9);   /* (L8: the divergence of the ground's tilt: over 0 where it is domed (a jump's crest, a berm's top), under 0 in a hollow) */
+  mxLev*=1.0-smoothstep(0.012,0.045,mxDv); }   /* (a crest sheds its water: it runs off both ways) */
+#endif
 /* (it gathers in the hollows; the crumbs show through its edge at a fifth of what they did: no zebra in it; the slope lowers the field, so the edge it makes wanders with the rest) */
 float mxVe=(0.88-mxT.b)*0.18-mxPc0*0.25-(1.0-mxLev)*1.6, mxVew=fwidth(mxVe)*0.6, mxVFc=mxVc+mxVk+mxVe, mxVFb=mxVb+mxVk+mxVe;
 vec2 mxVsc=vec2(dot(mxVtx,mxVgc)+dot(mxJx,mxVgr),dot(mxVty,mxVgc)+dot(mxJy,mxVgr)), mxVsb=vec2(dot(mxJx,mxVgb),dot(mxJy,mxVgb));   /* (the fields' slopes on the screen, per pixel) */

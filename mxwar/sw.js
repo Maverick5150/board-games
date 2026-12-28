@@ -1,5 +1,5 @@
 // Offline cache for Motocross War (the season files data/<series>-<year>.js are cached on first use: every .js the page fetches is stored) (bump VERSION to force update)
-const VERSION = "mxwar-v185";
+const VERSION = "mxwar-v186";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 // [bcast] the music (mxshow S0): mxwar/audio/<pkg>/ (pkg.json + the content-hashed .m4a files) lives in its own cache, filled on first use and KEPT across
 // versions (a new VERSION never re-downloads audio: a changed file has a new name), cache-first; Range requests (the streamed menu tracks) are answered
@@ -29,6 +29,7 @@ ASSETS3D.push("./r3d-dirt-light.js");   // the dirt outdoors: its brightness and
 ASSETS3D.push("./r3d-rider-seat.js");   // the trousers: hips, buttocks and legs as one skin (a line of its own)
 ASSETS3D.push("./r3d-crisp.js");   // crystal clear surfaces: the lettering pictures at their tier's size, the near print, the catch net (a line of its own)
 ASSETS3D.push("./r3d-spray.js");   // flying dirt: the round knobbly lumps (a line of its own: the list above is synced)
+ASSETS3D.push("./r3d-roost.js");   // flying dirt you can see from the sofa: the fan, the start's wall, the landing ring, the water (a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-paddock.js");   // the teams' paddock on a speedway's infield (a line of its own)
 ASSETS3D.push("./r3d-culture-flags.js");   // the place's flags and the fans' signs (a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-rider-skin.js");   // team E7: the sculpted rider skin (a line of its own)

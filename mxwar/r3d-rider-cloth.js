@@ -17,12 +17,13 @@ const RG={JF:[0,0,266,307],JB0:[274,0,266,307],JB1:[548,0,266,307],SL:[822,0,200
 export const CLOTH_R={}; for(const k in RG){ const r=RG[k]; CLOTH_R[k]=[r[0]/CLOTH_W,r[1]/CLOTH_H,r[2]/CLOTH_W,r[3]/CLOTH_H]; }
 
 const SHEET={};
+export const FOLDS=[2.0,1.45,1.0,0], BIG=new THREE.Vector4(0,0,0,0);   /* (L9: the phone's picture: folds that read at racing distance: a fold's floor a third darker, its ridge a third lighter; 1.4 and 0.95 before) */
 function flat(){ const t=new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1,THREE.RGBAFormat); t.needsUpdate=true; return t; }
 /* the sheet for a set of riders: G.cloth = {value: texture}, G.clothG = {value: (strength of the folds, of the light and dark, of the knit near the lens, 0)}; small = the FIRE TV tier */
 export function clothSheet(G,small){
   const key=small?"s":"b", S=SHEET[key]||(SHEET[key]={tex:null,wait:[],busy:false});
-  const on=()=>[small?1.25:1.4,0.95,small?0.0:1.0,0];   /* (the folds' normal; their light and dark: a fold's floor 20 % darker, its ridge 20 % lighter; the knit) */
-  G.cloth={value:S.tex||flat()}; G.clothG={value:new THREE.Vector4(0,0,0,0)}; if(S.tex) G.clothG.value.fromArray(on());
+  const on=()=>small?[1.25,0.95,0.0,0]:FOLDS;   /* (the folds' normal; their light and dark: a fold's floor 20 % darker, its ridge 20 % lighter; the knit) */
+  G.cloth={value:S.tex||flat()}; G.clothG={value:small?new THREE.Vector4(0,0,0,0):BIG}; if(S.tex) G.clothG.value.fromArray(on());
   if(S.tex) return G;
   S.wait.push(G);
   if(!S.busy&&typeof fetch==="function"&&typeof createImageBitmap==="function"){ S.busy=true;

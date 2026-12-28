@@ -180,6 +180,15 @@ void main(){
   gl_FragColor=vec4(res,max(kd,km));
 }`;
 
+/* THE RACE FILM's helper (L9): how bright it is round a pixel, in stops: an eighth of the picture's size, then softened once */
+const MEAN_FRAG=`
+precision highp float; uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv;
+float ll(vec2 o){ vec3 c=min(max(textureLod(tSrc,vUv+o*uTexel,0.0).rgb,vec3(0.0)),vec3(8.0)); return log2(max(dot(c,vec3(0.3,0.6,0.1)),1e-4)); }
+void main(){ gl_FragColor=vec4(0.25*(ll(vec2(-1.0,-1.0))+ll(vec2(1.0,-1.0))+ll(vec2(-1.0,1.0))+ll(vec2(1.0,1.0))),0.0,0.0,1.0); }`;
+const MEANB_FRAG=`
+precision highp float; uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv;
+void main(){ float s=0.0; for(int i=0;i<9;i++){ vec2 o=vec2(float(i-3*(i/3)-1),float(i/3-1)); s+=textureLod(tSrc,vUv+o*1.5*uTexel,0.0).r*(2.0-abs(o.x))*(2.0-abs(o.y)); } gl_FragColor=vec4(s/16.0,0.0,0.0,1.0); }`;
+
 /* the final pass: full size */
 const FINAL_FRAG=`
 precision highp float;
@@ -189,11 +198,24 @@ uniform vec4 uOn;   /* x: contact (ao + shadows), y: the lens, z: glow, w: haze 
 uniform vec4 uMix;  /* x: occlusion strength, y: contact shadow strength, z: glow gain, w: fxaa */
 uniform vec4 uDof;  /* the lens' depth of field (for the composite: amount, focus, near share) */
 uniform mat4 uInvVP; uniform vec3 uCamPos; uniform float uHaze; uniform float uHazeI; uniform float uHazeK;
-uniform vec4 uVeil; uniform vec4 uGlass; uniform float uDbg; uniform float uClar; uniform vec4 uTone;   /* uTone x: 0 = THE FILM (FILM_FS), 1 = the lead's ACES and grade; y: grade, z: saturation, w: contrast */
+uniform vec4 uVeil; uniform vec4 uGlass; uniform float uDbg; uniform float uClar; uniform vec4 uTone;   /* uTone x: 0 = THE FILM (FILM_FS), 1 = the lead's ACES and grade, 2 = THE RACE FILM (raceFilm); y: grade, z: saturation, w: contrast */
+uniform vec4 uAirF; uniform vec4 uRace; uniform sampler2D tMean;   /* x: the film's gain on the exposure, y: colour, z: the fine detail (2 pixels), w: the wider one (about 24 pixels; 0 = that small pass is off) */
 #include <tonemapping_pars_fragment>
 #include <packing>
 varying vec2 vUv;
 ${IGN}
+/* THE RACE FILM (L9, the owner's seven PS5 pictures measured): the phone's picture went through the Fire TV's film, whose lights double every step (white cloth, clouds and lamps all burnt to one white, clouds in hard steps,
+   orange dirt made more orange), and lay under a veil. This curve is steep where the dirt lies (black at black, the floor at 0.20, its lit crumbs at 0.45) and long and soft above it: white cloth stands at 0.6 to 0.8 with its folds,
+   only a lamp is white. The colour follows the brightness (two thirds) and each channel (one third): no channel burns out alone. raceRGB below is the same curve on the processor's side */
+float rcv(float l){ float g=log2(max(l,1e-6)); return exp2(1.70*g)/(exp2(1.564*g)*1.17+0.098); }
+vec3 raceFilm(vec3 c){
+  c=max(c,vec3(0.0))*toneMappingExposure*uRace.x; float l=max(dot(c,vec3(0.3,0.6,0.1)),1e-6), y=min(rcv(l),1.0);
+  vec3 o=mix(mix(vec3(y),c*(y/l),uRace.y),vec3(rcv(c.r),rcv(c.g),rcv(c.b)),0.35); float m=max(o.r,max(o.g,o.b)); if(m>1.0) o=mix(o,vec3(y),clamp((m-1.0)/max(m-y,1e-4),0.0,1.0));
+  o=clamp(mix(o,vec3(y),smoothstep(0.55,1.0,y)*0.55),0.0,1.0);
+  return o*mix(vec3(0.95,0.985,1.06),vec3(1.0),smoothstep(0.02,0.30,y))*mix(vec3(1.0),vec3(1.03,1.006,0.955),smoothstep(0.05,0.55,y)); }
+/* detail in stops: small steps are carried whole, a big one (the outline of a rider before the stands) hardly: no bright or dark line round an edge */
+float rll(vec3 c){ return log2(max(dot(min(max(c,vec3(0.0)),vec3(8.0)),vec3(0.3,0.6,0.1)),1e-4)); }
+float rdet(float d,float s){ d/=s; return s*d/(1.0+d*d); }
 float lm(vec3 c){ return dot(c,vec3(0.299,0.587,0.114)); }
 float pl(vec3 c){ float l=lm(c); return l/(1.0+l); }
 vec3 cmp(vec3 x){ x=min(max(x,vec3(0.0)),vec3(64.0)); return x/(1.0+x); }
@@ -231,10 +253,11 @@ void main(){
     float kd=uDof.x>0.002?smoothstep(0.03,0.45,coc(z)*uDof.x):0.0, k=max(kd,fx.a*step(0.5,s0.a))*smoothstep(0.05,0.4,hz); if(k>0.001) c=mix(c,fx.rgb,k); kLens=k; }   /* (a pixel none of whose four half-size texels lies at its own depth, a thin edge of the background between a rider's arm and his body, stays sharp: it would take the rider's colour) */
   if(uOn.x>0.5&&dep<0.9999999){
     vec2 a=vec2(0.0); for(int j=0;j<4;j++){ vec2 o=vec2(float(j-2*(j/2)),float(j/2)); a+=textureLod(tAo,(hb+o+0.5)/uHSize,0.0).rg*hw4[j]; }
-    if(uDbg>0.5){ gl_FragColor=vec4(a.r,a.g,min(a.r,a.g),1.0); return; }
+    if(uDbg>0.5&&uDbg<1.5){ gl_FragColor=vec4(a.r,a.g,min(a.r,a.g),1.0); return; }
     float keep=1.0-smoothstep(1.4,4.5,lm(c));   /* (a lamp or a hot highlight keeps its glow) */
     c*=mix(1.0,a.r,uMix.x*keep)*mix(1.0,a.g,uMix.y*keep);
   }
+  if(uDbg>1.5){ gl_FragColor=vec4(uDbg>2.5?vec3(log2(max(z,0.01))/16.0+0.42):(log2(max(c,vec3(1e-4)))+12.0)/18.0,1.0); return; }   /* (a test's own picture: the scene's light before the film, in stops; the depth) */
   /* the dust in the air: warm near the ground, cool higher up (added light: the lamps scatter in it) */
   if(uOn.w>0.5){
     if(dep<0.9999999){
@@ -248,7 +271,12 @@ void main(){
       c+=vec3(0.020,0.026,0.062)*exp(-max(dir.y,0.0)*7.0)*uHazeI;
     }
   }
-  if(uClar>0.001&&uTone.x>0.5&&kLens<0.98){ /* CLARITY (r3d-lead-post.js, the same lines): the crumbs, folds and ruts keep their fine contrast through the grade; the detail is the scene's own
+  if(uTone.x>1.5&&dep<0.9999999&&kLens<0.98&&uRace.z+uRace.w>0.001){ /* (the race film's detail: the crumbs, folds and ruts against their neighbours and against what lies round them; the sky stays soft) */
+    vec2 t=uTexel*2.0; float l0=rll(texture2D(tScene,vUv).rgb), k=0.0;
+    if(uRace.z>0.001) k+=uRace.z*rdet(l0-0.25*(rll(texture2D(tScene,vUv+vec2(t.x,0.0)).rgb)+rll(texture2D(tScene,vUv-vec2(t.x,0.0)).rgb)+rll(texture2D(tScene,vUv+vec2(0.0,t.y)).rgb)+rll(texture2D(tScene,vUv-vec2(0.0,t.y)).rgb)),0.7);
+    if(uRace.w>0.001) k+=uRace.w*rdet(l0-textureLod(tMean,vUv,0.0).r,0.9);
+    c*=exp2(k*(1.0-kLens)); }
+  if(uClar>0.001&&uTone.x>0.5&&uTone.x<1.5&&kLens<0.98){ /* CLARITY (r3d-lead-post.js, the same lines): the crumbs, folds and ruts keep their fine contrast through the grade; the detail is the scene's own
        (the pixel as drawn against its neighbours as drawn: the dust and the shade put in above are no detail, and lifted the whole picture), none where the lens has softened the pixel */
     vec2 t=uTexel*2.0; vec3 cc=cmp(texture2D(tScene,vUv).rgb);
     vec3 nb=0.25*(cmp(texture2D(tScene,vUv+vec2(t.x,0.0)).rgb)+cmp(texture2D(tScene,vUv-vec2(t.x,0.0)).rgb)+cmp(texture2D(tScene,vUv+vec2(0.0,t.y)).rgb)+cmp(texture2D(tScene,vUv-vec2(0.0,t.y)).rgb));
@@ -256,8 +284,9 @@ void main(){
     c+=unc(min(max(cc+d*k,vec3(0.0)),vec3(0.99)))-unc(min(cc,vec3(0.99))); }
   if(uOn.z>0.5) c+=texture2D(tGlow,vUv).rgb*uMix.z;
   /* THE FILM: the Fire TV's own curve (r3d-look.js FILM_FS), then the glass of the TV picture: the lamps' veil, the vignette, a breath of grain */
-  c=CustomToneMapping(c);
-  if(uTone.x>0.5){ float lum=dot(c,vec3(0.2126,0.7152,0.0722));   /* (the lead's grade over the film, r3d-lead-post.js, the same numbers: a breath of cool shade and warm light, an S-curve) */
+  if(uTone.x>1.5&&dep<0.9999999) c+=uAirF.rgb*(uAirF.w+(1.0-uAirF.w)*(1.0-exp(-min(z,500.0)*0.010)));   /* (the lens never sees a perfect black: a breath of the place's own dark near by, twice to three times as much through 100 m of air: a tyre keeps its blocks, a dark roof its steel) */
+  c=uTone.x>1.5?raceFilm(c):CustomToneMapping(c);
+  if(uTone.x>0.5&&uTone.x<1.5){ float lum=dot(c,vec3(0.2126,0.7152,0.0722));   /* (the lead's grade over the film, r3d-lead-post.js, the same numbers: a breath of cool shade and warm light, an S-curve) */
     c*=mix(vec3(1.0),vec3(0.94,0.985,1.07),(1.0-smoothstep(0.0,0.28,lum))*0.75*uTone.y); c*=mix(vec3(1.0),vec3(1.02,1.004,0.975),smoothstep(0.22,0.85,lum)*0.60*uTone.y);
     lum=dot(c,vec3(0.2126,0.7152,0.0722)); c=mix(vec3(lum),c,1.0+(uTone.z-1.0)*uTone.y);
     vec3 g=pow(max(c,0.0),vec3(1.0/2.2)); g=mix(g,g*g*(3.0-2.0*g),uTone.w*uTone.y); c=pow(g,vec3(2.2)); }
@@ -272,8 +301,17 @@ void main(){
   gl_FragColor=vec4(o,1.0);
 }`;
 
+/* the race film for one colour on the processor's side (r3d-look.js: the sky, the air and the outdoor ground answer it); e = the exposure times the film's gain; o = the finished colour, 0..1 as the eye sees it */
+export const RACE_SAT=(night)=>night?0.78:0.92;
+const rcvJ=l=>{ const g=Math.max(l,1e-6), a=Math.pow(g,1.70); return a/(Math.pow(g,1.564)*1.17+0.098); }, sm9=(a,b,x)=>{ x=Math.min(1,Math.max(0,(x-a)/(b-a))); return x*x*(3-2*x); }, sr9=x=>x<=0.0031308?x*12.92:1.055*Math.pow(x,1/2.4)-0.055;
+export function raceRGB(r,g,b,e,o,sat){
+  const c=[Math.max(0,r)*e,Math.max(0,g)*e,Math.max(0,b)*e], l=Math.max(0.3*c[0]+0.6*c[1]+0.1*c[2],1e-6), y=Math.min(1,rcvJ(l)), s=sat!=null?sat:0.92, q=c.map(x=>(y+(x*y/l-y)*s)*0.65+rcvJ(x)*0.35), m=Math.max(q[0],q[1],q[2]), k=m>1?Math.min(1,(m-1)/Math.max(m-y,1e-4)):0, h=sm9(0.55,1,y)*0.55, a=sm9(0.02,0.30,y), w=sm9(0.05,0.55,y), A=[0.95,0.985,1.06], B=[1.03,1.006,0.955];
+  o=o||[0,0,0]; for(let i=0;i<3;i++){ let x=q[i]+(y-q[i])*k; x=Math.min(1,Math.max(0,x+(y-x)*h)); o[i]=sr9(Math.min(1,x*(A[i]+(1-A[i])*a)*(1+(B[i]-1)*w))); } return o;
+}
+
+const AIRN=[0.0080,0.0086,0.0105,0.36], AIRD=[0.0046,0.0050,0.0060,0.62];   /* (the light the lens and the air put over a black: at 200 m, and its share close by; night, day) */
 export function createPhonePost(renderer,f0){
-  const F0=Object.assign({motionBlur:0,haze:0,hazeI:1,bloom:1,bloomThreshold:2.2,bloomKnee:0.6,glowK:0.3,dof:true,aa:"fxaa",vignette:0.3,grain:0.03,exposure:null,tone:"lead",grade:1,sat:1.0,contrast:0.30,clarity:0.45,ao:1,aoR:0.6,aoR2:0.14,aoFar:36,aoK:1.15,cs:1,csLen:0.45,csThick:0.32,csK:0.55,night:true,aoDebug:false},f0||{});
+  const F0=Object.assign({motionBlur:0,haze:0,hazeI:1,bloom:1,bloomThreshold:2.2,bloomKnee:0.6,glowK:0.3,dof:true,aa:"fxaa",vignette:0.3,grain:0.03,exposure:null,tone:"race",raceGain:null,raceSat:null,detail:0.8,struct:0.6,grade:1,sat:1.0,contrast:0.30,clarity:0.45,ao:1,aoR:0.6,aoR2:0.14,aoFar:36,aoK:1.55,cs:1,csLen:0.50,csThick:0.32,csK:0.72,night:true,aoDebug:false},f0||{});
   const KEY=F0.key||new THREE.Vector3(0.5,0.8,0.3);
   const P={flags:F0,dead:false,phone:true,dbg:null}, PS=createPhoneShadow();
   const fsGeo=new THREE.BufferGeometry(); fsGeo.setAttribute("position",new THREE.Float32BufferAttribute([-1,3,0,-1,-1,0,3,-1,0],3)); fsGeo.setAttribute("uv",new THREE.Float32BufferAttribute([0,2,0,0,2,0],2));
@@ -285,7 +323,7 @@ export function createPhonePost(renderer,f0){
     uThresh:{value:1.35},uKnee:{value:0.45},uGain:{value:1},
     uDof:{value:new THREE.Vector4(0,8,0,12)},uMB:{value:0},uPrevVP:{value:new THREE.Matrix4()},uCamWorld:{value:new THREE.Matrix4()},
     uOn:{value:new THREE.Vector4()},uMix:{value:new THREE.Vector4(1,0.55,0.6,1)},uInvVP:{value:new THREE.Matrix4()},uCamPos:{value:new THREE.Vector3()},uHaze:{value:0},uHazeI:{value:1},uHazeK:{value:0.22},
-    uVeil:{value:new THREE.Vector4()},uGlass:{value:new THREE.Vector4(0.2,0.028,0,0)},uDbg:{value:0},uClar:{value:0},uTone:{value:new THREE.Vector4(0,1,1.02,0.62)},toneMappingExposure:{value:1}};
+    uVeil:{value:new THREE.Vector4()},uGlass:{value:new THREE.Vector4(0.2,0.028,0,0)},uDbg:{value:0},uClar:{value:0},uTone:{value:new THREE.Vector4(0,1,1.02,0.62)},toneMappingExposure:{value:1},uRace:{value:new THREE.Vector4(1,1,0,0)},uAirF:{value:new THREE.Vector4()},tMean:{value:null}};
   /* every pass its own uniforms object over the shared values (a pass that sets tSrc does not change another's) */
   const own=names=>{ const o={}; names.forEach(n=>{ o[n]=U[n]; }); return o; };
   const mPack=mk(PACK_FRAG,own(["tScene","tDepth","uTexel","uNear","uFar"]));
@@ -298,18 +336,19 @@ export function createPhonePost(renderer,f0){
   const mGUp=mk(GUP_FRAG,{tSrc:{value:null},uTexel:{value:new THREE.Vector2()},uGain:{value:1}},{transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,blendEquation:THREE.AddEquation});
   const lU=own(["tHalf","uDof","uMB","uPrevVP","uCamWorld","uProjInv","uProjS","uFar"]); lU.uTexel={value:new THREE.Vector2()};
   const mLens=mk(LENS_FRAG,lU);
-  const mFinal=mk(FINAL_FRAG,own(["tScene","tDepth","tHalf","tAo","tFx","tGlow","uTexel","uHSize","uNear","uFar","uOn","uMix","uDof","uInvVP","uCamPos","uHaze","uHazeI","uHazeK","uVeil","uGlass","uDbg","uClar","uTone","toneMappingExposure"]));
+  const mMean=mk(MEAN_FRAG,{tSrc:{value:null},uTexel:{value:new THREE.Vector2()}}), mMeanB=mk(MEANB_FRAG,{tSrc:{value:null},uTexel:{value:new THREE.Vector2()}});
+  const mFinal=mk(FINAL_FRAG,own(["uRace","uAirF","tMean","tScene","tDepth","tHalf","tAo","tFx","tGlow","uTexel","uHSize","uNear","uFar","uOn","uMix","uDof","uInvVP","uCamPos","uHaze","uHazeI","uHazeK","uVeil","uGlass","uDbg","uClar","uTone","toneMappingExposure"]));
   const sizeV=new THREE.Vector2(), prevVP=new THREE.Matrix4(), V3=new THREE.Vector3();
-  let W=0,H=0, rtScene=null, depthTex=null, rtHalf=null, rtAo=null, rtAo2=null, rtFx=null, glow=[], mbAmt=0, dofAmt=0, dofFocus=8, lensD=0, bandFar=0, aoWant=true, lastPasses=0, nPic=0, dofNow=0, focusNow=8;
+  let W=0,H=0, rtScene=null, depthTex=null, rtHalf=null, rtAo=null, rtAo2=null, rtFx=null, rtMean=null, rtMean2=null, glow=[], mbAmt=0, dofAmt=0, dofFocus=8, lensD=0, bandFar=0, aoWant=true, faceOn=false, lastPasses=0, nPic=0, dofNow=0, focusNow=8;
   const rt=(w,h,o)=>new THREE.WebGLRenderTarget(Math.max(1,w),Math.max(1,h),Object.assign({type:THREE.HalfFloatType,format:THREE.RGBAFormat,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,stencilBuffer:false,generateMipmaps:false},o||{}));
-  function free(){ [rtScene,rtHalf,rtAo,rtAo2,rtFx].forEach(t=>{ if(t) t.dispose(); }); if(depthTex) depthTex.dispose(); glow.forEach(t=>t.dispose()); glow=[]; rtScene=rtHalf=rtAo=rtAo2=rtFx=depthTex=null; }
+  function free(){ [rtScene,rtHalf,rtAo,rtAo2,rtFx,rtMean,rtMean2].forEach(t=>{ if(t) t.dispose(); }); if(depthTex) depthTex.dispose(); glow.forEach(t=>t.dispose()); glow=[]; rtScene=rtHalf=rtAo=rtAo2=rtFx=rtMean=rtMean2=depthTex=null; }
   function build(){
     renderer.getDrawingBufferSize(sizeV); const w=Math.max(2,Math.round(sizeV.x)), h=Math.max(2,Math.round(sizeV.y));
     if(w===W&&h===H&&rtScene) return;
     free(); W=w; H=h; const hw=Math.ceil(W/2), hh=Math.ceil(H/2);
     depthTex=new THREE.DepthTexture(W,H,THREE.UnsignedIntType);
     rtScene=rt(W,H,{depthBuffer:true,depthTexture:depthTex});
-    rtHalf=rt(hw,hh); rtFx=rt(hw,hh);
+    rtHalf=rt(hw,hh); rtFx=rt(hw,hh); rtMean=rt(Math.ceil(hw/4),Math.ceil(hh/4)); rtMean2=rt(rtMean.width,rtMean.height);
     rtAo=rt(hw,hh,{type:THREE.UnsignedByteType}); rtAo2=rt(hw,hh,{type:THREE.UnsignedByteType});
     let gw=hw, gh=hh; for(let k=0;k<2;k++){ glow.push(rt(gw,gh)); gw=Math.max(2,Math.ceil(gw/2)); gh=Math.max(2,Math.ceil(gh/2)); }   /* (half and quarter: the glow's step down and back) */
   }
@@ -352,27 +391,32 @@ export function createPhonePost(renderer,f0){
       src(mGUp,glow[1].texture,glow[1].width,glow[1].height); mGUp.uniforms.uGain.value=1.0; pass(mGUp,glow[0]);   /* (two levels: a tight halo round a lamp, never a blown blob) */
       U.tGlow.value=glow[0].texture; n+=3;
     }
+    const race=F.tone==="race", lp=renderer.__mxLive&&renderer.__mxLive.pieces, stOn=race&&F.struct>0&&!(lp&&lp.struct===false);   /* (its own piece on the ladder: "struct", r3d-quality.js) */
+    if(stOn){ src(mMean,rtHalf.texture,hw,hh); pass(mMean,rtMean2); src(mMeanB,rtMean2.texture,rtMean2.width,rtMean2.height); pass(mMeanB,rtMean); U.tMean.value=rtMean.texture; n+=2; }
+    U.uRace.value.set(F.raceGain!=null?F.raceGain:faceOn?1.0:P.raceGain(F.night),F.raceSat!=null?F.raceSat:RACE_SAT(F.night),race?F.detail||0:0,stOn?F.struct:0);
+    { const a=F.airF||(F.night?AIRN:AIRD); U.uAirF.value.set(a[0],a[1],a[2],a[3]); }
     if(lensOn){ lU.uTexel.value.set(1/hw,1/hh); pass(mLens,rtFx); U.tFx.value=rtFx.texture; n++; }
     U.uOn.value.set(aoOn?1:0,lensOn?1:0,glowOn?1:0,hazeOn?1:0);
     U.uMix.value.set(Math.min(1,F.ao),F.cs>0?Math.min(1,F.cs)*F.csK:0,F.glowK*F.bloom,F.aa==="none"?0:1); U.uClar.value=F.clarity||0;
-    U.uHaze.value=F.haze; U.uHazeI.value=F.hazeI; U.uDbg.value=F.aoDebug?1:0; U.uTone.value.set(F.tone==="lead"?1:0,F.grade!=null?F.grade:1,F.sat!=null?F.sat:1.02,F.contrast!=null?F.contrast:0.62);
+    U.uHaze.value=F.haze; U.uHazeI.value=F.hazeI; U.uDbg.value=+F.aoDebug||0; U.uTone.value.set(race?2:F.tone==="lead"?1:0,F.grade!=null?F.grade:1,F.sat!=null?F.sat:1.02,F.contrast!=null?F.contrast:0.62);
     U.toneMappingExposure.value=F.exposure!=null?F.exposure:renderer.toneMappingExposure;
     /* the glass of the plain frame (r3d-look.js glassMesh), the same numbers */
     const up=Math.min(0.6,Math.max(0,-cam.matrixWorld.elements[9]+0.15));
     if(F.night) U.uVeil.value.set(0.013+0.030*up,0.014+0.032*up,0.017+0.036*up,0.7); else U.uVeil.value.set(0.007,0.008,0.010,0.5);
-    if(F.tone==="lead") U.uGlass.value.set(F.vignette!=null?F.vignette:0.34,F.grain!=null?F.grain:0.035,(nPic*37)%251,(nPic*91)%239);
+    if(F.tone!=="film") U.uGlass.value.set(F.vignette!=null?F.vignette:0.34,F.grain!=null?F.grain:0.035,(nPic*37)%251,(nPic*91)%239);
     else U.uGlass.value.set(F.night?0.20:0.14,F.night?0.028:0.012,(nPic*37)%251,(nPic*91)%239);   /* (THE FILM: the TV glass' own numbers) */
     pass(mFinal,null); n++;
     lastPasses=n; renderer.setRenderTarget(null); renderer.autoClear=ac;
   };
+  P.raceGain=night=>night?0.75:0.70;   /* (how much of the tier's exposure the race film takes: r3d-look.js hands the same number to the sky, the air and the ground. An interview fills the picture with a face lit for the old film: there it takes all of it, the skin stands where it stood) */
   P.resize=function(){ /* the targets follow the drawing buffer: build() looks at it every frame */ };
   P.setFlags=function(f){ Object.assign(F0,f||{}); };
   P.setDof=function(amount,focus){ dofAmt=amount||0; dofFocus=Math.max(0.5,focus||8); };
   P.setLens=function(d){ lensD=d>0?d:0; };   /* the distance to the rider the picture is about (0 = none): the focus of a long lens */
   P.setBand=function(far){ bandFar=far>0?far:0; };   /* the farthest rider in a long lens' view this frame (race3d.js subjectDist): the far end of what stays sharp */
-  P.setAo=function(on,face){ aoWant=!face; };   /* (face: the reporter's interview fills the picture with a face: the grainy taps and the short ray toward the key laid brown blotches on her neck. Otherwise: r3d-look.js asks for the lead's contact shadows only when a subject is near; the phone's picture keeps its own on every shot: the ladder's cut is flags.ao = 0) */
+  P.setAo=function(on,face){ aoWant=!face; faceOn=!!face; };   /* (face: the reporter's interview fills the picture with a face: the grainy taps and the short ray toward the key laid brown blotches on her neck. Otherwise: r3d-look.js asks for the lead's contact shadows only when a subject is near; the phone's picture keeps its own on every shot: the ladder's cut is flags.ao = 0) */
   P.setMotion=function(prev,_,dt){ prevVP.copy(prev); mbAmt=dt>0?Math.min(1,0.017/dt):1; };   /* (the shutter stays the same whatever the frame rate: a phone that draws 25 pictures a second smeared the track more than twice as far as one that draws 60; a cut passes the camera's own matrix: no motion. The phone's pan blur is the whole frame's, the chased rider masked) */
   P.info=function(){ const F=F0; return {w:W,h:H,passes:lastPasses,targets:rtScene?6+glow.length:0,dof:true,depth:true,aa:F.aa,msaa:0,bloom:F.bloom>0,half:true,ao:F.ao>0,fmt:"rgba16f",ldr:false,phone:true,lens:+dofNow.toFixed(2),focus:+focusNow.toFixed(1),pcss:PS.info()}; };
-  P.dispose=function(){ P.dead=true; PS.off(); free(); [mPack,mContact,mEdgeX,mGPre,mGDown,mGUp,mLens,mFinal].forEach(m=>m.dispose()); fsGeo.dispose(); };
+  P.dispose=function(){ P.dead=true; PS.off(); free(); [mPack,mContact,mEdgeX,mMean,mMeanB,mGPre,mGDown,mGUp,mLens,mFinal].forEach(m=>m.dispose()); fsGeo.dispose(); };
   return P;
 }

@@ -19,7 +19,7 @@ import {crispMap,crispNet,crispMark} from "./r3d-crisp.js";   /* (crystal clear 
 import {WALL,SUITES,wallSeed} from "./r3d-stadium-bake.js";   /* package 11: the baked wall, suites and lamp sprites */
 import {culture} from "./r3d-culture.js";   /* number 29: what makes a real stadium itself */
 import {exitPlan,cutMouth,tunnelParts,darkMesh,MOUTH} from "./r3d-exitgate.js";   /* number 13: the tunnel the riders leave by */
-import {kindOf,windowOf} from "./r3d-stadium-kinds.js";   /* which building it is: its roof, its shape, its tiers, its seats (the stadiums' kinds) */
+import {kindOf,windowOf,floorGain} from "./r3d-stadium-kinds.js";   /* which building it is: its roof, its shape, its tiers, its seats (the stadiums' kinds) */
 import {buildRoof} from "./r3d-stadium-roof.js";
 import {glowGeo,glowUniforms,glowVS,glowFrame,backLast,groundLast} from "./r3d-cull.js";   /* the Fire TV budget: each glow sprite drawn only where its light shows */
 import {profileOf,cutGeo,cutRows,seatTint} from "./r3d-stadium-shape.js";
@@ -118,7 +118,7 @@ export function stadium(C,look,q,root,ctx){
   /* the dirt floor: the dirt specialist's floor material (milestone 2 merge, the dirt's request: r3d-track.js floorMaterial: the same calm floor maps plus a second, rotated sample and
      damp / dry patches 15-30 m across, so the floor no longer repeats every 7 m when seen from the stands; 2 texture samples and 1 program more) */
   const Sx=SOIL[look.soil]||SOIL["stadium-dirt"], fc=mixc(lin(Sx[0]),lin(Sx[2]),0.6);
-  const floorMat=floorMaterial(look,lo,[fc[0]*1.51,fc[1]*1.485,fc[2]*1.43],W,D); floorBake(floorMat,C,look,q,{x0:cx-(W+4)/2,z0:cz-(D+4)/2,w:W+4,d:D+4});   /* (r3d-floor.js: the baked floor: patches, loader arcs, the lanes' contact shade) */
+  const floorMat=floorMaterial(look,lo,[fc[0]*1.51*floorGain(look),fc[1]*1.485*floorGain(look),fc[2]*1.43*floorGain(look)],W,D); floorBake(floorMat,C,look,q,{x0:cx-(W+4)/2,z0:cz-(D+4)/2,w:W+4,d:D+4});   /* (r3d-floor.js: the baked floor: patches, loader arcs, the lanes' contact shade) */
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(W+4,D+4),floorMat);
   floor.rotation.x=-Math.PI/2; floor.position.set(cx,-0.16,cz); floor.receiveShadow=true; root.add(groundLast(floor));   /* under the deepest rut of the track, so it never shows through the dirt */
   /* the footprint and the profile of the bowl: [distance out, height, distance out, height] */
