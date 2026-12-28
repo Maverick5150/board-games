@@ -3444,6 +3444,7 @@ function playScatter(){
         var chips=ev.entries.filter(function(e){ return e.slot===i&&e.raw; }).map(function(e){ var c=e.status==="ok"?"ok":e.status==="dup"?"dup":"invalid", rf=G.o.judge==="ref"&&e.by==="Referee"&&e.status!=="ok"; return '<span class="ch '+c+(rf?' ref':'')+'"><span class="w">'+esc(G.players[e.p].name)+'</span>'+esc(e.raw)+(e.pts?' <b>+'+e.pts+'</b>':'')+(rf?' <span class="x">· Referee: '+esc(e.reason||"scratched")+'</span>':'')+'</span>'; }).join("")||'<span style="opacity:.5">—</span>';
         return '<div class="scCt ans"><span>'+(i+1)+'.</span>'+(G.keyword?'<b class="scKL">'+esc(s.letter)+'</b> — ':'')+esc(s.label)+'<br>'+chips+'</div>'; }).join("")+'</div>'+
       '<div class="scP">'+G.players.map(function(p,i){ return i; }).sort(function(a,b){ return ((tot[b]||0)-(tot[a]||0))||(a-b); }).map(function(i){ var p=G.players[i]; return '<div style="border-color:'+cols[i]+'">'+esc(p.name)+' <b>+'+(tot[i]||0)+'</b></div>'; }).join("")+'</div>';
+    if(SU.tvFit) SU.tvFit(el);   // scatter/ui.js: a list too long for the screen scrolls inside it, the newest category in view
   }
   function drawScored(){
     var el=$("scTv"); if(!el) return;
