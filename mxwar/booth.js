@@ -125,8 +125,8 @@ function create(o){
     if(!V){ setTimeout(fin,Math.max(300,line.est||1500)); return; }
     var got=null;
     if(line.units&&recOn()) try{ MX.BoothClips.warm(line); }catch(e){}   /* number 28: the packs of this line are loaded while it waits in the queue */
-    var w0=now(); function go(){ if(done) return;   /* E1 (v131): the picture leads: a line that is not an interruption waits (0.6 s at most) until the camera has gone to what it is about */
-      if(!line.interrupt&&typeof o.cutReady==="function"&&now()-w0<600){ var ok=true; try{ ok=o.cutReady(line.id); }catch(e){ ok=true; } if(!ok){ setTimeout(go,40); return; } }
+    var w0=now(), wmax=Math.min(2600,Math.max(600,(line.est||1500)*2.4)); function go(){ if(done) return;   /* E1 (v131): the picture leads: a line that is not an interruption waits until the camera has gone to what it is about (E2: a TV shot runs 3.5 s, r3d-cams.js MIN_SHOT: up to 2.6 s, inside the time the commentator keeps the line on) */
+      if(!line.interrupt&&typeof o.cutReady==="function"&&now()-w0<wmax){ var ok=true; try{ ok=o.cutReady(line.id); }catch(e){ ok=true; } if(!ok){ setTimeout(go,40); return; } }
     try{
       got=V.speak(line.text,{who:line.who,say:line.say,tier:tier,interrupt:line.interrupt,priority:line.pri,ttl:line.ttl,line:ln,energy:S.energy==="calm"?null:S.energy,
         onStart:function(){ onAir=line; try{ if(typeof o.onVoice==="function") o.onVoice(line.id); }catch(e){} try{ if(A) A.lineStart(id,now()); }catch(e){} if(fl) fallDuck(fl,line.est||1800); roar(S.energy,tier,line.est); },
