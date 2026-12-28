@@ -149,11 +149,11 @@ export function crewShape(lv){
       {y:1.192,F:0.049,B:0.048,Wo:0.048,Wi:0.046,d:(a)=>0.003*Math.sin(a*3+1.0)*bump(Math.abs(a),0,0.9)},
       {y:1.160,F:0.045,B:0.048,Wo:0.046,Wi:0.044,d:(a)=>-0.004*bump(Math.abs(a),0,0.5),k:1},
       {y:1.128,F:0.047,B:0.046,Wo:0.048,Wi:0.045,d:(a)=>0.003*Math.sin(a*2+0.4)*bump(Math.abs(a),0,1.0)},
-      {y:1.082,F:0.048,B:0.044,Wo:0.047,Wi:0.043,k:1},
-      {y:1.022,F:0.044,B:0.040,Wo:0.043,Wi:0.039,k:1},
-      {y:0.960,F:0.040,B:0.036,Wo:0.039,Wi:0.035,k:1},
-      {y:0.912,F:0.038,B:0.034,Wo:0.037,Wi:0.034,k:1},
-      {y:0.892,F:0.038,B:0.034,Wo:0.037,Wi:0.034}]).map((r,q,A)=>Object.assign({x:0.004+0.003*sst(1.3,1.0,r.y),z:zc+sd*0.004*sst(1.2,0.9,r.y),p:2.0},r));
+      {y:1.082,F:0.047,B:0.044,Wo:0.045,Wi:0.042,k:1},
+      {y:1.022,F:0.042,B:0.039,Wo:0.039,Wi:0.036},   /* (2026-12-28: the forearm tapers to a cuff that closes round the wrist; it ended in a pipe twice as wide as the wrist, the hand stuck out of it) */
+      {y:0.960,F:0.037,B:0.034,Wo:0.033,Wi:0.030,k:1},
+      {y:0.912,F:0.033,B:0.031,Wo:0.029,Wi:0.027,k:1},
+      {y:0.892,F:0.033,B:0.031,Wo:0.029,Wi:0.027}]).map((r,q,A)=>Object.assign({x:0.004+0.003*sst(1.3,1.0,r.y),z:zc+sd*0.004*sst(1.2,0.9,r.y),p:2.0},r));
     loft(R,NA,sd,{zone:14,reg:R_SLV,capLo:true,   /* (the cuff is open: the hand fills it) */
       jw:(y)=>{ const w=sst(1.18,1.12,y); return w<0.004?[jU,jU,0]:w>0.996?[jF,jF,0]:[jU,jF,w]; },
       st:(a,y)=>[sAround(a,sd<0),cl(y>1.15?(1.47-y)*0.78/0.68*0.73:0.50+(1.15-y)*0.50/0.26,0,1)]});
@@ -290,13 +290,14 @@ export function crewShape(lv){
   const NECK=SD.length; cap([-0.012,1.47,0],[0.002,1.575,0],0.050); cap([0.016,1.58,0],[0.016,1.70,0],0.085);
   for(const sd of [-1,1]){ cap([0.004,1.43,sd*0.19],[0.004,1.16,sd*0.19],0.050); cap([0.006,1.15,sd*0.19],[0.008,0.90,sd*0.195],0.040); cap([0.012,0.88,sd*0.19],[0.010,0.74,sd*0.20],0.022);
     cap([0,0.90,sd*0.09],[0.016,0.52,sd*0.106],0.070); cap([0.014,0.50,sd*0.107],[0.006,0.16,sd*0.12],0.050); cap([-0.06,0.06,sd*0.125],[0.17,0.04,sd*0.125],0.040); }
-  const sdf=(x,y,z,skip,skip2)=>{ let d=1e9; for(let i=0;i<SD.length;i++){ if(i===skip||i===skip2) continue; const c=SD[i], bx=c[3]-c[0], by=c[4]-c[1], bz=c[5]-c[2], px=x-c[0], py=y-c[1], pz=z-c[2], h=cl((px*bx+py*by+pz*bz)/(bx*bx+by*by+bz*bz),0,1), qx=px-bx*h, qy=py-by*h, qz=pz-bz*h, e=Math.sqrt(qx*qx+qy*qy+qz*qz)-c[6]; if(e<d) d=e; } return d; };
+  const sdf=(x,y,z,skip,skip2,skip3)=>{ let d=1e9; for(let i=0;i<SD.length;i++){ if(i===skip||i===skip2||i===skip3) continue; const c=SD[i], bx=c[3]-c[0], by=c[4]-c[1], bz=c[5]-c[2], px=x-c[0], py=y-c[1], pz=z-c[2], h=cl((px*bx+py*by+pz*bz)/(bx*bx+by*by+bz*bz),0,1), qx=px-bx*h, qy=py-by*h, qz=pz-bz*h, e=Math.sqrt(qx*qx+qy*qy+qz*qz)-c[6]; if(e<d) d=e; } return d; };
   const H=[0.012,0.03,0.06,0.11], HW=[0.30,0.30,0.24,0.16];
   for(let v=0;v<P.length/3;v++){ const x=P[v*3], y=P[v*3+1], z=P[v*3+2], nx=N[v*3], ny=N[v*3+1], nz=N[v*3+2], zone=J[v*4+1];
     /* (its own solid does not shade it: the nearest one to the point is left out) */
     let own=-1, od=1e9; for(let i=0;i<SD.length;i++){ const c=SD[i], bx=c[3]-c[0], by=c[4]-c[1], bz=c[5]-c[2], px=x-c[0], py=y-c[1], pz=z-c[2], h=cl((px*bx+py*by+pz*bz)/(bx*bx+by*by+bz*bz),0,1), e=Math.abs(Math.hypot(px-bx*h,py-by*h,pz-bz*h)-c[6]); if(e<od){ od=e; own=i; } }
     /* (the head is not shaded by the neck: under the jaw a shade of its own below) */
-    const s2=J[v*4]===2?NECK:-1; let occ=0; for(let k=0;k<4;k++){ const h=H[k], d=sdf(x+nx*h,y+ny*h,z+nz*h,own,s2); occ+=HW[k]*cl((h-d)/h,0,1); }
-    let g=1-0.72*occ; if(zone===17) g*=0.80+0.20*sst(0.0,0.05,y); if(zone===4&&J[v*4]===2) g*=1-0.16*sst(1.585,1.548,y)*sst(0.10,0.02,P[v*3]);   /* (the boot's sole on the dirt; under the jaw) */
+    /* (2026-12-28: nor are the trousers by the hips they wrap: the seat lies inside that solid, its front between the thighs came out black, a dark brief in the picture) */
+    const s2=J[v*4]===2?NECK:-1, s3=zone===2?0:-1; let occ=0; for(let k=0;k<4;k++){ const h=H[k], d=sdf(x+nx*h,y+ny*h,z+nz*h,own,s2,s3); occ+=HW[k]*cl((h-d)/h,0,1); }
+    let g=1-0.72*occ; if(zone===17) g*=0.80+0.20*sst(0.0,0.05,y); if(zone===2&&J[v*4]===0) g*=1-0.22*sst(0.88,0.814,y)*sst(0.07,0.0,Math.abs(z)); if(zone===4&&J[v*4]===2) g*=1-0.16*sst(1.585,1.548,y)*sst(0.10,0.02,P[v*3]);   /* (the boot's sole on the dirt; the crotch between the thighs, a little; under the jaw) */
     G[v]=cl(g,0.32,1); }
   return {P,N,G,J,W,U,I,tris:I.length/3,verts:P.length/3}; }

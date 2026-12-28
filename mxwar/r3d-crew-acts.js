@@ -27,9 +27,9 @@ export function crewAct(p,tw,st,d,ok){
   if(ac===1){ if(live&&d<28){ set(1,1.38+0.04*idle,0.32,0.10,0); set(0,-0.10,0.62,1.55,1.57); A.both=1; A.lean=0.03; return true; }
     if(Math.sin(tw*0.21*p.w+p.ph*1.7)>0.25){ set(1,0.28+0.10*Math.sin(tw*2.3+p.ph),0.10,1.35+0.25*Math.sin(tw*3.1+p.ph),0.40); return true; }   /* (he says something to the man beside him) */
     return false; }
-  if(ac===2){ if(live&&d<22){ const c=Math.max(0,Math.sin(tw*12.5+p.ph*3)); set(1,0.65+0.04*idle,-0.05+0.16*c,1.0,0.6); set(0,0.65-0.04*idle,-0.05+0.16*c,1.0,0.6);   /* (the hands meet in front of him and part: further in they crossed) */ A.both=1; A.lean=0.02; return true; }
+  if(ac===2){ if(live&&d<22){ const c=Math.max(0,Math.sin(tw*12.5+p.ph*3)), o=1-c; set(1,0.55+0.03*idle,0.35-0.08*o,1.75,1.15-0.30*o); set(0,0.55-0.03*idle,0.35-0.08*o,1.75,1.15-0.30*o);   /* (the hands meet before his chest, the elbows out, and part a hand's width: lower, at the belt, it read as arms crossed) */ A.both=1; A.lean=0.02; return true; }
     return false; }
-  if(ac===3){ if(live&&d<32){ set(1,0.12,0.14,0.55,0); set(0,0.12,0.14,0.55,0); A.both=1; A.lean=0.30; A.cr=0.18; return true; }   /* (the knees a little bent under him) */
+  if(ac===3){ if(live&&d<32){ set(1,0.70,0.12,0.20,0); set(0,0.70,0.12,0.20,0); A.both=1; A.lean=0.45; A.cr=0.26; A.hp=0.35; return true; }   /* (bent forward over his knees, the arms down to his thighs, the head up to the riders: the arms go with the chest, so forward 0.70 of it is down and a little ahead) */
     return false; }
   if(ac===4){ if(p.hop>0) return false;
     if(live&&d<45){ p.tx=p.x; p.tz=p.z; return false; }   /* (he stops where he is and watches them) */
