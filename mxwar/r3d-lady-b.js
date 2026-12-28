@@ -1265,7 +1265,8 @@ function paintAtlas(X,P,o){
   clip(R.mic,()=>{ const m=R.mic; rect(m,"#4a4c50"); X.strokeStyle="rgba(12,12,14,0.85)"; X.lineWidth=1; for(let k=0;k<64;k+=3){ X.beginPath(); X.moveTo(m[0]+k,m[1]); X.lineTo(m[0]+k,m[1]+m[3]); X.stroke(); X.beginPath(); X.moveTo(m[0],m[1]+k); X.lineTo(m[0]+64,m[1]+k); X.stroke(); } X.fillStyle="rgba(200,205,212,0.55)"; X.fillRect(m[0],m[1]+m[3]*0.46,64,m[3]*0.08);
     X.fillStyle=rgb(P.flag); X.fillRect(m[0]+64,m[1],64,m[3]); X.fillStyle=rgb(P.strap); X.fillRect(m[0]+64,m[1]+m[3]*0.30,64,m[3]*0.40); X.fillStyle="#e9b52c"; X.fillRect(m[0]+64,m[1]+m[3]*0.70,64,m[3]*0.08); X.fillStyle="#ffffff"; X.beginPath(); X.arc(m[0]+96,m[1]+m[3]*0.50,8,0,TAU); X.fill(); });
   /* ---- the cue cards: above the side the lens sees, printed like the flag of her microphone (blue, a thin white border, a white ring, no words); below the side she reads: off-white, a few handwritten lines ---- */
-  clip(R.cards,()=>{ const c=R.cards, hh=c[3]*0.6667, cx=c[0]+3+0.70*(c[2]-6), cy=c[1]+hh/2, ky=(hh/0.110)/((c[2]-6)/0.140); rect(c,"#f6f5f1"); const g=X.createLinearGradient(c[0],0,c[0]+c[2],0); g.addColorStop(0,rgb(mix3(P.strap,[0.03,0.07,0.20],0.40))); g.addColorStop(0.55,rgb(P.strap)); g.addColorStop(1,rgb(mix3(P.strap,[0.22,0.40,0.78],0.22))); X.fillStyle=g; X.fillRect(c[0]+6.4,c[1]+5.6,c[2]-12.8,hh-9.4);
+  clip(R.cards,()=>{ const c=R.cards, hh=c[3]*0.6667, cx=c[0]+3+0.70*(c[2]-6), cy=c[1]+hh/2, ky=(hh/0.110)/((c[2]-6)/0.140); rect(c,"#f6f5f1"); const g=X.createLinearGradient(c[0],0,c[0]+c[2],0); g.addColorStop(0,rgb(mix3(P.strap,[0.03,0.07,0.20],0.40))); g.addColorStop(0.55,rgb(P.strap)); g.addColorStop(1,rgb(mix3(P.strap,[0.22,0.40,0.78],0.22))); X.fillStyle=g; X.fillRect(cx-19,c[1]+5.6,38,hh-9.4);
+    { const pr=rng(hash("print|"+P.seed)); for(let k=0;k<5;k++){ const y=c[1]+11+k*(hh-20)/4.4, x1=cx-27-pr()*22*(k===4?1.8:1); line([[c[0]+10,y],[x1,y]],2.2,[0.45,0.47,0.52],0.55); } }   /* (white cards with the programme's band and ring across them and a few printed lines: a dark card filled with a white ring read as a phone in her hand) */
     X.save(); X.translate(cx,cy+0.7); X.scale(1,ky); for(const [w,a] of [[4.4,0.35],[3.2,0.60],[2.1,1]]){ X.strokeStyle=rgba([0.97,0.97,0.96],a); X.lineWidth=w; X.beginPath(); X.arc(0,0,11.4,0,TAU); X.stroke(); } X.restore();
     /* (the fingers' shade on them, a little below each: tight and dark where a finger presses, wide and faint where it stands off; hardly any on the white border) */ for(const [bx,by,bw,bh,f] of [[c[0],c[1],c[2],hh-1,0.30],[c[0]+6.4,c[1]+5.6,c[2]-12.8,hh-9.4,0.85]]){ X.save(); X.beginPath(); X.rect(bx,by,bw,bh); X.clip(); for(const L of (o.cardSh||[])) for(let i=0;i<3;i++){ const z=Math.max(0,(L[i][2]+L[i+1][2])/2-5.5), n=1-sst(0,17,z), P2=[L[i],L[i+1]].map(e=>[c[0]+3+e[0]*(c[2]-6)-0.9-0.30*z,c[1]+3+e[1]*(c[3]-6)]); for(const [w,a] of [[2*(6.2+0.24*z),0.06+0.18*n],[2*(7.4+0.45*z),0.03+0.08*n],[2*(9.4+0.65*z),0.02+0.03*n]]) line(P2,w,[0.015,0.025,0.07],a*f); } X.restore(); }
     const q=rng(hash("notes|"+P.seed)); X.fillStyle="#f3efe5"; X.fillRect(c[0],c[1]+hh,c[2],c[3]-hh); for(let k=0;k<8;k++){ const x=c[0]+c[2]-17-k*12.5, y0=c[1]+c[3]-7; line([[x-3.4,y0+3],[x-3.4,c[1]+hh+5]],0.7,[0.55,0.66,0.82],0.40); let y=y0; const end=c[1]+hh+(k===0?17:6+q()*13); while(y>end){ const n=2+((q()*4)|0), W=[]; for(let i=0;i<=n*2;i++) W.push([x-1.0+(i&1?-1:0.9)*(0.6+0.9*q()),y-i*(0.75+0.3*q())]); line(W,0.8,[0.16,0.20,0.40],0.72); for(let i=0;i<n;i++) if(q()<0.32){ const z=y-0.5-i*1.7; line([[x,z],[x-(q()<0.7?3.6:-2.4),z-0.9]],0.7,[0.16,0.20,0.40],0.55); } y-=n*1.75+2.2; } if(k===0) line([[x+3.4,y0],[x+3.4,y0-16]],0.9,[0.16,0.20,0.40],0.7); } });
@@ -1377,7 +1378,7 @@ function createPose(THREE,self,bones,hf,P,shadow){
   const HL=[V3(hf[-1].l),V3(hf[1].l)], HT=[V3(hf[-1].t),V3(hf[1].t)];
   const mic=hf.mic, micGrip=V3(hf[1].H(mic.gc[0],mic.gc[1],mic.gc[2])).sub(rest[B.handR]), micHead=V3(hf[1].H(mic.head[0],mic.head[1],mic.head[2])).sub(rest[B.handR]);
   const micAx=new THREE.Vector3().subVectors(micHead,micGrip).normalize(), micLen=micHead.distanceTo(micGrip);
-  const FY=BY-0.10, feet=[[0.034,-0.080],[-0.016,0.076]].map(f=>new THREE.Vector3(f[0]*Math.cos(FY)+f[1]*Math.sin(FY),0,f[1]*Math.cos(FY)-f[0]*Math.sin(FY)));
+  const FY=BY-0.10, feet=[[0.026,-0.098],[-0.012,0.094]].map(f=>new THREE.Vector3(f[0]*Math.cos(FY)+f[1]*Math.sin(FY),0,f[1]*Math.cos(FY)-f[0]*Math.sin(FY)));
   const noise=(t,a)=>Math.sin(t*0.37+a)*0.5+Math.sin(t*0.61+a*2.1)*0.3+Math.sin(t*1.13+a*0.7)*0.2;
   const spring=(i,goal,K,D,dt,lim)=>{ const h=S.h; h[i+1]+=(K*(goal-h[i])-D*h[i+1])*dt; h[i]=clamp(h[i]+h[i+1]*dt,-lim,lim); return h[i]; };
   /* a soft way to a goal: it starts gently, ends gently and never swings over (place and speed side by side) */
@@ -1413,8 +1414,8 @@ function createPose(THREE,self,bones,hf,P,shadow){
     /* THE WEIGHT: on one leg, now and then on the other; the standing hip goes out and up, the shoulders tilt the other way */
     if(T>S.legT){ S.leg=-S.leg; S.legT=T+9+r()*12; } const wl=S.legS=glide(0,S.leg,stp>=0?7.5:3.1,dt);   /* +1 = on her right leg */
     const br=S.br=Math.sin(T*TAU/4.2), hy0=BY+0.035*noise(T,4)-0.03*wl;
-    eul(qa,hy0,-0.058*wl+0.006*noise(T,3),-0.030+0.006*noise(T,5));
-    { const lat=0.027*wl+0.004*noise(T,2), fw=0.004*noise(T,1)+0.014, hb=bones[B.hips].position.set(rest[B.hips].x+fw*Math.cos(hy0)+lat*Math.sin(hy0)-bk, 0, rest[B.hips].z+lat*Math.cos(hy0)-fw*Math.sin(hy0));
+    eul(qa,hy0,-0.042*wl+0.006*noise(T,3),-0.030+0.006*noise(T,5));
+    { const lat=0.020*wl+0.004*noise(T,2), fw=0.004*noise(T,1)+0.014, hb=bones[B.hips].position.set(rest[B.hips].x+fw*Math.cos(hy0)+lat*Math.sin(hy0)-bk, 0, rest[B.hips].z+lat*Math.cos(hy0)-fw*Math.sin(hy0));
       /* as high as the standing leg, almost straight, carries her: the free knee gives by what is left */
       let y0=9; for(let k=0;k<2;k++){ const f=feet[k], o=tv[3].copy(off[k?B.thighR:B.thighL]).applyQuaternion(qa), st0=clamp(k?-wl:wl,0,1), ax=f.x+0.050*st0*Math.cos(FY)-bk, az=f.z-0.050*st0*Math.sin(FY), dx=hb.x+o.x-ax, dz=hb.z+o.z-az, D=(LTH+LSH)*0.9991; const y=0.078+Math.sqrt(Math.max(0.3,D*D-dx*dx-dz*dz))-o.y; y0=y0>8?y:y0-0.004*Math.log(1+Math.exp((y0-y)/0.004)); }
       hb.y=y0+0.0008*br-0.024*stride*stride; }
@@ -1422,7 +1423,7 @@ function createPose(THREE,self,bones,hf,P,shadow){
     /* the spine and the chest: back over the hips; breathing; turned toward him a little as the microphone goes out, toward the lens when she looks into it */
     const cy=hy0-0.10-0.20*u+0.10*S.lk+0.015*noise(T,7); S.cy=cy;
     eul(qa,lerp(hy0,cy,0.45),0.014*wl,0.012+0.004*br-0.22*low-0.012*u); put(B.spine,qa);
-    eul(qa,cy,0.052*wl+0.010*noise(T,6)+0.018+0.036*u,-0.010+0.009*br-0.058*u-0.45*low-0.030*stride); put(B.chest,qa);
+    eul(qa,cy,0.040*wl+0.010*noise(T,6)+0.018+0.036*u,-0.010+0.009*br-0.058*u-0.45*low-0.030*stride); put(B.chest,qa);
 
     /* the nods and the tilt while he talks; small moves of the head with her own words */
     if(S.talk>0.5&&S.ask<0.3){ if(T>S.nodT){ S.nod=0.001; S.nodA=0.078+0.060*r(); S.nodT=T+2.2+r()*4.5; S.nodN=r()<0.45?1:0; } } else if(T>S.nodT) S.nodT=T+1.5+r()*2;
@@ -1457,7 +1458,7 @@ function createPose(THREE,self,bones,hf,P,shadow){
     const shR=tv[7].copy(rest[B.armR]).sub(rest[B.chest]).applyQuaternion(Qw[B.chest]).add(Pw[B.chest]);
     /* at her mouth: a hand's breadth in front and below, leaning back to it; at his: under his chin, almost upright, leaning to him */
     const pA=tv[3].set(0.062,-0.064,0.030).applyQuaternion(Qw[B.head]).add(myMouth), aA=tv[4].set(-0.46,0.88,-0.10).applyQuaternion(Qw[B.head]);
-    const dh=tv[8].set(hisMouth.x-shR.x,0,hisMouth.z-shR.z).normalize(), pB=tv[9].copy(hisMouth).addScaledVector(dh,-0.100); pB.y-=0.078;
+    const dh=tv[8].set(hisMouth.x-shR.x,0,hisMouth.z-shR.z).normalize(), pB=tv[9].copy(hisMouth).addScaledVector(dh,-0.175); pB.y-=0.105;   /* (a short forearm's length off his chin bar and below it, as a reporter holds it: her elbow stays bent, she does not fend him off at arm's length) */
     const aB=tv[10].copy(dh).multiplyScalar(0.42); aB.y=0.908;
     const head=tv[0].copy(pA).lerp(pB,u); head.y-=0.030*Math.sin(PI*u); head.y+=0.004*Math.sin(T*1.9)*(1-0.5*u)+0.009*u*noise(T*1.5,15); head.x+=0.006*u*noise(T*1.2,16); const aim=tv[1].copy(aA).lerp(aB,u).normalize(), grip=tv[2].copy(head).addScaledVector(aim,-micLen);
     /* the hand: the microphone's axis through the fist, the knuckles away from the elbow */
@@ -1474,7 +1475,7 @@ function createPose(THREE,self,bones,hf,P,shadow){
     for(let k=0;k<2;k++){ const hi=k?B.thighR:B.thighL, ki=k?B.shinR:B.shinL, fi=k?B.footR:B.footL, fa=clamp(k?-wl:wl,0,1);
       let ox=-S.bk0, up=0, tip=0; if(stp>=0){ const one=k===S.k1, s=clamp((stp-(one?0.03:0.50))/0.45,0,1), hr=one?sst(0,0.5,s)*(1-sst(0.5,1,s)):sst(0.24,0.50,stp)*(1-sst(0.35,0.85,s)); ox*=1-sst(0,1,s); up=0.045*Math.sin(PI*s)+0.040*hr; tip=0.14*Math.sin(PI*clamp((s-0.55)/0.45,0,1))-0.40*hr; }
       const hpw=tv[3].copy(off[hi]).applyQuaternion(Qw[B.hips]).add(Pw[B.hips]), an=tv[4].copy(feet[k]); an.x+=ox-BK0; an.y=0.078+0.004*fa+up; an.x+=0.050*fa*Math.cos(FY); an.z-=0.050*fa*Math.sin(FY);
-      const kp=tv[5].set(1,0,(k?1:-1)*(0.14-0.17*fa)).applyAxisAngle(YU,FY), kn=tv[6]; twoBone(hpw,an,LTH,LSH,kp,kn); frameQ(qa,TH[k],X1,tv[7].subVectors(kn,hpw),kp); put(hi,qa); frameQ(qa,SH[k],X1,tv[7].subVectors(an,kn),kp); put(ki,qa); eul(qa,FY,0,-0.02*fa+tip); put(fi,qa); }
+      const kp=tv[5].set(1,0,(k?1:-1)*(0.14-0.09*fa)).applyAxisAngle(YU,FY), kn=tv[6]; twoBone(hpw,an,LTH,LSH,kp,kn); frameQ(qa,TH[k],X1,tv[7].subVectors(kn,hpw),kp); put(hi,qa); frameQ(qa,SH[k],X1,tv[7].subVectors(an,kn),kp); put(ki,qa); eul(qa,FY,0,-0.02*fa+tip); put(fi,qa); }
     if(shadow){ shadow.rotation.y=FY; shadow.position.x=0.03-bk; }
     S.init=true; };
   /* an arm: the collar bone, the elbow by two bones, then the forearm turns with the hand */
