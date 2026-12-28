@@ -289,7 +289,7 @@
     Q + ".c8t-rail{list-style:none;margin:0;padding:.5rem;display:grid;gap:.2rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);min-height:0}",
     Q + ".c8t-rail li{position:relative;display:grid;grid-template-columns:1.9rem auto minmax(0,1fr) auto;align-items:center;gap:.5rem;height:var(--rh,2.5rem);box-sizing:border-box;overflow:hidden;padding:0 .55rem 0 .3rem;border-radius:.6rem;background:var(--ink-3)}",
     Q + ".c8t-rail li.is-turn{box-shadow:inset 0 0 0 2px var(--seat)}",
-    Q + ".c8t-rk{font:400 var(--fs-lg)/1 var(--font-display);color:var(--gold-100);text-align:center;font-variant-numeric:tabular-nums}",
+    Q + ".c8t-rk{font:var(--fw-ui-strong) var(--fs-lg)/1 var(--font-ui);color:var(--gold-100);text-align:center;font-variant-numeric:tabular-nums}",
     Q + ".c8t-rail .bg-token{width:calc(var(--rh,2.5rem) * .72);height:calc(var(--rh,2.5rem) * .72);font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui)}",
     Q + ".c8t-rnm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui-strong) var(--fs-sm)/1.1 var(--font-ui);color:var(--text-1)}",
     Q + ".c8t-rnm .bg-ico{width:.9em;height:.9em;margin-left:.3rem;vertical-align:-.1em;color:var(--text-2)}",
@@ -544,7 +544,7 @@
     function topPose(i) { var u = UNDER[i || 0], p = GEO ? GEO.pTop : ZERO; return { x: p.x + u.dx * (GEO ? GEO.cw : 0), y: p.y + u.dy * (GEO ? GEO.cw : 0), r: u.r, k: 1 }; }
 
     // ---- the table geometry: a ring of seat plates (seat 0 at the bottom, then clockwise), the biggest centre that fits between them ----
-    var SIZES = [[13.2, 4.4, 0, 6], [11.6, 4.4, 0, 6], [9.6, 4.1, 0, 5], [8.4, 3.8, 0, 4], [7.4, 3.5, 0, 3], [5.4, 3.3, 1, 3], [4.4, 3, 1, 2], [3.6, 2.8, 1, 2]];   // plate width, height (rem), mini (no name), the most backs in the fan
+    var SIZES = [[13.2, 4.4, 0, 6], [12.2, 4.3, 0, 5], [11.6, 4.4, 0, 6], [10.6, 4.1, 0, 5], [9.6, 4.1, 0, 5], [8.4, 3.8, 0, 4], [7.4, 3.5, 0, 3], [5.4, 3.3, 1, 3], [4.4, 3, 1, 2], [3.6, 2.8, 1, 2]];   // plate width, height (rem), mini (no name), the most backs in the fan
     function ring(cnt, Wd, Ht, pw, ph, pad) {
       var rx = (Wd - pw) / 2 - pad, ry = (Ht - ph) / 2 - pad, out = [], i;
       for (i = 0; i < cnt; i++) { var a = Math.PI + i * 2 * Math.PI / cnt, x = Wd / 2 + rx * Math.sin(a), y = Ht / 2 - ry * Math.cos(a); out.push({ x: x - pw / 2, y: y - ph / 2, w: pw, h: ph }); }
@@ -556,7 +556,7 @@
       return true;
     }
     function fitCentre(rects, Wd, Ht, rem, dy) {
-      var cx = Wd / 2, cy = Ht / 2 + (dy || 0), gp = rem * .25, hi = Math.floor(rem * 6.2), lo = Math.floor(rem * 2.4), lblH = rem * 1.2, chipH = rem * 2.3, banH = rem * 5.4, cw, r;
+      var cx = Wd / 2, cy = Ht / 2 + (dy || 0), gp = rem * .25, hi = Math.floor(rem * 9.6), lo = Math.floor(rem * 2.4), lblH = rem * 1.2, chipH = rem * 2.3, banH = rem * 5.4, cw, r;
       function dims(c) { var ch = c * 1.42, gap = c * .55, W = c * 2 + gap, total = lblH + ch + chipH + banH; return { cw: c, ch: ch, gap: gap, W: W, total: total, y0: cy - total / 2 }; }
       for (cw = hi; cw >= lo; cw -= 2) {
         var d = dims(cw), bw = Math.max(d.W + cw * .5, rem * 16);
@@ -576,7 +576,7 @@
     function layout() {
       var t = $("c8Table"), Wd = t.clientWidth, Ht = t.clientHeight;
       if (!G || !Wd || !Ht) return false;
-      var rem = remPx(), pad = Math.round(rem * .35), good = rem * 4.6, best = null, pick = null, k;
+      var rem = remPx(), pad = Math.round(rem * .35), good = rem * 6.8, best = null, pick = null, k;   // the piles as big as the table allows (the CEO: "they should be bigger")
       for (k = 0; k < SIZES.length; k++) {
         var sz = SIZES[k], pw = Math.round(rem * sz[0]), ph = Math.round(rem * sz[1]), rects = ring(n, Wd, Ht, pw, ph, pad);
         if (!platesOk(rects, rem * .2, Wd, Ht)) continue;
@@ -592,7 +592,7 @@
       seatEls.forEach(function (el, s) {
         var r = L.rects[s]; el.style.left = Math.round(r.x) + "px"; el.style.top = Math.round(r.y) + "px"; el.style.width = r.w + "px"; el.style.height = r.h + "px";
         el.style.setProperty("--sw", ((r.h - rem * .6) / 1.42).toFixed(1) + "px"); el.classList.toggle("is-mini", L.mini);
-        var fan = el.querySelector(".c8t-fan"); if (fan) fan._c = -1;
+        var fan = el.querySelector(".c8t-fan"); if (fan) fan._c = -1; el._kfit = 0;
       });
       $("c8Cards").style.setProperty("--cw", d.cw + "px");
       var ls = $("c8LblS"), ld = $("c8LblD"), ch = $("c8Chips"), bn = $("c8Banner");
@@ -661,11 +661,17 @@
     }
     function paintFan(s) {
       var el = seatEls[s]; if (!el) return;
-      var fan = el.querySelector(".c8t-fan"), cnt = DB.cnt[s], kmax = GEO ? GEO.kmax : 4, k = Math.max(1, Math.min(cnt, kmax));
+      var fan = el.querySelector(".c8t-fan"), cnt = DB.cnt[s], kmax = GEO ? GEO.kmax : 4, k = Math.max(1, Math.min(cnt, kmax, el._kfit || 99));
       if (fan._c === cnt && fan._k === k) return; fan._c = cnt; fan._k = k;
       var h = "", i; for (i = 0; i < k; i++) h += C.backHTML({ attrs: 'style="--i:' + i + '"' });
       fan.style.setProperty("--k", k); fan.classList.toggle("is-empty", cnt === 0); fan.classList.toggle("is-pre", cnt === 0 && (dealing || fpShow));
       fan.innerHTML = h + '<b class="c8t-n" data-n="' + cnt + '">' + cnt + "</b>";
+    }
+    /* the whole name on a seat plate (never "Kathle..."): fewer backs in its fan until the name and the line under it fit (the badge still counts the cards) */
+    function fitSeat(s) {
+      var el = seatEls[s], fan = el && el.querySelector(".c8t-fan"); if (!fan) return;
+      var over = function () { return [].some.call(el.querySelectorAll(".c8t-name,.c8t-sub"), function (t) { return t.textContent && t.scrollWidth > t.clientWidth + 1; }); };
+      while (fan._k > 1 && over()) { el._kfit = fan._k - 1; fan._c = -1; paintFan(s); }
     }
     function bumpCount(s) { var el = seatEls[s] && seatEls[s].querySelector(".c8t-n"); if (!el || calm() || !el.animate) return; try { el.animate([{ transform: "scale(1)" }, { transform: "scale(1.35)", offset: .4 }, { transform: "scale(1)" }], { duration: sp(300), easing: "ease-out" }); } catch (e) { } }
     function renderSeats() {
@@ -673,7 +679,7 @@
       G.players.forEach(function (p, s) {
         var el = seatEls[s]; if (!el) return;
         paintFan(s);
-        var sub = subText(s); el.querySelector(".c8t-sub").textContent = sub;
+        var sub = subText(s); el.querySelector(".c8t-sub").textContent = sub; fitSeat(s);
         var winner = !!(ROUND && ROUND.on && ROUND.winners.indexOf(s) >= 0), last = DB.cnt[s] === 1 && !G.over && !dealing && !fpShow && !winner;
         el.classList.toggle("is-turn", cur === s && !(ROUND && ROUND.on));
         el.classList.toggle("is-last", last);

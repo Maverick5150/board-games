@@ -14,11 +14,14 @@ import {leaps,clearWay,calm,soakOf} from "./r3d-settle.js";   /* point J: no mou
 import {evenSeam,evenOut} from "./r3d-even.js";   /* N1: a speed plan a bike can ride */
 const G=9.81, GL=typeof window!=="undefined"?window:globalThis, Co=()=>GL.MXWar.Course;
 
+/* (2026-12-27, second team) A MAN TOO SLOW FOR THE JUMP SOAKS ITS LIP (race3d.js jumpNear sends him to the back of a mound on the way): his legs take up to SOAKL of the ramp's slope out of his
+   flight, and he comes down there; he used to leave at the ramp's own angle less 6 degrees, fly 6.6 m and meet the next mound's face nose first (Anaheim's rhythm lane, a fifth of its landings) */
+const SOAKL=0.30;
 /* ---------------- one flight: from the lip of A to the landing `target` metres on, at about v m/s (as drawn), `pop` = a little steeper (+) or flatter (-) than the ramp gives. The rider picks the speed the jump asks for (within 10 %) and works the
    lip with his legs (within about 5 degrees); after that gravity has it: {d: where it comes down, tan, v, ya} ---------------- */
 export function flightOf(C,A,lat,v,target,pop,vlo,vhi){
   const K=Co(), g=u=>K.ground(C,A.a+u,lat), ya=g(0), m=A.tan, dy=g(target)-ya; let tn=m+(pop||0), den=2*(target*tn-dy), vF=den>0.05?Math.sqrt(G*target*target/den):v*1.1; vF=clamp(vF,v*(vlo||0.90),v*(vhi||1.12));
-  tn=clamp(dy/target+G*target/(2*vF*vF),m-0.11,m+0.10); const ed=A.edge>1?Math.min(A.edge,target-0.1):target-1.4; for(let x=1;x<ed;x+=0.5){ const q=(g(x)+Math.min(0.10,0.02*x,Math.max(0,0.06*(target-0.6-x)))-ya)/x+G*x/(2*vF*vF); if(q>tn&&q<m+0.22) tn=q; } if(A.edge>1&&target>A.edge-0.3){ const q=(g(ed)+Math.min(0.05,Math.max(0,0.06*(target-0.6-ed)))-ya)/ed+G*ed/(2*vF*vF); if(q>tn&&q<m+0.22) tn=q; }   /* (over whatever stands between, and over the landing's own top) */
+  tn=clamp(dy/target+G*target/(2*vF*vF),m-0.11-(A.b>A.a&&target<A.b-A.a-2.5?SOAKL:0),m+0.10); const ed=A.edge>1?Math.min(A.edge,target-0.1):target-1.4; for(let x=1;x<ed;x+=0.5){ const q=(g(x)+Math.min(0.10,0.02*x,Math.max(0,0.06*(target-0.6-x)))-ya)/x+G*x/(2*vF*vF); if(q>tn&&q<m+0.22) tn=q; } if(A.edge>1&&target>A.edge-0.3){ const q=(g(ed)+Math.min(0.05,Math.max(0,0.06*(target-0.6-ed)))-ya)/ed+G*ed/(2*vF*vF); if(q>tn&&q<m+0.22) tn=q; }   /* (over whatever stands between, and over the landing's own top) */
   let x=Math.max(1.4,target*0.55); const e=target*1.7+8; while(x<e&&ya+x*tn-G*x*x/(2*vF*vF)>g(x)) x+=0.1; return {d:x,tan:tn,v:vF,ya:ya}; }
 
 export function shapeCourse(c,p){

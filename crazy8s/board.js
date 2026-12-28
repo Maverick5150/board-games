@@ -153,7 +153,7 @@
 
   /* ================= the table geometry ================= */
   /* plate width, height (rem), mini (no name), the most backs in the fan; big to small */
-  var SIZES = [[13.2, 4.4, 0, 6], [11.6, 4.4, 0, 6], [9.6, 4.1, 0, 5], [8.4, 3.8, 0, 4], [7.4, 3.5, 0, 3], [5.4, 3.3, 1, 3], [4.4, 3, 1, 2], [3.6, 2.8, 1, 2], [3.1, 2.5, 1, 2], [2.6, 2.2, 1, 1]];
+  var SIZES = [[13.2, 4.4, 0, 6], [12.2, 4.3, 0, 5], [11.6, 4.4, 0, 6], [10.6, 4.1, 0, 5], [9.6, 4.1, 0, 5], [8.4, 3.8, 0, 4], [7.4, 3.5, 0, 3], [5.4, 3.3, 1, 3], [4.4, 3, 1, 2], [3.6, 2.8, 1, 2], [3.1, 2.5, 1, 2], [2.6, 2.2, 1, 1]];
   function ring(cnt, Wd, Ht, pw, ph, pad) {
     var rx = (Wd - pw) / 2 - pad, ry = (Ht - ph) / 2 - pad, out = [], i;
     for (i = 0; i < cnt; i++) { var a = Math.PI + i * 2 * Math.PI / cnt, x = Wd / 2 + rx * Math.sin(a), y = Ht / 2 - ry * Math.cos(a); out.push({ x: x - pw / 2, y: y - ph / 2, w: pw, h: ph }); }

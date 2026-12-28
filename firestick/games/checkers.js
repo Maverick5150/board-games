@@ -192,7 +192,14 @@
     Q + ".ck-pc.is-fly{z-index:5}",
     Q + ".ck-pc.is-lift svg{filter:drop-shadow(0 .5rem .4rem rgba(0,0,0,.55))}",
     Q + ".ck-burst{position:absolute;left:0;top:0;width:var(--cw,12.5%);height:var(--cw,12.5%);z-index:7;pointer-events:none;border-radius:50%}",
-    Q + ".ck-files,.ck-ranks{position:absolute;display:grid;pointer-events:none;color:#f3e6bc;font:var(--fw-ui-strong) var(--fs-sm)/1 var(--font-ui)}",
+    Q + ".ck-files,.ck-ranks{position:absolute;display:grid;pointer-events:none;color:#ffe7b0;font:800 1.5rem/1 var(--font-ui);text-shadow:0 0 .08em #000,0 0 .08em #000,0 0 .16em #000}",
+    /* the numbers and the letters of the board (Dec 2026): 26 px or more in the TV picture, light with a dark edge, over the men */
+    Q + ".ck-frame{--nfl:1.5rem}" + Q + ".ck-frame.ph-frame{--nfl:1.8rem}",
+    Q + ".ck-nums{position:absolute;inset:0;z-index:6;pointer-events:none}",
+    Q + ".ck-nl{position:absolute;left:0;top:0;width:var(--cw,12.5%);height:var(--cw,12.5%);font-style:normal}",
+    Q + ".ck-nl b{position:absolute;left:4%;top:1%;font:800 max(var(--nfl),calc(var(--sq,45px) * .3))/1 var(--font-ui);letter-spacing:-.02em;color:#fff3d6;text-shadow:0 0 .08em #000,0 0 .08em #000,0 0 .16em #000,0 .05em .1em #000}",
+    Q + ".ph-frame .ck-nl b{top:auto;bottom:calc(50% - .67 * 50% + 3%)}",
+    Q + ".ck-el{position:absolute;left:0;top:0;width:var(--cw,12.5%);height:var(--cw,12.5%);display:grid;place-items:center;font:800 var(--nfl)/1 var(--font-ui);font-style:normal;color:#ffd27a;text-shadow:0 0 .08em #000,0 0 .08em #000,0 0 .16em #000,0 .05em .1em #000}",
     Q + ".ck-files{left:var(--pad);right:var(--pad);bottom:0;height:var(--pad);grid-template-columns:repeat(var(--n,8),1fr)}",
     Q + ".ck-ranks{top:var(--pad);bottom:var(--pad);left:0;width:var(--pad);grid-template-rows:repeat(var(--n,8),1fr)}",
     Q + ".ck-files i,.ck-ranks i{display:grid;place-items:center;font-style:normal}",
@@ -207,7 +214,7 @@
     Q + "#ckPl.bg-players{grid-template-columns:minmax(0,1fr);gap:.6rem;padding:.25rem 0 0}",
     Q + "#ckPl .bg-player{padding:.5rem .8rem .6rem .5rem}",
     Q + "#ckPl .bg-token{width:2.6rem;height:2.6rem;padding:.2rem;box-sizing:border-box;background:transparent}",
-    Q + "#ckPl .bg-badge{flex:none;min-width:2.8rem;text-align:center}",
+    Q + "#ckPl .bg-badge{flex:none;min-width:2.8rem;height:2.3rem;padding:0 .5rem;font-size:1.55rem;text-align:center}",   /* the count of men taken: 26 px in the TV picture */
     Q + ".ck-stat{margin:0;font:var(--fw-ui-strong) var(--fs-md)/1.3 var(--font-ui);color:var(--text-1)}",
     Q + ".ck-say{display:flex;align-items:center;gap:.5rem;margin:0;min-height:1.6rem;font:italic 400 var(--fs-md)/1.3 var(--font-display);color:var(--text-2)}",
     Q + ".ck-say:empty{display:none}",
@@ -370,13 +377,18 @@
     for (ri = 0; ri < W; ri++) ranks += "<i>" + (W - ri) + "</i>";
     for (rr0 = 0; rr0 < W; rr0++) for (cc0 = 0; cc0 < W; cc0++) {
       var sqn = BI.squareOf(rr0, cc0);   // row from the top with White at the bottom, column from the left; -1 = a light square
-      sqHTML += sqn >= 0 ? '<div class="ck-sq is-dk" data-sq="' + sqn + '">' + (NUMBERED ? '<span class="ck-n" aria-hidden="true">' + (sqn + 1) + "</span>" : "") + "</div>" : '<div class="ck-sq"></div>';
+      sqHTML += sqn >= 0 ? '<div class="ck-sq is-dk" data-sq="' + sqn + '"></div>' : '<div class="ck-sq"></div>';
     }
     var LAB = '<div class="ck-files" aria-hidden="true">' + files + '</div><div class="ck-ranks" aria-hidden="true">' + ranks + "</div>";
     var PH = g.BGPhoto && g.BGPhoto.on() ? g.BGPhoto : null; if (PH) PH.page(ID, "tv");
+    /* the square numbers in a layer of their own over the men, so a man never hides one; on the photographed board the edge letters stand there too (as on the game's page) */
+    var NL = "", ni;
+    function nb(sq) { if (!PH || W <= 8) return "<b>"; var c = cellOf(sq, 0, W); return '<b style="font-size:calc(1.6rem / ' + PH.project((c.c + .5) / W - .5, (c.r + .5) / W - .5, "tv").k.toFixed(3) + ')">'; }   // the small squares of the 10 x 10 and 12 x 12 boards: all the same size
+    if (NUMBERED) for (ni = 0; ni < W * W / 2; ni++) NL += '<i class="ck-nl" style="transform:' + tf(ni) + '">' + nb(ni) + (ni + 1) + "</b></i>";
+    if (PH) { for (ni = 0; ni < W; ni++) NL += '<i class="ck-el" style="transform:' + PH.tf(ni, W - .27, W, "tv") + '">' + "abcdefghijkl".charAt(ni) + "</i>"; for (ni = 0; ni < W; ni++) NL += '<i class="ck-el" style="transform:' + PH.tf(W - .27, ni, W, "tv") + '">' + (W - ni) + "</i>"; }
     H.frame('<div class="ck-t" id="ckt"><div class="ck-main"><div class="ck-turn" id="ckTurn" role="status" data-stage-text><div class="ck-idle" id="ckIdle"><span class="ck-sw" id="ckSw" aria-hidden="true"></span><span id="ckTurnT"></span></div>' +
       '<div class="ck-banner" id="ckBanner" aria-live="polite"><b id="ckBannerT"></b><span id="ckBannerS"></span></div></div>' +
-      '<div class="ck-area" id="ckArea"><div class="ck-frame' + (NUMBERED ? " ck-num" : "") + (O.version === "english" ? "" : " ck-black") + '" id="ckFrame" style="--n:' + W + ';--cw:' + (100 / W) + '%" data-w="' + W + '" data-stage-solid data-toast-avoid role="img" aria-label="The Checkers board"><div class="ck-bd" id="ckBd">' + (PH ? '<div class="ph-plane ck-plane">' + sqHTML + LAB + "</div>" : sqHTML) + '<div class="ck-pcs" id="ckPcs"></div></div>' + (PH ? "" : LAB) + "</div></div>" +
+      '<div class="ck-area" id="ckArea"><div class="ck-frame' + (NUMBERED ? " ck-num" : "") + (O.version === "english" ? "" : " ck-black") + '" id="ckFrame" style="--n:' + W + ';--cw:' + (100 / W) + '%" data-w="' + W + '" data-stage-solid data-toast-avoid role="img" aria-label="The Checkers board"><div class="ck-bd" id="ckBd">' + (PH ? '<div class="ph-plane ck-plane">' + sqHTML + "</div>" : sqHTML) + '<div class="ck-pcs" id="ckPcs"></div>' + (NL ? '<div class="ck-nums" aria-hidden="true">' + NL + "</div>" : "") + '</div>' + (PH ? "" : LAB) + "</div></div>" +
       '</div>' +
       '<aside class="ck-side" aria-label="The players"><div class="ck-meta"><span class="ck-chip ck-chip--v" id="ckVer"></span><span class="ck-chip" id="ckRule"></span><span class="ck-chip" id="ckMove"></span></div>' +
       '<ul class="bg-players" id="ckPl" aria-label="Players"></ul><p class="ck-stat" id="ckStat" role="status"></p><p class="ck-under" id="ckUnder" data-stage-text></p><p class="ck-say" id="ckSay" data-stage-text></p><ol class="ck-log" id="ckLog" aria-label="What happened"></ol></aside></div>',
