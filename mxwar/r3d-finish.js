@@ -271,7 +271,7 @@ export function createFinish(o){
       if(S.c1&&t<0.7&&mayShow()){ if(!ready(r)) return; refit(r); shot0(); } else if(t>0.7) S.done=true; return; }
     if(!mayShow()){ S.done=true; stop("camera"); return; }
     const a=acted(t), nd=nextIn(V), em=emptyFor(); if(a>0.9) told("");
-    if(t>40){ S.done=true; stop("line"); } else if(t>0.8&&em>0.35&&nd>2.6&&(a>0.2||t>3)){ S.rest=true; S.rT=t; stop("empty",nd<=20?nextMan(V):-1); } else if(t>2.2&&(a>1.3||t>7)&&nd>20){ S.rest=true; S.rT=t; stop("line"); } }   /* (the CEO, 2026-12-26: the lens stays at the line for everybody who comes; nobody rides along with the winner; 2026-12-27: and not before his trick is over) */
+    if(t>40){ S.done=true; stop("line"); } else if(t>0.8&&em>0.2&&nd>2.6&&(a>0.2||t>3)){ S.rest=true; S.rT=t; stop("empty",nd<=20?nextMan(V):-1); } else if(t>2.2&&(a>1.3||t>7)&&nd>20){ S.rest=true; S.rT=t; stop("line"); } }   /* (the CEO, 2026-12-26: the lens stays at the line for everybody who comes; nobody rides along with the winner; 2026-12-27: and not before his trick is over) */
   /* the cameras ask (r3d-cams.js) whether a shot may cut in: not while the wave is this lens' (no other look at the line, nobody riding along with the winner: the CEO, 2026-12-26: "I said you shouldn't be following the first place guy after") */
   V.lineKeep=c=>!!(c&&S&&!S.late&&!S.done&&(S.on||S.rest)&&(c.type==="line"||c.subj===S.w&&c.type!=="show"));
   /* N8: the shot begins when he can be seen (c1.sight: metres before the lip), never later than 0.6 s before he leaves it; and at its first frame the lens' one distance is worked out again from the line he is on now */
