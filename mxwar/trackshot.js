@@ -197,19 +197,20 @@ function aim(V,o){
   if(BY){ for(k=0;k<4;k++){ var rm=rimOf(BY,B.cx,B.cz,k<2?(k?1:-1):0,k<2?0:(k>2?1:-1)); if(rm.d>DT) DT=rm.d; if(rm.y>RY) RY=rm.y; } }   /* (the stands' back edge: as far out as the top of the stands is, on any side; RY: their highest top) */
   c.DT=DT; c.RY=RY;
   /* o.x 10 and up: one lens of the grid, the same for every round of a place: place q of the 16 round the course (over its first long side and its second, turned -30 to +30
-     degrees; the last six over its ends, turned -20 to +20: outdoors from x 40 on) and step j, steeper by 0, 7 or 14 degrees (where woods end near the course: 0, 9 or 18; in a stadium: nearer): art/tracks/index.json x, which the
+     degrees; the last six over its ends, turned -20 to +20: outdoors from x 40 on; eight more over its corners, from a long side turned 45 or 60 degrees either way: outdoors x 58 to 81, in a stadium x 42 to 57)
+     and step j, steeper by 0, 7 or 14 degrees (where woods end near the course: 0, 9 or 18; in a stadium: nearer): art/tracks/index.json x, which the
      photo tool chose, of the good lenses, as the one that looks most unlike the other years' pictures of the place. o.list: the whole grid, each lens weighed as below */
   if((o.x|0)>=10||o.list){
-    var W1=!stad&&!speed?woodsOf(V,P):null, e1=!!(W1&&W1.edge), F1=V.scene&&V.scene.fog, PX=stad?[1,0.68]:e1?[0,9,18]:[0,7,14], p0=c.pit, LS=[], om1=1e9, n1, q1, j1, r1;   /* (a stadium's
+    var W1=!stad&&!speed?woodsOf(V,P):null, e1=!!(W1&&W1.edge), F1=V.scene&&V.scene.fog, PX=stad?[1,0.68]:e1?[0,9,18]:[0,7,14], p0=c.pit, LS=[], om1=1e9, n1, q1, j1, r1, NQ=24;   /* (a stadium's
        lens hangs at its own height whatever the pitch: there the steps are how far back over the stands it hangs, all the way or two thirds of it) */
-    var one=function(q,j){ c.end=q>=10; c.sd=q<10?(q<5?1:-1):(q<13?1:-1); c.tn=q<10?(((q%5)-2)*15)*D2R:((((q-10)%3)-1)*20)*D2R; if(stad) c.near=PX[j]; else c.pit=p0+PX[j];
+    var one=function(q,j){ c.end=q>=10&&q<16; c.sd=q<10?(q<5?1:-1):q<16?(q<13?1:-1):(q<20?1:-1); c.tn=(q<10?((q%5)-2)*15:q<16?(((q-10)%3)-1)*20:[-60,-45,45,60][q%4])*D2R; if(stad) c.near=PX[j]; else c.pit=p0+PX[j];
       var r=shot(V,c), gl=glare(L,r.eye,r.target,r.fov,asp), sk=BY&&DT>0?skyOf(BY,DT,roof,r.eye,r.target,r.fov,asp):0, ou=e1?outOf(W1,cy,hazeOf(F1,P,r.eye),r.eye,r.target,r.fov,asp):0;
       var bk=BD&&BD.length?backOf(BD,r.eye,r.target,r.fov,asp):0;
       r.k=q; r.sky=sk; r.out=ou; r.bk=bk; r.g=gl+sk*3000+ou*2000+bk*20000+(bk>=0.004?1000:0)+(r.fits?0:1e5*(1+r.over)); r.good=gl<450&&sk<=0.03&&bk<0.004&&r.fits; r.x=10+q*PX.length+j; return r; };
-    if(!o.list){ n1=(o.x|0)-10; r1=one(Math.floor(n1/PX.length)%16,n1%PX.length); c.pit=p0;
+    if(!o.list){ n1=(o.x|0)-10; r1=one(Math.floor(n1/PX.length)%NQ,n1%PX.length); c.pit=p0;
       return {eye:r1.eye,target:r1.target,fov:r1.fov,az:r1.az,pit:r1.pit,closed:!!roof,k:r1.k,glare:+r1.g.toFixed(1),sky:+(r1.sky||0).toFixed(3),out:+(r1.out||0).toFixed(3),back:+(r1.bk||0).toFixed(3),
         edge:e1,stad:!!stad,cx:B.cx,cz:B.cz}; }
-    for(q1=0;q1<16;q1++) for(j1=0;j1<PX.length;j1++){ r1=one(q1,j1); LS.push(r1); if(r1.good&&r1.out<om1) om1=r1.out; }
+    for(q1=0;q1<NQ;q1++) for(j1=0;j1<PX.length;j1++){ r1=one(q1,j1); LS.push(r1); if(r1.good&&r1.out<om1) om1=r1.out; }
     if(e1&&om1<1e9) for(q1=0;q1<LS.length;q1++) if(LS[q1].out>Math.max(0.03,om1+0.05)) LS[q1].good=false;   /* (as for the round's own lens: little more of the plain than the best) */
     c.pit=p0; return LS;
   }
