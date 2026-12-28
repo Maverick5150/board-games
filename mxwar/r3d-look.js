@@ -389,7 +389,7 @@ export function createLook(renderer,opts){
     lensFrame(cam);
     renderer.info.autoReset=false; renderer.info.reset();
     MX_MASK.value=(L.post&&L.post.render&&L.flags&&L.flags.motionBlur>0)?L.post.phone?2:1:0;   /* (2: on the phone's chain no rider and no bike is ever smeared: the lens moves because it follows riders, and the blur knows only the lens' own way: it drew a man who rides beside it as a streak) */   /* (polish: the chase subject's motion-blur mask only where the chain reads it; never on a frame drawn straight to the canvas) */
-    if(L.post&&L.post.render) L.post.render(sc,cam,tw); else renderer.render(sc,cam);
+    const UPS=renderer.__mxUp; if(L.post&&L.post.render) L.post.render(sc,cam,tw); else if(UPS&&UPS.frame) UPS.frame(sc,cam); else renderer.render(sc,cam);   /* (N3: the plain frame goes through the sharp upscale when the picture is smaller than the screen) */
   };
   L.shade=shade;
   L.resize=function(W,H,pr){ viewH=H*(pr||1); if(L.post&&L.post.resize) L.post.resize(W,H,pr); };
