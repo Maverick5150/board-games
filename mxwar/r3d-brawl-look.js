@@ -480,7 +480,7 @@ export function createBrawlLook(THREE,o){
   function begin(F,R){
     const S=F.scene, PL=F.plan(); lastS=S; lastF=F; BL=PL.bleed||[];
     for(let k=0;k<2;k++){ const i=k?S.b:S.a, nm=R&&R.list&&R.list[i]?(R.list[i].name||"")+"|"+(R.list[i].num||R.list[i].n||""):"s"+i+"|"+PL.seed, hs=hashStr(nm), r=rng((hs%100000)/100000+0.123);
-      let si=hs%NSK; if(k===1&&Math.abs(si-SI0)<2) si=(SI0+2+(hs>>>8)%(NSK-3))%NSK; if(k===0) SI0=si;   /* (the two men never look alike: their skins at least two shades apart) */
+      let si=/\bStewart\b/.test(nm)?4:hs%3; if(k===1&&si===SI0) si=si>3?5:(si+1)%3; if(k===0) SI0=si;   /* (plain everyday tones, light to tan, the Stewart brothers dark as everybody knows them; no man's face is copied; the two are told apart by gear, hair and a shade) */
       const sk=lin(SKIN[si],0.95), hr=lin(si>=4?HAIR[3]:HAIR[(hs>>>4)%6],0.80), lp=[sk[0]*0.78,sk[1]*0.52,sk[2]*0.50];   /* (the hair always darker than the skin: it must read) */
       const man={skin:sk,hair:hr,lip:lp,ws:0.97+0.07*r(),ls:0.98+0.05*r(),js:0.96+0.12*r(),ns:0.90+0.30*r(),hT:0.0035+0.003*r(),hO:0.92+0.08*r(),hf:0.060+0.016*r(),ht:0.044+0.014*r(),nape:-0.062+0.016*r(),stub:r()<0.55?0.18+0.22*r():0};
       setBase(HD[k],headGeo(man)); HD[k].painted=false; const ng=neckGeo(man); NG[k]=ng; setBase(NK[k],ng); hide(HD[k]); hide(NK[k]); }
