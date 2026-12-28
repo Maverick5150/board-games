@@ -102,8 +102,10 @@ function plan(P,r,C,Co,J,dt){
      over its whole slope and came down at its foot, the front wheel on the flat and the next face (lap 2, 25 of 40). Now the least pop that clears it is found (halving the range
      between the pop that does not and the most he has, four times), by CLR over a mound under the flight and by CLRE over the landing's own top, so he comes down on the slope just
      behind it. (A measured lip is rounded and its ground falls away under the rear tyre: no more push there, it only flew them past the slope; the lip's own flat top under him is not
-     popped over when that would carry him more than a metre past where he was to come down: the tyres brush it instead, as before) */
-  if(mc<CLR&&cr<cMax&&!(J.A&&J.A.real)){
+     popped over when that would carry him more than a metre past where he was to come down: the tyres brush it instead, as before. (The physicist of jumps, 2026-12-28: a measured
+     jump that r3d-catch.js gave a landing ramp is cleared like this too: the flight passes over the ramp's rounded top, and the front tyre, hanging lowest with the bike turned down to
+     the ramp, clipped it a metre short: High Point's triple at 383.5 m, perfect jumps front wheel first, 3 of 20 good landings, 1 now) */
+  if(mc<CLR&&cr<cMax&&!(J.A&&J.A.real&&!J.A.ct)){
     const need=J.A&&J.A.edge>1&&xc>=J.A.edge-1?CLRE:CLR, cr0=cr, xt0=xt, lim0=lim; let a=cr, b=cMax;
     cr=b; if(run()&&mc>=need){ for(let k=0;k<4;k++){ cr=(a+b)/2; if(run()&&mc>=need) b=cr; else a=cr; } cr=b; }
     if(!run()||lim0&&xt>xt0+1.2){ cr=cr0; if(!run()) return; } }
