@@ -1143,7 +1143,7 @@
        race clock does not run, the gate does not drop, no lap's cards turn) while the view loads (at most LOADMAX) or warms; onRelease(fn) says when it goes on */
     /* number 32 (games/mxwar-remote.js): A PHONE DRAWS. RM = the link to the phone; R3 = the view that answers from it; L3 = this TV's own 3D view, asleep while R3 is the picture (built a while after the phone's
        picture runs, so it is there at once when the phone leaves). V3 is the one that counts; everything below works on V3 as before */
-    var RM = window.MXRemote && window.MXRemote.tv || null, R3 = null, L3 = null, lRace = null, lOn = false, genL = 0, rTry = 0, offRM = null, lastRp = null, lastGate = null, lastFlag = null, lastRed = null, standT = 0, backT = 0;
+    var RM = window.MXRemote && window.MXRemote.tv || null, R3 = null, L3 = null, lRace = null, lOn = false, genL = 0, rTry = 0, offRM = null, lastRp = null, lastGate = null, lastFlag = null, lastRed = null, standT = 0, backT = 0, noBack = null;
     var injF = null;   /* number 9: who of this race is hurt in a fall (the game's answer, set once: rv.injury) */
     function far() { return !!R3 && V3 === R3; }
     /* (the CEO, 2026-12-26: "The entire app just shut off on the Fire Stick", in a race his phone was drawing: the phone's film AND a sleeping 3D race of the TV's own were too much for its memory) LEAN = a Fire TV: it keeps ONE of the two:
@@ -1160,13 +1160,14 @@
     }
     /* in a race the TV draws itself: the phone gets ready behind the picture, then it takes over */
     function comeBack() {
-      if (dead || !RM || !RM.usable() || far()) return; if (!race || !live) { if (!race && st3 !== "loading") { pick(); released(); } return; } if (st3 === "loading" || holding()) { clearTimeout(backT); backT = setTimeout(comeBack, 3000); return; } if (!farView()) return;
+      if (dead || !RM || !RM.usable() || far() || race && noBack === race) return; if (!race || !live) { if (!race && st3 !== "loading") { pick(); released(); } return; } if (st3 === "loading" || holding()) { clearTimeout(backT); backT = setTimeout(comeBack, 3000); return; } if (!farView()) return;
       var t = ++rTry, r0 = race, go = function () { if (t !== rTry || dead || race !== r0 || R3.lost) return; if (!R3.flowing()) { setTimeout(go, 200); return; }
         rest3(); gen3++; prep = false; V3 = R3; st3 = "on"; window.__mxpv3 = V3; eyes(); diag("on", "drawn by a phone"); show(); stand(20000); if (RM.say) RM.say("The picture comes from " + R3.name + "'s phone"); };
       try { R3.setRace(race); dress(R3); if (model) R3.setModel(model, { clock: clock }); R3.quiet(); R3.warm().then(go, function () { }); } catch (e) { }
     }
     /* the phone's picture is gone (the hook of the far view): the TV's own at once; the race clock never waited for it */
     function fell(why, name) {
+      if (/^(slow|dead|late|nopic|error)$/.test(why)) noBack = race;   /* (a phone that could not hold the picture is not taken again in this race, as it says: every new try made a Fire TV throw its own picture away and build it again, a hold card each time; the next race tries it again, lighter. A phone that slept or came back keeps coming back) */
       if (!far()) return; rTry++; gen3++; prep = false; clearTimeout(standT); V3 = L3 && !L3.lost ? L3 : null; window.__mxpv3 = V3;
       if (RM.say && why !== "off" && why !== "bump") RM.say("The TV draws the picture again: " + (why === "sleep" ? name + "'s phone went to sleep" : why === "slow" ? name + "'s phone was too slow" : name + "'s phone is gone"));
       diag("on", "the phone's picture ended: " + why);
@@ -1194,6 +1195,7 @@
       T.setLive(live && !document.hidden && !menuUp() && (noHold || !hd)); rvLive = live && !dead;
       if (wasLive !== !!T.live) { wasLive = !!T.live; if (liveFn) try { liveFn(wasLive); } catch (e) { } } T.show(live && !a && !(st3 === "loading" && hd)); if (V3) { try { V3.show(live && a); } catch (e) { } }
       var mn = host3 && host3.parentNode; if (mn && mn.classList) mn.classList.toggle("is-3dhold", !!(live && (hd || fr))); if (mn && live && (hd || fr) && window.MXWar && MXWar.GateHold) { MXWar.GateHold.cal(mn.querySelector(".mxp-v3hold"), race && race.cal || {}, !!race && race.series === "mx", race ? { series: race.series, year: race.year || 0, round: race.round || (race.cal && race.cal.n) || 1 } : null); }
+      var ht = model && model.phase && mn && live && (hd || fr) && mn.querySelector(".mxp-v3hold__t"), hw = model && model.phase === "gate" ? "The riders roll up to the gate" : "Back to the race"; if (ht && ht.textContent !== hw) ht.textContent = hw;   /* (the card in the race, while this TV makes its picture again after the phone's ended: it said the riders roll up to the gate) */
       if (modeFn) try { modeFn(a); } catch (e) { }
     }
     function apply3() {
