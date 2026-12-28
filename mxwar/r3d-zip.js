@@ -40,7 +40,7 @@ export function createZip(o){
     for(let k=0;k<2;k++){ for(let q=0;q<W;q++) tmp[q]=b[e+q]; for(let q=gv?KEEP+1:KEEP;q<W;q++){ let s=0; for(let d=-2;d<=2;d++) s+=tmp[Math.max(0,Math.min(Q,q+d))]*(3-Math.abs(d)); b[e+q]=s/9; } if(!gv) for(let q=0;q<KEEP;q++) b[e+q]=0; }
     for(let q=0;q<W;q++){ p[e+q]=X[e+q]-b[e+q]; const D=Math.max(0,p[e+q]); lo[e+q]=o.lim(D,0); hi[e+q]=o.lim(D,1); const f=o.road(D); K[e+q]=f.k; gx[e+q]=f.x; gz[e+q]=f.z; gh[e+q]=f.th; } }
   function *work(){
-    for(let q=0;q<W;q++){ let m=1e9; for(let i=0;i<n;i++) m=Math.min(m,X[i*W+q]=o.dl(i,t0+q*DT));
+    for(let q=0;q<W;q++){ let m=1e9; for(let i=0;i<n;i++){ const x=X[i*W+q]=o.dl(i,t0+q*DT); m=Math.min(m,gv?x-at0(gv.b,i,KEEP)-at0(gv.R,i,KEEP):x); }   /* (a further leg knows how far behind the race's own place each of them rides: the last man of the queue in Daytona's second hairpin, 10 m behind it, was let go by the clock in the middle of the bend, at a walk) */
       if(m>o.end+3&&q>(gv?KEEP+2:14)&&t0+q*DT<o.know+0.3) thru=true; if(thru&&q+PR.END<Q){ const w=q+PR.END+1; for(let u=q+1;u<w;u++) for(let i=0;i<n;i++) X[i*W+u]=o.dl(i,t0+u*DT); for(let i=0;i<n;i++) for(let u=0;u<w;u++) X[i*w+u]=X[i*W+u]; W=w; Q=w-1; break; } if(thru) break; yield; }   /* (the last man is through: no more of it is needed) */
     for(let i=0;i<n;i++) for(let q=0;q<W;q++){ const a=Math.max(0,q-1), c=Math.min(Q,q+1); V[i*W+q]=(X[i*W+c]-X[i*W+a])/((c-a)*DT); }
     seats.slice().sort((a,c)=>X[c*W+Q]-X[a*W+Q]||a-c).forEach((i,k)=>{ rank[i]=k; });
