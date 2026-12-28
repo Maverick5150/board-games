@@ -213,6 +213,56 @@ function inside(c,o){
   return {eye:r.eye,target:r.target,fov:r.fov,az:r.az,pit:r.pit,closed:!!c.roof,k:r.k,glare:+r.g.toFixed(1),sky:+(r.sky||0).toFixed(3),out:0,back:+(r.bk||0).toFixed(3),edge:false,stad:true,inside:true,cx:c.B.cx,cz:c.B.cz,x:r.x};
 }
 function sub(P,n){ if(P.length<=n) return P; var o=[], st=P.length/n, i; for(i=0;i<n;i++) o.push(P[Math.floor(i*st)]); return o; }   /* (every few points of the course: the search is faster, the last fit uses all of them) */
+/* ---------------- the speedway's infield (2026-12-28) ----------------
+   The owner, of Daytona's picture: "a flat green plate with floodlights like needles. Lower lens, real shade on the infield grass, the grandstand behind, the banking visible, lamp glow
+   without hard white strokes". The lens comes down to a crane's height over the infield (24 to 50 m over the course, up to 1.8 times that over a long one) on the course's far side from
+   the grandstand (r3d-world.js speedway: the front stretch's stand runs along the oval's +z side, its ring 330 m out from the oval's middle, which lies 40 m past the floor's), and looks
+   11 to 30 degrees down over the whole course toward it: the course in the lower two thirds, the grandstand with its lamps across the top and, turned to one side, the banked turn where
+   the stand ends. Eight places across the infield (q: from 52 degrees one way to 52 the other, every 15) and one from each end of it (q 8, 9: along the oval, turned 20 degrees toward the
+   stand: a long course reaches into the picture), each at three heights (j) -> x = 58 + 3 q + j (art/tracks/index.json x). The grass gets its shade (shadeOf) and the lamps lose their
+   cones of haze for the frame (air). */
+var SPQ=8, SPH=[24,36,50], SPBOX=[-0.93,0.93,-0.93,0.36];
+/* where the grandstand and the banked turns fall in a lens's picture: st = how much of the picture's width the stand's middle row fills (0..1), bank = 1 where a turn's banking is in it */
+function spSee(c,E,T,fov){
+  var S=c.SC, fx=T[0]-E[0], fy=T[1]-E[1], fz=T[2]-E[2], fl=Math.sqrt(fx*fx+fy*fy+fz*fz)||1; fx/=fl; fy/=fl; fz/=fl;
+  var rx=-fz, rz=fx, rl=Math.sqrt(rx*rx+rz*rz)||1; rx/=rl; rz/=rl; var ux=-rz*fy, uy=rz*fx-rx*fz, uz=rx*fy, ty=Math.tan(fov*D2R/2), tx=ty*c.asp;
+  var pr=function(x,y,z){ var dx=x-E[0], dy=y-E[1], dz=z-E[2], zc=dx*fx+dy*fy+dz*fz; if(zc<1) return null; return [(dx*rx+dz*rz)/zc/tx,(dx*ux+dy*uy+dz*uz)/zc/ty]; };
+  var se=function(a,rx2,rz2){ var ca=Math.cos(a), sa=Math.sin(a); return [S[0]+(ca<0?-1:1)*Math.pow(Math.abs(ca),2/3.2)*rx2,S[1]+(sa<0?-1:1)*Math.pow(Math.abs(sa),2/3.2)*rz2]; };
+  var x0=9, x1=-9, a, p, q, bank=0;
+  for(a=28;a<=152;a+=4){ q=se(a*D2R,700,360); p=pr(q[0],20,q[1]); if(p&&p[1]>-1&&p[1]<1){ if(p[0]<x0) x0=p[0]; if(p[0]>x1) x1=p[0]; } }
+  for(a=-40;a<=40;a+=10){ q=se(a*D2R,640,300); p=pr(q[0],5,q[1]); if(p&&Math.abs(p[0])<0.95&&Math.abs(p[1])<0.95) bank=1; q=se(PI-a*D2R,640,300); p=pr(q[0],5,q[1]); if(p&&Math.abs(p[0])<0.95&&Math.abs(p[1])<0.95) bank=1; }
+  /* (the lake north of the course, r3d-world.js: 160 m round, 1.6 times as long in x, 60 m past the floor's middle in x and 220 m short of it in z: a dark pool under the lens, never in the picture's front) */
+  var lk=0, wt=0, b, lx=S[0]+60, lz=S[1]-260;
+  for(b=0;b<5;b++) for(a=0;a<7;a++){ var px=-0.96+a*0.32, py=-0.94+b*0.38, dx=fx+rx*px*tx+ux*py*ty, dy=fy+uy*py*ty, dz=fz+rz*px*tx+uz*py*ty; wt++; if(dy>-1e-3) continue;
+    var t=-E[1]/dy, gx=(E[0]+dx*t-lx)/256, gz=(E[2]+dz*t-lz)/160; if(gx*gx+gz*gz<1) lk++; }
+  return {st:Math.max(0,Math.min(1,x1)-Math.max(-1,x0))/2,bank:bank,lake:wt?lk/wt:0};
+}
+/* a light tower between the lens and the course: its lamp a star in the middle of the picture, its mast across the course (every lamp in the picture nearer than 0.8 of the way to the aim) */
+function near(L,E,T,fov,asp){
+  if(!L||!L.length) return 0; var fx=T[0]-E[0], fy=T[1]-E[1], fz=T[2]-E[2], D=Math.sqrt(fx*fx+fy*fy+fz*fz)||1; fx/=D; fy/=D; fz/=D;
+  var rx=-fz, rz=fx, rl=Math.sqrt(rx*rx+rz*rz)||1; rx/=rl; rz/=rl; var ux=-rz*fy, uy=rz*fx-rx*fz, uz=rx*fy, ty=Math.tan(fov*D2R/2), tx=ty*asp, sc=0, i;
+  for(i=0;i<L.length;i++){ var dx=L[i][0]-E[0], dy=L[i][1]-E[1], dz=L[i][2]-E[2], d=Math.sqrt(dx*dx+dy*dy+dz*dz), zc=dx*fx+dy*fy+dz*fz;
+    if(zc>1&&d<D*0.8){ var xc=(dx*rx+dz*rz)/zc/tx, yc=(dx*ux+dy*uy+dz*uz)/zc/ty; if(Math.abs(xc)<1.05&&Math.abs(yc)<1.05) sc+=(D*0.8-d)*2*(1.2-Math.min(1,Math.abs(xc))); } }
+  return sc;
+}
+function spLens(c,q,j){
+  var ph=q<SPQ?PI/2+(q-(SPQ-1)/2)*15*D2R:q===SPQ?20*D2R:PI-20*D2R, dx=Math.cos(ph), dz=Math.sin(ph), h=c.cy+SPH[j]*clamp(c.B.a/125,1,1.8), T0=[c.B.cx,c.cy,c.B.cz], best=null, bs=1e9, t, E, fa, tl, s;   /* (a long course: the crane higher, up to 1.8 times) */
+  for(t=30;t<=700;t+=6){ E=[T0[0]-dx*t,h,T0[2]-dz*t]; fa=fitAt(c.PS,E,T0,c.asp,SPBOX,18,72); if(!fa.fits) continue; tl=tiltOf(E,fa.target);
+    s=(fa.fov>56?(fa.fov-56)*10:0)+(fa.fov<32?(32-fa.fov)*10:0)+(tl<8?(8-tl)*40:0)+(tl>28?(tl-28)*40:0)+t*0.03;   /* (the nearest place that takes the course in without a wide lens) */
+    if(s<bs){ bs=s; best={E:E,T:fa.target,fov:fa.fov}; } }
+  if(!best){ E=[T0[0]-dx*400,h,T0[2]-dz*400]; fa=fitAt(c.PS,E,T0,c.asp,SPBOX,18,90); best={E:E,T:fa.target,fov:fa.fov}; bs=5e4; }
+  fa=fitAt(c.P,best.E,best.T,c.asp,SPBOX,16,90);
+  var r={eye:best.E,target:fa.target,fov:Math.min(80,fa.fov*c.zoom),az:ph,pit:tiltOf(best.E,fa.target),fits:fa.fits,over:fa.over,k:q,j:j}, sv=spSee(c,r.eye,r.target,r.fov);
+  r.gl=glare(c.L,r.eye,r.target,r.fov,c.asp)+near(c.L,r.eye,r.target,r.fov,c.asp); r.st=sv.st; r.bank=sv.bank; r.lake=sv.lake;
+  r.g=bs+r.gl*0.6+(1-r.st)*900-r.bank*120+r.lake*2500+(r.fits?0:1e5*(1+r.over)); r.good=r.fits&&r.gl<150&&r.st>=(q<SPQ?0.5:0.3)&&r.lake<0.06&&r.pit>=11&&r.pit<=30; r.x=58+q*SPH.length+j; return r;
+}
+function speedway(c,o){
+  var nq=SPQ+2, n=nq*SPH.length, X=o.x|0, i, r, LS;   /* (the eight places across the infield, then one from each end of it, turned 20 degrees toward the stand) */
+  if(o.list){ LS=[]; for(i=0;i<n;i++) LS.push(spLens(c,Math.floor(i/SPH.length),i%SPH.length)); return LS; }
+  if(X>=58&&X<58+n) r=spLens(c,Math.floor((X-58)/SPH.length),(X-58)%SPH.length);
+  else { var q0=(c.h>>>9)%nq, j0=(c.h>>>5)%SPH.length, k, r0=null; for(k=0;k<n;k++){ i=((q0+k)%nq)*SPH.length+(j0+Math.floor(k/nq))%SPH.length; r=spLens(c,Math.floor(i/SPH.length),i%SPH.length); if(!r0||r.g<r0.g) r0=r; if(r.good&&r.bank) break; } if(!(r.good&&r.bank)) r=r0; }   /* (no lens named: the round's own, else the next good one that shows a banked turn, else the best) */
+  return {eye:r.eye,target:r.target,fov:r.fov,az:r.az,pit:r.pit,closed:false,k:r.k,glare:+r.g.toFixed(1),sky:0,out:0,back:0,edge:false,stad:false,speed:true,day:c.look.night===false,cx:c.B.cx,cz:c.B.cz,fc:[c.SC[0],c.SC[1]-40],x:r.x,st:+r.st.toFixed(2),bank:r.bank};
+}
 
 function aim(V,o){
   o=o||{}; var cp=coursePts(V); if(!cp) return null;
@@ -231,6 +281,7 @@ function aim(V,o){
   if(BY){ for(k=0;k<4;k++){ var rm=rimOf(BY,B.cx,B.cz,k<2?(k?1:-1):0,k<2?0:(k>2?1:-1)); if(rm.d>DT) DT=rm.d; if(rm.y>RY) RY=rm.y; } }   /* (the stands' back edge: as far out as the top of the stands is, on any side; RY: their highest top) */
   c.DT=DT; c.RY=RY;
   if(stad&&BY&&DT>0&&RY>4){ c.BY=BY; c.L=L; c.BD=BD; c.PS=sub(P,160); c.zoom=1+((h>>>17)%3)*0.05; return inside(c,o); }   /* (a stadium: from inside, above) */
+  if(speed||(cp.kind==="hybrid"&&!(BY&&DT>0&&RY>4))){ var FL=(V.layout&&V.layout.layout&&V.layout.layout.floor)||[-150,90,-40,125]; c.L=L; c.PS=sub(P,160); c.zoom=1+((h>>>17)%3)*0.05; c.SC=[(FL[0]+FL[1])/2,(FL[2]+FL[3])/2+40]; return speedway(c,o); }   /* (the speedway: from the infield, low, toward the grandstand) */
   /* o.x 10 and up: one lens of the grid, the same for every round of a place: place q of the 16 round the course (over its first long side and its second, turned -30 to +30
      degrees; the last six over its ends, turned -20 to +20: outdoors from x 40 on; eight more over its corners, from a long side turned 45 or 60 degrees either way: outdoors x 58 to 81, in a stadium x 42 to 57)
      and step j, steeper by 0, 7 or 14 degrees (where woods end near the course: 0, 9 or 18; in a stadium: nearer): art/tracks/index.json x, which the
@@ -313,17 +364,41 @@ function landOf(sc,A){
   var M=new src.constructor(G,m); M.name="mx-photo-land"; M.frustumCulled=false; M.renderOrder=-6; sc.add(M);
   return function(){ sc.remove(M); G.dispose(); m.dispose(); };
 }
+/* the speedway's infield at night, for the one frame of the photograph: its grass (r3d-world.js speedway, one plane 1500 m wide in vertex colours) was one even green under the lights, a flat
+   plate. The light of the light towers round the course (their lamps, "mx-glows" bulbs 25 to 36 m up) falls in pools 20 m past each tower toward the floor's middle; between them and out
+   toward the oval the grass goes dark and a little cooler (its colours times 0.18 + 0.9 x the pools' light) -> a function that puts the colours back (null: no such grass, or a day) */
+function shadeOf(sc,A){
+  var gr=null, TW=[], fc=A.fc||[A.cx,A.cz];
+  sc.traverse(function(o){ var g=o.geometry, m=o.material, p=g&&g.parameters; if(!gr&&o.isMesh&&!o.isInstancedMesh&&m&&m.vertexColors&&m.isMeshLambertMaterial&&p&&p.width>=1000&&p.height>=600&&g.attributes.color) gr=o; });
+  sc.traverse(function(o){ if(o.name!=="mx-glows"||!o.isInstancedMesh) return; var K=o.geometry.attributes.aKind, M=o.instanceMatrix.array, j, k, x, y, z, nw;
+    for(j=0;j<o.count;j++){ if(!K||K.array[j]>0.5) continue; x=M[j*16+12]; y=M[j*16+13]; z=M[j*16+14]; if(y<25||y>36) continue; nw=true; for(k=0;k<TW.length;k++) if(Math.abs(TW[k][0]-x)+Math.abs(TW[k][1]-z)<4) nw=false; if(nw) TW.push([x,z]); } });
+  if(!gr||(TW.length<3&&!A.day)) return null;
+  var CA=gr.geometry.attributes.color, PA=gr.geometry.attributes.position, C0=CA.array.slice(0), i, k, PL=TW.map(function(t){ var dx=fc[0]-t[0], dz=fc[1]-t[1], d=Math.sqrt(dx*dx+dz*dz)||1; return [t[0]+dx/d*20,t[1]+dz/d*20]; });
+  var hs=function(a,b){ var v=Math.sin(a*127.1+b*311.7)*43758.5453; return v-Math.floor(v); }, vn=function(x,z){ var ix=Math.floor(x), iz=Math.floor(z), u=x-ix, w=z-iz; u=u*u*(3-2*u); w=w*w*(3-2*w);
+    return (hs(ix,iz)*(1-u)+hs(ix+1,iz)*u)*(1-w)+(hs(ix,iz+1)*(1-u)+hs(ix+1,iz+1)*u)*w; };
+  for(i=0;i<PA.count;i++){ var x=PA.getX(i), z=PA.getZ(i), s=0, f;
+    if(TW.length>=3){ for(k=0;k<PL.length;k++){ var qx=(x-PL[k][0])/52, qz=(z-PL[k][1])/52; s+=Math.exp(-qx*qx-qz*qz); }
+      f=Math.min(1,0.18+0.9*s); CA.array[i*3]=C0[i*3]*f*(0.75+0.25*f); CA.array[i*3+1]=C0[i*3+1]*f*(0.875+0.125*f); CA.array[i*3+2]=C0[i*3+2]*f; }
+    else { s=0.65*vn(x/190+3.1,z/190+0.6)+0.35*vn(x/80+7.3,z/80+1.7); s=clamp((s-0.36)/0.26,0,1); f=0.56+0.44*s*s*(3-2*s);   /* (a day: the shade of the clouds drifting over the infield, 80 to 400 m across, a little bluer) */
+      CA.array[i*3]=C0[i*3]*f*(0.9+0.1*f); CA.array[i*3+1]=C0[i*3+1]*f*(0.95+0.05*f); CA.array[i*3+2]=C0[i*3+2]*f; } }
+  CA.needsUpdate=true; A.mid=TW.length>=3?0.25:0.3;
+  return function(){ CA.array.set(C0); CA.needsUpdate=true; };
+}
 function air(V,A,P){
   var sc=V&&V.scene, undo=[]; if(!sc||!A) return function(){};
   var F=sc.fog, k=1, hz=hazeOf(F,P,A.eye), W=typeof window!=="undefined"?window:null, open=!!(A.stad&&!A.closed&&!A.inside);
   if(open){ try{ var un=landOf(sc,A); if(un) undo.push(un); }catch(e){} }
   /* a lens inside a stadium (2026-12-28): the stands lit for the photograph. In the race they are a calm dark mass (r3d-crowd.js: the light on the people x 0.45) behind the track, and the
      night's blue air (FogExp2) swallows the far stands; for this one frame the people get INK times their light, the air a third of its thickness, and the frame its exposure (draw: expose) */
-  if(A.inside){ var R=V.renderer, e0=R?R.toneMappingExposure:1; if(R) undo.push(function(){ R.toneMappingExposure=e0; });
+  if(A.speed){   /* (the speedway: the cones of haze under its lamps (r3d-stadium-speedway.js bank, kind 2), made for a lens on the ground, are white strokes from up here: left out of the photograph) */
+    sc.traverse(function(o){ var K=o.name==="mx-glows"&&o.geometry&&o.geometry.attributes, ka=K&&K.aKind, am=K&&K.aAmp; if(!ka||!am) return; var sv=am.array.slice(0), j;
+      for(j=0;j<ka.count;j++) if(ka.array[j]>1.5&&ka.array[j]<2.5) am.array[j]=0; am.needsUpdate=true; undo.push(function(){ am.array.set(sv); am.needsUpdate=true; }); });
+    try{ var un2=shadeOf(sc,A); if(un2) undo.push(un2); }catch(e){} }
+  if(A.inside||A.speed){ var R=V.renderer, e0=R?R.toneMappingExposure:1; if(R) undo.push(function(){ R.toneMappingExposure=e0; });
     if(F&&F.isFogExp2){ var d0=F.density; F.density=d0*0.3; undo.push(function(){ F.density=d0; }); }
     var CU=[]; sc.traverse(function(o){ var m=o.material, u=m&&m.uniforms; if(u&&u.uGainC&&!u.uGain&&CU.indexOf(u.uGainC)<0) CU.push(u.uGainC); });
     var CV=CU.map(function(u){ return u.value; }); undo.push(function(){ CU.forEach(function(u,i){ u.value=CV[i]; }); });
-    A.crowd=function(f){ CU.forEach(function(u,i){ u.value=CV[i]*f; }); }; A.crowd(INK);
+    A.ink=A.speed?1.6:INK; A.crowd=function(f){ CU.forEach(function(u,i){ u.value=CV[i]*f; }); }; A.crowd(A.ink);   /* (the speedway's stand is lit for its 350 m already, r3d-stadium-speedway.js gainC: a little more) */
     /* the sky over an open stadium keeps the night's own darkness (and a dusk its colour) whatever the frame's exposure: its own film (r3d-sky.js uK, uFilm) is turned down as much as the
        exposure goes up (the sky's light goes as uK to the power uFilm.y) */
     var SK=null; sc.traverse(function(o){ var m=o.material; if(!SK&&m&&m.userData&&m.userData.skyU&&m.userData.skyU.uK) SK=m.userData.skyU; });
@@ -358,9 +433,9 @@ function lumOf(cv){
 function expose(V,cv,A){
   var R=V.renderer, s=null, it, f, e, kc=1; if(!R||!cv) return null;
   for(it=0;it<4;it++){ try{ s=lumOf(cv); }catch(err){ return null; } e=R.toneMappingExposure;
-    f=clamp(Math.pow(0.31/Math.max(0.02,s.mid),1.3),0.6,2.4); if(s.hi>0.04&&s.hi*Math.pow(f,0.7)>0.9) f=Math.min(f,Math.pow(0.9/s.hi,1/0.7));
-    var more=s.top<0.14&&kc<2.2&&A.crowd; if(Math.abs(f-1)<0.05&&!more) break;
-    if(more){ kc*=1.45; A.crowd(INK*kc); } R.toneMappingExposure=e*f; if(A.sky) A.sky(); V.advance(0); }
+    f=clamp(Math.pow((A.mid||0.31)/Math.max(0.02,s.mid),1.3),0.6,2.4); if(s.hi>0.04&&s.hi*Math.pow(f,0.7)>0.9) f=Math.min(f,Math.pow(0.9/s.hi,1/0.7));
+    var more=s.top<0.14&&kc<2.2&&A.crowd&&!A.speed; if(Math.abs(f-1)<0.05&&!more) break;   /* (the speedway's upper third is its sky: its stand is not measured there) */
+    if(more){ kc*=1.45; A.crowd(A.ink*kc); } R.toneMappingExposure=e*f; if(A.sky) A.sky(); V.advance(0); }
   return s;
 }
 function loadScript(src){ return new Promise(function(res,rej){ var s=doc.createElement("script"); s.src=src; s.async=true; s.onload=function(){ res(); }; s.onerror=function(){ if(s.parentNode) s.parentNode.removeChild(s); rej(new Error("load "+src)); }; doc.head.appendChild(s); }); }
@@ -433,7 +508,7 @@ function draw(sid,i,o){
         lap("aim"); return quiet(o.quiet||900,o.maxWait||7000); }).then(function(){
         lap("wait"); skip(V); var cv=V.renderer&&V.renderer.domElement; if(!cv) throw new Error("no canvas");
         var back=air(V,V.__tsA,(coursePts(V)||{}).P), du=null, bp=null;   /* (the frame, its pixels and the air put back: one task) */
-        try{ V.advance(0.02); if(V.__tsA.inside){ var ex=expose(V,cv,V.__tsA); if(ex){ tm.mid=+ex.mid.toFixed(3); tm.top=+ex.top.toFixed(3); } } lap("draw");
+        try{ V.advance(0.02); if(V.__tsA.inside||V.__tsA.speed){ var ex=expose(V,cv,V.__tsA); if(ex){ tm.mid=+ex.mid.toFixed(3); tm.top=+ex.top.toFixed(3); } } lap("draw");
           if(o.url){ du=cv.toDataURL(o.type||"image/png",o.q); lap("encode"); }
           else bp=new Promise(function(res,rej){ cv.toBlob(function(b){ if(b) res(b); else rej(new Error("no picture")); },o.type||"image/webp",o.q||0.86); });
         } finally { back(); }
