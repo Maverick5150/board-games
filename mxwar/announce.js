@@ -4252,7 +4252,7 @@ function create(o){
        for the lead / the holeshot: he kept it / lost it); win (the pass that won the race); ll (on the last lap); sector (the track sector); rival; spot (the last transfer place);
        firstwin; streak (wins in a row, 2 or more); lead:"red"|"form" (pre lead); qplace (the person's qualifying place); next ("heat" "semi" "lcq" "main" "moto" "none");
        unseen / close (post open: there is a finish the picture missed / a close one); redId, secondId, newred, same, youPlace (post points). */
-  var SHOWWHY={overjump:"over",over:"over",short:"short",landingshort:"short",nose:"nose",landingnose:"nose",crooked:"crook",crook:"crook",landingcrooked:"crook",whoops:"whoops",contact:"contact",rut:"rut",hot:"hot",swap:"swap"};
+  var SHOWWHY={overjump:"over",over:"over",short:"short",landingshort:"short",nose:"nose",landingnose:"nose",crooked:"crook",crook:"crook",landingcrooked:"crook",whoops:"whoops",contact:"contact",rut:"rut",hot:"hot",swap:"swap",pile:"pile"};
   var SHOWKIND={near:"finish",crash:"fall"};
   /* N5: a battle, the winner's form and the like are told with the pass's lines, but nothing in them may say that somebody passed, moved up or went by (there is no pass in the clip) */
   var SHOWPLAINBAN=/goes by|gets by|moves up|up to|makes the move|makes it stick|gets it done|there's the pass|what a move|look at this move|paid off|a little deeper|here he comes|line he takes|quick move|nice move|smart pass|clean and quick|out of the turn|better of it|\bpass\b|\bmove\b|\bback\b/i;
