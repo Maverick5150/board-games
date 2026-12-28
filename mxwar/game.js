@@ -3080,7 +3080,7 @@ function openPodium(){
   podSheet(res); }
 function podSheet(res){
   var c=G.cal[res.ri], L=S.standings(G), me=G.humans, top=L.length?L[0].pts:0;
-  var mine=me.map(function(h){ var p=res.cls.indexOf(h); return p>=0?(me.length>1?G.riders[h].name+" ":"you finished ")+ord(p+1)+(res.pts[h]?", +"+plural(res.pts[h],"point"):""):null; }).filter(Boolean);
+  var mine=me.map(function(h){ var p=res.cls.indexOf(h); return p>=0?(me.length>1?G.riders[h].name+" ":"")+ord(p+1)+(me.length>1?"":" place")+(res.pts[h]?", +"+plural(res.pts[h],"pt"):""):null; }).filter(Boolean);   /* (the tester: "you finished 2nd, +22 points" left "points" alone on a line on the TV: "2nd place, +22 pts", as the podium beside it writes it) */
   var psn=onTV()?lastNames(L.slice(0,5)):{};
   $("podSheet").innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="mx-shd"><span class="bg-eyebrow">Round '+(res.ri+1)+" of "+G.cal.length+" · "+esc(c.venue||c.city)+'</span><h2 class="bg-sheet__title" id="podTitle">'+esc((c.city||c.venue)+" podium")+"</h2></div>"+
     '<div class="mx-pod">'+podiumHTML(res.cls,function(id){ return res.pts[id]?"+"+res.pts[id]+" pts":(c.title?"":"exhibition"); })+"</div>"+
