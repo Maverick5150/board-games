@@ -115,14 +115,14 @@ const H0=[0.0,1.527,0.0];   /* the middle between the ear canals: the head's des
 const EYE={ a:0.0322, y:0.0122, f:0.0600, R:0.0159 };
 const BONES=[ // name, parent, joint
   ["root",-1,[0,0,0]], ["hips",0,[0,0.930,0]], ["spine",1,[-0.010,1.035,0]], ["chest",2,[-0.016,1.165,0]], ["neck",3,[-0.032,1.375,0]], ["head",4,[-0.012,1.497,0]],
-  ["jaw",5,[0.010,1.515,0]], ["eyeL",5,[EYE.f,H0[1]+EYE.y,-EYE.a]], ["eyeR",5,[EYE.f,H0[1]+EYE.y,EYE.a]], ["lidL",5,[EYE.f,H0[1]+EYE.y,-EYE.a]], ["lidR",5,[EYE.f,H0[1]+EYE.y,EYE.a]], ["brow",5,[0.075,1.559,0]],
+  ["jaw",5,[0.010,1.515,0]], ["eyeL",5,[EYE.f,H0[1]+EYE.y,-EYE.a]], ["eyeR",5,[EYE.f,H0[1]+EYE.y,EYE.a]], ["lidL",5,[EYE.f,H0[1]+EYE.y,-EYE.a]], ["lidR",5,[EYE.f,H0[1]+EYE.y,EYE.a]], ["brow",5,[0.070,1.558,-0.036]],
   ["clavL",3,[0.004,1.349,-0.018]], ["armL",12,[-0.010,1.305,-0.155]], ["foreL",13,[0.0046,1.0312,-0.2132]], ["handL",14,[0.1689,0.8669,-0.1784]],
   ["clavR",3,[0.004,1.349,0.018]], ["armR",16,[-0.010,1.305,0.155]], ["foreR",17,[0.1750,1.0995,0.1998]], ["handR",18,[0.4093,1.0873,0.1880]],
   ["thighL",1,[0.0,0.872,-0.086]], ["shinL",20,[0.006,0.468,-0.0715]], ["footL",21,[-0.006,0.078,-0.069]],
   ["thighR",1,[0.0,0.872,0.086]], ["shinR",23,[0.006,0.468,0.0715]], ["footR",24,[-0.006,0.078,0.069]],
   ["smL",5,[0.080,1.4775,-0.0255]], ["smR",5,[0.080,1.4775,0.0255]], ["ckL",5,[0.068,1.515,-0.037]], ["ckR",5,[0.068,1.515,0.037]], ["lipU",5,[0.095,1.482,0]],
   ["pass",3,[0.150,1.165,0]],
-  ["hairF",3,[0.030,1.352,0.090]], ["hairK",3,[-0.095,1.362,0]], ["hairL",3,[0.030,1.352,-0.090]] ];
+  ["hairF",3,[0.030,1.352,0.090]], ["hairK",3,[-0.095,1.362,0]], ["hairL",3,[0.030,1.352,-0.090]], ["browR",5,[0.070,1.558,0.036]] ];
 const B={}; BONES.forEach((b,i)=>{ B[b[0]]=i; });
 
 /* ---------------- the head (design frame round H0: x = her right, y up, z forward) ---------------- */
@@ -252,7 +252,7 @@ async function buildLady(o){
     let wj=lip===1?0:lip===-1?1:sst(ym+w*0.3,ym-w,y); if(lip&&x>MW*0.86) wj=lerp(wj,0.2,sst(MW*0.86,MW,x)); wj*=(1-wn)*sst(-0.020,0.028,f)*(1-sst(-0.098,-0.122,y)*0.6);
     const sd=a<0?0:1, yc=MY+0.0019, wsm=(1-wn)*front*0.92*gs(x,0.0260,x<0.0260?0.0145:0.0165)*gs(y,yc,y>yc?0.0125:0.0098), wck=(1-wn)*front*0.86*gs(x,0.0375,0.0200)*gs(y,-0.0140,y<-0.0140?0.0200:0.0180)*sst(-0.0030,0.0085,(x-0.0175)*0.832+(y+0.0235)*0.555)*(1-0.4*wsm), wlu=(lip===-1||(lip!==1&&y<ym))?0:(1-wn)*front*0.85*gs(x,0,0.0150)*gs(y,MY+0.0055,0.0064);
     const lL=lidW(a,y,f,-1), lR=lidW(a,y,f,1), wb=(1-wn)*gs(x,0.032,0.024)*gs(y,0.034,0.012)*front*(1-lL-lR), k=Math.max(0,1-wsm-wck-wlu-wb-lL-lR), rest=Math.max(0,1-wj);
-    return [[B.head,k*rest*(1-wn)],[B.neck,k*rest*wn*(1-wc)],[B.chest,k*rest*wn*wc],[B.jaw,k*wj],[B.brow,wb],[B.lidL,lL],[B.lidR,lR],[sd?B.smR:B.smL,wsm],[sd?B.ckR:B.ckL,wck],[B.lipU,wlu]]; }
+    return [[B.head,k*rest*(1-wn)],[B.neck,k*rest*wn*(1-wc)],[B.chest,k*rest*wn*wc],[B.jaw,k*wj],[B.brow,wb*(1-sst(-0.008,0.008,a))],[B.browR,wb*sst(-0.008,0.008,a)],[B.lidL,lL],[B.lidR,lR],[sd?B.smR:B.smL,wsm],[sd?B.ckR:B.ckL,wck],[B.lipU,wlu]]; }
   /* the trunk's weights (the skin of the chest and the shirt over it move as one) */
   const torsoW=(a,y)=>{ const x=Math.abs(a), sh=sst(0.100,0.170,x)*sst(1.19,1.29,y), ar=0, cl=sh*0.45+sst(0.045,0.12,x)*sst(1.28,1.35,y)*0.42*(1-sh), wh=1-sst(0.92,1.04,y), wch=sst(1.07,1.18,y), wsp=(1-wh)*(1-wch), rest=Math.max(0,1-ar-cl);
     return [[B.hips,wh*rest],[B.spine,wsp*rest],[B.chest,wch*rest],[a<0?B.armL:B.armR,ar],[a<0?B.clavL:B.clavR,cl]]; };
@@ -1462,7 +1462,7 @@ function createPose(THREE,self,bones,hf,P,shadow){
   const A={ cam:V(), camOk:false }, r=rng(hash("pose|"+P.seed));
   const BK0=0.075;   /* (so far behind her mark she stands: her arm reaches out to him, it does not fold up between them) */
   const BY=0.86;   /* she stands half turned to the lens (which is on her left, -z, as she is built) */
-  const S={ t:0, pt:-1, init:false, side:-1, leg:1, legT:7+r()*6, legS:1, bT:1.5+r()*2, bD:0, bl:0, look:0, lookT:5+r()*5, was:false, sx:0, sy:0, sacT:0.5, nodT:3, nod:0, nodA:0, nodN:0, tilt:0, tiltT:2, tiltG:0, mic:0, micV:0, brow:0, smile:0.3, ask:0, talk:0, lvl:0, oo:0,
+  const S={ t:0, pt:-1, init:false, side:-1, leg:1, legT:7+r()*6, legS:1, bT:1.5+r()*2, bD:0, bl:0, look:0, lookT:5+r()*5, was:false, sx:0, sy:0, sacT:0.5, nodT:3, nod:0, nodA:0, nodN:0, tilt:0, tiltT:2, tiltG:0, mic:0, micV:0, brow:0, smile:0.3, k0:null, t0:-1, tn:0, ask:0, talk:0, lvl:0, oo:0,
     beatG:0, beatE:0, beatT:0, br:0, bk:0, bk0:0, stp:-1, k1:0, flip:0, gx:0.66, gy:1.60, gz:0.02, ex:0.66, ey:1.66, ez:0.02, hy:0.4, hyv:0, hp:0.05, hpv:0, cy:BY-0.1, lk:0, ep:0, cl:0, clT:0, his:0, h:new Float32Array(12) };
   const tv=[]; for(let i=0;i<14;i++) tv.push(V());
   const inv=new THREE.Matrix4(), e3=new THREE.Euler(), X1=new THREE.Vector3(1,0,0), YU=new THREE.Vector3(0,1,0), qi=Qn();
@@ -1490,13 +1490,16 @@ function createPose(THREE,self,bones,hf,P,shadow){
   const noise=(t,a)=>Math.sin(t*0.37+a)*0.5+Math.sin(t*0.61+a*2.1)*0.3+Math.sin(t*1.13+a*0.7)*0.2;
   const spring=(i,goal,K,D,dt,lim)=>{ const h=S.h; h[i+1]+=(K*(goal-h[i])-D*h[i+1])*dt; h[i]=clamp(h[i]+h[i+1]*dt,-lim,lim); return h[i]; };
   /* a soft way to a goal: it starts gently, ends gently and never swings over (place and speed side by side) */
-  const G2=new Float32Array(16), glide=(i,goal,w,dt)=>{ const x=G2[i]-goal, n=G2[i+1]+w*x, e=Math.exp(-w*dt); G2[i]=goal+(x+n*dt)*e; G2[i+1]=(G2[i+1]-w*n*dt)*e; return G2[i]; };
+  const G2=new Float32Array(24), glide=(i,goal,w,dt)=>{ const x=G2[i]-goal, n=G2[i+1]+w*x, e=Math.exp(-w*dt); G2[i]=goal+(x+n*dt)*e; G2[i+1]=(G2[i+1]-w*n*dt)*e; return G2[i]; };
   const wrapPi=x=>x>PI?x-TAU:x<-PI?x+TAU:x;
   A.step=function(root,dt,t,st){
     dt=clamp(dt||0,0,0.1); if(t<S.pt-0.25){ S.init=false; } S.pt=t; S.t+=dt; const T=S.t, first=!S.init;
     /* what is said now (smoothed) */
     const ask=clamp(+st.ask||0,0,1), talk=clamp(+st.talk||0,0,1), lv=clamp(+st.level||0,0,1);
     S.ask+=(ask-S.ask)*Math.min(1,dt*5); S.talk+=(talk-S.talk)*Math.min(1,dt*5); S.lvl+=((ask>0.5?lv:0)-S.lvl)*Math.min(1,dt*(lv>S.lvl?24:13)); const speak=S.lvl;
+    /* THE MATTER: gv = how serious it is (a fall, a race lost: she feels with him), jy = how glad (a win, a fight won) */
+    if(st.key!==S.k0||st.tone!==S.t0){ S.k0=st.key; S.t0=st.tone; S.tn=st.tone===2&&/^(l_held|t_)/.test(st.key||"")?3:st.tone|0; }   /* (he held on to his place, or the ground was rough: that is a fight, no bad news) */
+    const tn=st.air?0:S.tn, gv=glide(16,tn===2?1:0,1.9,dt), jy=glide(18,tn===1?1:tn===3?0.6:0,1.9,dt), live=1-0.55*gv+0.35*jy;
     /* the lens: which side of her it is on, where it is; she is mirrored when it stands on her right */
     root.updateMatrixWorld(); inv.copy(root.matrixWorld).invert(); const camL=tv[1]; let see=false; if(A.camOk){ camL.copy(A.cam).applyMatrix4(inv); see=camL.length()<12; }
     if(first||!S.sideOk){ if(st.lens){ S.side=st.lens<0?-1:1; S.sideOk=true; } else if(see&&Math.abs(camL.z)>0.3){ S.side=camL.z<0?-1:1; S.sideOk=true; } }
@@ -1531,32 +1534,32 @@ function createPose(THREE,self,bones,hf,P,shadow){
     put(B.hips,qa); Pw[B.hips].copy(bones[B.hips].position);
     /* the spine and the chest: back over the hips; breathing; turned toward him a little as the microphone goes out, toward the lens when she looks into it */
     const cy=hy0-0.10-0.20*u+0.10*S.lk+0.015*noise(T,7); S.cy=cy;
-    eul(qa,lerp(hy0,cy,0.45),0.014*wl,0.012+0.004*br-0.22*low-0.012*u); put(B.spine,qa);
-    eul(qa,cy,0.052*wl+0.010*noise(T,6)+0.018+0.036*u,-0.010+0.009*br-0.058*u-0.45*low-0.030*stride); put(B.chest,qa);
+    eul(qa,lerp(hy0,cy,0.45),0.014*wl,0.012+0.004*br-0.22*low-0.012*u-0.030*gv+0.004*jy); put(B.spine,qa);
+    eul(qa,cy,0.052*wl+0.010*noise(T,6)+0.018+0.036*u,-0.010+0.009*br-0.058*u-0.45*low-0.030*stride-0.062*gv+0.012*jy); put(B.chest,qa);
 
     /* the nods and the tilt while he talks; small moves of the head with her own words */
     if(S.talk>0.5&&S.ask<0.3){ if(T>S.nodT){ S.nod=0.001; S.nodA=0.078+0.060*r(); S.nodT=T+2.2+r()*4.5; S.nodN=r()<0.45?1:0; } } else if(T>S.nodT) S.nodT=T+1.5+r()*2;
-    if(S.nod>0){ S.nod+=dt/0.52; if(S.nod>=1){ if(S.nodN>0){ S.nodN=0; S.nod=0.001; S.nodA*=0.7; } else S.nod=0; } } const nodP=S.nod>0?S.nodA*Math.sin(S.nod*PI):0;
-    if(T>S.tiltT){ S.tiltG=S.talk>0.5?(r()<0.72?1:-0.7)*(0.055+0.080*r()):0.7*(r()-0.34)*0.26; S.tiltT=T+3+r()*5; } S.tilt=glide(4,S.tiltG,2.8,dt);
+    if(S.nod>0){ S.nod+=dt/(0.52+0.34*gv); if(S.nod>=1){ if(S.nodN>0){ S.nodN=0; S.nod=0.001; S.nodA*=0.7; } else S.nod=0; } } const nodP=S.nod>0?S.nodA*Math.sin(S.nod*PI):0;
+    if(T>S.tiltT){ S.tiltG=S.talk>0.5?(r()<0.72?1:-0.7)*(0.055+0.080*r()):0.7*(r()-0.34)*0.26; S.tiltT=T+3+r()*5; } S.tilt=glide(4,lerp(S.tiltG,0.135+0.25*S.tiltG,gv),lerp(2.8,1.9,gv),dt);
     /* THE HEAD: between him and the lens (the eyes do the rest); a soft spring, the eyes are there first */
     const hp=tv[3].copy(rest[B.head]).sub(rest[B.chest]).applyQuaternion(Qw[B.chest]).add(Pw[B.chest]); hp.y+=0.035;
     { const dx=gaze.x-hp.x, dy=gaze.y-hp.y, dz=gaze.z-hp.z; let az=Math.atan2(-dz,dx), el=Math.atan2(dy,Math.hypot(dx,dz)); if(look===1) az=az-0.15; else if(look===2){ az=az+0.05; el*=0.55; } else az=az+0.35-0.07*S.ask;
       az=clamp(az,cy-0.90,cy+0.80); el=clamp(el,-0.45,0.42); const W=look===1||S.lk>0.3?7.2:6.4; if(first){ S.hy=az; S.hp=el; S.hyv=S.hpv=0; }
       S.hyv+=(W*W*wrapPi(az-S.hy)-2*W*S.hyv)*dt; S.hy+=S.hyv*dt; S.hpv+=(W*W*(el*(0.62+1.0*low)-S.hp)-2*W*S.hpv)*dt; S.hp+=S.hpv*dt; }
-    const hY=S.hy+0.022*noise(T,8)+0.020*speak*Math.sin(T*3.1), hP=S.hp-nodP+0.016*noise(T,9)-0.030*speak*Math.sin(T*4.3+1)-0.015, hR=S.tilt+0.022*noise(T,10)+0.020-0.06*S.lk;
+    const hY=S.hy+0.022*noise(T,8)+0.020*live*speak*Math.sin(T*3.1), hP=S.hp-nodP+0.016*noise(T,9)-0.030*live*speak*Math.sin(T*4.3+1)-0.015-0.030*gv+0.012*jy, hR=S.tilt+0.022*noise(T,10)+0.020-0.06*S.lk;
     eul(qh,hY,hR,hP); qa.slerpQuaternions(Qw[B.chest],qh,0.42); put(B.neck,qa); put(B.head,qh);
     /* THE FACE: the jaw with her voice; the smile, which comes and goes while she listens and lives in the whole face: the corners go out and back, the cheeks rise and turn up to the light, the lids close in a little; the brows */
-    const sad=!air&&/^(fall|dnf|l_lost|passed|crash|hurt)/.test(st.key||"")?0.45:1, sm=(look===1?0.92:S.ask>0.5?0.64+0.14*noise(T*1.3,13):0.42+0.38*sst(-0.05,0.75,noise(T,13))+(S.nod>0?0.12:0))*sad;   /* (she smiles with him about a good day and is quieter while he tells about a fall) */ S.smile+=(sm-S.smile)*Math.min(1,dt*(sm>S.smile?3.6:2.0)); S.oo+=((0.5+0.5*Math.sin(T*8.7+Math.sin(T*3.3)*2))*speak-S.oo)*Math.min(1,dt*14);
+    const sm=Math.min(1,(look===1?0.92:S.ask>0.5?0.64+0.14*noise(T*1.3,13):0.42+0.38*sst(-0.05,0.75,noise(T,13))+(S.nod>0?0.12:0))*(1-0.93*gv)*(1+0.22*jy));   /* (she smiles with him about a good day; while it is about a fall the smile goes) */ S.smile+=(sm-S.smile)*Math.min(1,dt*(sm>S.smile?3.6:2.0)); S.oo+=((0.5+0.5*Math.sin(T*8.7+Math.sin(T*3.3)*2))*speak-S.oo)*Math.min(1,dt*14);
     eul(qb,0,0,-(0.001+0.018*sst(0.84,0.99,S.smile)+0.013*S.talk*sst(0.05,0.70,noise(T*0.8,17))+0.148*Math.pow(speak,0.78))); qa.multiplyQuaternions(Qw[B.head],qb); put(B.jaw,qa);
     { const s=S.smile, out=0.0058*s-0.0046*S.oo, up=0.0072*s*(1-0.28*s)-0.0012*speak, bk=-0.0048*s+0.0018*S.oo; shift(B.lipU,-0.0010*s,0.0020*sst(0.72,1,s)+0.0014*speak,0);
       for(let k=0;k<2;k++){ const sg=k?1:-1, m=k?B.smR:B.smL, h=k?B.ckR:B.ckL, w=k?0.86:1.08, c=(s+0.24*speak)*(k?0.92:1.04); shift(m,bk*w,up*w,sg*out*w); eul(qb,-sg*0.35*s*w,0,-0.46*s*w); qa.multiplyQuaternions(Qw[B.head],qb); put(m,qa); shift(h,0.0052*c,0.0074*c,sg*0.0021*c); eul(qb,sg*0.07*c,0,0.30*c); qa.multiplyQuaternions(Qw[B.head],qb); put(h,qa); } }
-    S.brow+=((S.ask>0.5?0.0004+0.0030*speak*sst(-0.35,0.65,noise(T*2.1,15)):S.talk>0.5?0.0006+0.0022*sst(-0.05,0.70,noise(T*1.2,15)):0)+0.0010*S.lk+0.014*low-S.brow)*Math.min(1,dt*6); shift(B.brow,0,S.brow,0); eul(qb,-0.018-0.6*S.brow,0,0); qa.multiplyQuaternions(Qw[B.head],qb); put(B.brow,qa);
+    S.brow+=((S.ask>0.5?0.0004+0.0030*speak*sst(-0.35,0.65,noise(T*2.1,15)):S.talk>0.5?0.0006+0.0022*sst(-0.05,0.70,noise(T*1.2,15)):0)+0.0010*S.lk+0.014*low-S.brow)*Math.min(1,dt*6); { const wy=gv*(0.80+0.20*noise(T*0.9,19))+0.18*S.talk*(1-gv)*sst(0.1,0.8,noise(T*0.7,21)); for(let k=0;k<2;k++){ const sg=k?1:-1, i=k?B.browR:B.brow, up=S.brow*(k?0.88:1.10)+0.0009*jy+0.0010*wy; shift(i,-0.22*up-0.0002*wy,up,-sg*0.0013*wy); eul(qb,0,sg*0.205*wy*(k?0.9:1.08),0); qa.multiplyQuaternions(Qw[B.head],qb); put(i,qa); } }   /* (worry: the inner ends rise and draw together; the two sides never quite alike) */
     /* the eyes: at the target (at him: a hair toward the lens, so that their blue is seen from the side) */
     const hinv=qc.copy(Qw[B.head]).invert();
     for(let k=0;k<2;k++){ const ei=k?B.eyeR:B.eyeL; bones[ei].position.x=off[ei].x-0.0018*S.bl; const ep=tv[5].copy(off[ei]).applyQuaternion(Qw[B.head]).add(Pw[B.head]), dl=tv[6].set(S.ex,S.ey,S.ez).sub(ep).applyQuaternion(hinv); const ey=clamp(Math.atan2(-dl.z,dl.x)+(look===0?0.15:0),-0.52,0.54), e2=clamp(Math.atan2(dl.y,Math.hypot(dl.x,dl.z)),-0.45,0.35); eul(qb,ey,0,e2); qa.multiplyQuaternions(Qw[B.head],qb); put(ei,qa); S.ep=e2; }
     /* the blink: every 3 to 6 s (and with a big turn of the eyes), the upper lid follows the eye down */
     if(T>S.bT){ S.bD=0.0001; S.bT=T+3+r()*3; if(r()<0.14) S.bT=T+0.34; } let bl=0; if(S.bD>0){ S.bD+=dt; const q=S.bD; bl=q<0.075?q/0.075:q<0.115?1:q<0.25?1-(q-0.115)/0.135:0; if(q>=0.25) S.bD=0; } S.bl=bl;   /* (a closing lid presses the ball back a little: the dome of the iris stays under it) */
-    { const lo=Math.min(0,S.ep)*(0.70-1.1*low)+Math.max(0,S.ep)*0.58-0.018*S.smile-0.040*sst(0.70,1,S.smile), lidA=lo+(-0.735-lo)*bl; eul(qb,0,0,lidA); qa.multiplyQuaternions(Qw[B.head],qb); bones[B.lidL].position.x=off[B.lidL].x+0.0024*bl; bones[B.lidR].position.x=off[B.lidR].x+0.0024*bl; put(B.lidL,qa); put(B.lidR,qa); }
+    { const lo=Math.min(0,S.ep)*(0.70-1.1*low)+Math.max(0,S.ep)*0.58-0.018*S.smile-0.040*sst(0.70,1,S.smile)-0.030*gv, lidA=lo+(-0.735-lo)*bl; eul(qb,0,0,lidA); qa.multiplyQuaternions(Qw[B.head],qb); bones[B.lidL].position.x=off[B.lidL].x+0.0024*bl; bones[B.lidR].position.x=off[B.lidR].x+0.0024*bl; put(B.lidL,qa); put(B.lidR,qa); }
     /* the hair on her back and the lock in front follow a turn of the head late, and sway; the pass hangs down */
     { const rel=hY-cy, yv=S.hyv; const ky=spring(0,0.075*rel-0.010*yv,46,5.2,dt,0.22), kr=spring(2,0.014*Math.sin(T*0.7)+0.10*hR,40,5.0,dt,0.16), fr=spring(4,0.016*Math.sin(T*0.83+1)+0.045*rel+0.006*yv,52,5.4,dt,0.16), fp=spring(6,0.016+0.010*Math.sin(T*0.61+2)-0.05*nodP,52,5.4,dt,0.12);
       eul(qb,ky,kr,0); qa.multiplyQuaternions(Qw[B.chest],qb); put(B.hairK,qa); eul(qb,0,fr,Math.max(0.006,fp)); qa.multiplyQuaternions(Qw[B.chest],qb); put(B.hairF,qa); eul(qb,0,fr*0.8+0.002,Math.max(0.006,fp*0.9)); qa.multiplyQuaternions(Qw[B.chest],qb); put(B.hairL,qa);
@@ -1576,9 +1579,9 @@ function createPose(THREE,self,bones,hf,P,shadow){
     { const dw=tv[4].subVectors(wrist,shR), L=dw.length(), Lm=LUA+LFA-0.012; if(L>Lm) wrist.copy(shR).addScaledVector(dw,Lm/L); }
     armIK(1,wrist,qc,tv[8].set(-0.30-0.15*u,-1,0.44+0.36*u).applyQuaternion(Qw[B.chest]),u);
     /* the left hand: the cards at the waist while she asks, small beats with her words; lowered and easy while he talks, up again when she looks at them */
-    if(S.ask>0.5||look===2) { S.cl=0; S.clT=T+0.9+r()*1.6; } else if(T>S.clT){ S.cl=S.cl>0.5?(r()<0.35?0:1):(S.talk>0.5||r()<0.5?1:0); S.clT=T+7+r()*8; } const lo=glide(14,S.cl,2.9,dt);
+    if(gv>0.5&&look!==2){ S.cl=1; S.clT=T+2+r()*2; } else if(S.ask>0.5||look===2) { S.cl=0; S.clT=T+0.9+r()*1.6; } else if(T>S.clT){ S.cl=S.cl>0.5?(r()<0.35?0:1):(S.talk>0.5||r()<0.5?1:0); S.clT=T+7+r()*8; } const lo=glide(14,S.cl,2.9,dt);
     if(speak>0.50&&T>S.beatT){ S.beatG=0.55+0.65*r(); S.beatE=T+0.18+0.16*r(); S.beatT=T+0.8+r()*1.7; }
-    { const bt=glide(8,T<S.beatE?S.beatG:0,9.2,dt), gl=glide(6,look===2?1:0,5.5,dt), w2=tv[8].set(lerp(0.222,0.176,lo)+0.008*speak+0.004*noise(T,11)+0.034*bt+0.020*Math.sin(PI*lo),lerp(1.022,0.898,lo)+0.004*speak*Math.sin(T*3.7)+0.003*br+0.040*gl+0.070*bt,lerp(-0.060,-0.186,lo)-0.036*bt).sub(rest[B.chest]).applyQuaternion(Qw[B.chest]).add(Pw[B.chest]);
+    { const bt=glide(8,T<S.beatE?S.beatG*(1-0.72*gv)*(1+0.25*jy):0,lerp(9.2,6.5,gv),dt), gl=glide(6,look===2?1:0,5.5,dt), w2=tv[8].set(lerp(0.222,0.176,lo)+0.008*speak+0.004*noise(T,11)+0.034*bt+0.020*Math.sin(PI*lo),lerp(1.022,0.898,lo)+0.004*speak*Math.sin(T*3.7)+0.003*br+0.040*gl+0.070*bt,lerp(-0.060,-0.186,lo)-0.036*bt).sub(rest[B.chest]).applyQuaternion(Qw[B.chest]).add(Pw[B.chest]);
       const l2=tv[9].set(lerp(0.844,0.848,lo)+0.10*bt,lerp(0.163,-0.453,lo)+0.42*bt,lerp(0.511,0.276,lo)-0.16*bt).applyQuaternion(Qw[B.chest]), t2=tv[10].set(lerp(-0.070,0.362,lo),lerp(0.978,0.874,lo),lerp(-0.196,0.324,lo)).applyQuaternion(Qw[B.chest]); frameQ(qd,HL[0],HT[0],l2,t2); armIK(0,w2,qd,tv[4].set(lerp(-0.35,-0.95,lo),-1,lerp(-1.1,-1.2,lo)).applyQuaternion(Qw[B.chest]),0); }
     /* THE LEGS: the boots stay where they stand; the free knee gives */
     for(let k=0;k<2;k++){ const hi=k?B.thighR:B.thighL, ki=k?B.shinR:B.shinL, fi=k?B.footR:B.footL, fa=clamp(k?-wl:wl,0,1);
