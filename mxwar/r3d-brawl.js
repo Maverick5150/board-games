@@ -120,10 +120,10 @@ export function createBrawl(o){
       tx=S.ox+ux*off; tz=S.oz+uz*off;
       /* the punches: his own drive him in, the other man's knock him back */
       let push=0;
-      for(const b of PL.blows){ const u=T-b.t; if(u<-0.5||u>1.6) continue; if(b.who===r){ if(!b.air) push-=0.07*drive(b,u); if(b.land===0&&!b.air) push-=0.30*sst(-0.05,0.30,u)*(1-sst(0.55,1.2,u)); } else if(b.land===1||b.land===2) push+=(0.22+0.20*b.pw)*knock(u); else if(b.land===3) push+=0.07*knock(u); }
+      for(const b of PL.blows){ const u=T-b.t; if(u<-0.5||u>1.6) continue; if(b.who===r){ if(!b.air) push-=(b.kind==="hook"||b.kind==="over"||b.kind==="upper"||b.kind==="body"?0.17:0.07)*drive(b,u);   /* (a hook or an overhand is thrown from close: he steps in, the arm still bent when it lands) */ if(b.land===0&&!b.air) push-=0.30*sst(-0.05,0.30,u)*(1-sst(0.55,1.2,u)); } else if(b.land===1||b.land===2) push+=(0.22+0.20*b.pw)*knock(u); else if(b.land===3) push+=0.07*knock(u); }
       for(const w of PL.shove){ const u=T-w.t; if(u<-0.3||u>1.8) continue; if(w.who===r) push-=0.12*sst(-0.25,0.05,u)*(1-sst(0.2,0.7,u)); else push+=0.75*sst(0.0,0.62,u)*(1-sst(0.75,1.4,u)); }
       tx+=ux*sgS*push; tz+=uz*sgS*push;
-      { const L=lockOf(r); if(L&&L.k!==r&&LKE>0){ const sd=PL.lead[L.k]?1:-1; tx+=-uz*sd*sgS*0.20*LKE; tz+=ux*sd*sgS*0.20*LKE; } }   /* (held in a headlock: pulled in beside the other man's hip) */
+      { const L=lockOf(r); if(L&&L.k!==r&&LKE>0){ const sd=PL.lead[L.k]?1:-1; tx+=-uz*sd*sgS*0.34*LKE; tz+=ux*sd*sgS*0.34*LKE; } }   /* (held in a headlock: pulled in beside the other man's hip: his head under the arm, beside the chest, never in it) */
       /* led off */
       if(T>PL.tWalk){ const e=k===manOf(0)?S.eA:S.eB, dist=ledDist(T-PL.tWalk); tx+=Math.cos(e)*dist; tz+=Math.sin(e)*dist; walkDir=e; } }
     /* the hips follow (critically damped, never faster than a man moves) */
@@ -134,7 +134,7 @@ export function createBrawl(o){
     const fw=T<0?0:sst(PL.tGuard-0.5,PL.tGuard+0.3,T)*(1-sst(PL.tWalk-0.6,PL.tWalk+0.6,T));   /* (in his fighting stance) */
     const held=m.held>=0&&T>=SEC[m.held].t?sst(SEC[m.held].t,SEC[m.held].t+0.5,T):0;
     /* ---- the body's turn and lean: the stance, the punches, the hits ---- */
-    let pY=0.42*st*fw, cY=0.30*st*fw, lean=0.05+0.06*fw, side=0, cLean=0.04+0.10*fw, cSide=0, crouch=0.010*fw, fwdP=0, hY=0, hP=0, hR=0, rearToe=0, rearPiv=0, leadPiv=0;
+    let pY=0.42*st*fw, cY=0.30*st*fw, lean=0.05+0.09*fw, side=0, cLean=0.05+0.20*fw, cSide=0, crouch=0.010*fw, fwdP=0, hY=0, hP=0, hR=0, rearToe=0, rearPiv=0, leadPiv=0;
     const tired=T>0?clamp((T-PL.tGuard)/16,0,1):0;
     crouch+=fw*(0.012*Math.sin(T*9.4+k*2)+0.008)*(1-0.5*tired);   /* (light on his feet: a small bounce) */
     cLean+=0.015*Math.sin(T*(2.2+1.4*tired)+k);                    /* (he breathes hard) */
@@ -145,7 +145,7 @@ export function createBrawl(o){
         else if(b.kind==="over"||b.kind==="down"){ cY-=0.75*st*d; pY-=0.48*st*d; cLean+=0.22*d; cSide-=0.12*st*d; fwdP+=0.11*d; crouch+=0.04*d; rearToe+=0.6*Math.max(0,d); rearPiv-=0.6*st*Math.max(0,d); }
         else if(b.kind==="hook"){ if(rh){ cY-=0.70*st*d; pY-=0.45*st*d; rearToe+=0.5*Math.max(0,d); rearPiv-=0.5*st*Math.max(0,d); } else { cY-=0.62*st*d; pY-=0.38*st*d; leadPiv-=0.35*st*Math.max(0,d); } cSide+=hs*0.06*d; cLean+=0.06*d; fwdP+=0.04*d; }
         else if(b.kind==="upper"){ const dip=u<0?sst(-pre,-0.3*pre,u)*(1-sst(-0.3*pre,0,u)):0; crouch+=0.09*dip; cY-=(rh?0.45:-0.25)*st*d; pY-=(rh?0.30:-0.15)*st*d; cLean-=0.05*Math.max(0,d)-0.12*dip; rearToe+=rh?0.45*Math.max(0,d):0; }
-        else if(b.kind==="body"){ crouch+=0.10*Math.abs(d); cSide+=hs*0.14*d; cLean+=0.16*d; cY-=(rh?0.55:0.45)*st*d; pY-=0.30*st*d; fwdP+=0.05*d; if(rh) rearToe+=0.4*Math.max(0,d); }
+        else if(b.kind==="body"){ crouch+=0.06*Math.abs(d); cSide+=hs*0.14*d; cLean+=0.16*d; cY-=(rh?0.55:0.45)*st*d; pY-=0.30*st*d; fwdP+=0.05*d; if(rh) rearToe+=0.4*Math.max(0,d); }
         else if(b.kind==="air"){ cY-=0.6*st*d; pY-=0.3*st*d; cLean+=0.18*d; }
         if(b.land===0&&b.kind!=="air"){ const ov=sst(-0.02,0.12,u)*(1-sst(0.45,0.9,u)); cLean+=0.20*ov; crouch+=0.03*ov; cSide+=(b.hand?1:-1)*0.10*ov; }   /* (over-reached: the weight goes on after the fist) */
       } else {
@@ -156,9 +156,9 @@ export function createBrawl(o){
           else if(b.kind==="upper"){ hP-=0.55*s; cLean-=0.16*s; }
           else if(b.kind==="jab"){ hP-=0.30*s; hY+=-hs*0.10*s; cLean-=0.06*s; }
           else if(b.kind!=="down"&&b.kind!=="air"){ hP-=0.45*s; hY+=-hs*0.16*s; cLean-=0.14*s; }
-          if(b.pw>0.85&&b.kind!=="jab"){ const kn=u>0&&u<0.9?Math.sin(PI*u/0.9):0; crouch+=0.07*kn; cSide+=-hs*0.10*kn; } }
-        else if(b.land===2){ const s=u>0&&u<0.9?Math.sin(PI*Math.min(1,u/0.9)):0; cLean+=0.28*s; crouch+=0.06*s; lean+=0.10*s; }
-        else if(b.land===0&&b.kind!=="air"&&b.kind!=="down"){ const s=u>-0.22&&u<0.35?Math.sin(PI*(u+0.22)/0.57):0; if(b.kind==="hook"||b.kind==="over"){ crouch+=0.10*s; cLean+=0.30*s; } else { cSide+=hs*0.22*s; hR+=hs*0.10*s; } } } }
+          if(b.pw>0.85&&b.kind!=="jab"){ const kn=u>0&&u<0.9?Math.sin(PI*u/0.9):0; crouch+=0.05*kn; cSide+=-hs*0.10*kn; } }
+        else if(b.land===2){ const s=u>0&&u<0.9?Math.sin(PI*Math.min(1,u/0.9)):0; cLean+=0.30*s; crouch+=0.04*s; lean+=0.12*s; }
+        else if(b.land===0&&b.kind!=="air"&&b.kind!=="down"){ const s=u>-0.22&&u<0.35?Math.sin(PI*(u+0.22)/0.57):0; if(b.kind==="hook"||b.kind==="over"){ crouch+=0.07*s; cLean+=0.30*s; } else { cSide+=hs*0.22*s; hR+=hs*0.10*s; } } } }
     /* shoves: the man who shoves leans into it, the other is thrown back */
     for(const w of PL.shove){ const u=T-w.t; if(u<-0.4||u>1.2) continue; if(w.who===r){ const e=sst(-0.35,0.0,u)*(1-sst(0.15,0.6,u)); cLean+=0.30*e; lean+=0.10*e; } else { const e=u>0?Math.exp(-u*3.2)*Math.sin(Math.min(PI,u*7)):0; cLean-=0.35*e; hP-=0.25*e; } }
     /* the chest bump: both lean in, heads close */
@@ -185,7 +185,7 @@ export function createBrawl(o){
     const px=m.x+c*fwdP, pz=m.z+s*fwdP;
     for(let f=0;f<2;f++){ const F=footNow(m.feet[f],f?FT2:FT), isRear=(st>0?1:0)===f, isLead=!isRear, o=30+f*3; C[o]=F[0]; C[o+1]=gyOf(F[0],F[1])+0.09+F[3]; C[o+2]=F[1];
       const hd=F[2]+(isRear?rearPiv*fw:0)+(isLead?leadPiv*fw:0), toe=(F.u>=0?0:0)+(isRear?clamp(rearToe*fw,0,0.7):0); C[42+f*2]=hd; C[43+f*2]=m.feet[f].u>=0?0.35*Math.sin(PI*m.feet[f].u):toe;
-      const kx=Math.cos(hd), kz=Math.sin(hd), sg=f?1:-1; C[36+f*3]=kx-s*sg*0.22; C[37+f*3]=0.05; C[38+f*3]=kz+c*sg*0.22; }   /* (the knees over the toes and a little out: never knock-kneed) */
+      const kx=Math.cos(hd), kz=Math.sin(hd), sg=f?1:-1; C[36+f*3]=kx-s*sg*0.12; C[37+f*3]=0.05; C[38+f*3]=kz+c*sg*0.12; }   /* (the knees over the toes and a little out: never knock-kneed) */
     /* the hips: as low as the crouch asks, never higher than both legs reach */
     let y=gyOf(px,pz)+HIP-crouch;
     for(let f=0;f<2;f++){ const sg=f?1:-1, hx=px-s*0.095*sg, hz=pz+c*0.095*sg, dx=C[30+f*3]-hx, dz=C[32+f*3]-hz, top=C[31+f*3]+0.03+Math.sqrt(Math.max(0.05,0.874*0.874-dx*dx-dz*dz)), q2=(top-y)/0.012; y=q2>30?y:q2<-30?top:y-0.012*Math.log(1+Math.exp(-q2)); }
@@ -282,8 +282,14 @@ export function createBrawl(o){
   const TK=new Float64Array(3), BH=new Float64Array(3), BC=new Float64Array(3), AW=new Float64Array(3);
   function ground(m,q,k,dt){
     const PL=S.plan, D=PL.down, r=role(k), top=r===D.top, t=T-D.t0;
-    if(!S.cap.d){ /* the frame of the takedown: U from the man on top to the man below, G = where the man below lands; the man on top is thrown off to the side away from the lens (he gets up there, not in its face) */ const A=M[manOf(D.top)], B=M[manOf(D.bot)]; let ux=B.x-A.x, uz=B.z-A.z; const ul=Math.hypot(ux,uz)||1; ux/=ul; uz/=ul; S.cap.d={ux:ux,uz:uz,gx:B.x+ux*0.95,gz:B.z+uz*0.95,ax:A.x,az:A.z,bx:B.x,bz:B.z,sg:D.side};
-      const cp=CAM.pos(); if(cp){ const w=(cp.x-S.cap.d.gx)*(-uz)+(cp.z-S.cap.d.gz)*ux; S.cap.d.sg=w>0?-1:1; } }
+    if(!S.cap.d){ /* the frame of the takedown: U from the man on top to the man below, G = where the man below lands; the man on top is thrown off to the side away from the lens (he gets up there, not in its face).
+         Never onto a bike: when the man below would land on one of the bikes down on the dirt, the two turn (up to 40 degrees, round the middle of them, while they grapple) so that he lands clear of it; the man on top is thrown off to a side that is clear */
+      const A=M[manOf(D.top)], B=M[manOf(D.bot)]; let ux=B.x-A.x, uz=B.z-A.z; const ul=Math.hypot(ux,uz)||1; ux/=ul; uz/=ul; const mx=(A.x+B.x)/2, mz=(A.z+B.z)/2, h0=ul/2+0.95;
+      let rr=0, best=-9; for(const q of [0,0.35,-0.35,0.70,-0.70]){ const c=Math.cos(q), s=Math.sin(q), wx=ux*c-uz*s, wz=ux*s+uz*c, cl=bikeClear(mx+wx*h0,mz+wz*h0,wx,wz,-1.15,1.05), sc=Math.min(cl,1.3)-0.25*Math.abs(q); if(sc>best){ best=sc; rr=q; } }
+      S.cap.d={u0x:ux,u0z:uz,rr:rr,mx:mx,mz:mz,h0:h0,ux:ux,uz:uz,gx:B.x+ux*0.95,gz:B.z+uz*0.95,sg:D.side};
+      { const c=Math.cos(rr), s=Math.sin(rr), wx=ux*c-uz*s, wz=ux*s+uz*c, gx=mx+wx*h0, gz=mz+wz*h0; const cp=CAM.pos(); if(cp){ const w=(cp.x-gx)*(-wz)+(cp.z-gz)*wx; S.cap.d.sg=w>0?-1:1; }
+        const side=g=>bikeClear(gx+(-wz)*g*0.85-wx*0.2,gz+wx*g*0.85-wz*0.2,wx,wz,-0.5,0.5); if(side(S.cap.d.sg)<0.85&&side(-S.cap.d.sg)>side(S.cap.d.sg)) S.cap.d.sg=-S.cap.d.sg; } }
+    { const d=S.cap.d, q=d.rr*sst(0,0.9,T-D.t0), c=Math.cos(q), s=Math.sin(q); d.ux=d.u0x*c-d.u0z*s; d.uz=d.u0x*s+d.u0z*c; d.gx=d.mx+d.ux*d.h0; d.gz=d.mz+d.uz*d.h0; }   /* (the frame turns while they grapple) */
     const sg=S.cap.d.sg, G=S.cap.d, ux=G.ux, uz=G.uz, vx=-uz, vz=ux, L=(a,b,out)=>{ out[0]=G.gx+ux*a+vx*b; out[2]=G.gz+uz*a+vz*b; out[1]=gyOf(out[0],out[2]); return out; };
     const yawA=Math.atan2(uz,ux), yawB=yawA+PI; let e;
     if(!top){ /* ---- the man below ---- */
@@ -313,7 +319,7 @@ export function createBrawl(o){
     let a=lerp(-1.95,-0.95,shoot), b=0; a=lerp(a,-0.30,knees); a=lerp(a,0.30,mount); a=lerp(a,0.0,thrown); b=lerp(0,sg*0.85,thrown);
     L(a,b,TK); let py=TK[1]+lerp(HIP-0.02,0.66,lvl*0.6+0.4*shoot*lvl); py=lerp(py,TK[1]+0.50,knees); py=lerp(py,TK[1]+0.365,mount); py=lerp(py,TK[1]+0.16,land);
     m.x=TK[0]; m.z=TK[2]; m.f=yawA; m.h=yawA;
-    let fl=lerp(0.08,0.95,lvl); fl=lerp(fl,0.55,knees); fl=lerp(fl,0.70,mount); fl=lerp(fl,0.05,thrown); const sl=sg*1.25*land;
+    let fl=lerp(0.08,0.95,lvl); fl=lerp(fl,0.55,knees); fl=lerp(fl,0.80,mount); fl=lerp(fl,0.05,thrown); const sl=sg*1.25*land;
     /* the punches down: the shoulders turn into each */
     let dY=0; for(const bl of PL.blows){ if(bl.who!==r||bl.kind!=="down") continue; const d=drive(bl,T-bl.t); dY+=-0.50*d*(bl.hand?1:-1); fl+=0.12*Math.max(0,d); }
     C[0]=TK[0]; C[1]=py; C[2]=TK[2]; tilt(C,3,yawA,fl*0.7,sl*0.8); tilt(C,6,yawA+dY,fl,sl);
@@ -337,6 +343,11 @@ export function createBrawl(o){
     for(let h=0;h<2;h++){ const o=12+h*3; C[o]=m.W[h][0]; C[o+1]=m.W[h][1]; C[o+2]=m.W[h][2]; C[18+h*3]=m.E[h][0]; C[19+h*3]=m.E[h][1]; C[20+h*3]=m.E[h][2]; C[24+h*3]=m.H[h][0]; C[25+h*3]=m.H[h][1]; C[26+h*3]=m.H[h][2]; }
     void e; void lead; void rear; body(m.P,m.J,T+100); }
 
+  /* how far a man (the line from (cx, cz) + u*l0 to + u*l1) stays clear of the two bikes down on the dirt (each a footprint 2 m long, 1 m wide, on the side it fell to); less his half width and the bike's */
+  function bikeClear(cx,cz,ux,uz,l0,l1){ let best=9;
+    for(let k=0;k<2;k++){ const m=M[k]; if(!m.has) continue; const B=m.bike, c=Math.cos(B.h), s=Math.sin(B.h), ox=B.x-s*0.45, oz=B.z+c*0.45;
+      for(let i=0;i<=8;i++){ const a=l0+(l1-l0)*i/8, px=cx+ux*a, pz=cz+uz*a; for(let j=0;j<=8;j++){ const b=-0.95+1.9*j/8, d=Math.hypot(px-(ox+c*b),pz-(oz+s*b)); if(d<best) best=d; } } }
+    return best-0.85; }
   /* ---------------- both get up the way a fallen rider does (r3d-getup.js) ---------------- */
   function riseStep(m,q,k){
     const D=S.plan.down, r=role(k), t0=D.tUp0+(r===D.top?0:0.35), dur=D.dur[r===D.top?0:1];
@@ -404,13 +415,13 @@ export function createBrawl(o){
     /* the boots: planted while they carry him, a swing forward between (one cycle = two steps); standing: braced, one boot back */
     for(let f=0;f<2;f++){ const sg=f?1:-1; let p=(q.ph2+f*0.5)%1; if(p<0) p+=1; let rel, lift=0, toe=0;
       if(p<beta) rel=stride*beta*(0.5-p/beta); else { const u=(p-beta)/(1-beta); rel=stride*beta*(-0.5+sst(0,1,u)); lift=(0.07+0.12*runK)*Math.sin(PI*u); toe=0.35*Math.sin(PI*u); }
-      const br=act==="pull"||act==="wrap"?(f===0?0.20:-0.26):act==="block"?(f===0?0.12:-0.12):0;
+      const br=act==="pull"?(f===0?0.26:-0.36):act==="wrap"?(f===0?0.20:-0.26):act==="block"?(f===0?0.18:-0.30):0;
       const fwd=lerp(br,rel,mv), side=sg*lerp(act==="block"?0.17:0.13,0.10,mv), hd=h+sg*lerp(0.18,0.05,mv);
       const ax=q.x+c*fwd-s*side, az=q.z+s*fwd+c*side, o=30+f*3; C[o]=ax; C[o+1]=gyOf(ax,az)+0.09+lift*mv; C[o+2]=az;
       C[42+f*2]=hd; C[43+f*2]=toe*mv; C[36+f*3]=Math.cos(hd); C[37+f*3]=0.05; C[38+f*3]=Math.sin(hd); }
     /* the hips and the chest: forward at a run (the hips turn with the legs, the shoulders against them), braced and leaning back when he drags */
     let lean=0.05+0.15*runK*mv, crouch=0.02*mv+0.05*runK; const twist=0.16*mv*Math.sin(q.ph2*TAU), bob=(0.012+0.025*runK)*mv*Math.cos(q.ph2*2*TAU);
-    if(act==="ready"){ lean=0.16; crouch=0.06; } else if(act==="wrap"){ lean=0.26; crouch=0.07; } else if(act==="pull"){ lean=-0.08+0.05*Math.sin(T*5.3+j); crouch=0.09; } else if(act==="hold"){ lean=0.02; crouch=0.05; } else if(act==="block"){ lean=0.24+0.04*Math.sin(T*4.1); crouch=0.07; }   /* (the man between them leans into the one he holds back) */
+    if(act==="ready"){ lean=0.16; crouch=0.06; } else if(act==="wrap"){ lean=0.26; crouch=0.07; } else if(act==="pull"){ lean=-0.20+0.06*Math.sin(T*5.3+j); crouch=0.15; } else if(act==="hold"){ lean=0.0; crouch=0.07; } else if(act==="block"){ lean=0.24+0.04*Math.sin(T*4.1); crouch=0.07; }   /* (the man between them leans into the one he holds back) */
     let y=gyOf(q.x,q.z)+HIP+0.025-crouch+bob;   /* (a little taller than a rider in his boots: he stands, he does not squat) */
     for(let f=0;f<2;f++){ const sg=f?1:-1, hx=q.x-s*0.095*sg, hz=q.z+c*0.095*sg, dx=C[30+f*3]-hx, dz=C[32+f*3]-hz, top=C[31+f*3]+0.03+Math.sqrt(Math.max(0.05,0.868*0.868-dx*dx-dz*dz)), q2=(top-y)/0.012; y=q2>30?y:q2<-30?top:y-0.012*Math.log(1+Math.exp(-q2)); }
     C[0]=q.x; C[1]=y; C[2]=q.z; tilt(C,3,h+twist,lean*0.5,0); tilt(C,6,h-twist*0.8,lean,0);

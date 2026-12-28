@@ -104,7 +104,7 @@ function clinch(P,r,t,tired,key){ const w=P.win, lead=P.lead[w], rear=1-lead, n=
   let tt=t+0.5; for(let i=0;i<n;i++){ const last=i===n-1, kd=last?"upper":"body"; P.blows.push({t:+(tt+0.22).toFixed(3),t0:+tt.toFixed(3),who:w,hand:rear,kind:kd,land:last?(r()<0.7?1:3):2,pw:0.75}); tt+=(last?0.42:0.30)+0.06*r()+0.06*tired; }
   return tt+0.3; }
 /* a headlock: one man has the other's head under his arm (the lead arm round the neck), the other bent over, his arms round the first man's waist; two short uppercuts into the face, a punch back to the ribs; then the man held drives through and both go down */
-function headlock(P,r,t,key){ const w=r()<0.6?P.win:1-P.win, o=1-w, lead=P.lead[w], d=1.9+0.5*r(); P.lock.push({who:w,hand:lead,t0:+t.toFixed(3),t1:+(t+d).toFixed(3)}); key(t+0.35,0.46,0,0); key(t+d-0.25,0.46,0,1);
+function headlock(P,r,t,key){ const w=r()<0.6?P.win:1-P.win, o=1-w, lead=P.lead[w], d=1.9+0.5*r(); P.lock.push({who:w,hand:lead,t0:+t.toFixed(3),t1:+(t+d).toFixed(3)}); key(t+0.35,0.52,0,0); key(t+d-0.25,0.52,0,1);
   let tt=t+0.75; for(let i=0;i<2;i++){ P.blows.push({t:+(tt+0.24).toFixed(3),t0:+tt.toFixed(3),who:w,hand:1-lead,kind:"upper",land:1,pw:0.85}); tt+=0.55+0.1*r(); }
   P.blows.push({t:+(t+1.0+0.3*r()).toFixed(3),t0:+(t+0.75).toFixed(3),who:o,hand:r()<0.5?0:1,kind:"body",land:2,pw:0.6}); P.lockNext=o;
   return t+d-0.15; }
