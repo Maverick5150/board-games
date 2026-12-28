@@ -24,7 +24,7 @@ import {applyApparel,AP_VERT_DECL,AP_VERT_SET} from "./r3d-rider-apparel.js";   
 import {clothSheet} from "./r3d-rider-cloth.js";   /* the cloth package: the folds baked from a cloth simulation */
 import {dressList} from "./r3d-era.js";   /* the periods: a maker's colours by year */
 import {gearTexture,gearCell,gearSet,packRGB} from "./r3d-gear.js";   /* number 30: the race gear: the atlas of printed layouts, who wears what */
-import {printNew,printStep} from "./r3d-crisp.js";   /* crystal clear surfaces: the three biggest riders' back and chest print at twice the atlas' fineness */
+import {printNew,printStep,printKeep,printBack} from "./r3d-crisp.js";   /* crystal clear surfaces: the three biggest riders' back and chest print at twice the atlas' fineness */
 export {BIKE} from "./r3d-bike.js";   /* (the old import path) */
 export {emit,stepParticles} from "./r3d-fx.js";   /* (the old import path: the particles moved to r3d-fx.js; the first argument is now the particle system FX.part, no longer the rider set) */
 
@@ -395,6 +395,9 @@ export function relod(R,cam){
 let FINE_LIVE=null, FINE_NONE=null;
 function fineNone(){ if(!FINE_NONE){ FINE_NONE=new THREE.DataTexture(new Uint8Array(4),1,1,THREE.RGBAFormat,THREE.UnsignedByteType); FINE_NONE.needsUpdate=true; } return FINE_NONE; }
 function fineEnd(R){ const F=R.fine; if(!F) return; if(F.tex) F.tex.dispose(); F.tex=null; F.data=null; F.done=1; F.slot.fill(-1); if(R.G){ R.G.gearH.value=fineNone(); R.G.gearHR.value.set(-1,-1,-1); } if(FINE_LIVE===R) FINE_LIVE=null; }
+/* (the shows' cast, race3d.js) a second set of riders beside the race's own: ridersKeep() before it is made, ridersBack(k) after: the race's own riders keep their close-up outfits and prints */
+export function ridersKeep(){ const k={f:FINE_LIVE,p:printKeep()}; FINE_LIVE=null; return k; }
+export function ridersBack(k){ if(FINE_LIVE&&FINE_LIVE!==k.f) fineEnd(FINE_LIVE); FINE_LIVE=k.f; printBack(k.p); }
 function fineStep(R,dt,hp){
   const F=R.fine; if(F.done) return;
   let mv=0; for(let i=0;i<R.n;i++) if(R.vis[i]&&R.wind[i]>0.15) mv++;
