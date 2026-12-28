@@ -207,7 +207,7 @@ function fresh(p){ var f=fids(p); for(var i=0;i<f.length;i++) if(D.seen[f[i]]) r
 function pairPic(a,b){ var sa=seatOf(a), sb=seatOf(b); if(sa<0||sb<0) return riderPic(sa>=0?a:b); var p={ k:"pair", seats:[sa,sb], key:"pair|"+sa+"|"+sb, id:a }; if(fresh(p)) return p; p={ k:"pair", seats:[sb,sa], key:"pair|"+sb+"|"+sa, id:b }; if(fresh(p)) return p; return riderPic(a)||riderPic(b); }
 /* a flight over a stretch of the track no picture of this show has flown yet (the pictures carry the talk when the place's own shots are used up) */
 function lapFill(mind){ var F=null; try{ F=MX.PreShowView&&MX.PreShowView.feats?MX.PreShowView.feats():null; }catch(e){ F=null; } var L=F&&F.L; if(!L) return null; var best=null, bd=-1, b, j;
-  for(b=0;b<32;b++){ var x=(b+0.5)*L/32, d=1e9; for(j=0;j<D.flown.length;j++){ var dd=Math.abs(D.flown[j]-x); dd=Math.min(dd,L-dd); if(dd<d) d=dd; } if(d>bd){ bd=d; best=x; } }
+  for(b=0;b<32;b++){ var x=(b+0.5)*L/32, d=1e9, kx=Math.round(x/30); if(D.used["lap|"+kx]) continue; for(j=0;j<D.flown.length;j++){ var dd=Math.abs(D.flown[j]-x); dd=Math.min(dd,L-dd); if(Math.round(D.flown[j]/30)===kx){ d=-1; break; } if(dd<d) d=dd; } if(d>bd){ bd=d; best=x; } }   /* (never the piece of track a picture has shown or a stop will show) */
   if(best==null||bd<(mind||32)) return null; return { k:"venue", scene:"lap", s0:best, v:0, key:"lap|"+Math.round(best/30), lap:1 }; }
 function lapPic(sg,off){ var x=sg.sec; if(!x) return null; var s0=x.s0+(off||0); return { k:"venue", scene:"lap", s0:s0, v:0, key:"lap|"+Math.round(s0/30), lap:1 }; }
 function play(p,sg,ms){
@@ -258,7 +258,7 @@ function lowerOf(G,R,c){ var m=c.m||c, t=""; try{ t=MX.Show.lower(G,R,m).l2||"";
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 function rolling(sg){ return !!(sg&&sg.roll&&sg.talk&&sg.k!=="points"&&sg.k!=="slot"); }
 function seg(V,G,api,sg,el,kind){
-  if(!D||!D.on||D.el!==el){ off(null,true); D={ on:true, V:V, G:G, api:api, el:el, kind:kind, used:{}, seen:{}, flown:[], clips:[], seg:null, pic:null, cl:null, n:0, si:-1, seed:(G&&G.year||"")+"|"+(G&&G.ri|0)+"|"+kind, conv:[], log:[] }; if(kind==="pre"&&PREF&&PREF.flown) D.seen.air=1; if(kind==="pre"&&PREF&&PREF.stops) PREF.stops.forEach(function(x){ D.flown.push(x.s0,x.s0+60,x.s0+120); });   /* (the lap's own stops are kept for their cards) */   /* (the flight was the place from the air: not again) */ D.tm=setInterval(tick,400); }
+  if(!D||!D.on||D.el!==el){ off(null,true); D={ on:true, V:V, G:G, api:api, el:el, kind:kind, used:{}, seen:{}, flown:[], clips:[], seg:null, pic:null, cl:null, n:0, si:-1, seed:(G&&G.year||"")+"|"+(G&&G.ri|0)+"|"+kind, conv:[], log:[] }; if(kind==="pre"&&PREF&&PREF.flown) D.seen.air=1; if(kind==="pre"&&PREF&&PREF.stops) PREF.stops.forEach(function(x){ D.flown.push(x.s0,x.s0+60,x.s0+120); D.stopK=(D.stopK||{}); D.stopK[Math.round(x.s0/30)]=x.s0; });   /* (the lap's own stops are kept for their cards) */   /* (the flight was the place from the air: not again) */ D.tm=setInterval(tick,400); }
   D.seg=sg; D.si++; D.segT=Date.now(); D.cl=null; D.rm0=0; D.q=[];
   if(sg.conv&&D.conv.indexOf(sg.conv)<0) D.conv.push(sg.conv);
   if(kind==="post"&&sg.k==="clip"&&sg.m&&sg.m.t0!=null) D.clips.push([sg.m.t0,sg.m.t1]);   /* (a moment the highlights show is not rolled again behind the talk) */
@@ -271,7 +271,7 @@ function tick(){
     if(!sg.rs||!sg.talk||sg.k==="clip"||sg.k==="photo") return;
     var el=D.pic?now-D.pic.t:1e9, on=null; try{ on=D.V.preInfo&&D.V.preInfo(); }catch(e){ on=null; }
     if(D.pic&&el<D.pic.ms-150&&on) return; if(!D.pic&&D.pfail&&now-D.pfail<3000) return;
-    var p=null; if(sg.sec) p=lapPic(sg,D.pic&&D.pic.lap?(D.pic.s0-sg.sec.s0)+150:0); else if(D.pic&&D.pic.k==="rider"&&D.pic.id) p=riderPic(D.pic.id); if(!p) p=bpic(sg.cam==="crowd"?"crowd":sg.cam==="crew"?"crew":"venue");
+    var p=null; if(sg.sec){ var o0=D.pic&&D.pic.lap?(D.pic.s0-sg.sec.s0)+150:0, q; for(var qi=0;qi<4&&!p;qi++){ q=lapPic(sg,o0+qi*60); if(q&&!(o0&&(D.used[q.key]||(D.stopK&&D.stopK[Math.round(q.s0/30)]!=null&&D.stopK[Math.round(q.s0/30)]!==sg.sec.s0)))) p=q; } if(!p) p=lapFill(32); }   /* (flying on: never onto a piece of track shown before or kept for another stop) */ else if(D.pic&&D.pic.k==="rider"&&D.pic.id) p=riderPic(D.pic.id); if(!p) p=bpic(sg.cam==="crowd"?"crowd":sg.cam==="crew"?"crew":"venue");
     play(p,sg,sg.sec?9000:7600); return;
   }
   if(D.kind==="post"&&rolling(sg)&&!D.cl&&now-D.segT>650){ var c=null; if(sg.rm&&!D.rm0){ D.rm0=1; var m=sg.rm; c={ t0:m.t0, t1:m.t1, tm:m.tm, a:m.a, d:m.d, k:m.k, s:m.a, why:"m", m:m }; } while(!c&&D.q&&D.q.length) c=clipFor(D.q.shift()); if(!c) c=clipFor(null); if(c) roll(c); else D.cl={ none:1 }; }
