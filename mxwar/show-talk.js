@@ -48,7 +48,8 @@ function spec(seg,n,kind,tNow){
     if(m.k==="lastlap"){ sp.ldId=Rr&&m.ld>=0&&Rr.r[m.ld]?Rr.r[m.ld].id:null; sp.sdId=Rr&&m.sd>=0&&Rr.r[m.sd]?Rr.r[m.sd].id:null; sp.lgap=m.lgap; }
     if(m.t0!=null&&m.tm!=null&&!seg.again) sp.orig={ t0:m.t0, t1:m.t1, tm:m.tm, aId:sp.aId, dId:sp.dId, k:m.k, key:seg.K?seg.K.key:null };   /* N5: the original live call of this moment is said again over the clip (announce.js replayCalls) */
     if(seg.title&&seg.back) sp.first=seg.first?{ ph:"pre", k:"back", ms:seg.ms, now:tNow }:{ ph:"pre", k:"bridge", ms:seg.ms, now:tNow };
-    else if(seg.title) sp.first={ ph:"post", k:"open", unseen:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&!x.seen; }), close:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&x.gap!=null&&x.gap<0.5; }), ms:seg.ms, now:tNow };
+    else if(seg.title&&!seg.noOpen) sp.first={ ph:"post", k:"open", unseen:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&!x.seen; }), close:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&x.gap!=null&&x.gap<0.5; }), ms:seg.ms, now:tNow };   /* (noOpen: the day's format opens on the play's own call, show-formats.js) */
+    if(seg.pre&&seg.pre.length) sp.first={ ph:"post", k:"talk", talk:seg.pre, rs:1, ms:seg.ms, now:tNow };   /* (the format's one line before a play: the best moment of the person at home, once recorded) */
     return sp;
   }
   if(seg.k==="points"){ sp.k="points"; var rw=seg.rows||[]; if(rw[0]) sp.redId=rw[0].id; if(rw[1]) sp.secondId=rw[1].id; return sp; }
