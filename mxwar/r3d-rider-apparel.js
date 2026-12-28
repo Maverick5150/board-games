@@ -238,6 +238,9 @@ const AP_FS_PHYS=`
   material.clearcoat*=apCc*(1.0-apMk);
  #endif
 #endif
+#if defined(MX_APPAREL) && defined(MX_APPAREL_HELMET)
+ material.specularColor*=apSt; material.specularF90*=min(min(apSt.r,apSt.g),min(apSt.b,1.0));   /* the helmet team (r3d-helmet.js): a mirror lens throws the world back in its coating's colour */
+#endif
 `;
 
 /* the faces package: the helmet's shade on the face (the direct light only), and what a lens mirrors, in the scene's own colours (the hemisphere's sky and ground, the key light for what shines) */

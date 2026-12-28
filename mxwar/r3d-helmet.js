@@ -188,18 +188,18 @@ export function helmWords(THREE,year){
    same helmet in the heat and in the main. ---- */
 export const HELM_FS_DECL=`
 /* the helmet team (r3d-helmet.js): the mirror lens's light (emissive), helpers */
-vec3 apMr=vec3(0.0);
+vec3 apMr=vec3(0.0), apSt=vec3(1.0);   /* (apSt: the colour of what a surface mirrors, 1 = as it was; the lens: its coating's) */
 float hmS(float d,float fq){ return smoothstep(-fq,fq,d); }   /* inside (d > 0), the edge a pixel wide */
 float hmTri(float x){ return abs(fract(x)-0.5)*2.0; }
 vec3 hmLoud(float r){ int k=int(r*5.0); return k==0?vec3(1.0,0.80,0.02):(k==1?vec3(0.20,1.0,0.10):(k==2?vec3(1.0,0.30,0.01):(k==3?vec3(0.05,0.70,1.0):vec3(1.0,0.06,0.40)))); }   /* a loud accent: fluo yellow, green, orange, cyan, pink */
 /* THE LENS'S COATINGS (linear, made for the film curve of r3d-look.js: a deep colour comes out strong, a pale one goes white): the top, the middle, the deep part of each */
 const vec3 hmLT[21]=vec3[21](
   vec3(0.50,0.21,0.004),vec3(0.56,0.085,0.002),vec3(0.30,0.016,0.004),   /* gold to orange */
-  vec3(0.010,0.21,0.56),vec3(0.008,0.070,0.47),vec3(0.035,0.010,0.21),   /* ice blue */
+  vec3(0.004,0.17,0.56),vec3(0.004,0.050,0.47),vec3(0.035,0.010,0.21),   /* ice blue */
   vec3(0.56,0.035,0.018),vec3(0.42,0.015,0.25),vec3(0.13,0.008,0.28),    /* red to violet */
   vec3(0.22,0.030,0.56),vec3(0.05,0.020,0.48),vec3(0.02,0.008,0.19),     /* violet to blue */
   vec3(0.52,0.25,0.005),vec3(0.58,0.04,0.012),vec3(0.24,0.008,0.06),     /* fire: gold to red */
-  vec3(0.34,0.30,0.004),vec3(0.03,0.30,0.020),vec3(0.015,0.07,0.21),     /* green-gold to blue */
+  vec3(0.30,0.17,0.001),vec3(0.006,0.25,0.003),vec3(0.010,0.05,0.21),    /* green-gold to blue */
   vec3(0.010,0.28,0.33),vec3(0.015,0.11,0.40),vec3(0.06,0.01,0.20));    /* teal to indigo */
 /* which coating: one rider in two wears one that goes with the team's main colour, the other one of them all, gold and fire the most (the paddock's own favourites) */
 const int hmLA[10]=int[10](0,0,4,4,1,2,3,5,6,0);
@@ -245,7 +245,7 @@ export const HELM_FS_PAINT=`
     float sl=min(0.0475-abs(lx-0.027),0.0065-abs(lz-0.040)); float sd2=min(sl,ly-0.052); float sv=smoothstep(-fq,fq,sd2)*smoothstep(0.050,0.075,ly); { float mh=0.5+0.5*sin(lx*1100.0)*sin(ly*1100.0+lz*300.0); c=apVentEdge(c,sd2,fq); c=mix(c,vec3(0.014)+vec3(0.03)*mh,sv); }   /* the scooped vents beside the spine: dark mesh */
     float rs=min(0.030-abs(lz-0.040),0.0070-abs(ly+0.083)); float rsm=smoothstep(-0.115,-0.135,lx); c=apVentEdge(c,rs-1.0*(1.0-rsm),fq); c=mix(c,vec3(0.012),smoothstep(-fq,fq,rs)*rsm);   /* the two slots under the tail */
     { int wr=int(hr2*8.0); vec3 ink=dot(c,vec3(0.33))>0.5?vec3(0.02):vec3(1.0);
-      if(lz>0.100){ vec2 wq=vec2((lx*sign(lp.z)+0.075)/0.130,(ly+0.073)/0.034); if(wq.x>0.0&&wq.x<1.0&&wq.y>0.0&&wq.y<1.0){ vec4 wt=textureLod(uWords,vec2((float(wr&1)+wq.x)*0.5,1.0-(float(wr>>1)+1.0-wq.y)*0.25),log2(max(mpp*600.0,1.0))); c=mix(c,ink,wt.a*0.95); } }   /* one of the game's own sponsor names, on both sides under the strap */
+      if(lz>0.072){ vec2 wq=vec2(0.5+sign(lp.z)*(lx+0.065)/0.106,(ly+0.068)/0.028);   /* (behind the chin bar's end, both sides read from the front) */ if(wq.x>0.0&&wq.x<1.0&&wq.y>0.0&&wq.y<1.0){ vec4 wt=textureLod(uWords,vec2((float(wr&1)+wq.x)*0.5,1.0-(float(wr>>1)+1.0-wq.y)*0.25),log2(max(mpp*600.0,1.0))); c=mix(c,ink,wt.a*0.95); } }   /* one of the game's own sponsor names, on both sides under the strap */
       { vec2 n=vec2(0.5+lp.z/0.115,0.30+0.65*(ly-0.040)/0.058); if(lx<-0.045&&ly>0.040&&n.x>0.01&&n.x<0.99&&n.y>0.01&&n.y<0.99){ vec4 t=textureLod(uNum,vec2((vApN.x+n.x)*uNumG.x,1.0-(vApN.y+1.0-n.y)*uNumG.y),log2(max(mpp*uNumG.z/0.115,1.0))); c=mix(c,t.rgb,t.a); } }   /* the race number on the back */
       if(lz>0.100){ vec2 n=vec2(0.5+(lx*sign(lp.z)-0.062)/0.036,0.30+0.65*(ly+0.040)/0.034); if(lx>0.040&&lx<0.080&&ly>-0.040&&ly<-0.006&&n.x>0.01&&n.x<0.99&&n.y>0.01&&n.y<0.99){ vec4 t=textureLod(uNum,vec2((vApN.x+n.x)*uNumG.x,1.0-(vApN.y+1.0-n.y)*uNumG.y),log2(max(mpp*uNumG.z/0.036,1.0))); c=mix(c,t.rgb,t.a); } } }   /* and small on each side */
     { float fr=pow(1.0-clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.0,1.0),3.0); apMr+=vec3(0.55,0.65,0.85)*fr*0.20; }   /* edge light */
@@ -290,10 +290,11 @@ export const HELM_FS_PAINT=`
     vec3 mc=mix(cD,cM,smoothstep(0.30,0.58,t)); mc=mix(mc,cT,smoothstep(0.62,0.97,t));
     float lum=(0.03+0.97*smoothstep(0.24,0.50,t))*(1.0-0.42*smoothstep(0.78,1.0,ua))*(1.0-0.50*smoothstep(0.88,1.0,gy));
     float s0=0.30*rw.x+0.18*rw.z-0.10, sd=(gy-0.80)+0.34*(u-s0);
-    float stA=(1.0-smoothstep(0.012,0.045,abs(sd)))*smoothstep(0.40,0.62,gy)*(1.0-0.75*ua), stB=(1.0-smoothstep(0.003,0.012,abs(sd+0.085)))*smoothstep(0.45,0.66,gy)*(1.0-0.85*ua);
-    float hl=pow(max(dot(rv,Lk),0.0),70.0);
-    apMr=(mc*lum*0.62+vec3(1.0,0.98,0.94)*(stA*0.34+stB*0.24+hl*0.9))*(1.0-0.75*smoothstep(0.030,0.0,abs(lp.z))*(1.0-smoothstep(0.15,0.38,gy)));   /* (the nose cut stays dark) */
-    c=vec3(0.004,0.004,0.005); apGl=0.10; apGp=40.0; apRm=0.12; }
+    float sw=smoothstep(0.40,0.62,gy)*(1.0-0.75*ua), stA=(1.0-smoothstep(0.004,0.013,abs(sd)))*sw, stH=(1.0-smoothstep(0.010,0.050,abs(sd)))*sw, stB=(1.0-smoothstep(0.002,0.008,abs(sd+0.085)))*smoothstep(0.45,0.66,gy)*(1.0-0.85*ua);
+    float hl=pow(max(dot(rv,Lk),0.0),420.0);   /* (the key light's glint: a hard small spark; a soft wide one laid a pale blot over the colour) */
+    apMr=(mc*lum*0.62*(1.0+1.3*stH)+vec3(1.0,0.98,0.94)*(stA*0.34+hl*0.9)+mix(vec3(1.0),mc*2.2,0.5)*stB*0.16)*(1.0-0.75*smoothstep(0.030,0.0,abs(lp.z))*(1.0-smoothstep(0.15,0.38,gy)));   /* (the nose cut stays dark; the streak: a thin white core in a glow of the coating's own colour, not a wide white band) */
+    apSt=cM*(0.50/max(max(cM.r,cM.g),max(cM.b,1e-3)));   /* (what the coating mirrors: the venue's lights in its colour, softer than bare glass would: a floodlight at full strength burnt a white blot into it) */
+    c=vec3(0.0); apGl=0.0; apGp=40.0; apRm=0.0; }   /* (black glass: the film curve lifts any grey on it, a key light's 0.02 on the glass took a third of the colour away; the glint is the spark above) */
    else if(part<10.6){
     /* THE CHIN BAR: the main colour, the second down its sides, the third at its lower edge, the middle vent and a slanted vent each side with dark mesh */
     c=HA; c=mix(c,HB,smoothstep(-fq,fq,lz-0.040)*smoothstep(-0.050,-0.058,ly)); c=mix(c,HC,smoothstep(-0.140,-0.146,ly));
