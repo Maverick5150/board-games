@@ -30,6 +30,11 @@ export function createInterview(env){
   const wp=(a,b)=>[anchor.x+E1[0]*a+RR[0]*b*camSide, anchor.z+E1[1]*a+RR[1]*b*camSide];   /* a place in the stage's frame: a along the lens' axis (toward the camera), b to the screen's right */
   const gyF=(x,z)=>gy0(x,z);
   function mat16(o,x,y,z,h,roll){ const c=Math.cos(h), s=Math.sin(h), cr=Math.cos(roll), sr=Math.sin(roll); o[0]=c; o[1]=0; o[2]=s; o[3]=0; o[4]=-s*sr; o[5]=cr; o[6]=c*sr; o[7]=0; o[8]=-s*cr; o[9]=-sr; o[10]=c*cr; o[11]=0; o[12]=x; o[13]=y; o[14]=z; o[15]=1; }
+  /* his mechanic and the team's manager (r3d-iv-people.js, given by race3d.js as I.peopleObj): behind him, left and right, watching, in his team's colour. Until they are made one of the game's own men stands there; they step in at a cut (I.people()) */
+  let PEO=null; const PST={rider:[0,0,0],lady:[0,0,0],talk:0,ask:0}, PSH={mesh:{visible:true,geometry:{instanceCount:2,attributes:{iP:{array:new Float32Array(8),count:2}}}}};
+  I.people=function(){ const P=I.peopleObj; if(!P||!P.root||!spec||PEO===P) return; PEO=P; if(MECH) MECH.on=false; const A=PSH.mesh.geometry.attributes.iP.array, c=lin(spec.cap!=null?spec.cap:0x3366aa);
+    for(let k=0;k<2;k++){ const q=k?wp(-2.3,1.25):wp(-2.0,-1.15), y=gyF(q[0],q[1]), h=Math.atan2(anchor.z-q[1],anchor.x-q[0]); P.set(k,q[0],y,q[1],h); A[k*4]=q[0]; A[k*4+1]=y; A[k*4+2]=q[1]; A[k*4+3]=h; }
+    P.team(c[0],c[1],c[2]); scene.add(P.root); P.root.visible=true; if(I.guests) I.guests.push(PSH); };
   /* ---------------- the set ---------------- */
   function build(sp){
     const rnd=rng(hash(sp.id+"|"+sp.seed+"|set")), nm=SETUPS[setup], team=sp.cap!=null?sp.cap:0x3366aa, S=makeStatic();
@@ -89,9 +94,9 @@ export function createInterview(env){
     bottle=new THREE.Mesh(new THREE.CylinderGeometry(0.032,0.032,0.19,8,1),new THREE.MeshLambertMaterial({color:0x3b8fd6})); bottle.visible=false; bottle.frustumCulled=false; scene.add(bottle); own.push(bottle.geometry,bottle.material);
     /* team mates of his own team who stand and walk by (the same rider figure, from his joints) */
     I.ext=[]; (sp.ext||[]).slice(0,2).forEach((q,k)=>{ const m=createMan(gyF,(h0>>k)%89), pp=k?wp(-0.9,2.4):wp(-0.4,-2.6); m.x=pp[0]; m.z=pp[1]; m.h=Math.atan2(anchor.z-pp[1],anchor.x-pp[0])+(k?0.7:-0.5); m.breath=0.35; m.step(0.016,0); const bq=k?wp(-3.0,3.4):wp(-2.5,-3.8); const bm=new Float64Array(16); mat16(bm,bq[0],gyF(bq[0],bq[1])+0.02,bq[1],Math.atan2(RR[1],RR[0])+k,0.2); I.ext.push({i:q.i,m:m,J:m.J,bikeM:bm,bx:bq[0],bz:bq[1],bh:Math.atan2(RR[1],RR[0])+k}); });
-    I.walkSet=setup===7&&!sp.lady;   /* (with the lady reporter the two stand still here too: beside a walking man she would cover him in the close picture; the tester: the rider-model reporter keeps his place, or his back filled the close shot) */ I.rep=RP; I.on=true; I.step(0.016,0,0,false,0,false,""); };
+    I.walkSet=setup===7&&!sp.lady;   /* (with the lady reporter the two stand still here too: beside a walking man she would cover him in the close picture; the tester: the rider-model reporter keeps his place, or his back filled the close shot) */ I.rep=RP; I.on=true; I.people(); I.step(0.016,0,0,false,0,false,""); };
   I.stop=function(){ const LD0=I.reporterObj; if(LD0&&LD0.root){ LD0.root.visible=false; if(LD0.root.parent) LD0.root.parent.remove(LD0.root); }   /* (she leaves the stage with the stage) */
-    if(statics){ scene.remove(statics); statics.geometry.dispose(); statics.material.dispose(); statics=null; } if(CR){ scene.remove(CR.mesh); CR.dispose(); CR=null; } FANS.length=0; WALK=[]; RP=null; repC=null; MECH=null; I.rep=null;
+    if(PEO){ PEO.root.visible=false; scene.remove(PEO.root); PEO=null; } if(statics){ scene.remove(statics); statics.geometry.dispose(); statics.material.dispose(); statics=null; } if(CR){ scene.remove(CR.mesh); CR.dispose(); CR=null; } FANS.length=0; WALK=[]; RP=null; repC=null; MECH=null; I.rep=null;
     if(mic){ scene.remove(mic); mic=null; } if(bottle){ scene.remove(bottle); bottle=null; } for(const o of own){ try{ o.dispose&&o.dispose(); }catch(e){} } own.length=0; I.guests=null; HER.on=false; I.on=false; I.i=-1; I.ext=[]; M=null; };
   /* ---------------- what he does ---------------- */
   /* the gestures (hand goals in the frame of his shoulders: forward, right, up; r = +1 his right hand) */
@@ -163,6 +168,7 @@ export function createInterview(env){
           hxw=lerp(ox,mxw-ch*0.14,g2); hyw=lerp(oy,myw-0.03,g2); hzw=lerp(oz,mzw-sh*0.14,g2); dX=mxw-hxw; dY=myw-hyw; dZ=mzw-hzw; const dl=Math.hypot(dX,dY,dZ)||1; dX/=dl; dY/=dl; dZ/=dl; }
         else on=false; mic.visible=on;   /* (a reporter with a microphone of her own in her hand: the stage's is not drawn) */ if(on){ mic.position.set(hxw+dX*0.01,hyw+dY*0.01+0.01,hzw+dZ*0.01); mic.lookAt(hxw+dX,hyw+dY+0.01,hzw+dZ); } } }
     /* the mechanic watches him, arms folded; the crew walk by; the fans wave */
+    if(PEO&&PEO.update){ const q=PST; q.rider[0]=_hd[0]; q.rider[1]=_hd[1]; q.rider[2]=_hd[2]; q.lady[0]=repS.x; q.lady[1]=gyF(repS.x,repS.z)+1.54; q.lady[2]=repS.z; q.talk=I.talk; q.ask=I.ask; PEO.update(dt,t,q); }
     if(MECH){ MECH.hy=0.25*Math.sin(t*0.4+MECH.ph); MECH.lean=0.02*Math.sin(t*0.6+MECH.ph); }
     for(const w of WALK){ const tt=t*w.sp*0.8+w.ph, wrap=(tt%14)/14, b=(w.dir>0?-6+12*wrap:6-12*wrap), p=wp(w.a,b), q=w.p; q.x=p[0]; q.z=p[1]; q.y=gyF(p[0],p[1]); q.th=Math.atan2(w.dir>0?RR[1]*camSide:-RR[1]*camSide,w.dir>0?RR[0]*camSide:-RR[0]*camSide); q.v=1.4*w.sp; q.gait=t*w.sp*4.2+w.ph; const s=Math.sin(q.gait); q.aP=0.1-0.55*s; q.bP=0.1+0.55*s; q.aE=0.3; q.bE=0.3; q.hy=0.3*Math.sin(t*0.5+w.ph); }
     for(const f of FANS){ const ph=t*1.0+f.ph, q=f.p; q.hy=0.35*Math.sin(ph*0.7); if(f.kind){ q.aP=2.7+0.12*Math.sin(ph*6); q.aA=0.25; q.aE=0.3+0.2*Math.sin(ph*6); q.bP=2.6+0.12*Math.sin(ph*6+1); q.bA=0.25; q.bE=0.3; } else { q.aP=0.1+0.04*Math.sin(ph*0.9); q.bP=0.1; } }
