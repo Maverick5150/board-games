@@ -137,6 +137,10 @@ function annOn(){ return !!(BOOTH&&BOOTH.callsRace()); }
 function annFeed(ev){ if(BOOTH&&G) try{ BOOTH.feed(G,ev); }catch(e){} }
 function annShown(kind,info){ if(BOOTH) try{ BOOTH.shown(kind,info); }catch(e){} }
 /* the camera goes where the announcers talk: the booth tells the 3D director what each line is about (the story: kind, the riders' seats, how long) the moment the line starts (r3d-cams.js focus) */
+/* E1: what the picture can show (the announcer begins no filler about a rider the camera cannot show, and is quiet in an instant replay) */
+var annPicture={ reach:function(seats){ if(!(V3&&V3.canSeat&&race3D())) return 1; var all=2; for(var i=0;i<seats.length;i++){ var c=V3.canSeat(seats[i]); if(c<0) return 0; if(!c) return 0; if(!V3.see(seats[i])) all=1; } return all; }, replaying:function(){ try{ return !!(V3&&V3.replaying&&race3D()&&V3.replaying()); }catch(e){ return false; } }, age:function(){ try{ return V3&&V3.shotAge&&race3D()?V3.shotAge():99; }catch(e){ return 99; } }, crash:function(){ try{ return !!(V3&&V3.crashOn&&race3D()&&V3.crashOn()); }catch(e){ return false; } } };
+function annCut(id){ if(!(V3&&V3.storyReady&&race3D())) return true; try{ return V3.storyReady(id); }catch(e){ return true; } }
+function annVoice(id){ if(V3&&V3.voiceStart&&race3D()) try{ V3.voiceStart(id); }catch(e){} }
 function annStory(st){ if(V3&&V3.focus&&race3D()) try{ V3.focus(st); }catch(e){} }
 /* the race clock the picture is at (the view riding the time model): the commentator reads its gaps, places and lap times at that moment */
 function annClock(){ var T=TRK; if(!T||!T.model||!T.model()||!ui.rc||!ui.rc.tm||ui.view!=="race") return null; return {t:T.clock(),rate:T.rate>0?T.rate:1}; }
@@ -3627,7 +3631,7 @@ readRiders();
 /* the announcers: the booth, its captions (the band under the track; one on top for the sheets and the season) and its mode on the page */
 if(MX.Booth&&MX.Announce&&window.BGVoice){
   try{
-    BOOTH=MX.Booth.create({speed:function(){ return cfg.speed; },ctx:annCtx,sayNames:annNames,onChange:annMode,onStory:annStory,clock:annClock,career:annCareer});
+    BOOTH=MX.Booth.create({speed:function(){ return cfg.speed; },ctx:annCtx,sayNames:annNames,onChange:annMode,onStory:annStory,picture:annPicture,cutReady:annCut,onVoice:annVoice,clock:annClock,career:annCareer});
     capEls=BOOTH.attach({band:$("capBand"),top:document.body})||null;
     if(capEls&&capEls.top) capEls.top.el.classList.add("mx-capfix");
     if(capEls&&capEls.band){ var idle=document.createElement("span"); idle.className="mx-capidle"; idle.textContent="Adam and Eric on the call"; $("capBand").appendChild(idle); }
