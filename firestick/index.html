@@ -625,7 +625,7 @@ function closeRoom(msg){
 /* step 10 colour pick (Trouble, Sorry!, and Risk since brief 58): the lobby message lists the game's colours (colors), so a phone shows a picker with the colours
    other phones hold greyed out; a phone sends {t:"color"} and the host moves its seat when that colour is free. Other games: no list. */
 function pickColors(){ return chosenGame==="trouble"||chosenGame==="sorry"||chosenGame==="risk"||!!(plugE()&&plugE().pickColors); }   // Risk (brief 58): the army colours ARE the seat colours the phones picked (red, blue, green, yellow, black, pink, the solo page's colour names)
-function broadcastLobby(){ var m={t:"lobby", players:Object.keys(players).map(function(p){return players[p];})}; if(pickColors()&&!psMode) m.colors=ORDER().slice(); send(m, true); }
+function broadcastLobby(){ var m={t:"lobby", players:Object.keys(players).map(function(p){return players[p];})}; if(pickColors()&&!psMode) m.colors=ORDER().slice(); if(psMode) m.saved=1; send(m, true); }   // (saved: a saved game goes on; a phone offers no new rider for it)
 
 function onMsg(o){
   if(o&&o.pid&&typeof o.pid==="string") lastSeen[o.pid]=Date.now();
@@ -770,6 +770,7 @@ function openMenu(){
   if(!B.sheet.isOpen(el)) B.sheet.open(el,{dismissible:true,focus:gameOver?"#pmSee":"#pmResume",onClose:function(){ if(el._quiet) return; if(gameOver&&!winShown) setTimeout(openVictory,250); }});
   rjTickOn(); return true;
 }
+function menuNote(){ try{ var d=window.PartyGames&&PartyGames.tv?PartyGames.tv(chosenGame):null; return d&&typeof d.menuNote==="function"?String(d.menuNote()||""):""; }catch(e){ return ""; } }   // a game's own Menu line (Motocross War: the race waits)
 function closeMenu(){ var B=BG(), el=$("pmMenu"); if(el&&B&&B.sheet&&B.sheet.isOpen(el)) B.sheet.close(el); }
 function menuRefresh(){ if(menuOpen()) renderMenu(); }
 /* brief 57: Game speed and Computer skill, in the Menu of a game that has at least one computer at the table (a seat no phone holds, or a phone that is away); the same words as the lobby */
@@ -798,7 +799,7 @@ function renderMenu(){
       '<span class="pm-seat__t"><span class="pm-seat__nm">'+esc(nm)+(w==="cpu"&&B&&B.icon?'<span class="bg-player__cpu" title="Computer">'+B.icon("cpu")+'</span>':"")+'</span><span class="pm-seat__why">'+esc(nm+(w==="left"&&gone[c]&&gone[c].saved?" has not come back yet. The computer plays the seat.":why[w]))+'</span>'+
       (iv?'<span class="pm-seat__exp" data-exp="'+attr(c)+'">Seat code '+esc(iv.code)+' · '+mmss(iv.exp-now)+' left</span>':'')+'</span>'+
       '<button type="button" class="bg-btn bg-btn--secondary pm-inv" data-inv="'+attr(c)+'" aria-label="'+attr((iv?"Show the invite for ":"Invite ")+nm+" back")+'"><span data-icon="qr" aria-hidden="true"></span>'+(iv?"Show code":"Invite")+'</button></li>'; }).join("");
-  el.innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="bg-sheet__head"><div><h2 class="bg-sheet__title" id="pmTitle">Menu</h2><p class="bg-sheet__sub">'+esc(gameTitle(chosenGame))+(rulesLine()?' · '+esc(rulesLine()):'')+' · Room '+esc(room||"")+(gameOver?' · the game is over':' · the '+(nobodyHere()?'computers':'phones')+' keep playing while this is open')+'</p></div></div>'+
+  el.innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="bg-sheet__head"><div><h2 class="bg-sheet__title" id="pmTitle">Menu</h2><p class="bg-sheet__sub">'+esc(gameTitle(chosenGame))+(rulesLine()?' · '+esc(rulesLine()):'')+' · Room '+esc(room||"")+(gameOver?' · the game is over':' · '+(menuNote()||'the '+(nobodyHere()?'computers':'phones')+' keep playing while this is open'))+'</p></div></div>'+
     '<div class="pm-acts">'+(gameOver?'<button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="pmSee"><span data-icon="trophy" aria-hidden="true"></span>See the result</button>':'<button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="pmResume"><span data-icon="resume" aria-hidden="true"></span>Resume</button>')+
     (gameOver&&canPlayAgain()?'<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmAgain" aria-label="Play again: the same players and rules"><span data-icon="reset" aria-hidden="true"></span>Play again</button>':'')+
     '<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmRulesBtn" aria-label="Rules in play"><span data-icon="info" aria-hidden="true"></span>Rules in play</button>'+
@@ -1716,7 +1717,7 @@ function psLobbyDraw(){
 }
 function psAdNote(){ var P=PSV(), ad=P&&P.adapters&&P.adapters[chosenGame]; return ad&&typeof ad.note==="string"?ad.note:""; }   // brief 78: a game's own plain sentence about what its save keeps (Scattergories: the round in progress)
 function psFocusId(id){ var nf=$(id); if(nf&&!nf.disabled){ var B=BG(); if(B&&B.focus&&B.focus.enabled&&B.focus.set) B.focus.set(nf); else nf.focus(); if(id==="psCont"){ var rc=document.querySelector(".lobby .rcol"); if(rc) rc.scrollTop=0; } } }   // (brief 120: the first focus of a lobby sits further down, so the list had scrolled and the words above Continue, whose game and how long ago, were out of sight on a TV)
-function psEnter(){ if(!psEnv) return; psMode=true; psDelArm=0; psLobbyDraw(); psFocusId($("psGo")&&!$("psGo").disabled?"psGo":"psNew"); }
+function psEnter(){ if(!psEnv) return; psMode=true; psDelArm=0; broadcastLobby(); psLobbyDraw(); psFocusId($("psGo")&&!$("psGo").disabled?"psGo":"psNew"); }
 function psLeave(){ psMode=false; renderLobby(); broadcastLobby(); psLobbyDraw(); psFocusId("psCont"); }   // "Start a new game instead": the ordinary lobby again (the same room, the phones stay)
 function psDelete(){
   var b=$("psDel"); if(!b) return;
