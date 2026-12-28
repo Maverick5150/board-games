@@ -160,7 +160,7 @@ function foamGeo(L,h,W){
       [a,b,T].forEach(v=>{ pos.push(v[0],v[1],v[2]); nor.push(nx,ny,nz); col.push(-1,-1,-1); }); const o=base+f*3; if(fl) idx.push(o,o+2,o+1); else idx.push(o,o+1,o+2); } }
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(col,3)); g.setIndex(idx); return g; }
 /* the covers: worn vinyl in dark, dull colours. [colour, how bright against the ground it stands on (1 = the dry soil)]; a short row is mostly of one colour. */
-const HCOV=[["#5a2220",0.62],["#3c2a21",0.50],["#1d1c1e",0.30],["#24382b",0.42],["#5a2220",0.80],["#222c44",0.42],["#7a2a22",0.95],["#7d6632",1.15]], HROW=[0,2,1,0,3,2,4,5,1,6,2,0,1,3,2,4,0,2,5,1,0,2,7,1];
+const HCOV=[["#5a2220",0.62],["#3c2a21",0.50],["#1d1c1e",0.30],["#24382b",0.42],["#5a2220",0.68],["#222c44",0.42],["#7a2a22",0.66],["#6a5630",0.58]], HROW=[0,2,1,0,3,2,4,5,1,6,2,0,1,3,2,4,0,2,5,1,0,2,7,1];
 /* the cover's paint, seams, scuffs, the race's dirt; aBc = colour, print (cell x, cell y; +10 = no words on this one) */
 const FS_HB=`float bkS=0.0; { int pi=int(floor(vBc.x+0.5)); vec3 an=abs(vBn); bool side=an.z>0.5, end=an.x>0.5, top=vBn.y>0.5; float gG=uSoB.w*uGk.x, H=uBL.y;
   float n1=bkN(vBk*vec3(5.0,7.0,6.0)), n2=bkN(vBk*vec3(19.0,27.0,21.0)), n3=bkN(vBk*vec3(71.0,83.0,77.0)), n4=bkN(vBk*vec3(173.0,191.0,181.0));
@@ -174,7 +174,7 @@ const FS_HB=`float bkS=0.0; { int pi=int(floor(vBc.x+0.5)); vec3 an=abs(vBn); bo
   float scr=smoothstep(0.80,0.92,bkN(vBk*vec3(4.0,71.0,63.0)))*0.55; cov*=1.0-scr;
   float rub=smoothstep(0.045,0.010,e1)*smoothstep(0.38,0.66,n2*0.7+n3*0.3); cov=mix(cov,vec3(0.95,0.90,0.84)*gG,rub*0.45*uHB.z);
   float foot=1.0-smoothstep(0.03,0.15+0.34*n1,vBh+0.12*(n2-0.5)), spl=smoothstep(0.57,0.72,n1*0.5+n2*0.5)*(1.0-smoothstep(0.30,0.66,vBh)*0.8), spk=smoothstep(0.66,0.78,n3)*(0.30+0.9*vBd);
-  float dirt=clamp((foot*(0.55+0.6*n2)+spl*0.75+spk*0.7)*uHB.y,0.0,0.96), dust=(top?0.42:0.16)*(0.35+n1)*(0.6+0.9*vBd)*uHB.y;
+  float dirt=clamp((foot*(0.55+0.6*n2)+spl*0.75+spk*0.7)*uHB.y,0.0,0.96), dust=(top?0.22:0.14)*(0.35+n1)*(0.6+0.9*vBd)*uHB.y;
   vec3 soil=mix(uSoA.rgb,uSoB.rgb,0.25+0.75*n3)*uGk.x*(0.62+0.72*n4);
   cov=mix(cov,uSoB.rgb*uGk.x*(0.85+0.3*n4),clamp(dust,0.0,0.6)); cov=mix(cov,soil,dirt);
   cov*=mix(0.50,1.0,smoothstep(-0.02,0.13,vBh));
@@ -184,7 +184,7 @@ const FS_HBN="{ vec3 bp=vBk*vec3(7.0,9.0,7.0); normal=normalize(normal+0.20*vec3
 function blockMat(hi,bales,pair,size,look){
   const mat=hi?new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:bales?0.95:0.62,metalness:0}):new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true}), hh=bales?0.25:hi?size[1]/2:0.275, UC={uCover:{value:null},uPA:{value:PALA.map(h=>new THREE.Color(h))},uPB:{value:PALB.map(h=>new THREE.Color(h))},uBL:{value:new THREE.Vector2(1.2,0.45)}};
   if(!bales) UC.uCover.value=coverTex();
-  const HB=hi&&!bales; if(HB){ const S=look&&look.soilRGB||[[0.095,0.055,0.028],[0.195,0.119,0.074]], lum=c=>0.3*c[0]+0.59*c[1]+0.11*c[2], Lg=lum(S[0]); UC.uBL.value=new THREE.Vector3(size[0],size[1],size[2]); UC.uHB={value:new THREE.Vector4(1.15,0.85,0.40,0)}; UC.uGk=look&&look.trk?groundU(look):stadU(look);
+  const HB=hi&&!bales; if(HB){ const S=look&&look.soilRGB||[[0.095,0.055,0.028],[0.195,0.119,0.074]], lum=c=>0.3*c[0]+0.59*c[1]+0.11*c[2], Lg=lum(S[0]); UC.uBL.value=new THREE.Vector3(size[0],size[1],size[2]); const wetB=Math.min(1,((look&&look.mood&&look.mood.wet)||0)/0.9); UC.uHB={value:new THREE.Vector4(1.15-0.40*wetB,0.85-0.25*wetB,0.40-0.18*wetB,0)}; UC.uGk=look&&look.trk?groundU(look):stadU(look);
     UC.uSoA={value:new THREE.Vector4(S[0][0]*0.75,S[0][1]*0.75,S[0][2]*0.75,1)}; UC.uSoB={value:new THREE.Vector4(S[0][0]*1.25,S[0][1]*1.25,S[0][2]*1.25,Lg)}; UC.uHA={value:HCOV.map(([h,k])=>{ const c=lin(h), l=lum(c)||1; return new THREE.Color(c[0]/l*k,c[1]/l*k,c[2]/l*k); })}; mat.userData.mx=UC; mat.envMapIntensity=0.5; }
   mat.onBeforeCompile=sh=>{ if(!bales) Object.assign(sh.uniforms,UC);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute vec3 aBc; varying vec3 vBc; varying vec3 vBn; attribute vec4 aBk; varying vec3 vBk; varying float vBh; varying float vBd; varying float vBx; varying float vBz;").replace("#include <begin_vertex>","#include <begin_vertex>\nvBc=aBc; vBn=normal; vBk=position+aBk.xyz; vBh=position.y+"+hh.toFixed(2)+"; vBd=aBk.w; vBx=position.x; vBz=position.z;\n{ vec3 vc=(viewMatrix*vec4(instanceMatrix[3].xyz,1.0)).xyz; transformed*=smoothstep(3.0,4.6,length(vc)); }");   /* (nothing stands in the lens: a block right in front of it, under 2.6 m, is not drawn) */

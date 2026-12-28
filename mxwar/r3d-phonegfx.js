@@ -77,8 +77,8 @@ export function createPhoneGfx(o){
     if(G){ for(let side=0;side<2;side++) for(let j=0;j<LB;j++){
       const k=(ix*2+side)*LB+j, h1=hash(rr,j+40,side+7), h2=hash(rr,j+50,side+9), h3=hash(rr,j+60,side+11), lat=(side?-1:1)*(hw+0.25+h1*3.2+h2*0.4), y=Co.ground(C,sw,Math.max(-hw*1.06,Math.min(hw*1.06,lat)))*1;
       const gy=(world&&world.ctx&&world.ctx.hf)?world.ctx.hf(fo.x+nx*lat,fo.z+nz*lat):y, live=hash(rr,j+70,side)<densG?1:0, sc=(0.7+h3*0.9)*live;
-      e4.set(0,h2*6.28,0); q4.setFromEuler(e4); v3.set(fo.x+nx*lat,gy-0.02,fo.z+nz*lat); s3.set(sc,sc*(0.7+h1*0.7),sc); m4.compose(v3,q4,s3); G.setMatrixAt(k,m4);
-      const gcol=h3<0.2?[0.50,0.44,0.22]:h3<0.6?[0.24,0.34,0.12]:[0.17,0.27,0.10]; col.setRGB(gcol[0]*(0.7+h1*0.6),gcol[1]*(0.7+h1*0.6),gcol[2]*(0.7+h1*0.6)); G.setColorAt(k,col); } }
+      e4.set(0,h2*6.28,0); q4.setFromEuler(e4); v3.set(fo.x+nx*lat,gy-0.02,fo.z+nz*lat); s3.set(sc,sc*(0.42+h1*0.38),sc); m4.compose(v3,q4,s3); G.setMatrixAt(k,m4);
+      const gcol=h3<0.2?[0.24,0.20,0.115]:h3<0.6?[0.115,0.140,0.064]:[0.082,0.112,0.053];   /* (the PS5 look: trodden, dull, ankle high; it stood like light green spears) */ col.setRGB(gcol[0]*(0.7+h1*0.6),gcol[1]*(0.7+h1*0.6),gcol[2]*(0.7+h1*0.6)); G.setColorAt(k,col); } }
   };
   /* where on the loop is the lens (a sample every 2 m: ~800 distance tests; once a frame) */
   const stp=Math.max(1,Math.round(2/C.ds));

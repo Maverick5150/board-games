@@ -397,7 +397,7 @@ function landOf(sc,A){
   for(i=0;i<n;i++){ var t=i/n*Math.PI*2; Q.push(A.cx+Math.cos(t)*R,y,A.cz+Math.sin(t)*R); I.push(0,1+(i+1)%n,1+i); }
   var G=new (Object.getPrototypeOf(src.geometry).constructor)(), m=src.material.clone();
   G.setAttribute("position",new src.geometry.attributes.position.constructor(new Float32Array(Q),3)); G.setIndex(I);
-  m.map=null; m.alphaMap=null; m.transparent=false; m.opacity=1; m.depthWrite=true; m.depthTest=true; m.fog=true; m.side=2; m.vertexColors=false; m.userData={}; m.color.setHex(0x101217); m.needsUpdate=true;
+  m.map=null; m.alphaMap=null; m.transparent=false; m.opacity=1; m.depthWrite=true; m.depthTest=true; m.fog=!A.inside; m.side=2; m.vertexColors=false; m.userData={}; m.color.setHex(0x101217); m.needsUpdate=true;
   var M=new src.constructor(G,m); M.name="mx-photo-land"; M.frustumCulled=false; M.renderOrder=-6; sc.add(M);
   return function(){ sc.remove(M); G.dispose(); m.dispose(); };
 }
@@ -425,7 +425,7 @@ function air(V,A,P){
   var sc=V&&V.scene, undo=[]; if(!sc||!A) return function(){};
   var F=sc.fog, k=1, hz=hazeOf(F,P,A.eye), W=typeof window!=="undefined"?window:null, open=!!(A.stad&&!A.closed&&!A.inside), RX=V.renderer, ex0=RX?RX.toneMappingExposure:1;
   if(RX) undo.push(function(){ RX.toneMappingExposure=ex0; });   /* (the frame's own exposure, whatever expose or calm made of it) */
-  if(open){ try{ var un=landOf(sc,A); if(un) undo.push(un); }catch(e){} }
+  if(open||(A.stad&&A.inside&&!A.closed)){ try{ var un=landOf(sc,A); if(un) undo.push(un); }catch(e){} }   /* (from the stands too: past the open end of a horseshoe the lens saw the sky under the floor) */
   /* a lens inside a stadium (2026-12-28): the stands lit for the photograph. In the race they are a calm dark mass (r3d-crowd.js: the light on the people x 0.45) behind the track, and the
      night's blue air (FogExp2) swallows the far stands; for this one frame the people get INK times their light, the air a third of its thickness, and the frame its exposure (draw: expose) */
   if(A.speed){   /* (the speedway: the cones of haze under its lamps (r3d-stadium-speedway.js bank, kind 2), made for a lens on the ground, are white strokes from up here: left out of the photograph) */
@@ -519,7 +519,7 @@ function view(w,h){
   return VW.p;
 }
 /* (at once, also in the middle of a picture: the view's own steps stop on a disposed view, and the picture is not drawn) */
-function release(){ var V=VW.v; VW.v=null; VW.pr=0; VW.sw=""; if(V){ try{ V.camHook=null; V.dispose(); }catch(e){} } if(VW.host&&VW.host.parentNode) VW.host.parentNode.removeChild(VW.host); VW.host=null; }
+function release(){ var V=VW.v; VW.v=null; VW.pr=0; VW.sw=""; if(V){ try{ V.camHook=null; if(V.renderer&&V.renderer.debug) V.renderer.debug.checkShaderErrors=false; V.dispose(); }catch(e){} }   /* (a shader still being made when the view goes asks for a log nobody has any more) */ if(VW.host&&VW.host.parentNode) VW.host.parentNode.removeChild(VW.host); VW.host=null; }
 /* the files the new world asks for (its pictures: crowd, trees, sky, dirt) have come when nothing new has arrived for a while (Resource Timing: no patching of the page) */
 var RES={t:0,on:false};
 function watchRes(){ if(RES.on) return; RES.on=true; RES.t=Date.now(); try{ new g.PerformanceObserver(function(){ RES.t=Date.now(); }).observe({type:"resource",buffered:false}); }catch(e){} }

@@ -30,9 +30,11 @@ export function groundLight(look,S,film,e,full){
   if(!look||!look.dirtU||!look.dirtRef) return; const R=look.dirtRef, sy=Math.max(0.05,S.SUN.y), fy=Math.max(0,S.fill.position.y)/Math.max(1,S.fill.position.length()), C=["r","g","b"], o=[0,0,0], q=[0,0,0];
   const up=l=>l&&l.intensity>0?l.intensity*Math.max(0,l.position.y)/Math.max(1e-3,l.position.length()):0, ru=up(S.rim), ku=up(S.kick);   /* (part 8: the lit tiers' rim and kick light the flat ground too: counted, or the ground came out a third brighter there than on the TV) */
   for(let i=0;i<3;i++) q[i]=R[i]/Math.PI*(S.sun.intensity*sy*S.sun.color[C[i]]+S.hemi.intensity*S.hemi.color[C[i]]+S.amb.intensity*S.amb.color[C[i]]+S.fill.intensity*fy*S.fill.color[C[i]]+(ru?ru*S.rim.color[C[i]]:0)+(ku?ku*S.kick.color[C[i]]:0));
-  const T=want(look,full); let lo=0.02, hi=30; for(let n=0;n<40;n++){ const k=Math.sqrt(lo*hi); film(q[0]*k,q[1]*k,q[2]*k,e,o); if(0.2126*o[0]+0.7152*o[1]+0.0722*o[2]<T) lo=k; else hi=k; }
+  const solve=(e1,T)=>{ let lo=0.02, hi=30; for(let n=0;n<40;n++){ const k=Math.sqrt(lo*hi); film(q[0]*k,q[1]*k,q[2]*k,e1,o); if(0.2126*o[0]+0.7152*o[1]+0.0722*o[2]<T) lo=k; else hi=k; } return Math.sqrt(lo*hi); }, K=solve(e,want(look,full));
+  if(full&&S.flags) look.airK=clamp(K/solve(e*1.42/(S.flags.exposure||1.42),want(look,false)),0.4,3);   /* (the dirt in the air: r3d-fx.js was tuned beside the ground of exposure 1.42; this is how much more light it needs now to stay the ground's own soil) */
+  if(full&&look.soilU) for(const s of look.soilU) s.u.value.set(s.c[0]*look.airK,s.c[1]*look.airK,s.c[2]*look.airK);
   const sl=S.sun.intensity*sy*(0.3*S.sun.color.r+0.6*S.sun.color.g+0.1*S.sun.color.b), hl=S.hemi.intensity*(0.3*S.hemi.color.r+0.6*S.hemi.color.g+0.1*S.hemi.color.b)+S.amb.intensity;
-  look.dirtU.value.set(clamp(Math.sqrt(lo*hi)*(full?FULL:1),0.35,2.8),clamp(sl/Math.max(1e-3,sl+hl)/0.64,0.45,1.1));
+  look.dirtU.value.set(clamp(K*(full?FULL:1),0.35,2.8),clamp(sl/Math.max(1e-3,sl+hl)/0.64,0.45,1.1));
 }
 const FULL=1.0;   /* (measured at Southwick and Millville: the sky map of the lit tiers adds a little of its own. Part 8: since the outdoor ground takes 30 % of the sky map (r3d-track.js MXIBL) and the rim and kick are counted, the ground at "high" came out 12 % darker than on the TV at High Point: no cut) */
 
@@ -58,6 +60,8 @@ const MUD=(()=>{ const c=linOf("#5c5048"), l=lum(c); return c.map(x=>x/l); })();
 export function mudTint(look){ const M=look&&look.mood; if(!(look&&look.trk&&M&&M.rain)) return [1,1,1]; const a=soilRich(linOf(look.trk[1]),false,1), l=lum(a), t=a.map((x,i)=>x+(MUD[i]*l-x)*0.60), m=l/lum(t); return t.map((x,i)=>x*m/a[i]); }
 const mudOn=(c,look)=>{ const t=mudTint(look); return [c[0]*t[0],c[1]*t[1],c[2]*t[2]]; };
 export {mudOn};
+/* the bare soil beside the track (r3d-out-meadow.js: vec3 uniforms) belongs to the track: as bright beside it as it was painted, whatever the view's exposure (airK, groundLight), and the same mud on a wet day. The phone's tiers only */
+export function soilAir(look,us){ const S=look.soilU||(look.soilU=[]), k=look.airK||1; for(const u of us){ const v=u.value, c=mudOn([v.x,v.y,v.z],look); S.push({u,c}); if(S.length>18) S.shift(); v.set(c[0]*k,c[1]*k,c[2]*k); } }
 /* (the PS5 look) a STADIUM's lumps at the lit tiers lie in the light of the floor they came from: they were painted in the soil's raw colour, two to three times as bright as the ground: pale gravel on dark clay. One uniform for the
    clods, the pebbles and the phone's crumbs; r3d-track.js sets x (the ground's own gain, a little drier on top) when it builds the lanes */
 /* and its colour: the clay of venues.js came out orange on the screen (#4c2a17, colour 0.68; his two stadiums #48372d and #654e40: 0.44 and 0.38). Red down, green and blue up, the brightness kept: a dark, dull brown.
