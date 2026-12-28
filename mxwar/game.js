@@ -1073,7 +1073,7 @@ function teamTable(){
 }
 function renderSeason(){
   if(!G) return;
-  if(DAY&&!ui.home&&!ui.dayWait&&DAY.comps.length&&!DAY.syncing) DAY.sync();   /* (rounds of the smaller class that lie before this one are raced quietly) */
+  if(DAY&&!ui.home&&!ui.dayWait&&DAY.comps.length&&!DAY.syncing){ var gS=G; DAY.sync(); if(DAY.syncing) DAY.syncing.then(function(){ if(G===gS&&!ui.home&&ui.view==="season"&&!setupShown()) renderSeason(); }); }   /* (rounds of the smaller class that lie before this one are raced quietly; then the screen says what comes) */
   if(v3state==="off"&&want3D()&&!G.over) setTimeout(function(){ if(v3state==="off"&&want3D()) load3D(); },700);   /* the 3D race loads while the season shows, so the first race opens in 3D */
   else if(use3D()&&!G.over) prepareNext3D();   /* (and its next world is built meanwhile) */
   var si=seasonInfo(G.sid), n=G.cal.length, L=S.standings(G), me=myId(), mine=me?L.filter(function(r){ return r.id===me; })[0]:null;

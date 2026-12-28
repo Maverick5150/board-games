@@ -1837,8 +1837,8 @@
     }
     async function dayResume() {   /* a continued evening that was left in the middle of a small race */
       var Dy = DAY.D; if (!dayOn() || !Dy.now) return;
-      var d = dayDue();
-      if (d && Dy.now.k === d.k && (Dy.now.f | 0) === (d.f | 0)) await daySmall(d, false, true); else { try { Dy.close(); } catch (e) { } }
+      var nw = Dy.now; Dy.now = null; var d = dayDue();   /* (due() says nothing while a small race is open) */
+      if (d && nw.k === d.k && (nw.f | 0) === (d.f | 0)) await daySmall(d, false, true); else { try { Dy.close(); } catch (e) { } }
     }
     stats.day = function () { var Dy = DAY.D; return { att: DAY.att, on: DAY.on, off: DAY.off, now: Dy && Dy.now || null, comps: Dy && Dy.comps ? Dy.comps.map(function (c) { return c.k + ":" + c.G.sid + ":" + c.G.ri + "/" + c.G.results.length; }) : [], due: (function () { var d = dayDue(); return d ? d.cls + " " + d.label : null; })(), sid: G && G.sid, home: homeG() && homeG().sid, packLen: (function () { var s = dayPack(); return s ? JSON.stringify(s).length : 0; })(), errs: stats.errors.slice(-4) }; };   /* test hook */
     /* the TV goes to sleep, or the page is left: written now, up to this moment of the race (else the last save is up to 12 s old) */
@@ -3364,6 +3364,7 @@
         }
         if (!H.live()) return;
         if (ch !== "sim") ch = "watch";
+        if (dayOn()) { try { await DAY.D.sync(); } catch (e) { } if (!H.live()) return; }   /* (the smaller class's rounds that lie before this race, quietly: a round with no twin in the big class's calendar) */
         if (dayDue()) { var smallSim = ch === "sim"; ch = "watch"; await dayRun(smallSim); if (!H.live()) return; if (DAY.off) H.toast("On with the " + dayBig() + "."); }   /* the small class's race first (a Moto 2 too): watched, or decided at once with "Go to the 250s" */
         if (lineupDue()) { if (!straight) await qualiStep(); straight = false; if (!H.live()) return;   /* fix49: qualifying and the picks before the round's first line-up */
           var lc = await lineupPanel(ch); if (!H.live()) return; if (lc === "sim" || lc === "watch") ch = lc; }
