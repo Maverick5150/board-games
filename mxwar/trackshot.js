@@ -15,7 +15,7 @@
 (function(g){
 "use strict";
 var MX=g.MXWar=g.MXWar||{}, doc=g.document;
-var PI=Math.PI, D2R=PI/180, VER="ts3";
+var PI=Math.PI, D2R=PI/180, VER="ts4";
 var BASE=(function(){ try{ var s=doc&&doc.currentScript&&doc.currentScript.src; return s?s.replace(/[^\/]*$/,""):""; }catch(e){ return ""; } })();
 function hashS(s){ var h=2166136261; s=String(s||""); for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } h^=h>>>13; h=Math.imul(h,0x85ebca6b); h^=h>>>16; return h>>>0; }
 function clamp(x,a,b){ return x<a?a:x>b?b:x; }
@@ -148,7 +148,9 @@ function shot(V,c){
     /* in a stadium the lens hangs over its own side's stands as a cable camera does: under the roof's rim (a dome, or a roof with a hole: from above, the roof would fill the
        picture), or 26 m over the top of an open stadium's stands (over its light towers: the far stands, their crowd and lights fill the back of the picture, not the land
        outside); it then opens its field of view until the whole course is in */
-    var dx=Math.cos(az), dz=Math.sin(az), rim=rimOf(BY,B.cx,B.cz,lx,lz), top=c.roof?c.roof.min.y-3:rim.y+c.up, dMax=c.roof?Math.max(26,rim.d-3):Math.max(8,rim.d), tp=Math.max(0.2,Math.tan(pit*D2R)), E=[r.eye[0],Math.min(r.eye[1],top),r.eye[2]];
+    var dx=Math.cos(az), dz=Math.sin(az), rim=rimOf(BY,B.cx,B.cz,lx,lz), cut=!c.roof&&c.RY>0&&rim.y<0.6*c.RY;   /* (cut: the open end of a stadium whose stands are cut low there (a horseshoe): the lens
+       hangs as high over it as over the stands of its other sides, and as far out as their top rows are, not low inside the bowl over the end's few rows) */
+    var top=c.roof?c.roof.min.y-3:(cut?c.RY:rim.y)+c.up, dMax=c.roof?Math.max(26,rim.d-3):Math.max(8,cut?c.DT:rim.d), tp=Math.max(0.2,Math.tan(pit*D2R)), E=[r.eye[0],Math.min(r.eye[1],top),r.eye[2]];
     { /* (the lens goes as far back over its stands as the roof, or the stands' top, lets it: the widest view there is from there, a long lens over the whole floor) */
       var t, Eb=null, rb=c.roof; for(t=0;t<420;t+=2){ var x=B.cx+lx*t, z=B.cz+lz*t, bb=null; try{ bb=BY(x,z); }catch(e){} if(bb&&(bb.d>=dMax||bb.y+4>top)) break;
         if(rb&&(x<rb.min.x+4||x>rb.max.x-4||z<rb.min.z+4||z>rb.max.z-4)) break; Eb=[x,top,z]; } if(Eb) E=Eb; }   /* (under a roof: never past its edge) */
@@ -172,23 +174,40 @@ function aim(V,o){
      ten (the other turns, then the other side) that they do not */
   var L=(stad||speed||look.night)?lampsOf(V):null, s0=(h&1)?1:-1, t0=(h>>>1)%5, best=null, bs=1e9, k, nk=stad?16:10, k0=stad?(h>>>9)%nk:0;
   c.up=14+((h>>>13)%4)*5;   /* (an open stadium's lens: 14 to 29 m over its stands' top, by the round) */
-  var BY=stad&&V.world&&V.world.ctx&&V.world.ctx.bowlY, DT=0;
-  if(BY){ for(k=0;k<4;k++){ var rm=rimOf(BY,B.cx,B.cz,k<2?(k?1:-1):0,k<2?0:(k>2?1:-1)); if(rm.d>DT) DT=rm.d; } }   /* (the stands' back edge: as far out as the top of the stands is, on any side) */
+  var BY=stad&&V.world&&V.world.ctx&&V.world.ctx.bowlY, DT=0, RY=0;
+  if(BY){ for(k=0;k<4;k++){ var rm=rimOf(BY,B.cx,B.cz,k<2?(k?1:-1):0,k<2?0:(k>2?1:-1)); if(rm.d>DT) DT=rm.d; if(rm.y>RY) RY=rm.y; } }   /* (the stands' back edge: as far out as the top of the stands is, on any side; RY: their highest top) */
+  c.DT=DT; c.RY=RY;
   /* outdoors, where the woods end in a straight edge near the course: past it lie the plain and its fields, drawn for a lens on the ground (their stripes, seen from the air, fan out like
      rays). Every place round the course, each also looking down 9, 18 and 27 degrees more steeply, is weighed by how much of the plain it shows (outOf); the round's own place and the least
      steep lens is taken if it shows little more of the plain than the best (0.05 of the picture): so the rounds of one place each keep their own view */
-  var W=!stad&&!speed?woodsOf(V,P):null, edge=!!(W&&W.edge), F=V.scene&&V.scene.fog, pit0=c.pit, PS=edge?[0,9,18,27]:[0], ok=false, j, CS=edge?[]:null;
-  for(k=0;k<nk&&!ok;k++){ var q=(k0+k)%nk; c.end=q>=10; c.sd=q<10?(q<5?s0:-s0):(q<13?s0:-s0); c.tn=q<10?((((t0+q)%5)-2)*15)*D2R:((((t0+q)%3)-1)*20)*D2R;   /* (sixteen places round a stadium, ten over a place's long sides: the round's own first; from one end where the sides cannot take in the course) */
+  if(o.x>0) c.pit+=Math.min(5,o.x|0)*2;
+  var W=!stad&&!speed?woodsOf(V,P):null, edge=!!(W&&W.edge), F=V.scene&&V.scene.fog, pit0=c.pit, PS=edge?[0,9,18,27]:[0], ok=false, j, CS=edge?[]:null, om=1e9;
+  /* o.sib: how many earlier rounds of the season ride this very course (two nights in one stadium): those keep their lens; this one takes, of the good ones, the one that looks from
+     furthest round from theirs (so no two rounds have the same picture). Every lens is then weighed, not only the first good one. o.x: the round's variant (art/tracks/index.json x:
+     where its own lens made a picture like another round's, of another year at the same place: the next lens further round, as many times, and 2 degrees steeper, up to 10) */
+  var X=Math.max(0,Math.min(9,o.x|0)), SIB=Math.max(0,o.sib|0)+X, seen=SIB?[]:null;
+  for(k=0;k<nk&&(!ok||SIB);k++){ var q=(k0+k)%nk; c.end=q>=10; c.sd=q<10?(q<5?s0:-s0):(q<13?s0:-s0); c.tn=q<10?((((t0+q)%5)-2)*15)*D2R:((((t0+q)%3)-1)*20)*D2R;   /* (sixteen places round a stadium, ten over a place's long sides: the round's own first; from one end where the sides cannot take in the course) */
     for(j=0;j<PS.length;j++){ c.pit=pit0+PS[j];
       var r=shot(V,c), gl=glare(L,r.eye,r.target,r.fov,asp), sk=BY&&DT>0?skyOf(BY,DT,roof,r.eye,r.target,r.fov,asp):0, ou=edge?outOf(W,cy,hazeOf(F,P,r.eye),r.eye,r.target,r.fov,asp):0;
       var g=gl+sk*3000+ou*2000+(r.fits?0:1e5*(1+r.over));   /* (a lens that cannot take in the whole course: only if none can, the one that leaves the least out) */
       r.k=q; r.sky=sk; r.out=ou; r.g=g; r.good=gl<450&&sk<=0.03&&r.fits;   /* (450: a bank of lights at the edge of the picture, its glow and no more; 0.03: a corner of sky at the very top and no more) */
-      if(g<bs){ bs=g; best=r; }
+      if(seen) seen.push(r);
+      if(!ok&&g<bs){ bs=g; best=r; }
       if(CS) CS.push(r); else if(r.good) ok=true; } }
-  if(CS){ var om=1e9; for(j=0;j<CS.length;j++) if(CS[j].good&&CS[j].out<om) om=CS[j].out;
+  if(CS){ for(j=0;j<CS.length;j++) if(CS[j].good&&CS[j].out<om) om=CS[j].out;
     if(om<1e9){ for(j=0;j<CS.length;j++) if(CS[j].good&&CS[j].out<=Math.max(0.03,om+0.05)){ best=CS[j]; bs=best.g; break; } } }
+  /* (where no other good lens looks from at least 30 degrees further round, of those that take in the whole course the one with the least glare that does, one that sees no sky first:
+     a second night under the same lights looks from where the first did not, a little more glare and all) */
+  if(SIB&&best){ var used=[best], m, u, s, dd, MIN=30*D2R, tol=CS?Math.max(0.03,om+0.05):1e9;
+    var far=function(r){ var d=1e9; for(u=0;u<used.length;u++) d=Math.min(d,Math.abs(Math.atan2(Math.sin(r.az-used[u].az),Math.cos(r.az-used[u].az)))); return d; };
+    for(m=0;m<SIB;m++){ var pk=null, bd=-1, pg=1e18;
+      for(j=0;j<seen.length;j++){ s=seen[j]; if(!s.good||used.indexOf(s)>=0||(CS&&s.out>tol)) continue; dd=far(s); if(dd>bd){ bd=dd; pk=s; } }
+      if(bd<MIN){ for(j=0;j<seen.length;j++){ s=seen[j]; if(!s.fits||used.indexOf(s)>=0||(CS&&s.out>tol)||far(s)<MIN) continue; dd=s.g+(s.sky>0.03?1e6:0); if(dd<pg){ pg=dd; pk=s; } } }
+      if(!pk) break; used.push(pk); }
+    best=used[used.length-1]; bs=best.g; }
   c.pit=pit0;
-  return {eye:best.eye,target:best.target,fov:best.fov,az:best.az,pit:best.pit,closed:!!roof,k:best.k,glare:+(best.g!=null?best.g:bs).toFixed(1),sky:+(best.sky||0).toFixed(3),out:+(best.out||0).toFixed(3),edge:edge};
+  return {eye:best.eye,target:best.target,fov:best.fov,az:best.az,pit:best.pit,closed:!!roof,k:best.k,glare:+(best.g!=null?best.g:bs).toFixed(1),sky:+(best.sky||0).toFixed(3),out:+(best.out||0).toFixed(3),edge:edge,
+    stad:!!stad,cx:B.cx,cz:B.cz};
 }
 
 /* the photo's haze (a linear fog: outdoors): it starts at the course's nearest point (never nearer than the place's own) and thickens slowly out to the horizon -> {n, f} (null: no linear fog) */
@@ -204,16 +223,34 @@ function hazeOf(F,P,E){
    across the screen in the picture's own pixels, r3d-weather.js: from the air the wet dirt, the puddles and the grey sky tell the rain), the far wood's cut-out
    (r3d-outdoor.js "treeline": the edge of the woods on the horizon, a paper strip seen from above) and the haze wall round the place ("haze": a band 1.3 km out that the
    ground lens sees edge-on, a veil over everything from up here). -> a function that puts it all back (called in the same task as the frame: no other view ever sees it) */
+/* an open stadium's land round it, for the one frame of the photograph: its outside view (r3d-stadium-view.js "mx-view": the city's strips and a sector of dark ground, made for a lens in
+   the seats) is stretched seen from the air (its lamps run out in long rays) and past it, and past the stands' back, there is nothing (the sky's own colour showed under them); a dark
+   disc of land 420 m round lies just under the floor instead -> a function that takes it away again (null: no mesh to make it like) */
+function landOf(sc,A){
+  var src=sc.getObjectByName("mx-view");
+  var plain=function(o){ var p=o&&o.geometry&&o.geometry.attributes&&o.geometry.attributes.position, gp=o&&o.geometry&&Object.getPrototypeOf(o.geometry);
+    return !!(o&&o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh&&o.material&&o.material.isMeshBasicMaterial&&p&&!p.isInterleavedBufferAttribute&&gp&&Object.prototype.hasOwnProperty.call(gp,"setIndex")); };
+  if(!plain(src)){ src=null; sc.traverse(function(o){ if(!src&&plain(o)) src=o; }); }
+  if(!src) return null;
+  var n=48, R=420, y=-0.7, Q=[A.cx,y,A.cz], I=[], i;
+  for(i=0;i<n;i++){ var t=i/n*Math.PI*2; Q.push(A.cx+Math.cos(t)*R,y,A.cz+Math.sin(t)*R); I.push(0,1+(i+1)%n,1+i); }
+  var G=new (Object.getPrototypeOf(src.geometry).constructor)(), m=src.material.clone();
+  G.setAttribute("position",new src.geometry.attributes.position.constructor(new Float32Array(Q),3)); G.setIndex(I);
+  m.map=null; m.alphaMap=null; m.transparent=false; m.opacity=1; m.depthWrite=true; m.depthTest=true; m.fog=true; m.side=2; m.vertexColors=false; m.userData={}; m.color.setHex(0x101217); m.needsUpdate=true;
+  var M=new src.constructor(G,m); M.name="mx-photo-land"; M.frustumCulled=false; M.renderOrder=-6; sc.add(M);
+  return function(){ sc.remove(M); G.dispose(); m.dispose(); };
+}
 function air(V,A,P){
   var sc=V&&V.scene, undo=[]; if(!sc||!A) return function(){};
-  var F=sc.fog, k=1, hz=hazeOf(F,P,A.eye), W=typeof window!=="undefined"?window:null;
+  var F=sc.fog, k=1, hz=hazeOf(F,P,A.eye), W=typeof window!=="undefined"?window:null, open=!!(A.stad&&!A.closed);
+  if(open){ try{ var un=landOf(sc,A); if(un) undo.push(un); }catch(e){} }
   /* the woods in their own order for the picture (r3d-cull.js cullOff, the same picture: "a card's blending replaces"): the copies it draws nearest first are made in the frame that first
      needs them, and the frame's vertex state is set up before they exist (three.js keeps it for that shader): from a lens that has just come a long way the woods were not there, only their
      shade on the ground */
   if(W&&!W.__mxCullOff){ W.__mxCullOff=true; undo.push(function(){ W.__mxCullOff=false; }); }
   if(hz){ var fn=F.near, ff=F.far; k=clamp((hz.f-hz.n)/Math.max(1,ff-fn),0.2,8); F.near=hz.n; F.far=hz.f; undo.push(function(){ F.near=fn; F.far=ff; }); }
   sc.traverse(function(o){
-    if((o.name==="mx-rain"||o.name==="treeline"||o.name==="haze")&&o.visible){ o.visible=false; undo.push(function(){ o.visible=true; }); }
+    if((o.name==="mx-rain"||o.name==="treeline"||o.name==="haze"||(open&&o.name==="mx-view"))&&o.visible){ o.visible=false; undo.push(function(){ o.visible=true; }); }
     var m=o.material, U=m&&m.uniforms&&m.uniforms.uHz, u=U&&U.value;
     if(hz&&u&&u.isVector4){ var ob=o.onBeforeRender, x0=u.x, y0=u.y, z0=u.z, last=null;   /* (the trees' own air, in step with the fog and half as thick: r3d-trees.js sets it again before every frame, so after that) */
       o.onBeforeRender=function(){ if(ob) ob.apply(this,arguments); u.x=Math.max(u.x,hz.n); if(u.y!==last){ u.y*=k; u.z*=0.5; last=u.y; } };
@@ -230,6 +267,12 @@ function season(sid){
   var p=D?Promise.resolve(D):loadScript(BASE+"data/"+sid+".js").then(function(){ var d=g.MXWarData&&g.MXWarData[sid]; if(!d) throw new Error("no season "+sid); return d; });
   return p.then(function(D){ var f=null; try{ f=MX.Layouts&&MX.Layouts.trackFile?MX.Layouts.trackFile(sid):null; }catch(e){ f=null; }
     if(!f||(g.MXWarTracksSX&&g.MXWarTracksSX[sid])) return D; return loadScript(BASE+f).then(function(){ return D; },function(){ return D; }); });
+}
+/* how many earlier rounds of season D ride the very course of its i-th round (layouts.js pick: the same place, the same year) -> 0, 1, ... */
+function sibOf(D,i){
+  var P=MX.Layouts&&MX.Layouts.pick, R=D&&D.rounds, n=0, id, j, c; if(!P||!R||!R[i]) return 0;
+  try{ c=R[i]; id=P(D.series,D.year,c.n||i+1,c,null,1).layout.id; for(j=0;j<i;j++){ c=R[j]; if(c&&P(D.series,D.year,c.n||j+1,c,null,1).layout.id===id) n++; } }catch(e){ return 0; }
+  return n;
 }
 /* the hidden view: made the first time a picture is drawn, given back by release() */
 var VW={v:null,p:null,host:null,w:0,h:0,pr:0,sw:""};
@@ -262,7 +305,7 @@ function gateOf(D,c){
   return out;
 }
 var Q=Promise.resolve();
-/* one round's picture: o = {w, h, pr, type, q, url (a data URL, else a Blob), t (the times of its steps), quiet (ms with nothing new arriving), live (a page drawing for itself: the world built
+/* one round's picture: o = {w, h, pr, type, q, url (a data URL, else a Blob), t (the times of its steps), x (the round's variant, aim), quiet (ms with nothing new arriving), live (a page drawing for itself: the world built
    step by step and its shaders compiled in parallel, as the game builds a race, so the page stays live), wanted() (asked when its turn comes: false = not drawn after all)} */
 function draw(sid,i,o){
   o=o||{}; var w=o.w||960, h=o.h||540, tm=o.t||{}, t0=Date.now(), lap=function(k){ var n=Date.now(); tm[k]=n-t0; t0=n; }, skip=function(V){ if((o.wanted&&!o.wanted())||(V&&(VW.v!==V||V.disposed||V.lost))) throw new Error("not wanted"); };
@@ -276,7 +319,7 @@ function draw(sid,i,o){
         V.setRace(race); var wp=o.live&&V.warm?V.warm():null;
         if(V.stop) V.stop(); if(V.setModel) V.setModel(null); if(V.flightStop) V.flightStop("photo"); if(V.preStop) V.preStop();
         lap("build"); return Promise.resolve(wp).then(nop,nop); }).then(function(){ skip(V);
-        var A=aim(V,{key:keyOf(sid,i),aspect:w/h}); if(!A) throw new Error("no aim"); tm.k=A.k; tm.glare=A.glare; tm.sky=A.sky; tm.out=A.out; tm.edge=A.edge; tm.pit=A.pit; tm.roof=A.closed; tm.lens=[A.eye,A.target,A.fov];
+        var A=aim(V,{key:keyOf(sid,i),aspect:w/h,sib:sibOf(D,i),x:o.x}); if(!A) throw new Error("no aim"); tm.x=o.x|0; tm.k=A.k; tm.glare=A.glare; tm.sky=A.sky; tm.out=A.out; tm.edge=A.edge; tm.pit=A.pit; tm.roof=A.closed; tm.lens=[A.eye,A.target,A.fov];
         V.camHook=function(){ return {eye:A.eye,target:A.target,fov:A.fov}; }; V.__tsA=A;
         var pr=o.pr||1; if(VW.pr!==pr||VW.sw!==w+"x"+h){ VW.pr=pr; VW.sw=w+"x"+h; if(V.fixPR) V.fixPR(pr); if(V.resize) V.resize(); }
         lap("aim"); return quiet(o.quiet||900,o.maxWait||7000); }).then(function(){
@@ -306,9 +349,9 @@ function db(){
 }
 function tx(mode,fn){ return db().then(function(d){ if(!d) return null; return new Promise(function(res){ try{ var t=d.transaction(OS,mode), out=fn(t.objectStore(OS)); t.oncomplete=function(){ res(out&&"result" in out?out.result:true); }; t.onerror=t.onabort=function(){ res(null); }; }catch(e){ res(null); } }); }); }
 function pkey(k){ return VER+"|"+k; }
-/* the kept picture of round k ("sx-2025-01") -> Promise(object URL | null); nothing is drawn */
-function kept(sid,i){
-  var k=keyOf(sid,i); if(URLS[k]) return Promise.resolve(URLS[k]); if(!g.indexedDB||!g.URL||!g.URL.createObjectURL) return Promise.resolve(null);
+/* the kept picture of round k ("sx-2025-01"; x: its variant, aim) -> Promise(object URL | null); nothing is drawn */
+function kept(sid,i,x){
+  var k=keyOf(sid,i)+(x>0?"~"+(x|0):""); if(URLS[k]) return Promise.resolve(URLS[k]); if(!g.indexedDB||!g.URL||!g.URL.createObjectURL) return Promise.resolve(null);
   return tx("readonly",function(s){ return s.get(pkey(k)); }).then(function(v){ if(!v||!v.b) return null; if(!URLS[k]) URLS[k]=g.URL.createObjectURL(v.b); return URLS[k]; },function(){ return null; });
 }
 function put(k,b){ return tx("readwrite",function(s){ s.put({b:b,t:Date.now()},pkey(k)); }).then(function(){
@@ -331,11 +374,12 @@ function canDraw(){
 function prOf(){ var d=g.devicePixelRatio||1, W=Math.max(g.innerWidth||960,(g.innerHeight||540)*16/9), tv=!!(doc&&doc.documentElement&&doc.documentElement.hasAttribute("data-tv"));
   return clamp(W*d/960,1,tv?1.5:2); }
 var BUSY=0;
-/* the sharp picture of the i-th round of season sid -> Promise(object URL | null). wanted(): asked before the drawing starts (the chooser has moved on: not drawn) */
-function sharp(sid,i,wanted){
-  return kept(sid,i).then(function(u){
-    if(u) return u; if(!canDraw()) return null; var k=keyOf(sid,i); BUSY++;
-    return draw(sid,i,{w:960,h:540,pr:prOf(),type:fmt(),q:0.82,live:true,quiet:700,maxWait:9000,wanted:function(){ return canDraw()&&(!wanted||wanted()); }}).then(function(b){
+/* the sharp picture of the i-th round of season sid (x: its variant) -> Promise(object URL | null). wanted(): asked before the drawing starts (the chooser has moved on: not drawn) */
+function sharp(sid,i,wanted,x){
+  x=x>0?x|0:0;
+  return kept(sid,i,x).then(function(u){
+    if(u) return u; if(!canDraw()) return null; var k=keyOf(sid,i)+(x?"~"+x:""); BUSY++;
+    return draw(sid,i,{w:960,h:540,pr:prOf(),type:fmt(),q:0.82,x:x,live:true,quiet:700,maxWait:9000,wanted:function(){ return canDraw()&&(!wanted||wanted()); }}).then(function(b){
       BUSY--; if(!b||!b.size) return null; if(!URLS[k]) URLS[k]=g.URL.createObjectURL(b); put(k,b); return URLS[k];
     },function(){ BUSY--; return null; });
   });
