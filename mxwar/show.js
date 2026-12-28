@@ -423,7 +423,7 @@ function plays(G,Kp,n){
   out.sort(function(x,y){ return x.tm-y.tm; }); if(fm){ fm.big=true; out.push(fm); } return out; }
 function placeOf(G,Kp){ G=gOf(Kp,G); var c=G.cal&&G.cal[Kp.ri]||{}; return c.city||c.venue||""; }
 /* a play as a segment: K = its race (show-ui.js plays it with that race's riders, show-talk.js tells it from that race's facts); the two biggest of a race in two passes (real time, then slow), the others once */
-function backClip(G,Kp,m,extra){ var oc=otherCls(Kp,G); G=gOf(Kp,G); var lt=lower(G,Kp.R,m), one=!m.big, sg={ k:"clip", K:Kp, ms:one?K.pre.backClip:(K.clipMs[m.k]||8800), m:m, tag:Kp.label, lt:lt, slow:!one, one:one?1:0, seen:false, title:null, back:true, ph:"back", where:placeOf(G,Kp)+(Kp.label?" \u00b7 "+(oc?clsOf(G)+" ":"")+Kp.label:""), G:oc?G:undefined }, k; if(extra) for(k in extra) sg[k]=extra[k]; return sg; }
+function backClip(G,Kp,m,extra){ var oc=otherCls(Kp,G); G=gOf(Kp,G); var lt=lower(G,Kp.R,m), one=!m.big, sg={ k:"clip", K:Kp, ms:one?K.pre.backClip:(K.clipMs[m.k]||8800), m:m, tag:(oc?clsOf(G)+" ":"")+Kp.label, lt:lt, slow:!one, one:one?1:0, seen:false, title:null, back:true, ph:"back", where:placeOf(G,Kp)+(Kp.label?" \u00b7 "+(oc?clsOf(G)+" ":"")+Kp.label:""), G:oc?G:undefined }, k; if(extra) for(k in extra) sg[k]=extra[k]; return sg; }
 /* the look back of today: every race of the day so far, one after the other, each with its biggest plays */
 function backToday(G,D,long){ var out=[], n=D.length===1?6:D.length===2?4:3; if(long&&D.length<=2) n++;
   D.forEach(function(Kp){ var w=Kp.rows&&Kp.rows.length?idOf(Kp.R,Kp.rows[0].s):null; plays(G,Kp,n).forEach(function(m,j){ out.push(backClip(G,Kp,m,j?null:{ title:{ big:Kp.label, small:(w?nm(G,w)+" wins":placeOf(G,Kp)) } })); }); }); return out; }
@@ -544,6 +544,6 @@ function fit(segs,maxMs){
   return segs; }
 function total(segs){ var s=0; (segs||[]).forEach(function(x){ s+=x.ms||0; }); return s; }
 
-MX.Show={ day:day, prepDay:prepDay, cast:cast, ride:ride, plays:plays, reel:reel, reelKey:reelKey, reelTake:reelTake, K:K, prevClose:prevClose, memUse:memUse, memEnd:memEnd, memPen:memPen, memSet:memSet, memDump:memDump, pickOf:pickOf, story:story, head:head, noteShown:noteShown, wasShown:wasShown, keep:keep, prev:prev, noteEnd:noteEnd, dayShort:dayShort, prepare:prepare, last:last, forget:forget, ready:ready, moments:moments, markSeen:markSeen, pick:pick, pre:pre, post:post, total:total, lower:lower, ord:ord, fmtGap:fmtGap };
+MX.Show={ firstOfDay:firstOfDay, day:day, prepDay:prepDay, cast:cast, ride:ride, plays:plays, reel:reel, reelKey:reelKey, reelTake:reelTake, K:K, prevClose:prevClose, memUse:memUse, memEnd:memEnd, memPen:memPen, memSet:memSet, memDump:memDump, pickOf:pickOf, story:story, head:head, noteShown:noteShown, wasShown:wasShown, keep:keep, prev:prev, noteEnd:noteEnd, dayShort:dayShort, prepare:prepare, last:last, forget:forget, ready:ready, moments:moments, markSeen:markSeen, pick:pick, pre:pre, post:post, total:total, lower:lower, ord:ord, fmtGap:fmtGap };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Show;
 })(typeof window!=="undefined"?window:typeof globalThis!=="undefined"?globalThis:this);
