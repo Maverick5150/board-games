@@ -293,7 +293,7 @@ if(apCW>0.0&&uClothG.x>0.0){
 
 /* patch a skin material's shader for the apparel: level 1 flat panels, 2 + noise / creases / mud (kind "shell" = the helmet) */
 export function applyApparel(sh,level,kind,G){
-  sh.uniforms.uWords=G.words; sh.uniforms.uGear=G.gear; sh.uniforms.uGearL=G.gearL; sh.uniforms.uGearH=G.gearH; sh.uniforms.uGearHR=G.gearHR; sh.uniforms.uNum=G.num; sh.uniforms.uNumG=G.numG; sh.uniforms.uCloth=G.cloth; sh.uniforms.uClothG=G.clothG; printHook(sh.uniforms,G);
+  sh.uniforms.uWords=G.words; sh.uniforms.uHelmY=G.helmY||{value:0}; sh.uniforms.uGear=G.gear; sh.uniforms.uGearL=G.gearL; sh.uniforms.uGearH=G.gearH; sh.uniforms.uGearHR=G.gearHR; sh.uniforms.uNum=G.num; sh.uniforms.uNumG=G.numG; sh.uniforms.uCloth=G.cloth; sh.uniforms.uClothG=G.clothG; printHook(sh.uniforms,G);
   const hi=level>=2, helmet=kind==="shell", defs="#define MX_APPAREL\n"+(hi?"#define MX_APPAREL_HI\n":"")+(helmet?"#define MX_APPAREL_HELMET\n":"");
   sh.vertexShader=defs+sh.vertexShader;
   let fs=defs+sh.fragmentShader;

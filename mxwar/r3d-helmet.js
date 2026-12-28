@@ -188,6 +188,7 @@ export function helmWords(THREE,year){
    same helmet in the heat and in the main. ---- */
 export const HELM_FS_DECL=`
 /* the helmet team (r3d-helmet.js): the mirror lens's light (emissive), helpers */
+uniform float uHelmY;   /* the season's year (0 = now): the first full-face helmets (1978-89) wear the paint of their time */
 vec3 apMr=vec3(0.0), apSt=vec3(1.0);   /* (apSt: the colour of what a surface mirrors, 1 = as it was; the lens: its coating's) */
 float hmS(float d,float fq){ return smoothstep(-fq,fq,d); }   /* inside (d > 0), the edge a pixel wide */
 float hmTri(float x){ return abs(fract(x)-0.5)*2.0; }
@@ -212,11 +213,12 @@ vec3 apVentEdge(vec3 c,float d,float fq){ /* a vent seen with depth: a light lip
 `;
 export const HELM_FS_PAINT=`
    vec3 lp=P-vec3(0.020,0.742,0.0); float lx=lp.x, ly=lp.y, lz=abs(lp.z), fq=clamp(fwidth(ly)*1.4,0.0007,0.02); int bd=hel&3, ac=(hel>>2)&3;
+   bool e80=uHelmY>1977.5&&uHelmY<1990.0, fluo=!(uHelmY>0.5)||uHelmY>1985.5;   /* (the 1980s: stripes and halves, no fluo before 1986, tinted glass and plain straps; the mirror lens and the loud strap came in the nineties) */
    float hr=apH(vec3(float(sty&4095),floor(C1.r*255.0)+256.0*floor(C1.g*255.0),floor(C2.b*255.0)+256.0*floor(C3.r*255.0))), hr2=fract(hr*7.31+0.13), hr3=fract(hr*13.7+0.41), hr4=fract(hr*3.17+0.77), hr5=fract(hr*5.83+0.29);
    if(part<5.6){ c=vc; apGl=0.9; apGp=80.0; }   /* screws, posts, the buckle: bare metal */
    else if(part<6.6){
     /* THE SHELL: one of six designs, big and sharp, in his team's colours (main, second, third), black or white against them, now and then a loud accent */
-    vec3 K=dot(HA,vec3(0.3,0.6,0.1))>0.30?vec3(0.012):vec3(0.86), LC=hr2<0.40?HC:hmLoud(hr5); int dsn=int(hr*6.0);
+    vec3 K=dot(HA,vec3(0.3,0.6,0.1))>0.30?vec3(0.012):vec3(0.86), LC=(hr2<0.40||!fluo)?HC:hmLoud(hr5); int dsn=e80?(hr<0.45?5:(hr<0.75?1:4)):int(hr*6.0);
     c=HA;
     if(dsn==0){   /* the shard: a wedge from the chin side to a point at the back, a pinstripe over it, the lower edge dark with an accent line, two stripes over the crown */
       float e1=(0.36*lx+0.044)-ly, e2=ly-(-0.06*lx-0.004); c=mix(c,HB,hmS(min(e1,e2),fq)); c=mix(c,K,hmS(0.0032-abs(e1+0.0085),fq)*hmS(lx+0.100,fq));
@@ -263,7 +265,7 @@ export const HELM_FS_PAINT=`
     c=mix(c,vc,dk); apGl=0.35; apGp=44.0; }
    else if(part<8.6){
     /* THE STRAP: 4.5 cm of woven elastic in one of eight big two-colour patterns, a light patch with an emblem at each side */
-    float ang=atan(lp.z,lx), us=ang*0.08, vs=(ly-0.008)/0.0225; int sp=int(hr4*8.0);
+    float ang=atan(lp.z,lx), us=ang*0.08, vs=(ly-0.008)/0.0225; int sp=e80?(hr4<0.6?4:3):int(hr4*8.0);
     vec3 SA=HB, SB=vec3(0.030,0.030,0.036), SC=HC; vec3 s=SB;
     if(sp==0){ float mA=apBand(fract(us/0.018),0.0,0.5,0.03), mB=apBand(fract(vs*1.5+0.25),0.0,0.38,0.04); s=mix(SB,SA,mA*0.8); s=mix(s,SC,mB*0.65); s=mix(s,SA*1.15,mA*mB); }
     else if(sp==1){ float w=sin(us*220.0+3.0*sin(vs*2.2+us*40.0)); s=mix(SB,SA,smoothstep(-0.15,0.15,w)); }
@@ -293,7 +295,9 @@ export const HELM_FS_PAINT=`
     float sw=smoothstep(0.40,0.62,gy)*(1.0-0.75*ua), stA=(1.0-smoothstep(0.004,0.013,abs(sd)))*sw, stH=(1.0-smoothstep(0.010,0.050,abs(sd)))*sw, stB=(1.0-smoothstep(0.002,0.008,abs(sd+0.085)))*smoothstep(0.45,0.66,gy)*(1.0-0.85*ua);
     float hl=pow(max(dot(rv,Lk),0.0),420.0);   /* (the key light's glint: a hard small spark; a soft wide one laid a pale blot over the colour) */
     apMr=(mc*lum*0.62*(1.0+1.3*stH)+vec3(1.0,0.98,0.94)*(stA*0.34+hl*0.9)+mix(vec3(1.0),mc*2.2,0.5)*stB*0.16)*(1.0-0.75*smoothstep(0.030,0.0,abs(lp.z))*(1.0-smoothstep(0.15,0.38,gy)));   /* (the nose cut stays dark; the streak: a thin white core in a glow of the coating's own colour, not a wide white band) */
-    apSt=cM*(0.50/max(max(cM.r,cM.g),max(cM.b,1e-3)));   /* (what the coating mirrors: the venue's lights in its colour, softer than bare glass would: a floodlight at full strength burnt a white blot into it) */
+    apSt=cM*(0.50/max(max(cM.r,cM.g),max(cM.b,1e-3)));
+    if(e80){ int tn=int(hr5*3.0); vec3 tc=tn==0?vec3(0.030,0.025,0.020):(tn==1?vec3(0.22,0.085,0.008):vec3(0.25,0.20,0.015));   /* tinted glass of the time: smoke, amber, yellow; what it mirrors is the sky's streak, not a coating */
+      apMr=(tc*lum*0.55+vec3(1.0,0.98,0.94)*(stA*0.30+hl*0.8))*(1.0-0.75*smoothstep(0.030,0.0,abs(lp.z))*(1.0-smoothstep(0.15,0.38,gy))); apSt=vec3(1.0); }   /* (what the coating mirrors: the venue's lights in its colour, softer than bare glass would: a floodlight at full strength burnt a white blot into it) */
     c=vec3(0.0); apGl=0.0; apGp=40.0; apRm=0.0; }   /* (black glass: the film curve lifts any grey on it, a key light's 0.02 on the glass took a third of the colour away; the glint is the spark above) */
    else if(part<10.6){
     /* THE CHIN BAR: the main colour, the second down its sides, the third at its lower edge, the middle vent and a slanted vent each side with dark mesh */
