@@ -14,7 +14,7 @@ const crs=(ax,az,bx,bz,cx,cz)=>(bx-ax)*(cz-az)-(bz-az)*(cx-ax);
 /* how far out along his line (ca, sa) from the middle he must stand for a man at (rx, rz) from it to be r away */
 function away(need,rx,rz,ca,sa,r){ const ur=ca*rx+sa*rz, q=r*r-rx*rx-rz*rz+ur*ur; return q>0?Math.max(need,ur+Math.sqrt(q)):need; }
 function segSeg(a,b,c,d,e,f,g,h){ if(crs(a,b,c,d,e,f)*crs(a,b,c,d,g,h)<0&&crs(e,f,g,h,a,b)*crs(e,f,g,h,c,d)<0) return 0; return Math.min(nearSeg(a,b,e,f,g,h),nearSeg(c,d,e,f,g,h),nearSeg(e,f,a,b,c,d),nearSeg(g,h,a,b,c,d)); }
-const FOV=31, EYE=1.4, NEAR=4.0, WALK=1.5, TURN=0.32, DF=4.4;
+const FOV=31, EYE=1.4, NEAR=4.5, WALK=1.5, TURN=0.32, DF=4.8;   /* (the lead, 2026-12-28: in the blows the men fill 60 to 75% of the picture's height, the lens at shoulder height, never a head cut off) */
 
 export function createBrawlCam(F){
   const O={ok:false,S:null,x:0,z:0,vx:0,vz:0,y:0,tx:0,ty:0,tz:0,ux:1,uz:0,az:0,want:0,d:NEAR,dw:NEAR,chk:0,bad:0,hid:0,hold:-1,t:0,n:0,cut:-9, fk:-1,fs:-1,fsd:1,fra:0,frT:-9,fd:DF,fbad:0,ft0:0,la:0,lok:false};
@@ -144,7 +144,7 @@ export function createBrawlCam(F){
     const asp=clamp(X.asp(),0.4,3), hv=Math.tan(FOV*PI/360), hh=hv*asp; HH=hh;
     if(t>P.tWalk+0.6&&F.walk) cutNow=walkOff(dt,snap,X,t,M,P,cx,cz,gy);   /* (led off, from their first step: he goes with one of them) */
     else { const side=Math.abs(Math.sin(O.az-Math.atan2(uz,ux)));
-    const span=gap*Math.max(0.35,side)+0.9; O.dw=Math.max(O.dw,NEAR); let need=Math.max(O.dw,(span/2+0.35)/hh,1.06/hv);
+    const span=gap*Math.max(0.35,side)+0.9; O.dw=Math.max(O.dw,NEAR); let need=Math.max(O.dw,(span/2+0.35)/hh,1.24/hv);
     /* a man who comes at him (dragged, staggering): he gives way, 3.3 m from a fighter, 2.6 m from a security man */
     { const ca=Math.cos(O.az), sa=Math.sin(O.az); for(let k=0;k<2;k++) need=away(need,M[k].x-cx,M[k].z-cz,ca,sa,3.3);
       if(F.secJ) for(let j=0;j<3;j++){ const J=F.secJ(j); if(J) need=away(need,J[0]-cx,J[2]-cz,ca,sa,2.6); } need=Math.min(need,10); }

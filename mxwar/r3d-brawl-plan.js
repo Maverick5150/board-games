@@ -12,7 +12,7 @@
 const clamp=(x,a,b)=>x<a?a:x>b?b:x;
 export function rng(seed){ let a=(Math.floor((+seed||0)*100000+0.5)*2654435761+0x9E3779B9)>>>0; return ()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return((t^t>>>14)>>>0)/4294967296; }; }
 /* the times of a punch: pre = from its start (the arm cocks, the hips load) to the fist's arrival; post = back to the guard */
-export const PUNCH={jab:{pre:0.15,post:0.20},cross:{pre:0.24,post:0.28},hook:{pre:0.27,post:0.30},over:{pre:0.34,post:0.32},upper:{pre:0.27,post:0.28},body:{pre:0.27,post:0.30},down:{pre:0.36,post:0.30},air:{pre:0.30,post:0.30}};
+export const PUNCH={jab:{pre:0.15,post:0.20},cross:{pre:0.24,post:0.28},hook:{pre:0.27,post:0.30},over:{pre:0.34,post:0.32},upper:{pre:0.27,post:0.28},body:{pre:0.27,post:0.30},down:{pre:0.40,post:0.30},air:{pre:0.30,post:0.30}};
 export const COURSES=["shove","late-down","bump-rip","slam","shove-rip","early-down"];   /* (how it opens and when the takedown comes; the order of the rest is the seed's) */
 
 export function makePlan(seed,opts){
@@ -66,15 +66,17 @@ export function makePlan(seed,opts){
   P.sec.push({t:+(tS).toFixed(3),who:first,k:"wrap"}); P.sec.push({t:+(tS+1.0+0.5*r()).toFixed(3),who:1-first,k:"wrap"}); P.sec.push({t:+(tS+2.0+0.7*r()).toFixed(3),who:-1,k:"block"});
   P.tSep=P.sec[1].t; P.tDrag0=P.sec[1].t+0.35; P.tDrag1=P.tDrag0+3.0+0.6*r();
   /* they still swing: the free man goes on at the held one, then both at the air while they are pulled apart */
-  { let ta=tS+0.35; while(ta<P.sec[1].t-0.2){ if(r()<0.8) air(1-first,ta); ta+=0.42+0.2*r(); } ta=P.tDrag0+0.15; let n=0; while(ta<P.tDrag1-0.4&&n<5){ air(n&1?first:1-first,ta); ta+=0.55+0.35*r(); n++; } }
+  { let ta=tS+0.35; while(ta<P.sec[1].t-0.2){ if(r()<0.8){ const kd=r()<0.5?"over":"hook", w=1-first, q=r(); P.blows.push({t:+(ta+PUNCH[kd].pre).toFixed(3),t0:+ta.toFixed(3),who:w,hand:kd==="over"?1-P.lead[w]:(r()<0.5?0:1),kind:kd,land:q<0.45?1:q<0.75?2:3,pw:0.8}); } ta+=0.42+0.2*r(); }   /* (the free man goes on at the held one, and lands) */ ta=P.tDrag0+0.15; let n=0; while(ta<P.tDrag1-0.4&&n<1){ air(1-first,ta); ta+=0.55+0.35*r(); n++; } }
   key(P.tDrag0,1.2,0,phi); key(P.tDrag1,4.2+0.8*r(),0,phi);
   P.point.push({who:0,t0:P.tDrag1-0.6,t1:P.tDrag1+5}); P.point.push({who:1,t0:P.tDrag1-0.2,t1:P.tDrag1+3.5});
   P.tWalk=P.tDrag1+0.8+0.6*r(); P.tEnd=clamp(Math.max(P.tWalk+5.5,25+3*r()),25,40);
   /* a man whose helmet comes off or who has the other man's helmet in his hands throws nothing */
   P.blows=P.blows.filter(b=>!H.some(h=>(h.who===b.who||h.by===b.who)&&b.t>h.t0-0.3&&b.t<h.t1+0.3)).sort((a,b)=>a.t-b.t);
   /* the blood: the first punch that lands on his bare head opens a nose, a lip or a brow; every one after it makes it worse (r3d-brawl-look.js). The man who loses surely bleeds */
-  for(const who of [0,1]){ const b=P.blows.find(x=>x.who!==who&&(x.land===1||x.kind==="down"&&x.land!==3)&&x.t>P.helmT[who]+0.05); const s=r(); if(b) P.bleed.push({who:who,t:+(b.t+0.06).toFixed(3),src:s<0.5?"nose":s<0.78?"brow":"lip",side:r()<0.5?-1:1}); }
-  if(!P.bleed.some(b=>b.who===lose)){ const t1=Math.max(P.helmT[lose]+0.8,tFight0+1); P.bleed.push({who:lose,t:+t1.toFixed(3),src:"nose",side:1}); }
+  for(const who of [0,1]){ const L=P.blows.filter(x=>x.who!==who&&(x.land===1||x.kind==="down"&&x.land!==3)&&x.t>P.helmT[who]+0.05), sd=r()<0.5?-1:1;
+    if(L.length>=2) P.bleed.push({who:who,t:+(L[1].t+0.05).toFixed(3),src:who===P.win&&r()<0.5?"lip":"nose",side:sd});
+    if(L.length>=4) P.bleed.push({who:who,t:+(L[3].t+0.05).toFixed(3),src:"brow",side:-sd}); }
+  if(!P.bleed.some(b=>b.who===lose)){ const L=P.blows.filter(x=>x.who===P.win&&(x.land===1||x.kind==="down")&&x.t>P.helmT[lose]+0.05), t1=L.length?L[0].t+0.05:Math.max(P.helmT[lose]+0.8,tFight0+1); P.bleed.push({who:lose,t:+t1.toFixed(3),src:"nose",side:1}); }
   P.bleed.sort((a,b)=>a.t-b.t);
   K.sort((a,b)=>a[0]-b[0]);
   /* the camera's cuts (the other camera reads them; r3d-brawl-cam.js is one calm hand-held shot) */
@@ -104,8 +106,8 @@ function clinch(P,r,t,tired,key){ const w=P.win, lead=P.lead[w], rear=1-lead, n=
 /* the takedown: who ducks in (more often the winner), the other goes down on his back; astride him, two or three punches down; the man below bucks and throws him off to one side; both get up */
 function takedown(P,r,t,key){
   const top=r()<0.7?P.win:1-P.win, bot=1-top, D={top:top,bot:bot,t0:+t.toFixed(3)};
-  D.tFall=+(t+0.95).toFixed(3); D.tMount=+(t+1.55).toFixed(3); D.hits=[]; let tt=D.tMount+0.25; const n=2+Math.floor(r()*2);
-  for(let i=0;i<n;i++){ tt+=PUNCH.down.pre+0.12*r(); D.hits.push(+tt.toFixed(3)); P.blows.push({t:+tt.toFixed(3),t0:+(tt-PUNCH.down.pre).toFixed(3),who:top,hand:1-P.lead[top],kind:"down",land:i===0&&r()<0.4?3:1,pw:0.9}); tt+=0.18; }
+  D.tFall=+(t+0.95).toFixed(3); D.tMount=+(t+1.55).toFixed(3); D.hits=[]; let tt=D.tMount+0.15; const n=3+Math.floor(r()*2);
+  for(let i=0;i<n;i++){ tt+=PUNCH.down.pre+0.10*r(); D.hits.push(+tt.toFixed(3)); P.blows.push({t:+tt.toFixed(3),t0:+(tt-PUNCH.down.pre).toFixed(3),who:top,hand:1-P.lead[top],kind:"down",land:i===1&&r()<0.4?3:1,pw:0.9}); tt+=0.14; }
   D.tOff=+(tt+0.35).toFixed(3); D.tOff1=+(D.tOff+0.75).toFixed(3); D.side=r()<0.5?-1:1;
   D.tUp0=+(D.tOff1+0.25).toFixed(3); D.dur=[1.9+0.3*r(),1.8+0.4*r()]; D.tUp1=+(D.tUp0+Math.max(D.dur[0],D.dur[1])+0.3).toFixed(3);
   P.down=D; key(t,1.0,0); key(t+0.15,0.85,0);

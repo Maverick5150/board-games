@@ -117,7 +117,7 @@ export function createBrawl(o){
       tx=S.ox+ux*off; tz=S.oz+uz*off;
       /* the punches: his own drive him in, the other man's knock him back */
       let push=0;
-      for(const b of PL.blows){ const u=T-b.t; if(u<-0.5||u>1.6) continue; if(b.who===r){ if(!b.air) push-=0.07*drive(b,u); } else if(b.land===1||b.land===2) push+=(0.22+0.20*b.pw)*knock(u); else if(b.land===3) push+=0.07*knock(u); }
+      for(const b of PL.blows){ const u=T-b.t; if(u<-0.5||u>1.6) continue; if(b.who===r){ if(!b.air) push-=0.07*drive(b,u); if(b.land===0&&!b.air) push-=0.30*sst(-0.05,0.30,u)*(1-sst(0.55,1.2,u)); } else if(b.land===1||b.land===2) push+=(0.22+0.20*b.pw)*knock(u); else if(b.land===3) push+=0.07*knock(u); }
       for(const w of PL.shove){ const u=T-w.t; if(u<-0.3||u>1.8) continue; if(w.who===r) push-=0.12*sst(-0.25,0.05,u)*(1-sst(0.2,0.7,u)); else push+=0.75*sst(0.0,0.62,u)*(1-sst(0.75,1.4,u)); }
       tx+=ux*sgS*push; tz+=uz*sgS*push;
       /* led off */
@@ -143,11 +143,12 @@ export function createBrawl(o){
         else if(b.kind==="upper"){ const dip=u<0?sst(-pre,-0.3*pre,u)*(1-sst(-0.3*pre,0,u)):0; crouch+=0.09*dip; cY-=(rh?0.45:-0.25)*st*d; pY-=(rh?0.30:-0.15)*st*d; cLean-=0.05*Math.max(0,d)-0.12*dip; rearToe+=rh?0.45*Math.max(0,d):0; }
         else if(b.kind==="body"){ crouch+=0.10*Math.abs(d); cSide+=hs*0.14*d; cLean+=0.16*d; cY-=(rh?0.55:0.45)*st*d; pY-=0.30*st*d; fwdP+=0.05*d; if(rh) rearToe+=0.4*Math.max(0,d); }
         else if(b.kind==="air"){ cY-=0.6*st*d; pY-=0.3*st*d; cLean+=0.18*d; }
+        if(b.land===0&&b.kind!=="air"){ const ov=sst(-0.02,0.12,u)*(1-sst(0.45,0.9,u)); cLean+=0.20*ov; crouch+=0.03*ov; cSide+=(b.hand?1:-1)*0.10*ov; }   /* (over-reached: the weight goes on after the fist) */
       } else {
         /* the other man's punch: it lands, he covers, or he slips it */
         const hs=b.hand?1:-1;   /* (his left / right hand: it comes in on this man's right / left) */
-        if(b.land===1){ const s=snap(u)*(0.65+0.45*b.pw);
-          if(b.kind==="hook"||b.kind==="over"){ hY+=-hs*0.62*s; hR+=-hs*0.22*s; cY+=-hs*0.18*s; cLean-=0.08*s; }
+        if(b.land===1){ const s=snap(u)*(0.70+0.40*b.pw);
+          if(b.kind==="hook"||b.kind==="over"){ hY+=-hs*0.80*s; hR+=-hs*0.26*s; cY+=-hs*0.22*s; cLean-=0.10*s; }
           else if(b.kind==="upper"){ hP-=0.55*s; cLean-=0.16*s; }
           else if(b.kind==="jab"){ hP-=0.30*s; hY+=-hs*0.10*s; cLean-=0.06*s; }
           else if(b.kind!=="down"&&b.kind!=="air"){ hP-=0.45*s; hY+=-hs*0.16*s; cLean-=0.14*s; }
@@ -234,6 +235,7 @@ export function createBrawl(o){
     for(const b of PL.blows){ if(b.who!==r) continue; const u=T-b.t, pk=PUNCH[b.kind], pre=pk.pre*(1+0.25*tired), post=pk.post; if(u<-pre||u>post) continue; const h=b.hand, hs=h?1:-1, rh=h===rear;
       /* where it goes: his face, his jaw, under his chin, his ribs, the arm he covers with; or past him (the air) */
       if(b.kind==="air"){ headOf(q.J,OH); const dx=OH[0]-SH[h][0], dz=OH[2]-SH[h][2], dl=Math.hypot(dx,dz)||1; TG[0]=SH[h][0]+dx/dl*0.62; TG[1]=SH[h][1]+0.02; TG[2]=SH[h][2]+dz/dl*0.62; }
+      else if(b.land===0) headPt(q.J,-0.06,0.03,-hs*0.19,TG);   /* (clearly past: beside the ear and on behind him) */
       else if(b.land===2||b.kind==="body") chestPt(q.J,0.12,-0.14,-hs*0.08,TG);
       else if(b.land===3) headPt(q.J,0.07,0.0,-hs*0.085,TG);
       else if(b.kind==="hook"||b.kind==="over") headPt(q.J,0.055,-0.05,-hs*0.07,TG);
@@ -273,7 +275,7 @@ export function createBrawl(o){
       const ln=-lerp(0.12,1.48,sst(0.30,0.98,t))*(1-0.25*roll), twist=roll*sg*0.85;
       C[0]=px; C[1]=py; C[2]=pz; C[3]=yawB+PI; C[4]=-ln; C[5]=PI+twist; C[6]=yawB+PI; C[7]=-ln*0.92; C[8]=PI+twist*1.3;   /* (leaning back: tilted toward behind him, turned round so he still faces the other man) */
       /* the head: lifted a little off the dirt (he looks at the man on him), snapped aside by the punches that land */
-      let hs=0; for(const b of PL.blows){ if(b.kind!=="down"||b.land!==1) continue; hs+=(b.hand?1:-1)*0.75*snap(T-b.t); }
+      let hs=0; for(const b of PL.blows){ if(b.kind!=="down"||b.land!==1) continue; const u=T-b.t; hs+=(b.hand?1:-1)*0.86*(u<0?0:u<0.05?u/0.05:u<0.13?1:Math.exp(-(u-0.13)/0.28)); }
       C[9]=yawB+PI; C[10]=lerp(0.1,-ln-0.55,dn); C[11]=PI+twist*1.3+hs;
       /* the legs: back-pedalling, then the knees up, the boots flat on the dirt */
       for(let f=0;f<2;f++){ const s2=f?1:-1, o=30+f*3; L(lerp(-0.95+0.20*(f?1:-1)*0,-0.52,bk)-0.08*(1-dn)*Math.sin(t*14+f*PI)*0.5,s2*lerp(0.11,0.20,dn),AW); C[o]=AW[0]; C[o+1]=AW[1]+0.09+0.05*bk*(1-dn)*Math.max(0,Math.sin(t*14+f*PI)); C[o+2]=AW[2];
@@ -289,28 +291,29 @@ export function createBrawl(o){
       body(m.P,m.J,T+100); return; }
     /* ---- the man on top ---- */
     const lvl=sst(0.0,0.25,t), shoot=sst(0.2,0.95,t), knees=sst(0.85,1.25,t), mount=sst(1.25,D.tMount-D.t0,t), off=D.tOff-D.t0, thrown=sst(off+0.1,off+0.75,t), land=sst(off+0.45,off+0.80,t);
-    let a=lerp(-1.95,-0.95,shoot), b=0; a=lerp(a,-0.30,knees); a=lerp(a,0.10,mount); a=lerp(a,0.0,thrown); b=lerp(0,sg*0.85,thrown);
-    L(a,b,TK); let py=TK[1]+lerp(HIP-0.02,0.66,lvl*0.6+0.4*shoot*lvl); py=lerp(py,TK[1]+0.50,knees); py=lerp(py,TK[1]+0.55,mount); py=lerp(py,TK[1]+0.16,land);
+    let a=lerp(-1.95,-0.95,shoot), b=0; a=lerp(a,-0.30,knees); a=lerp(a,0.22,mount); a=lerp(a,0.0,thrown); b=lerp(0,sg*0.85,thrown);
+    L(a,b,TK); let py=TK[1]+lerp(HIP-0.02,0.66,lvl*0.6+0.4*shoot*lvl); py=lerp(py,TK[1]+0.50,knees); py=lerp(py,TK[1]+0.365,mount); py=lerp(py,TK[1]+0.16,land);
     m.x=TK[0]; m.z=TK[2]; m.f=yawA; m.h=yawA;
-    let fl=lerp(0.08,0.95,lvl); fl=lerp(fl,0.55,knees); fl=lerp(fl,0.18,mount); fl=lerp(fl,0.05,thrown); const sl=sg*1.25*land;
+    let fl=lerp(0.08,0.95,lvl); fl=lerp(fl,0.55,knees); fl=lerp(fl,0.70,mount); fl=lerp(fl,0.05,thrown); const sl=sg*1.25*land;
     /* the punches down: the shoulders turn into each */
     let dY=0; for(const bl of PL.blows){ if(bl.who!==r||bl.kind!=="down") continue; const d=drive(bl,T-bl.t); dY+=-0.55*d*(bl.hand?1:-1); fl+=0.25*Math.max(0,d); }
     C[0]=TK[0]; C[1]=py; C[2]=TK[2]; tilt(C,3,yawA,fl*0.7,sl*0.8); tilt(C,6,yawA+dY,fl,sl);
     headOf(M[manOf(D.bot)].J,BH); tilt(C,9,yawA+0.4*(1-knees)*sg+dY*0.3,0.3+0.6*(1-knees)*lvl+0.5*mount,sl*0.5);
     /* the legs: steps as he drives, then down on his knees astride, the shins flat behind; thrown: on his side */
     for(let f=0;f<2;f++){ const s2=f?1:-1, o=30+f*3, stp=Math.sin(t*9+(f?PI:0)); let fa=lerp(-2.0,-1.2,shoot)+0.18*stp*shoot*(1-knees), fb=s2*0.13;
-      fa=lerp(fa,-0.72,knees); fb=lerp(fb,s2*0.32,knees); fa=lerp(fa,-0.38,mount); fb=lerp(fb,s2*0.33,mount); fa=lerp(fa,-0.25+0.2*s2*sg,land); fb=lerp(fb,sg*0.85+s2*0.25,land);
+      fa=lerp(fa,-0.72,knees); fb=lerp(fb,s2*0.32,knees); fa=lerp(fa,-0.24,mount); fb=lerp(fb,s2*0.30,mount); fa=lerp(fa,-0.25+0.2*s2*sg,land); fb=lerp(fb,sg*0.85+s2*0.25,land);
       L(fa,fb,AW); C[o]=AW[0]; C[o+1]=AW[1]+0.09+0.05*Math.max(0,stp)*shoot*(1-knees); C[o+2]=AW[2];
       C[36+f*3]=ux*lerp(1,0.55,knees)+vx*s2*0.35*knees; C[37+f*3]=lerp(0.1,-0.75,knees)*(1-land)+0.3*land; C[38+f*3]=uz*lerp(1,0.55,knees)+vz*s2*0.35*knees; C[42+f*2]=yawA+s2*0.15*knees; C[43+f*2]=lerp(0,1.1,knees)*(1-land); }
     /* the arms: wrapped round his hips, then on his chest; astride: the lead hand has his jersey, the other punches down */
     shoulders(); const B=M[manOf(D.bot)], lead=PL.lead[r], rear=1-lead;
     for(let h=0;h<2;h++){ const hs=h?1:-1;
       if(t<1.25){ chestPt(B.J,-0.16,-0.25,hs*0.16,TG); const g=sst(0.15,0.45,t); cPt(0.35,-0.15,hs*0.20,CK); mixArm(m,h,1,lerp(CK[0],TG[0],g),lerp(CK[1],TG[1],g),lerp(CK[2],TG[2],g),vx*hs*0.7,0.3,vz*hs*0.7,ux,-0.2,uz); }
-      else { chestPt(B.J,0.10,0.02,hs*0.08,TG); mixArm(m,h,sst(1.25,1.5,t),TG[0],TG[1],TG[2],vx*hs*0.7,-0.2,vz*hs*0.7,0,-1,0); }
+      else if(h===lead){ chestPt(B.J,0.09,0.21,hs*0.03,TG); mixArm(m,h,sst(1.25,1.5,t),TG[0],TG[1],TG[2],vx*hs*0.7,-0.2,vz*hs*0.7,0,-1,0); }   /* (a fistful of his collar) */
+      else { cPt(0.22,0.20,hs*0.14,TG); mixArm(m,h,sst(1.25,1.5,t),TG[0],TG[1],TG[2],vx*hs*0.7,0.2,vz*hs*0.7,0,-1,0); }
       if(t>off){ const g=sst(off,off+0.5,t); L(0.10,sg*0.85+hs*0.35,TG); TG[1]+=0.12; mixArm(m,h,g,TG[0],TG[1],TG[2],-ux*0.3,0.2,-uz*0.3,0,-1,0); } }
     for(const bl of PL.blows){ if(bl.who!==r||bl.kind!=="down") continue; const u=T-bl.t, pre=PUNCH.down.pre, post=PUNCH.down.post; if(u<-pre||u>post) continue; const h=bl.hand, hs=h?1:-1;
-      headOf(B.J,BH); TG[0]=BH[0]; TG[1]=BH[1]+0.10; TG[2]=BH[2]; cPt(-0.02,0.38,hs*0.24,CK); chestPt(B.J,0.10,0.02,hs*0.08,GD); let x,y,z; const sp=0.6*pre;
-      if(u<-sp){ const g=sst(-pre,-sp,u); x=lerp(GD[0],CK[0],g); y=lerp(GD[1],CK[1],g); z=lerp(GD[2],CK[2],g); } else if(u<=0.05){ const g=u>=0?1:Math.pow((u+sp)/sp,1.4); x=lerp(CK[0],TG[0],g); y=lerp(CK[1],TG[1],g)+0.10*Math.sin(PI*g); z=lerp(CK[2],TG[2],g); } else { const g=sst(0.05,post,u); x=lerp(TG[0],GD[0],g); y=lerp(TG[1],GD[1],g); z=lerp(TG[2],GD[2],g); }
+      headOf(B.J,BH); TG[0]=BH[0]+vx*hs*0.035; TG[1]=BH[1]+0.155; TG[2]=BH[2]+vz*hs*0.035; cPt(-0.06,0.44,hs*0.22,CK); cPt(0.22,0.20,hs*0.14,GD); let x,y,z; const sp=0.16;   /* (the wrist a fist above his cheek: the knuckles on it) */
+      if(u<-sp){ const g=sst(-pre,-sp,u); x=lerp(GD[0],CK[0],g); y=lerp(GD[1],CK[1],g); z=lerp(GD[2],CK[2],g); } else if(u<=0.08){ const g=u>=0?1:Math.pow((u+sp)/sp,1.3); x=lerp(CK[0],TG[0],g); y=lerp(CK[1],TG[1],g)+0.06*Math.sin(PI*g); z=lerp(CK[2],TG[2],g); } else { const g=sst(0.08,post,u); x=lerp(TG[0],GD[0],g); y=lerp(TG[1],GD[1],g); z=lerp(TG[2],GD[2],g); }
       setArm(m,h,x,y,z,vx*hs*0.8,0.4,vz*hs*0.8,TG[0]-x,TG[1]-y,TG[2]-z); }
     for(let h=0;h<2;h++){ const o=12+h*3; C[o]=m.W[h][0]; C[o+1]=m.W[h][1]; C[o+2]=m.W[h][2]; C[18+h*3]=m.E[h][0]; C[19+h*3]=m.E[h][1]; C[20+h*3]=m.E[h][2]; C[24+h*3]=m.H[h][0]; C[25+h*3]=m.H[h][1]; C[26+h*3]=m.H[h][2]; }
     void e; void lead; void rear; body(m.P,m.J,T+100); }
