@@ -16,7 +16,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,sstep,clearDist,pfbm,rngf} from "./r3d-util.js";
 import {BIKE} from "./r3d-bike.js";
-import {lineRig,nextIn,who,fovOf,emptyFor} from "./r3d-linecam.js";   /* the action camera at the line */
+import {lineRig,nextIn,nextMan,due,canSee,who,fovOf,emptyFor} from "./r3d-linecam.js";   /* the action camera at the line */
 import {flightOf} from "./r3d-jumps.js";   /* N8: the flight he really has */
 import {TRK} from "./r3d-rider-pose.js";
 import {createJoy,airPose,airBike} from "./r3d-joy.js";   /* number 31: every winner his own way */
@@ -137,7 +137,7 @@ export function createFinish(o){
     else if(md==="stop"&&Z.length){ JOY.stop(); JOY.side=-way0(); S.tk={k:"stop",D:S.DL+Z[0],len:3,t:9,clr:0,A:null,air:false,dx:Z[0]}; }
     else S.tk={k:"fist",D:S.DL+10,len:36,t:1.2,clr:0,A:null,air:false};
     const Q=st||(S.tk.k==="wheelie"?{d:g.d+3,e:g.d+S.tk.len-1,low:true}:{d:-7,e:5,low:true}); S.st=Q; S.c1=yield* pickLine(lat,Q); if(!S.c1) S.c1=yield* pickCross(lat);
-    S.tk.cs=S.c1?S.c1.cs:1; if(S.p) S.p.cs=S.tk.cs; S.cur=S.tk; JOY.commit(); bigFlag(1.5); }
+    S.tk.cs=S.c1?S.c1.cs:1; if(S.p) S.p.cs=S.tk.cs; S.cur=S.tk; JOY.commit(); bigFlag(1.5); VS.fill(0); if(S.c1){ S.c1.vs=VS; S.c1.wi=S.w; } }
   /* number 31: where he can stop: metres after the line, the first ones first: 10 m of road before it (he rolls there already) and 4 m behind it without a jump, level enough to stand on; and the side he pulls over to is the one the way out is NOT on */
   const way0=()=>V.exit&&V.exit.place?V.exit.place.side:-(V.C.finSide||1)||1;
   function stops(){ const C=V.C, K=Co(), L=[], ok=d=>{ const s=K.wrap(C,d), f=K.frame(C,s,tB); if(f.tag||Math.abs(f.k)>1/16||K.airAt(C,s)) return false; const l=way0()*-Math.max(0,f.hw-1.6), g=K.ground(C,s,l); return Math.abs(K.ground(C,K.wrap(C,s+2),l)-g)<0.30; }, flat=d=>{ const s=K.wrap(C,d), f=K.frame(C,s,tB), l=way0()*-Math.max(0,f.hw-1.6), g=K.ground(C,s,l); return f.hw>=2.6&&Math.abs(f.k)<1/30&&Math.abs(K.ground(C,K.wrap(C,s+1.6),l)-g)<0.13&&Math.abs(K.ground(C,K.wrap(C,s-1.6),l)-g)<0.13&&Math.abs(K.ground(C,s,l+way0()*1.6)-g)<0.14; };
@@ -249,18 +249,30 @@ export function createFinish(o){
   const mayShow=()=>V.mode==="race"&&!(V.fight&&V.fight.on&&V.fight.T>-3)&&(CAMS.mode()==="auto"||V.clip||V.meSeats.indexOf(S.seat)>=0);   /* (number 11: a fight after the flag has the picture; number 14: a clip of the winner shows it whatever camera the person chose) */
   const own=()=>!!(S&&S.on&&mayShow()), eye=c=>new V3(c.x,c.y,c.z);
   function cut(name,spec){ S.shot=name; told(name); S.t0=S.ct; (S.log||(S.log=[])).push([+ctS().toFixed(2),name]); CAMS.setShot(Object.assign({subj:S.w,pri:99,min:1e9,max:1e9,own,why:name,reason:"the finish"},spec)); }
-  function stop(why){ if(!S||!S.on) return; S.on=false; S.shot=""; told(""); (S.log||(S.log=[])).push([+ctS().toFixed(2),"end "+(why||"")]); CAMS.pickShot(true); }
+  function stop(why,nx){ if(!S||!S.on) return; S.on=false; S.shot=""; told(""); (S.log||(S.log=[])).push([+ctS().toFixed(2),"end "+(why||"")]);
+    const r=nx>=0?V.rs[nx]:null; if(r&&r.pos&&!r.gone&&!r.crash&&nx!==S.w) CAMS.setShot({type:"chase",subj:nx,pri:8.6,min:2.5,max:60,why:"next",reason:"the next man home"}); else CAMS.pickShot(true); }   /* (nx: while the lens waits, the picture rides with the next man home: there is always a man in it) */
   /* what he does at the line is over, and he has landed and rolled out: seconds since then (-1: not yet) */
   const acted=t=>{ if(S.p&&!S.pd||S.tk.k==="wheelie"&&S.tl==null||t<0.7) return -1; if(S.aT==null) S.aT=S.ct; return (S.ct-S.aT)/1000; };
   function show(t,r){ const w=S.on?who():-1, sh=CAMS.shot; JOY.seen=S.on?w===S.w:S.done||t>1; if(w>=0&&sh&&sh.own===own) sh.subj=w; show1(t,r); }   /* (the lens says whom it is on: the focus is on him) */
-  const HM={told,eye:c=>eye(c),hold:t=>!!(S&&S.on&&!S.done&&t<4.6&&!(acted(t)>0.7))};
+  const HM={told,eye:c=>eye(c),hold:t=>!!(S&&S.on&&!S.done&&t<4.6&&!(acted(t)>0.7)),line:()=>!!(S&&!S.done&&(S.on||S.rest))};   /* (line: the whole wave is this lens': the director does not take the line over, r3d-director.js) */
+  /* THE LENS' EYES (r3d-linecam.js pick()): which riders it really sees from where it stands, past the dirt, the hills and the arch (a post of the flagger's stand hides a piece of a man, not the man); five a frame, all of them when the shot begins */
+  const VS=new Uint8Array(64), LE=new V3(), LP=new V3(); let vsK=0;
+  function look(c,all){ const rs=V.rs, n=Math.min(VS.length,rs.length); if(!c||!n) return; LE.set(c.x,c.y,c.z); for(let q=all?n:5;q-->0;){ const i=vsK=(vsK+1)%n, r=rs[i]; let s=0; if(r&&r.pos&&!r.gone){ LP.set(r.pos.x,r.pos.y+0.9,r.pos.z); const d=Math.hypot(LP.x-LE.x,LP.z-LE.z); if(d>1.5&&d<200) s=CAMS.sees(LE,LP,0.12)?1:0; } VS[i]=s; } }
+  const shot0=()=>{ S.on=true; look(S.c1,true); cut("finish",{type:"show",max:5,cam:eye(S.c1),pts:S.c1.pts,rig:rigCross}); };
+  /* ONE SHOT FOR THE WHOLE WAVE (the CEO, 2026-12-26: "they also have to show all the other guys coming up over the finish line"; 2026-12-27: "Keep zooming in, zooming out"): from the winner until nobody comes any more the picture
+     is this lens', and no other camera cuts in (no other look at the line, no story, nobody riding along with the winner: V.lineKeep). It lets the picture go only when it has had nobody in it for 0.35 s and nobody is due within 2.6 s,
+     or nobody is due within 20 s; meanwhile the picture rides with the next man home, and the lens comes back 2.4 s before he is at the line. */
   function show1(t,r){
     if(V.dir&&V.dir.on){ S.hm=true; return; }
     if(S.hm){ S.hm=false; if(S.on&&!S.done){ S.done=true; stop("home"); } return; }   /* (number 38: they are across) */
-    if(S.done||t<T_IN) return; if(!S.on){ if(S.rest){ if(t<40&&nextIn(V)<=2.4&&mayShow()){ S.on=true; cut("finish",{type:"show",max:5,cam:eye(S.c1),pts:S.c1.pts,rig:rigCross}); } else if(t>=40) S.done=true; return; }   /* (N8 step 2: the lens went back to the director because nobody was in its picture: it comes back when the next man is due) */
-      if(S.c1&&t<0.7&&mayShow()){ if(!ready(r)) return; refit(r); S.on=true; cut("finish",{type:"show",max:5,cam:eye(S.c1),pts:S.c1.pts,rig:rigCross}); } else if(t>0.7) S.done=true; return; }
+    if(S.done||t<T_IN) return; if(S.c1&&(S.on||S.rest)) look(S.c1,false);
+    if(!S.on){ if(S.rest){ const k=nextMan(V), q=k>=0?V.rs[k]:null, d=q?due(V,q):1e9; if(t<40&&d<=2.4&&(t-S.rT>=2&&canSee(V,S.c1,k)||d<=0.8)&&mayShow()) shot0(); else if(t>=40) S.done=true; return; }   /* (N8 step 2: the lens went back to the director because nobody was in its picture: it comes back when the next man is due and it can have him in its picture, at Anaheim he was out of its reach for 0.9 s; never after less than 2 s, a flash of 1.2 s was two cuts for nothing) */
+      if(S.c1&&t<0.7&&mayShow()){ if(!ready(r)) return; refit(r); shot0(); } else if(t>0.7) S.done=true; return; }
     if(!mayShow()){ S.done=true; stop("camera"); return; }
-    const a=acted(t); if(a>0.9) told(""); if(t>40){ S.done=true; stop("line"); } else if(t>0.8&&emptyFor()>0.4||(a>1.3||t>7)&&t>2.2&&nextIn(V)>4.2){ S.rest=true; stop(t>0.8&&emptyFor()>0.4?"empty":"line"); } }   /* (the CEO, 2026-12-26: the lens stays at the line for everybody who comes; nobody rides along with the winner; 2026-12-27: and not before his trick is over) */
+    const a=acted(t), nd=nextIn(V), em=emptyFor(); if(a>0.9) told("");
+    if(t>40){ S.done=true; stop("line"); } else if(t>0.8&&em>0.35&&nd>2.6&&(a>0.2||t>3)){ S.rest=true; S.rT=t; stop("empty",nd<=20?nextMan(V):-1); } else if(t>2.2&&(a>1.3||t>7)&&nd>20){ S.rest=true; S.rT=t; stop("line"); } }   /* (the CEO, 2026-12-26: the lens stays at the line for everybody who comes; nobody rides along with the winner; 2026-12-27: and not before his trick is over) */
+  /* the cameras ask (r3d-cams.js) whether a shot may cut in: not while the wave is this lens' (no other look at the line, nobody riding along with the winner: the CEO, 2026-12-26: "I said you shouldn't be following the first place guy after") */
+  V.lineKeep=c=>!!(c&&S&&!S.late&&!S.done&&(S.on||S.rest)&&(c.type==="line"||c.subj===S.w&&c.type!=="show"));
   /* N8: the shot begins when he can be seen (c1.sight: metres before the lip), never later than 0.6 s before he leaves it; and at its first frame the lens' one distance is worked out again from the line he is on now */
   const ready=r=>{ const c=S.c1; if(!c||c.sight==null||!S.st||!S.st.A) return true; const dl=S.DL+S.st.d-(r.D||0); return dl<=c.sight||dl/Math.max(8,r.v||0)<=0.6; };
   function refit(r){ const c=S.c1; if(!c||c.dn==null||!S.st||!S.st.A) return; const lat=clamp(r.lat||0,-2.5,2.5); let dn=1e9; for(let q=0;q<=5;q++){ const p=way(S.DL+c.lip+(c.land-c.lip)*q/5,lat,1.2,a1); dn=Math.min(dn,Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)); } c.dn0=c.dn; c.dn=Math.max(3.2,Math.min(c.dn,dn)); }
@@ -303,5 +315,5 @@ export function createFinish(o){
 
   const takes=()=>{ const tm=o.tm(); return !!tm&&tm.v===4&&o.motion()!=="off"&&!(S&&S.late)&&!!placed; };   /* the winner's crossing will be this show's picture (v 4: the race that knows its flag ahead; an old saved race of an earlier kind keeps the director's line shot) */
   return {get on(){ return !!(S&&S.on); },takes,keeps:i=>!!(S&&!S.late&&i===S.w&&S.tl==null),get tl(){ return S?S.tl:null; },joy:JOY,reset,clock,after,time,att,hold,lift,state,frame,hot,
-    info:()=>S?{on:S.on?S.shot:"",late:S.late,t:+ctS().toFixed(2),seat:S.seat,k:S.tk?S.tk.k:"",p:S.p?S.p.k+" "+(S.p.D-S.DL).toFixed(0)+" m "+S.p.t.toFixed(2)+" s":"",px:+S.px.toFixed(2),d:S.tk?+(S.tk.D-S.DL).toFixed(1):null,air:S.tk?+S.tk.t.toFixed(2):0,clr:S.tk?+S.tk.clr.toFixed(2):0,X:+S.X.toFixed(2),e:+(TK.w>0?TK.e:0).toFixed(2),fist:+S.fist.toFixed(2),tl:S.tl!=null?+((S.tl-S.tf)/1000).toFixed(2):null,pf:S.pf?{d:+S.pf.d.toFixed(1),v:+S.pf.v.toFixed(1),real:(()=>{ const r=rsW(), J=r&&(r.jF||r.jR); return J&&J.d>0?[+J.d.toFixed(1),+J.v.toFixed(1)]:null; })()}:null,st:S.st?{lip:+S.st.d.toFixed(1),land:+S.st.e.toFixed(1),t:S.st.t?+S.st.t.toFixed(2):0,clr:S.st.clr?+S.st.clr.toFixed(2):0}:null,who:S.on?who():-1,w:S.w,c1:S.c1?{s:+S.c1.s.toFixed(2),h:+(S.c1.h||S.c1.y-S.c1.ly).toFixed(1),dn:+(S.c1.dn||0).toFixed(1),al:S.c1.al,off:S.c1.off,ln:+(S.c1.ln||0).toFixed(2),cv:+(S.c1.cv||0).toFixed(2),rate:+(S.c1.rate||0).toFixed(2),e1:S.c1.e1,ah:+(S.c1.ah||0).toFixed(2),sight:S.c1.sight,dn0:S.c1.dn0}:null,home:S.home.length,joy:JOY.info(),jets:FL&&FL.jets?FL.jets.filter(j=>j.ok).length:0,log:S.log}:null};
+    info:()=>S?{on:S.on?S.shot:"",late:S.late,t:+ctS().toFixed(2),seat:S.seat,k:S.tk?S.tk.k:"",p:S.p?S.p.k+" "+(S.p.D-S.DL).toFixed(0)+" m "+S.p.t.toFixed(2)+" s":"",px:+S.px.toFixed(2),d:S.tk?+(S.tk.D-S.DL).toFixed(1):null,air:S.tk?+S.tk.t.toFixed(2):0,clr:S.tk?+S.tk.clr.toFixed(2):0,X:+S.X.toFixed(2),e:+(TK.w>0?TK.e:0).toFixed(2),fist:+S.fist.toFixed(2),tl:S.tl!=null?+((S.tl-S.tf)/1000).toFixed(2):null,pf:S.pf?{d:+S.pf.d.toFixed(1),v:+S.pf.v.toFixed(1),real:(()=>{ const r=rsW(), J=r&&(r.jF||r.jR); return J&&J.d>0?[+J.d.toFixed(1),+J.v.toFixed(1)]:null; })()}:null,st:S.st?{lip:+S.st.d.toFixed(1),land:+S.st.e.toFixed(1),t:S.st.t?+S.st.t.toFixed(2):0,clr:S.st.clr?+S.st.clr.toFixed(2):0}:null,who:S.on?who():-1,w:S.w,c1:S.c1?{x:+S.c1.x.toFixed(2),y:+S.c1.y.toFixed(2),z:+S.c1.z.toFixed(2),lx:+S.c1.lx.toFixed(2),lz:+S.c1.lz.toFixed(2),as:S.c1.as,fov:+fovOf(S.c1,asp()).toFixed(1),s:+S.c1.s.toFixed(2),h:+(S.c1.h||S.c1.y-S.c1.ly).toFixed(1),dn:+(S.c1.dn||0).toFixed(1),al:S.c1.al,off:S.c1.off,ln:+(S.c1.ln||0).toFixed(2),cv:+(S.c1.cv||0).toFixed(2),rate:+(S.c1.rate||0).toFixed(2),e1:S.c1.e1,ah:+(S.c1.ah||0).toFixed(2),sight:S.c1.sight,dn0:S.c1.dn0}:null,home:S.home.length,em:+emptyFor().toFixed(2),vs:GL.__mxVS?Array.prototype.join.call(VS,""):undefined,joy:JOY.info(),jets:FL&&FL.jets?FL.jets.filter(j=>j.ok).length:0,log:S.log}:null};
 }
