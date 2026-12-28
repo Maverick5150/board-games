@@ -195,7 +195,7 @@
       c.rx.getStats().then(function (rep) { rep.forEach(function (s) { if (s.type !== "inbound-rtp" || s.kind !== "video") return; var p = c.p || {}, n = (s.jitterBufferEmittedCount || 0) - (p.n || 0), m = (s.framesDecoded || 0) - (p.m || 0), j = (s.jitterBufferDelay || 0) - (p.j || 0), t = (s.totalDecodeTime || 0) - (p.t || 0);
         var dc = m > 0 ? 1000 * t / m : (c.dc || 0), ls = (s.packetsLost || 0) - (p.l || 0), fz = (s.freezeCount || 0) - (p.z || 0); c.dc = dc;
         c.p = { n: s.jitterBufferEmittedCount || 0, m: s.framesDecoded || 0, j: s.jitterBufferDelay || 0, t: s.totalDecodeTime || 0, l: s.packetsLost || 0, z: s.freezeCount || 0 }; if (n > 0) c.d = 1000 * (j / n + (m > 0 ? t / m : 0)); c.info = { fps: s.framesPerSecond || 0, w: s.frameWidth, h: s.frameHeight, dec: s.decoderImplementation, d: Math.round(c.d), lost: s.packetsLost, dc: Math.round(dc), caps: c.caps, cap: c.cap };
-        sendBig(c.r, { k: "tvs", d: Math.round(c.d), fps: s.framesPerSecond || 0, dc: Math.round(dc), ls: ls, fz: fz, w: s.frameWidth || 0, h: s.frameHeight || 0 }); }); }).catch(function () { });
+        sendBig(c.r, { k: "tvs", d: Math.round(c.d), fps: s.framesPerSecond || Math.max(0, m), dc: Math.round(dc), ls: ls, fz: fz, w: s.frameWidth || 0, h: s.frameHeight || 0 }); }); }).catch(function () { });
     }
     function from(c, o) {
       if (o.k === "bye") { drop(c, "off"); say("The TV draws the picture itself again"); return; }
@@ -382,7 +382,7 @@
   var LEVELS = [{ q: "balanced", w: 1280 }, { q: "high", w: 1280 }, { q: "high", w: 1920 }, { q: "ultra", w: 1920 }], LV0 = 1, LKEY = "bg_mxwar_drawlevel";
   function draw() {
     var up = GL.parent !== GL && GL.parent.__mxDrawHost || { say: function () { }, send: function () { }, dead: function () { } }, host = document.getElementById("v3"), V = null, pc = null, r = null, f = null, id = "", track = null, stopped = false, has = false, early = [], tries = 0, connT = 0, tx = null;
-    var tvAt = 0, ctlAt = 0, capW = 0, fromStore = false, tvHd = false, tvH264 = false, tvdc = 0, bps = 0, link = {}, lastOut = null, codecs = {}, upN = 0, lastRung = -1, E = { e: 0, o: null, rc: null, built: false, todo: [], s: null }, shown = false, size = { w: 1280, h: 720 }, level = LV0, scale = 1, fps = 0, enc = 8, rtt = 4, tvd = 40, tvf = 0, sentF = "", sentS = "", ctl = { seq: 0, t: 0, ct: 0, slope: 0, at: 0, C: 0, T: 0, gate: 1 }, kicks = [];
+    var tvAt = 0, tvMsg = 0, tvOk = false, ctlAt = 0, capW = 0, fromStore = false, tvHd = false, tvH264 = false, tvdc = 0, bps = 0, link = {}, lastOut = null, codecs = {}, upN = 0, lastRung = -1, E = { e: 0, o: null, rc: null, built: false, todo: [], s: null }, shown = false, size = { w: 1280, h: 720 }, level = LV0, scale = 1, fps = 0, enc = 8, rtt = 4, tvd = 40, tvf = 0, sentF = "", sentS = "", ctl = { seq: 0, t: 0, ct: 0, slope: 0, at: 0, C: 0, T: 0, gate: 1 }, kicks = [];
     try { var l0 = localStorage.getItem(LKEY); if (l0 != null && +l0 >= 0 && +l0 < LEVELS.length) level = Math.min(LEVELS.length - 1, +l0), fromStore = true; } catch (e) { }
     function say(t, k) { up.say(t, k); } function send(o) { return sendBig(r, o); }
     /* one frame at a time, 60 a second at most (a 120 Hz phone would draw twice as much for nothing), on the page's own clock: it runs wherever the frame lies on the page */
@@ -453,7 +453,7 @@
         case "call": if (E.built) call(m); else E.todo.push(m); break;
         case "fly": try { if (!V.flight({ done: function (why) { send({ k: "flyEnd", why: why }); } })) send({ k: "flyEnd", why: "none" }); } catch (e) { send({ k: "flyEnd", why: "error" }); } break;
         case "black": useCopy(); break;
-        case "tvs": if (m.fps > 0) tvAt = now(); tvd = tvd * 0.6 + m.d * 0.4; tvf = m.fps; tvdc = tvdc * 0.6 + (m.dc || 0) * 0.4; break;
+        case "tvs": tvMsg = now(); if (m.fps > 0) { tvAt = tvMsg; tvOk = true; } tvd = tvd * 0.6 + m.d * 0.4; tvf = m.fps; tvdc = tvdc * 0.6 + (m.dc || 0) * 0.4; break;
         case "caps": tvHd = !!m.hd; tvH264 = !!m.h264; break;   /* what the TV itself measured it can decode (MediaCapabilities): 1080p smooth, hardware H.264 */
         case "slow": if (m.why === "slow" || m.why === "nopic") { if (m.why === "slow") tooMuch(); say("The picture was too slow: the TV draws for now, this phone tries again with a lighter picture."); } break;
         case "idle": shown = false; setShow(); say("Ready: this phone draws the next race", "ready"); break;
@@ -477,10 +477,10 @@
     function control(o) {
       if (!shown || !E.built || document.hidden || now() < hold.t || !V) return; var Z = {}; try { Z = V.quality(); } catch (e) { }
       say("Drawing for the TV: " + o.fps + " pictures a second" + (o.h ? " · " + o.h + "p" : ""), "live"); hold.n++; pf = pf ? pf * 0.8 + o.fps * 0.2 : o.fps;
-      var want = wantBits(o.w || 1280, o.h || 720, 30, o.cn), t = now(); if (!capW) capW = Math.min(LEVELS[level].w, tvHd ? 1920 : 1280); if (t - ctlAt > 3000 || !tvAt) tvAt = t; ctlAt = t;   /* (a new race, or the first second: the TV gets its six seconds from now) */
+      var want = wantBits(o.w || 1280, o.h || 720, 30, o.cn), t = now(); if (!capW) capW = Math.min(LEVELS[level].w, tvHd ? 1920 : 1280); if (t - ctlAt > 3000 || !tvAt) tvAt = t; ctlAt = t;   /* (a new race, or the first second: the TV gets its six seconds from now) */   /* (a TV whose reports come but never carry a number of pictures, an old web engine: not quiet; its own watch, view().tick, decides there) */
       if (!bps || Math.abs(want / bps - 1) > 0.3 && (!link.t || t - link.t > 8000) && o.w !== lastOut.pw) { setBits(want); }
       /* the regulator (N3, regulate()): the ladder at its floor and under 24 pictures a second for ten seconds, or the TV quiet for 12 s: the TV draws; the TV quiet for 6 s, or a full line, or a late picture: 1280 at once (once per race, and the next race starts there) */
-      var a = regulate(link, { fps: o.fps, lim: o.lim, loss: o.loss || 0, rtt: rtt, w: o.w, h: o.h, tvFps: tvf, tvDec: tvdc, tvAge: t - tvAt, bps: bps || want, want: want, t: t, capW: capW, level: level, rung: Z.rung, rungs: Z.rungs });
+      var a = regulate(link, { fps: o.fps, lim: o.lim, loss: o.loss || 0, rtt: rtt, w: o.w, h: o.h, tvFps: tvf, tvDec: tvdc, tvAge: tvOk || t - tvMsg > 3000 ? t - tvAt : 0, bps: bps || want, want: want, t: t, capW: capW, level: level, rung: Z.rung, rungs: Z.rungs });
       if (a.hand) { if (a.why) say(a.why, "live"); handBack(); return; }
       lowPower();
       if (a.cap) { capW = a.cap; try { V.phoneDraw(true, { fps: 30, w: capW }); say(a.why, "live"); } catch (e) { } if (a.level >= 0) { top = Math.min(top, a.level); try { localStorage.setItem(LKEY + "max", String(top)); } catch (e) { } setLevel(Math.min(level, a.level)); } } if (a.bps) { setBits(a.bps); say(a.why, "live"); } if (a.down) { try { if (V.nudge && V.nudge(1, "link")) say(a.why + ": a lighter picture", "live"); } catch (e) { } }
@@ -527,7 +527,7 @@
     function stop() { stopped = true; clearInterval(iv); clearTimeout(connT); send({ k: "bye" }); var P = pc; pc = null; setTimeout(function () { try { if (P) P.close(); } catch (e) { } }, 100); try { if (V) V.dispose(); } catch (e) { } }
     document.addEventListener("visibilitychange", function () { var h = document.hidden; send({ k: "vis", v: h ? 0 : 1 }); if (V && E.built) setShow(); if (!h && (!r || r.readyState !== "open") && V) connect(); });
     GL.addEventListener("pagehide", function () { send({ k: "vis", v: 0 }); });
-    var D = GL.MXDraw = { film: function () { return { level: level, top: top, w: LEVELS[level].w, q: LEVELS[level].q, tvHd: tvHd, tvH264: tvH264, phoneHd: phoneHd(), bps: bps, fromStore: fromStore }; }, signal: signal, stop: stop, copy: useCopy, out: null, get V() { return V; }, clock: function () { return { C: ctl.C, T: ctl.T, ct: ctl.ct, slope: ctl.slope, lead: lead(), age: now() - ctl.at }; }, race: function () { return E; }, level: function () { return { level: level, scale: scale, fps: fps }; } };
+    var D = GL.MXDraw = { film: function () { return { level: level, top: top, w: LEVELS[level].w, q: LEVELS[level].q, tvHd: tvHd, tvH264: tvH264, phoneHd: phoneHd(), bps: bps, fromStore: fromStore, shown: shown, built: E.built, hidden: document.hidden, ctl: hold.n, tvAge: tvAt ? Math.round(now() - tvAt) : -1, capW: capW, out: D.out && { fps: D.out.fps, w: D.out.w } }; }, signal: signal, stop: stop, copy: useCopy, out: null, get V() { return V; }, clock: function () { return { C: ctl.C, T: ctl.T, ct: ctl.ct, slope: ctl.slope, lead: lead(), age: now() - ctl.at }; }, race: function () { return E; }, level: function () { return { level: level, scale: scale, fps: fps }; } };
 
     /* ---- the game's own files: the list the TV loads, without the voices, the music and the TV's screen ---- */
     var L = (GL.PartyGames && PartyGames.get(ID) || { files: { tv: [] } }).files.tv.filter(function (u) { return !/voice|booth|mxsound|mxmusic|announce|picker|history|intensity|games\/mxwar/.test(u); });
