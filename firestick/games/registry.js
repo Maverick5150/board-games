@@ -66,6 +66,8 @@
   /* Adam and Eric together (mxwar/exchanges-28.js the texts, mxwar/exchanges.js the player, mxwar/callflow.js the flow of the call): after the recorded booth's player, as on the solo page */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/boothclips.js"); if (j >= 0 && t.indexOf("../mxwar/exchanges.js") < 0) t.splice(j + 1, 0, "../mxwar/exchanges-28.js", "../mxwar/exchanges.js", "../mxwar/callflow.js"); } })();
 (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/race-show.js"); if (j >= 0 && t.indexOf("../mxwar/show-formats.js") < 0) t.splice(j + 1, 0, "../mxwar/show-formats.js"); } })();
+  /* Adam and Eric together (mxwar/exchanges-28.js the texts, mxwar/exchanges.js the player): after the recorded booth's player, as on the solo page */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/boothclips.js"); if (j >= 0 && t.indexOf("../mxwar/exchanges.js") < 0) t.splice(j + 1, 0, "../mxwar/exchanges-28.js", "../mxwar/exchanges.js"); } })();
   var tvDefs = {}, phoneDefs = {}, loaded = {}, loading = {};
   function get(id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; }
   function loadOne(src) {
