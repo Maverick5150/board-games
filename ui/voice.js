@@ -510,7 +510,7 @@ function speak(text,o){
   var it={id:o.id||("v"+(++S.seq)),text:String(text),say:String(o.say||text),who:o.who==="b"?"b":"a",pri:o.interrupt?3:prio(o),
     exp:NOW()+(o.ttl>0?o.ttl:8000),onStart:o.onStart||null,onEnd:o.onEnd||null,line:o.line||null,tier:/^T[0-3]$/.test(o.tier)?o.tier:null,
     energy:o.energy==="fired"||o.energy==="lively"?o.energy:null};   /* energy: the opt-in shout (see THE SHOUT); null = the delivery of every other game, unchanged */
-  if(it.pri===3&&S.cur&&S.cur.pri<3){ var c=S.cur; finish(c,true); }
+  if(it.pri===3&&S.cur&&S.cur.pri<3){ var c=S.cur; c.soft=1; finish(c,true); }   /* (soft: a player may end what it says at its next natural stop, mxwar/exchanges.js; tail = the ms it still sounds) */
   /* waiting lines: interrupts first (in their order), then the rest by priority, first come first served */
   var k=S.q.length; while(k>0&&S.q[k-1].pri<it.pri) k--; S.q.splice(k,0,it);
   if(S.q.length>6){ var low=0; for(var i=1;i<S.q.length;i++) if(S.q[i].pri<S.q[low].pri) low=i; drop(S.q.splice(low,1)[0]); }
@@ -625,7 +625,7 @@ function playCustom(it){
 function halt(it){
   if(!it) return;
   S.cutAt=NOW(); clearTimeout(it.pt);
-  if(it.custom&&S.custom&&typeof S.custom.stop==="function"){ try{ S.custom.stop(); }catch(e){} }
+  if(it.custom&&S.custom&&typeof S.custom.stop==="function"){ try{ it.tail=+S.custom.stop(it.soft?"soft":undefined)||0; }catch(e){} }
   if(it.audio){ try{ it.audio.pause(); }catch(e){} it.audio=null; }
   if(it.u&&hasSpeech()){ try{ it.u.onend=null; it.u.onerror=null; g.speechSynthesis.cancel(); }catch(e){} }
   if(it.nid&&S.bridge){ try{ S.bridge.stop(); }catch(e){} delete S.native[it.nid]; }
@@ -636,7 +636,7 @@ function finish(it,cut){
   if(!cut&&it.u&&!it.alive&&!it.started){ S.silent++; if(S.blind&&S.silent>=3){ S.blind=false; S.blindGaveUp=true; S.level=""; S.lower=false; S.why="speech-silent"; setReady("captions"); } }
   if(cut) halt(it); else if(it.nid) delete S.native[it.nid];
   if(S.cur===it) S.cur=null;
-  if(it.begun) caption(it,"end",cut);
+  if(it.begun) caption(it,"end",cut&&!(it.tail>0));
   if(it.onEnd) try{ it.onEnd(it,!!cut); }catch(e){} if(it.begun) call(S.ends,it);
   if(!cut||!it.begun) setTimeout(pump,0);
 }
@@ -831,6 +831,8 @@ var api={
   queued:function(){ return S.q.length; },
   useClips:function(fn){ S.clips=typeof fn==="function"?fn:null; },
   useEngine:function(e){ S.custom=e&&typeof e.play==="function"?e:null; },
+  /* a line of two voices (mxwar/exchanges.js): the caption of the line now speaking changes speaker and words, at once */
+  turn:function(who,text){ var it=S.cur; if(!it||!it.begun||it.done) return false; it.who=who==="b"?"b":"a"; it.text=String(text); caption(it,"start"); return true; },
   /* the delivery, for tests and previews: what the engine would be given for a line (no speech) */
   plan:function(text,o){ o=o||{}; var it={say:String(text),text:String(text),who:o.who==="b"?"b":"a",tier:/^T[0-3]$/.test(o.tier)?o.tier:null,line:o.line||(o.ev?{ev:o.ev}:null),energy:o.energy==="fired"||o.energy==="lively"?o.energy:null}; return deliver(it).chunks; },
   /* the loudness (0..1) a line would be spoken at: plan's partner for tests */
