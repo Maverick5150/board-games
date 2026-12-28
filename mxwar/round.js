@@ -60,7 +60,17 @@ var REAL={
   "sx-2018-2023":{heat:T(6,1),lcq:T(5,1),main:T(20,1),qual:T(6,1,"inf")},
   "sx-2024-2026":{heat:T(6,1),lcq:T(5,1),main:T(20,1),qual:T(6,1,"inf")},
   "daytona-40":{main:N(20,"inf")},
-  "smx-2023-2026":{lcq:T(5,1,"inf"),moto:T(20,1)}
+  "smx-2023-2026":{lcq:T(5,1,"inf"),moto:T(20,1)},
+  /* the smaller class (class2, formats2.json): the 125 evening ran shorter than the premier's: heats 6 laps, LCQ 4, Main 15 (the 2004 Anaheim sheet: heat 6 / 20 riders, LCQ 4 / 22 riders, main 15 laps / 22 riders);
+     before 2004 INFERRED the same; from 2017 timed (heat 6 min + 1, LCQ 5 + 1, Main 15 min + 1 lap, INFERRED); the researched laps of a night replace all of this */
+  "sx-125-1985-1995":{heat:N(6,"inf"),semi:N(5,"inf"),lcq:N(4,"inf"),main:N(15,"inf")},
+  "sx-125-1996-2000":{heat:N(6,"inf"),lcq:N(4,"inf"),main:N(15,"inf")},
+  "sx-125-2001-2005":{heat:N(6),lcq:N(4),main:N(15)},
+  "sx-lites-2006-2010":{heat:N(6,"inf"),lcq:N(4,"inf"),main:N(15,"inf")},
+  "sx-lites-2011-2012-showdown":{heat:N(6,"inf"),lcq:N(4,"inf"),main:N(15,"inf")},
+  "sx-250-2013-2016":{heat:N(6,"inf"),lcq:N(4,"inf"),main:N(15,"inf")},
+  "sx-250-2017-2026":{heat:T(6,1,"inf"),lcq:T(5,1,"inf"),main:T(15,1,"inf"),qual:T(6,1,"inf")},
+  "smx-250-2023-2026":{lcq:T(5,1,"inf"),moto:T(20,1)}
 };
 var DEF={heat:T(6,1,"inf"),semi:T(5,1,"inf"),lcq:T(5,1,"inf"),qual:T(6,1,"inf"),main:T(20,1,"inf"),moto:T(30,2)};
 /* the Triple Crown mains by year (formats.json lengths450) */

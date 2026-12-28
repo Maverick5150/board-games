@@ -438,7 +438,7 @@ function pre(G,ri,race,o){
     function idOf(name){ var k=String(name||"").toLowerCase().trim(), r; if(!k) return null; for(var q=0;q<(G.roster||[]).length;q++){ r=G.riders[G.roster[q]]; if(r&&String(r.name||"").toLowerCase().trim()===k) return G.roster[q]; } return null; }
     function wins(r){ return r&&r.w!=null?r.w|0:0; }
     if(G.carry&&G.carry.champion&&G.carry.from&&G.carry.champion.name){ out={ year:G.carry.from.year, top:[{ name:G.carry.champion.name, id:idOf(G.carry.champion.name), pos:1, w:G.carry.champion.wins|0 }], carry:true }; }
-    if(H&&H.seasons&&date){ var best=-1, i; for(i=0;i<H.seasons.length;i++){ var x=H.seasons[i]; if(x[1]===G.series&&x[0]!==G.sid&&x[2]<=G.year&&x[4]&&x[4]<date&&(best<0||x[4]>H.seasons[best][4])) best=i; }
+    if(H&&H.seasons&&date&&!G.tier){ var best=-1, i;   /* (class2: the history book is the premier class's; a season of the smaller class only knows its own carried-over champion) */ for(i=0;i<H.seasons.length;i++){ var x=H.seasons[i]; if(x[1]===G.series&&x[0]!==G.sid&&x[2]<=G.year&&x[4]&&x[4]<date&&(best<0||x[4]>H.seasons[best][4])) best=i; }
       if(best>=0&&!out){ var X=H.seasons[best], top=[]; H.rs.forEach(function(r){ if(r[1]===best&&r[2]>=1&&r[2]<=10){ var nm0=H.s[H.p[r[0]]]; top[r[2]-1]={ name:nm0, id:idOf(nm0), pos:r[2], w:wins({w:r[3]}) }; } });
         out={ year:X[2], top:top.filter(Boolean) }; } }
     return out; }
