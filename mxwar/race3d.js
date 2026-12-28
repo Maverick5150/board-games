@@ -1044,7 +1044,7 @@ function create0(host,hooks){
           sbv=Math.min(sbv,vl-vmin);
           sb=sb0+sbv*dtP; if(r.air&&sb<0) r.jG=true;   /* (17b: nothing brakes or pushes a bike in the air: a flight may bring him a little ahead of his schedule (he hands it back on the ground), or leave him a little further behind it than the cap allows) */
           if(r.air?sb<-9:sb<sbF){ if(!r.air&&sb0>=-2.4){ sbv=Math.max(sbv,Math.min(1,(r.sbv||0)+8*dtP)); sb=sb0+sbv*dtP; }   /* (17b: the floor is soft: he comes back to his schedule off the gas, never in one picture) */
-            const hard=r.air?-9:-2.4, hf=sb0<hard?-9.5:hard; if(sb<hf){ sb=Math.max(hf,Math.min(sb0,hard+0.4)); sbv=Math.max(Math.min(0,(sb-sb0)/dtP),sbv); sb=sb0+sbv*dtP; if(r.air) r.vAir=vl-sbv; } }   /* (back on his schedule: he rides it, in the air too) */
+            const hard=r.air?-9:-2.4, wa=Math.max(0,-(r.sbv||0)), hf=sb0<hard?-9.5:Math.min(hard,sb0-wa*wa/12);   /* (coming at it quicker than his schedule: room to brake at 6 m/s^2, never a stop) */ if(sb<hf){ sb=Math.max(hf,Math.min(sb0,hard+0.4)); sbv=Math.max(Math.min(0,(sb-sb0)/dtP),sbv); sb=sb0+sbv*dtP; if(r.air) r.vAir=vl-sbv; } }   /* (back on his schedule: he rides it, in the air too) */
           /* (brief 74, defect 5: at the cap he rode his schedule straight into the tail of a bike in his lane that was itself held back: 4 of the 9 nose-in-tail moments of a 150 s race)
              while he is inside the bike ahead the cap gives a little more, SBX (1.2 m); once clear the plan's usual catch-up brings him back under SBMAX, never a jump forward */
           if(LIVE){ const capT=SBMAX+(inside>0.02?SBX:0)+(bq?0.6:0)+(r.air?3:0);   /* (brief 76: the hard cap 0.6 m past the soft one: only what the easing cannot take) */
