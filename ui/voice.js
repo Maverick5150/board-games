@@ -717,7 +717,7 @@ function captions(host,o){
   var whoEl=el.firstChild, txtEl=el.lastChild, hideT=null, curId=null;
   var st={el:el,update:function(ev){
     if(ev.state==="start"){ clearTimeout(hideT); curId=ev.id; whoEl.textContent=ev.name||""; txtEl.textContent=ev.text; el.setAttribute("data-who",ev.who); el.setAttribute("data-lv",ev.lv!=null?String(ev.lv):""); el.classList.add("is-on"); }
-    else if(ev.id===curId){ clearTimeout(hideT); hideT=setTimeout(function(){ if(curId===ev.id) el.classList.remove("is-on"); },ev.cut?150:o.tail>=0?+o.tail:1300); }   /* (o.tail: how long the words stay after the voice is done, ms; a game that wants them gone with the voice says so) */
+    else if(ev.id===curId){ clearTimeout(hideT); hideT=setTimeout(function(){ if(curId===ev.id) el.classList.remove("is-on"); },ev.cut?150:1300); }
   },hide:function(){ el.classList.remove("is-on"); },destroy:function(){ S.strips=S.strips.filter(function(x){ return x!==st; }); if(el.parentNode) el.parentNode.removeChild(el); }};
   S.strips.push(st);
   return st;

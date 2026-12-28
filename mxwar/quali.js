@@ -181,7 +181,7 @@ function track(G,id){
   function take(p,y){ if(p>0&&(!best||p<best.place||(p===best.place&&y>best.year))) best={place:p,year:y}; }
   (G.results||[]).forEach(function(r){ if((r.city||r.venue)===city){ var p=r.cls.indexOf(id); if(p>=0) take(p+1,G.year); } });
   var hr=G.carry&&G.carry.here&&G.carry.here[id]&&G.carry.here[id][G.series+"|"+city]; if(hr) take(hr[0],hr[1]);
-  var H=g.MXWarHistory; if(H&&H.names&&R&&R.kind==="pro"){ var ni=H.names[low(R.name)], ci=H.s?H.s.indexOf(city):-1;
+  var H=G.tier?null:g.MXWarHistory; if(H&&H.names&&R&&R.kind==="pro"){ var ni=H.names[low(R.name)], ci=H.s?H.s.indexOf(city):-1;
     if(ni!=null&&ci>=0) for(var i=0;i<H.rounds.length;i++){ var x=H.rounds[i], se=H.seasons[x[0]]; if(x[4]===ni&&x[3]===ci&&se&&se[1]===G.series&&se[2]<G.year) take(1,se[2]); } }
   return best;
 }

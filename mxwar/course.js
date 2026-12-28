@@ -370,17 +370,18 @@ function airAt(C,s){
 /* the dirt's height at (s, lateral offset): base + feature + the berm on the outside of a turn (lat + = right) */
 function ground(C,s,lat){
   var q=idx(C,s), i=q.i, j=q.j, f=q.f;
-  var y=C.y[i]+(C.y[j]-C.y[i])*f, F=C.F[i]+(C.F[j]-C.F[i])*f, k=C.k[i], hw=C.hw[i], b=C.bank[i]+(C.bank[j]-C.bank[i])*f;
+  var y=C.y[i]+(C.y[j]-C.y[i])*f, F=C.F[i]+(C.F[j]-C.F[i])*f, k=C.k[i], hw=C.hw[i]+(C.hw[j]-C.hw[i])*f, b=C.bank[i]+(C.bank[j]-C.bank[i])*f;
   var out=k>0?-lat:lat;   /* a right turn (k > 0) raises the left side (the outside) */
   var bm=b>0?b*Math.pow(sstep(-0.1*hw,1.15*hw,out),1.6):0;
   /* the features fade toward the edges a little (rounded shoulders), so a jump isn't a box */
   var edge=1-0.25*sstep(0.75*hw,1.25*hw,Math.abs(lat)); if(C.level&&F>0.05){ if(F>1.2) edge=1-(1-edge)*1.2/F; var fs=wrap(C,s); fs=Math.min(fs,C.L-fs); if(fs<2.6) edge+=(1-edge)*(1-sstep(1.2,2.6,fs)); }   /* (brief 119: a bridge's high ramp keeps its width; the finish line lies on a jump's top that is level from edge to edge) */
-  return y+F*edge+bm+(C.tilt?C.tilt[i]*Math.max(-1.15*hw,Math.min(1.15*hw,lat)):0);   /* (tilt: a real lane that lies across a hillside, brief 117) */
+  return y+F*edge+bm+(C.tilt?(C.tilt[i]+(C.tilt[j]-C.tilt[i])*f)*Math.max(-1.15*hw,Math.min(1.15*hw,lat)):0);   /* (tilt: a real lane that lies across a hillside, brief 117) */
 }
 function frame(C,s,o){
   var q=idx(C,s), i=q.i, j=q.j, f=q.f; o=o||{};
   o.x=C.x[i]+(C.x[j]-C.x[i])*f; o.z=C.z[i]+(C.z[j]-C.z[i])*f;
   var a=C.th[i], b=C.th[j], d=b-a; while(d>PI) d-=TAU; while(d<-PI) d+=TAU; o.th=a+d*f;
+  if(C.e4){ var g=d*f*(1-f)/2; o.x+=g*(C.z[j]-C.z[i]); o.z-=g*(C.x[j]-C.x[i]); }   /* (N1, the picture's course only: between two points of the middle line lies an arc, not a straight piece: in a hairpin every rider turned 5 degrees at each point, fifteen times a second, and rode straight between them) */
   o.k=C.k[i]+(C.k[j]-C.k[i])*f; o.hw=C.hw[i]; o.sand=C.sand[i]; o.tag=C.tag[i]||""; o.y=C.y[i]+(C.y[j]-C.y[i])*f;
   return o;
 }
@@ -640,7 +641,7 @@ function dInLap(C,n,s){
 function startFrame(C,d,o){
   var S=C.S; o=o||{}; var f=clamp(d/S.ds,0,S.n-1), i=Math.floor(f), j=Math.min(S.n-1,i+1); f-=i;
   o.x=S.x[i]+(S.x[j]-S.x[i])*f; o.z=S.z[i]+(S.z[j]-S.z[i])*f; o.y=S.y[i]+(S.y[j]-S.y[i])*f;
-  var a=S.th[i], b=S.th[j], dd=b-a; while(dd>PI) dd-=TAU; while(dd<-PI) dd+=TAU; o.th=a+dd*f; o.k=S.k[i]; o.hw=S.hw[i]; o.sand=0; o.tag="start";
+  var a=S.th[i], b=S.th[j], dd=b-a; while(dd>PI) dd-=TAU; while(dd<-PI) dd+=TAU; o.th=a+dd*f; if(C.e4){ var g=dd*f*(1-f)/2; o.x+=g*(S.z[j]-S.z[i]); o.z-=g*(S.x[j]-S.x[i]); } o.k=S.k[i]; o.hw=S.hw[i]; o.sand=0; o.tag="start";
   return o;
 }
 

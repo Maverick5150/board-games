@@ -107,6 +107,7 @@ function newSeason(season,index,opts,humans,seed){
     fmt:season.format,status:season.status,o:o,rs:(seed==null?Math.floor(Math.random()*4294967296):seed)>>>0,
     fm:1,riders:{},roster:[],humans:[],priv:[],formats:{},cal:[],ri:0,round:null,race:null,rmap:null,rkey:null,
     results:[],pts:{},st:{},last:null,over:false,log:[],ai:{}};
+  if(season.tier){ G.tier=season.tier; G.k=season.k||"s"; G.base=season.base||null; G.region=season.region||null; G.cc=season.cc||null; }   /* the smaller class (class.js): a season of it says so, the premier class has none of these */
   if(o.quali==="on") G.qs=G.rs;   /* (fix49: the season's own seed, the root of every qualifying time and form) */
   var used={}, i, holder={};
   /* v2 (the CEO ~18:25): every rider of the season has their OWN number. The packer gives every rider a number (the real one where a
@@ -148,7 +149,7 @@ function newSeason(season,index,opts,humans,seed){
     if(!r.title&&!o.nonTitle&&r.n!==o.one) return;   /* (one race: the round the person picked stays in the calendar, also a night that paid no points) */
     if(r.format) need(r.format);
     G.cal.push({n:r.n,date:r.date,city:r.city,state:r.state,country:r.country,venue:r.venue,name:r.name,stage:r.stage||null,title:!!r.title,tc:!!r.tc,mult:r.mult||1,motos:r.motos||null,format:r.format||null,winner:r.winner||null,
-      entry:(r.entry||[]).map(function(k){ return "r"+k; }),tm:r.tm?clone(r.tm):null});   /* mxtimewire: that night's researched races (round.js raceInfo) */
+      entry:(r.entry||[]).map(function(k){ return "r"+k; }),tm:r.tm?clone(r.tm):null,bn:r.bn,tv:r.tv||null,sd:r.sd||0});   /* mxtimewire: that night's researched races (round.js raceInfo) */
   });
   G.tmv=2;
   if(!G.cal.length) throw new Error("No rounds to race.");
@@ -626,26 +627,34 @@ function snapshot(G,seat){
    (what was handed over: where it came from, the champion, the plate, every person's seasons / titles / wins). Rivalries, injuries and suspensions
    (briefs 92C, 95, 96) are added to carry.* HERE and nowhere else. A season in progress, an old save and a season that finished before this brief are
    not touched by any of it (G.carry is only ever read when it is there). Deterministic: the new seed comes from the old one (never Math.random). ---------------- */
+function MXC(){ return MX.Class||null; }
 var ORDER=["sx","mx","smx"], OTHERW={sx:"supercross",mx:"outdoor",smx:"SMX playoffs"};
-function yearsOf(index,series){ return ((index&&index.seasons)||[]).filter(function(s){ return s.series===series; }).sort(function(a,b){ return a.year-b.year; }); }
-function pick(s){ return s?{id:s.id,year:s.year,series:s.series}:null; }
+function yearsOf(index,series){ return ((index&&index.seasons)||[]).filter(function(s){ return s.series===series&&!s.tier; }).sort(function(a,b){ return a.year-b.year; }); }
+function pick(s){ return s?{id:s.id,year:s.year,series:s.series,cls:s.tier?s.cls:null}:null; }
 /* what may follow a finished season: next = the same series' next year that HAS data (a gap in the years is jumped), or, after the last one we have,
    the first year of that series (last: true); other = the same year's other series (the rider's year: supercross, then outdoors, then the playoffs), if that year has it */
 function nextChoices(G,index){
   if(G.one) return {next:null,last:false,other:null};   /* (one race has no next season) */
+  var CL=MXC();
+  if(CL&&G.tier){   /* the smaller class: the same class of the next year (West stays West), the same year's other series in the same class when it has one */
+    var me=CL.find(index,G.sid)||{id:G.sid,series:G.series,year:G.year,tier:G.tier,k:G.k}, nn=CL.next(index,me), oc=null;
+    ORDER.slice().sort(function(a,b){ var ia=ORDER.indexOf(a), ib=ORDER.indexOf(b), mi=ORDER.indexOf(G.series); return ((ia<mi)-(ib<mi))||(ia-ib); }).forEach(function(se){ if(!oc&&se!==G.series){ var c=CL.pick(index,se,G.year,G.k); if(c&&((G.k==="s"||G.k==="e"||G.k==="w")?CL.key(c)!=="p":CL.key(c)===G.k)) oc=c; } });
+    return {next:pick(nn.next),last:nn.last,other:pick(oc)};
+  }
   var list=yearsOf(index,G.series), nx=null, i;
+  if(CL){ list=list.filter(function(s){ return !s.tier; }); }
   for(i=0;i<list.length;i++) if(list[i].year>G.year){ nx=list[i]; break; }
   var last=!nx; if(last) nx=list[0]||null;
-  var oth=((index&&index.seasons)||[]).filter(function(s){ return s.year===G.year&&s.series!==G.series; });
+  var oth=((index&&index.seasons)||[]).filter(function(s){ return s.year===G.year&&s.series!==G.series&&!s.tier; });
   oth.sort(function(a,b){ var ia=ORDER.indexOf(a.series), ib=ORDER.indexOf(b.series), me=ORDER.indexOf(G.series); return ((ia<me)-(ib<me))||(ia-ib); });
   return {next:pick(nx),last:last&&!!nx,other:pick(oth[0]||null)};
 }
 /* the words of the buttons (the solo page and the Party TV say the same) */
 function nextWords(ch){
   if(!ch||!ch.next) return {main:"",note:"",other:""};
-  return {main:ch.last?"Start again in "+ch.next.year:"Next season: "+ch.next.year,
+  return {main:ch.last?"Start again in "+ch.next.year:"Next season: "+ch.next.year+(ch.next.cls?" ("+ch.next.cls+")":""),
     note:ch.last?"That was the last season we have.":"",
-    other:ch.other?"The "+ch.other.year+" "+(OTHERW[ch.other.series]||ch.other.series)+" season":""};
+    other:ch.other?"The "+ch.other.year+" "+(OTHERW[ch.other.series]||ch.other.series)+" season"+(ch.other.cls?" ("+ch.other.cls+")":""):""};
 }
 function ownNum(R){ return R.own!=null?R.own:(R.wanted!=null?R.wanted:R.plate); }
 function shallow(x){ var o={}, k; for(k in x) o[k]=x[k]; return o; }

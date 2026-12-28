@@ -123,7 +123,7 @@
   .tr-rail li{position:relative; flex:1 0 auto; display:flex; align-items:center; gap:.4rem; min-width:0; height:2.3rem; padding:0 .55rem 0 .3rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); overflow:hidden}
   .tr-rail li.is-turn{box-shadow:inset 0 0 0 2px var(--seat)}
   .tr-rk{font:400 var(--fs-md)/1 var(--font-display); color:var(--gold-100); min-width:.9rem; text-align:center; font-variant-numeric:tabular-nums}
-  .tr-rail .bg-token{flex:none; width:1.6rem; height:1.6rem; font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui)}
+  .tr-rail .bg-token{flex:none; width:1.6rem; height:1.6rem; font:var(--fw-caps) var(--fs-xs)/1 var(--font-ui)}
   .tr-rnm{min-width:0; max-width:6.5rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fw-ui-strong) var(--fs-xs)/1.1 var(--font-ui); color:var(--text-1)}
   .tr-rnm .bg-ico{width:.9em; height:.9em; margin-left:.3rem; vertical-align:-.1em; color:var(--text-2)}
   .tr-rv{flex:none; font:var(--fw-ui-strong) var(--fs-xs)/1 var(--font-ui); color:var(--tr-gold); font-variant-numeric:tabular-nums; white-space:nowrap}
@@ -134,14 +134,15 @@
     background:radial-gradient(120% 90% at 50% 45%,#1f7a4d 0%,#0f5132 52%,#06261a 100%);
     box-shadow:inset 0 0 0 2px rgba(231,202,144,.45),inset 0 0 3rem rgba(0,0,0,.55),0 .75rem 2rem rgba(0,0,0,.5)}
   .tr-table::before{content:'';position:absolute;inset:.5rem;border-radius:.9rem;box-shadow:inset 0 0 0 1px rgba(231,202,144,.22);pointer-events:none}
-  .tr-cards{position:absolute; inset:0; pointer-events:none; z-index:3}
+  .tr-cards{position:absolute; inset:0; pointer-events:none; z-index:3; --tr-fm:var(--fs-micro)}
+  html[data-tv] .tr-cards > *{--fs-micro:min(var(--tr-fm),calc(var(--cw,64px) * .7))}   /* the figures on a small card stay inside it (the TV's 16 px words are too wide for a 17 px card) */
   .tr-hits{position:absolute; inset:0; z-index:4; pointer-events:none}
   .tr-slot{position:absolute; z-index:1; box-sizing:border-box; border:2px dashed rgba(231,202,144,.34); border-radius:.55rem; pointer-events:none}
   .tr-slot.is-held{border-style:solid; border-color:var(--seat,var(--tr-gold)); box-shadow:0 0 1rem rgba(240,212,138,.25)}
   /* a WILD card: a gold ring on the card, a gold ribbon with the word WILD across it and a star in the corner (words and shapes, never colour alone); they live INSIDE the face, so they turn with it */
   .gfcard.is-wild .gfc-in > .gfc{box-shadow:0 0 0 3px var(--tr-gold),0 0 .9rem .1rem rgba(255,230,150,.85),0 2px 5px #0009}
-  .tr-wild{position:absolute; left:0; right:0; top:calc(var(--cw) * .5); height:calc(max(var(--fs-micro),var(--cw) * .27) * 1.22); display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,#ffeaa8,#e2aa38);
-    box-shadow:0 0 0 1px #8a6a1f; color:#2d1d03; font:800 max(var(--fs-micro),calc(var(--cw) * .27))/1 var(--font-ui); letter-spacing:0; pointer-events:none; z-index:3}
+  .tr-wild{position:absolute; left:0; right:0; top:calc(var(--cw) * .5); height:calc(min(max(var(--fs-micro),var(--cw) * .27),var(--cw) * .3) * 1.22); display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,#ffeaa8,#e2aa38);
+    box-shadow:0 0 0 1px #8a6a1f; color:#2d1d03; font:800 min(max(var(--fs-micro),calc(var(--cw) * .27)),calc(var(--cw) * .3))/1 var(--font-ui); letter-spacing:0; pointer-events:none; z-index:3}   /* never wider than a small card */
   .tr-star{position:absolute; right:calc(var(--cw) * .06); top:calc(var(--cw) * .06); width:calc(var(--cw) * .3); height:calc(var(--cw) * .3); background:#e2aa38; box-shadow:0 0 0 1px #8a6a1f;
     clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%); pointer-events:none; z-index:3}
   /* the slot labels: a row under each card (A, 2 ... 10) when the cards are big enough; on the back of a face-down card when they are small */
@@ -169,27 +170,28 @@
   .tr-seat.is-out{box-shadow:inset 0 0 0 2.5px #ffd166,inset 0 3px 0 var(--seat),0 0 1.3rem .2rem rgba(255,209,102,.5)}
   .tr-seat.is-win{box-shadow:inset 0 0 0 2.5px var(--gold-200),inset 0 3px 0 var(--seat),0 0 1.4rem .2rem rgba(231,202,144,.55)}
   .tr-hd{flex:none; display:flex; align-items:center; gap:.3rem; padding:0 .35rem 0 .3rem; min-width:0; height:var(--hd,1.45rem)}
-  .tr-hd .bg-token{flex:none; width:calc(var(--hd,1.45rem) * .78); height:calc(var(--hd,1.45rem) * .78); font-size:var(--fs-micro); min-width:0}
+  .tr-hd .bg-token{flex:none; width:calc(var(--hd,1.45rem) * .78); height:calc(var(--hd,1.45rem) * .78); font-size:var(--fs-xs); min-width:0}
   .tr-seat.is-turn .tr-hd::before{content:''; flex:none; width:0; height:0; border-left:.55rem solid var(--gold-200); border-top:.36rem solid transparent; border-bottom:.36rem solid transparent}
   .tr-seat.is-narrow .tr-hd::before{display:none}
-  .tr-name{flex:1; min-width:0; font:var(--fw-ui-strong) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .tr-name{flex:1; min-width:0; font:var(--fw-ui-strong) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .tr-seat.is-me .tr-name{font-size:var(--fs-sm)}
   .tr-seat.is-narrow .tr-name{display:none}
   .tr-cpu{display:inline-grid; place-items:center; flex:none; width:1rem; height:1rem; color:var(--text-2)}
   .tr-cpu .bg-ico{width:1rem; height:1rem}
-  .tr-cpu:empty, .tr-seat.is-narrow .tr-cpu{display:none}
+  .tr-cpu:empty, .tr-seat.is-narrow .tr-cpu, .tr-seat.is-cramped .tr-cpu{display:none}
+  html:not([data-tv]) body:not(.tr-in-setup) .bg-topbar__title .bg-eyebrow{font-size:var(--fs-sm)}
   .tr-tot{flex:none; min-width:1.6rem; margin-left:auto; padding:0 .35rem; border-radius:var(--r-pill); text-align:center; background:rgba(3,14,9,.9); box-shadow:0 0 0 1.5px var(--tr-gold);
-    font:400 var(--fs-micro)/1.35 var(--font-display); font-variant-numeric:tabular-nums; color:var(--tr-gold); white-space:nowrap}
+    font:400 var(--fs-xs)/1.35 var(--font-display); font-variant-numeric:tabular-nums; color:var(--tr-gold); white-space:nowrap}
   .tr-seat.is-me .tr-tot{font-size:var(--fs-md)}
   .tr-gd{flex:1; min-height:0}
   .tr-ft{flex:none; display:flex; align-items:center; justify-content:center; min-width:0; overflow:hidden; height:var(--ft,1.25rem)}
-  .tr-sub{min-width:0; padding:0 .3rem; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center}
+  .tr-sub{min-width:0; padding:0 .3rem; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center}
   .tr-sub:empty{display:none}
   .tr-seat.is-me .tr-sub{font-size:var(--fs-xs)}
   .tr-seat.is-out .tr-sub{color:#ffd166; font-weight:var(--fw-ui-strong)}
   .tr-seat.is-win .tr-sub{color:var(--gold-100); font-weight:var(--fw-ui-strong)}
   .tr-seat.is-first .tr-hd .bg-token{box-shadow:0 0 0 2px var(--gold-200),0 0 0 4px rgba(3,22,13,.9)}
-  .tr-lbl{position:absolute; z-index:2; transform:translateX(-50%); font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--gold-100); white-space:nowrap; pointer-events:none; max-width:12rem; overflow:hidden; text-overflow:ellipsis}
+  .tr-lbl{position:absolute; z-index:2; transform:translateX(-50%); font:var(--fw-caps) var(--fs-xs)/1 var(--font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--gold-100); white-space:nowrap; pointer-events:none; max-width:12rem; overflow:hidden; text-overflow:ellipsis}
   .tr-table.is-nolbl .tr-lbl{display:none}
   html[data-tv] .tr-go{font-size:var(--fs-sm); padding-inline:.5rem; white-space:normal; line-height:1.1}   /* "Draw from the stock" fits two lines instead of being cut */
   html[data-tv] .tr-lbl{letter-spacing:0; text-transform:none; font-weight:700}   /* 16 px: mixed case, so "Stock / Jamie holds / Discard" stay apart */
@@ -200,7 +202,7 @@
   .tr-banner.is-on{opacity:1; visibility:visible}
   .tr-banner b{display:flex; align-items:center; justify-content:center; gap:.35em; max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font:400 min(var(--fs-2xl),max(1.1rem,calc(var(--bw,16rem) / 13)))/1.05 var(--font-display); color:#ffe6a8; letter-spacing:.01em}
   .tr-banner b .gfc-ipip{width:.95em; height:.95em; margin:0}
-  .tr-banner span{max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font:var(--fw-ui-strong) var(--fs-micro)/1.25 var(--font-ui); color:#f6e9cf}
+  .tr-banner span{max-width:100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font:var(--fw-ui-strong) var(--fs-xs)/1.25 var(--font-ui); color:#f6e9cf}
   .tr-banner span:empty{display:none}
   .tr-banner.is-calm{background:linear-gradient(180deg,rgba(10,40,26,.96),rgba(4,18,11,.96)); box-shadow:inset 0 0 0 1px var(--line-2),0 .6rem 1.4rem rgba(0,0,0,.5)}
   .tr-banner.is-calm b{font-size:var(--fs-lg); color:var(--gold-100)}
@@ -212,17 +214,17 @@
   .tr-over.is-on{display:flex}
   .tr-oh{flex:none; display:grid; gap:.1rem; min-height:2rem}
   .tr-oh b{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:400 var(--fs-xl)/1.1 var(--font-display); color:#ffe6a8}
-  .tr-oh span{font:var(--fw-ui-strong) var(--fs-micro)/1.25 var(--font-ui); color:var(--text-2)}
+  .tr-oh span{font:var(--fw-ui-strong) var(--fs-xs)/1.25 var(--font-ui); color:var(--text-2)}
   .tr-ol{flex:0 1 auto; min-height:0; display:grid; align-content:center; grid-auto-rows:minmax(1.9rem,2.6rem); gap:.25rem; margin:0; padding:0; list-style:none; overflow:auto; scrollbar-width:thin}
   .tr-or{position:relative; display:grid; grid-template-columns:1.3rem minmax(0,1fr) 3.6rem 3.6rem; align-items:center; column-gap:.45rem; min-height:0; padding:0 .5rem 0 .4rem; border-radius:.6rem; background:rgba(255,255,255,.045); box-shadow:inset 3px 0 0 var(--seat)}
   .tr-or.is-win{background:rgba(240,212,138,.13); box-shadow:inset 3px 0 0 var(--seat),inset 0 0 0 1.5px var(--gold-200)}
   .tr-ok{font:400 var(--fs-md)/1 var(--font-display); color:var(--gold-100); text-align:center}
   .tr-on{display:flex; align-items:center; gap:.4rem; min-width:0}
-  .tr-on .bg-token{flex:none; width:1.6rem; height:1.6rem; font-size:var(--fs-micro)}
+  .tr-on .bg-token{flex:none; width:1.6rem; height:1.6rem; font-size:var(--fs-xs)}
   .tr-on span:last-child{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fw-ui-strong) var(--fs-xs)/1.15 var(--font-ui); color:var(--text-1)}
-  .tr-on small{display:block; font:var(--fw-ui) var(--fs-micro)/1.1 var(--font-ui); color:#ffd166}
+  .tr-on small{display:block; font:var(--fw-ui) var(--fs-xs)/1.1 var(--font-ui); color:#ffd166}
   .tr-ov{font:var(--fw-ui-strong) var(--fs-sm)/1 var(--font-ui); color:var(--text-1); text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap}
-  .tr-ov small{display:block; font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui); color:var(--text-2)}
+  .tr-ov small{display:block; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); color:var(--text-2)}
   .tr-ov.is-low{color:#a8f0c4}
   .tr-of{flex:none; display:flex; align-items:center; justify-content:space-between; gap:.5rem; min-height:3rem; flex-wrap:wrap}
   .tr-of p{margin:0; flex:1 1 8rem; min-width:0; font:var(--fw-ui-strong) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-1)}
@@ -233,7 +235,7 @@
   .tr-deal:focus-visible, .tr-look:focus-visible, .tr-deal.is-focus, .tr-look.is-focus{outline:none; box-shadow:var(--focus-ring)}
   .tr-deal[hidden], .tr-look[hidden]{display:none}
   .tr-meta{flex-wrap:wrap; gap:.45rem .5rem}
-  .tr-chip{display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .8rem; border-radius:var(--r-pill); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-1); font-variant-numeric:tabular-nums; white-space:nowrap}
+  .tr-chip{display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .8rem; border-radius:var(--r-pill); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); font:var(--fw-ui-strong) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-1); font-variant-numeric:tabular-nums; white-space:nowrap}
   .tr-chip--v{color:var(--gold-100)}
   .tr-chip--out{box-shadow:inset 0 0 0 2px #ffd166; color:#ffd166}
   .tr-chip:empty{display:none}
@@ -262,7 +264,7 @@
   .tr-sb{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.05rem; min-height:max(var(--tap),2.9rem); padding:.3rem .5rem; border:0; border-radius:var(--r-md); background:var(--ink-3);
     box-shadow:inset 0 0 0 1px var(--line-1); color:var(--text-1); font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui); cursor:pointer; text-align:center}
   .tr-sb[hidden]{display:none}
-  .tr-sb small{display:block; font:var(--fw-ui) var(--fs-micro)/1.15 var(--font-ui); color:var(--text-2)}
+  .tr-sb small{display:block; font:var(--fw-ui) var(--fs-xs)/1.15 var(--font-ui); color:var(--text-2)}
   .tr-sb:focus-visible, .tr-sb.is-focus{outline:none; box-shadow:var(--focus-ring)}
   .tr-sb[disabled]{opacity:.45; cursor:default}
   .tr-go.is-focus, .tr-go:focus-visible{outline:none}
@@ -281,10 +283,10 @@
     background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui); color:var(--text-1)}
   .tr-final li.is-lead{box-shadow:inset 0 0 0 1.5px var(--gold-200)}
   .tr-final .tr-fk{grid-area:k; font-weight:800; color:var(--gold-100); text-align:center}
-  .tr-final .bg-token{grid-area:tk; width:1.6rem; height:1.6rem; font-size:var(--fs-micro)}
+  .tr-final .bg-token{grid-area:tk; width:1.6rem; height:1.6rem; font-size:var(--fs-xs)}
   .tr-final .tr-fn{grid-area:n; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .tr-final .tr-fc{grid-area:t; font-variant-numeric:tabular-nums; color:var(--tr-gold)}
-  .tr-final .tr-fh{grid-area:h; display:flex; flex-wrap:wrap; gap:.1rem .3rem; font:var(--fw-ui) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-2); font-variant-numeric:tabular-nums}
+  .tr-final .tr-fh{grid-area:h; display:flex; flex-wrap:wrap; gap:.1rem .3rem; font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui); color:var(--text-2); font-variant-numeric:tabular-nums}
   .tr-final .tr-fh i{font-style:normal; min-width:1.5rem; text-align:center}
   .tr-final .tr-fh i.is-best{color:#a8f0c4; font-weight:700}
   .tr-final .tr-fh:empty{display:none}
@@ -329,6 +331,8 @@
   }
 
   /* ---------- TV (html[data-tv], 1rem = 24px at 1080p) ---------- */
+  /* the words at the table on the TV: the theme's 16 px scale (its tight 10.5 px scale for this page could not be read from a sofa); the setup page keeps its sizes */
+  html[data-tv][data-game="trash"] body:not(.tr-in-setup){--fs-micro:1.3334rem; --fs-xs:1.3334rem; --fs-sm:1.3334rem; --fs-md:1.375rem; --fs-lg:1.5rem; --fs-xl:1.75rem; --fs-2xl:2.1rem; --fs-3xl:2.7rem; --fs-4xl:3.4rem; --fs-5xl:4.4rem}
   html[data-tv] .tr-setup{display:grid; grid-template-columns:minmax(0,32rem) minmax(0,34rem); column-gap:3.5rem; justify-content:center; align-items:start; width:auto; padding:0 var(--gutter) 2rem}
   html[data-tv] .tr-col{display:block; min-width:0}
   html[data-tv] .tr-hero{margin:1.5rem 0 0; border-radius:var(--r-xl); padding-top:34%}
@@ -365,13 +369,24 @@
   html[data-tv] .tr-hit.is-ok::after{height:.25rem}
   html[data-tv] .tr-sb{min-height:3.4rem}
   /* the controls under the table: what to do on the left, the big button and Discard / Cancel stacked on the right (TV and a wide window) */
-  html[data-tv] .tr-me{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,.85fr); column-gap:.6rem; align-items:stretch}
+  /* the controls run under the table and the side column (16 px words need the width), at one height whatever the words (the table never jumps); the side
+     column's status line goes (it repeated the log's newest line; screen readers still hear it) */
+  html[data-tv] .tr-game{grid-template-areas:"table side" "me me"}
+  html[data-tv] .tr-stat{position:absolute; width:1px; height:1px; min-height:0; margin:-1px; padding:0; border:0; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap}
+  html[data-tv] .tr-me{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,.85fr); column-gap:.6rem; align-items:stretch; height:5.4rem}
+  html[data-photo="trash"][data-tv] body:not(.tr-in-setup) #phTable::after{height:min(14vh,6.4rem)}   /* the can in the corner stays under the remote's key hints */
   html[data-tv] .tr-ev{grid-column:1; grid-row:1; min-height:0}
   html[data-tv] .tr-go{grid-column:2; grid-row:1; min-height:4.2rem}
   html[data-tv] .tr-row2{grid-column:3; grid-row:1; min-height:0}
   html[data-tv] .tr-row2 .tr-sb{min-height:0}
   html[data-tv] #trCancel{display:none}   /* the remote has Back (it puts the pick down) */
-  html[data-tv] .tr-ev b{white-space:normal}
+  html[data-tv] .tr-ev{overflow:hidden; padding:.15rem .6rem}
+  html[data-tv] .tr-ev span{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden}
+  /* between rounds on the TV: one line a player ("Sarah  face down 3  next 9"), so the 16 px words stay inside their rows */
+  html[data-tv] .tr-or{grid-template-columns:1.3rem minmax(0,1fr) 8rem 5.4rem}
+  html[data-tv] .tr-on small{display:inline; margin-left:.45em}
+  html[data-tv] .tr-ov{display:flex; flex-direction:row-reverse; align-items:baseline; justify-content:flex-start; gap:.35em}
+  html[data-tv] .tr-ov small{display:inline}
   @media (min-width: 64em) and (orientation: landscape) and (min-height: 31.3em){
     html:not([data-tv]) .tr-me{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,.85fr); column-gap:.6rem; align-items:stretch}
     html:not([data-tv]) .tr-ev{grid-column:1; grid-row:1; min-height:0}

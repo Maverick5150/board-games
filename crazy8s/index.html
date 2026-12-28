@@ -125,7 +125,7 @@
   .cz-rail::-webkit-scrollbar{display:none}
   .cz-rail li{position:relative; flex:1 0 auto; display:flex; align-items:center; gap:.4rem; min-width:0; height:2.3rem; padding:0 .55rem 0 .3rem; border-radius:var(--r-md); background:var(--ink-3); box-shadow:inset 0 0 0 1px var(--line-1); overflow:hidden}
   .cz-rail li.is-turn{box-shadow:inset 0 0 0 2px var(--seat)}
-  .cz-rk{font:400 var(--fs-md)/1 var(--font-display); color:var(--gold-100); min-width:.9rem; text-align:center; font-variant-numeric:tabular-nums}
+  .cz-rk{font:var(--fw-ui-strong) var(--fs-md)/1 var(--font-ui); font-variant-numeric:lining-nums; color:var(--gold-100); min-width:.9rem; text-align:center; font-variant-numeric:tabular-nums}
   .cz-rail .bg-token{flex:none; width:1.6rem; height:1.6rem; font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui)}
   .cz-rnm{min-width:0; max-width:6.5rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--fw-ui-strong) var(--fs-xs)/1.1 var(--font-ui); color:var(--text-1)}
   .cz-rnm .bg-ico{width:.9em; height:.9em; margin-left:.3rem; vertical-align:-.1em; color:var(--text-2)}
@@ -150,14 +150,14 @@
   .cz-fan{position:relative;display:block;flex:none;width:calc(var(--sw) * (1 + (var(--k) - 1) * .22));height:calc(var(--sw) * 1.42)}
   .cz-fan > .c8f{--cw:var(--sw);position:absolute;top:0;left:calc(var(--i) * var(--sw) * .22);transform-origin:50% 100%;transform:rotate(calc((var(--i) - (var(--k) - 1) / 2) * 3.2deg))}
   .cz-fan > .c8f.c8-back::before{width:calc(var(--sw) * .5);height:calc(var(--sw) * .5)}
-  .cz-n{position:absolute;right:calc(var(--sw) * -.28);bottom:calc(var(--sw) * -.22);z-index:2;min-width:1.7rem;padding:.02rem .45rem;border-radius:var(--r-pill);text-align:center;background:rgba(3,14,9,.92);box-shadow:0 0 0 1.5px var(--c8-gold);
+  .cz-n{position:absolute;right:calc(var(--sw) * -.1);bottom:calc(var(--sw) * -.22);z-index:2;min-width:1.7rem;padding:.02rem .45rem;border-radius:var(--r-pill);text-align:center;background:rgba(3,14,9,.92);box-shadow:0 0 0 1.5px var(--c8-gold);
     font:400 var(--fs-lg)/1.15 var(--font-display);font-variant-numeric:tabular-nums;color:var(--c8-gold)}
   .cz-who{display:grid;gap:.1rem;min-width:0}
   .cz-nm{display:flex;align-items:center;gap:.3rem;min-width:0}
   .cz-name{min-width:0;font:var(--fw-ui-strong) var(--fs-xs)/1.2 var(--font-ui);color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .cz-cpu{display:inline-grid;place-items:center;flex:none;width:1rem;height:1rem;color:var(--text-2)}
   .cz-cpu .bg-ico{width:1rem;height:1rem}
-  .cz-cpu:empty{display:none}
+  .cz-cpu:empty,.cz-seat.is-long .cz-cpu{display:none}
   .cz-sub{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .cz-sub:empty{display:none}
   .cz-seat.is-last .cz-sub{color:#ffd166;font-weight:var(--fw-ui-strong)}
@@ -250,6 +250,8 @@
   .cz-sb:focus-visible{outline:none;box-shadow:var(--focus-ring)}
   .cz-hand{display:flex;align-items:flex-end;gap:.25rem;overflow-x:auto;overflow-y:hidden;height:calc(var(--cw,3.3rem) * 1.42 + 1.1rem);padding:.7rem .2rem .1rem;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
   .cz-hand.is-few{justify-content:center}
+  .cz-hand.is-ov{gap:0} .cz-hand.is-ov > .cz-c + .cz-c{margin-left:var(--ov)} .cz-hand.is-ov > .cz-c.is-sel{z-index:2}   /* a long hand overlaps (sizeHand): the corners stay in sight */
+  .cz-hand.is-ov > .cz-c.is-dim{opacity:1;filter:brightness(.5) saturate(.6)}   /* (a see-through card would show the one under it) */
   .cz-c{position:relative;flex:none;display:block;width:var(--cw);height:calc(var(--cw) * 1.42);padding:0;margin:0;border:0;border-radius:calc(var(--cw) * .115);background:transparent;color:inherit;font:inherit;cursor:pointer;scroll-snap-align:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .12s ease-out}
   .cz-c .c8f{box-shadow:inset 0 0 0 calc(var(--cw) * .035) var(--paper-50,#fbf6ea),inset 0 0 0 calc(var(--cw) * .035 + 1px) rgba(107,81,36,.4),0 2px 5px #0009}
   .cz-c:disabled{cursor:default}
@@ -275,7 +277,7 @@
   .cz-go small{display:block;max-width:100%;font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui);opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .cz-go .c8-ipip{width:1em;height:1em;color:inherit}
   .cz-gl{display:inline-flex;align-items:center;gap:.25em;white-space:nowrap}
-  .cz-go[disabled]{opacity:.45}
+  .cz-go[disabled]{opacity:1; color:var(--text-2); background:var(--ink-3); box-shadow:inset 0 0 0 1.5px var(--line-2)}   /* not now: calm, but its words stay readable (it was faded to 45 %) */
   .cz-veil{display:grid;place-items:center;gap:.2rem;min-height:calc(var(--cw,3.3rem) * 1.42 + 1.1rem);padding:.6rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);text-align:center;font:var(--fw-ui) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-2)}
   .cz-veil b{display:block;color:var(--text-1);font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui)}
   .cz-me.is-tight .cz-ev{min-height:3.3rem}
@@ -355,6 +357,9 @@
   html[data-tv] .cz-ctl{grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr)}   /* Play under the cards (Down from a lifted card lands on it), Draw / Pass beside it */
   html[data-tv] .cz-ctl.is-solo{grid-template-columns:1fr}
   html[data-tv] .cz-go{order:1} html[data-tv] .cz-sec2{order:2}
+  /* big cards (the CEO: "they should be bigger"): Play and Draw stand beside the hand, so the table keeps its height (OK on a lifted card plays it) */
+  html[data-tv] .cz-me{grid-template-columns:minmax(0,1fr) 11.5rem; grid-template-areas:"ev ev" "hand ctl"; column-gap:.75rem}
+  html[data-tv] .cz-ev{grid-area:ev} html[data-tv] .cz-hand{grid-area:hand} html[data-tv] .cz-ctl, html[data-tv] .cz-ctl.is-solo{grid-area:ctl; grid-template-columns:1fr; align-content:end}
   html[data-tv] .cz-log{display:grid; margin-top:auto}
   html[data-tv] .cz-hints{display:flex; justify-content:flex-start; margin:0}
   html[data-tv] .cz-rail{flex-direction:column; overflow:hidden; gap:.2rem; padding:.5rem; border-radius:var(--r-md); background:var(--ink-2); box-shadow:var(--well-edge)}

@@ -78,18 +78,19 @@ function sym(v,dark){
   }
   return "";
 }
-/* the corner index: the value (or a small symbol) on a plate, centred at 15.5,21 */
+/* the corner index: the value (or a small symbol) on a plate, centred at 19,25 */
 function indexMark(f,dark){
   var v=f.v;
-  if(f.c!=="W"&&v.length===1) return '<text class="ix" x="16" y="28" text-anchor="middle" style="font-size:20px">'+v+'</text>'+((v==="6"||v==="9")?'<rect class="ink" x="12" y="30.2" width="8" height="1.7" rx=".8"/>':"");
+  /* the corner figure is what shows of a card in a fanned hand: it is big (27 units of the card's 150, a third more than before) on a plate that still clears the centre medallion */
+  if(f.c!=="W"&&v.length===1) return '<text class="ix" x="19" y="34.8" text-anchor="middle" style="font-size:27px">'+v+'</text>'+((v==="6"||v==="9")?'<rect class="ink" x="13.5" y="37.4" width="11" height="2.2" rx="1.1"/>':"");
   var t={d1:"+1",d2:"+2",d4:"+4",d5:"+5",wd4:"+4",wd2:"+2",wtd2:"+2",wd6:"+6",wd10:"10",wdc:"+C",wild:"W"}[v];
-  if(t) return '<text class="ix" x="16" y="27.5" text-anchor="middle" style="font-size:'+(t==="W"?15:t==="+C"?13:t==="10"?14:15)+'px">'+t+'</text>';
-  return MINI[v]?'<g class="ink-s mini" transform="translate(16 21.5) scale('+(MS[v]||.27)+') translate(-50 -75)">'+MINI[v]+'</g>':"";
+  if(t) return '<text class="ix" x="19" y="'+(t==="W"?34:33.8)+'" text-anchor="middle"'+(t.length>1?' textLength="21" lengthAdjust="spacingAndGlyphs"':"")+' style="font-size:'+(t==="W"?24:t==="+C"?21:23)+'px">'+t+'</text>';   /* two signs ("+4") are narrowed to the plate's width */
+  return MINI[v]?'<g class="ink-s mini" transform="translate(19 25) scale('+((MS[v]||.27)*1.32).toFixed(3)+') translate(-50 -75)">'+MINI[v]+'</g>':"";
 }
 /* one card face as HTML. card={id,f:[..]}; side 0/1 */
 function cardHTML(card,side,o){
   o=o||{}; var f=card.f[side||0], dark=!!side, wild=f.c==="W", c=f.c, nm=faceName(f);
-  var plate='<rect class="pl" x="6.5" y="8" width="19" height="27" rx="4.5"/>'+indexMark(f,dark);
+  var plate='<rect class="pl" x="6.5" y="8" width="25" height="34" rx="5.5"/>'+indexMark(f,dark);
   var big=(!wild&&f.v.length===1)?num(f.v,68,98)+((f.v==="6"||f.v==="9")?'<rect class="ink" x="38" y="104.5" width="24" height="4" rx="2"/>':""):'<g class="ink-s">'+sym(f.v,dark)+'</g>';
   var cls="uc c"+c+(dark?" dk":"")+(wild?" wl":"")+(o.cls?" "+o.cls:"")+(o.dim?" dim":"")+(o.glow?" glow":"");
   var at=o.attrs||"";
@@ -184,7 +185,7 @@ var LCSS=[
 ".unoT.un-lux{width:100%;color:var(--text-1);font-family:var(--font-ui)}",
 ".un-lux .upl{padding-inline:0}",
 ".un-lux .utbl{position:relative;display:flex;align-items:center;justify-content:center;gap:1.25rem;min-height:13rem;margin:.5rem 0;padding:1.25rem .75rem 1rem}",
-".un-lux .utbl .pile{--cw:86px;position:relative;text-align:center;font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui);color:var(--text-2)}",
+".un-lux .utbl .pile{--cw:86px;position:relative;text-align:center;font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui);color:var(--text-2)}",
 ".un-lux .utbl .pile .uc{display:block;margin:0 auto .4rem}",
 ".un-lux .utbl .un-mid{display:grid;justify-items:center;align-content:center;gap:.5rem;min-width:4.5rem}",
 ".un-lux .udir{width:2.25rem;height:2.25rem;color:var(--gold-200)}.un-lux .udir svg{display:block;width:100%;height:100%}",
@@ -193,7 +194,8 @@ var LCSS=[
 ".un-lux .ucname{font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui);color:var(--text-1)}",
 ".un-lux .upen{margin:0;padding:.2rem .7rem;border-radius:var(--r-pill);font:var(--fw-caps) var(--fs-md)/1.2 var(--font-ui);color:var(--danger-ink);background:var(--danger)}",
 ".un-lux .ustat{display:flex;align-items:center;justify-content:center;gap:.5rem;min-height:calc(1.3em + 1.25rem);margin:.5rem 0 .25rem;padding:.625rem .875rem;font:var(--fw-ui) var(--fs-md)/1.3 var(--font-ui);text-align:center;color:var(--text-1);border:0;border-radius:var(--r-lg)}",
-".un-lux .ustat{flex-wrap:wrap}.un-lux .ustat .unn{flex-basis:100%;font-size:.8em;margin-top:.25rem}",
+".un-lux .upl .bg-player__meta{font-size:var(--fs-sm)}",   /* the players' cards and points: 14 px on a phone (16 on the TV) */
+".un-lux .ustat{flex-wrap:wrap}.un-lux .ustat .unn{flex-basis:100%;font-size:max(.8em,var(--fs-sm));margin-top:.25rem}",
 ".un-lux .ustat[data-seat]{box-shadow:var(--panel-edge),inset 0 0 0 1.5px var(--seat-ring),var(--elev-2)}",
 ".un-lux .ustat .dot{flex:none;width:.75rem;height:.75rem;border-radius:50%;background:var(--seat);box-shadow:0 0 0 2px var(--ink-1),0 0 0 3px rgba(255,255,255,.18)}",
 ".un-lux .uacts{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin:.375rem 0;min-height:var(--tap)}",
@@ -207,13 +209,13 @@ var LCSS=[
 ".un-lux .dstack .uc.h1{transform:translate(.04em,.012em) rotate(9deg)}.un-lux .dstack .uc.h2{transform:translate(-.05em,.02em) rotate(-11deg)}",
 ".un-lux .uhand .un-empty{padding:1.5rem 0;font:var(--fw-body) var(--fs-sm)/1.3 var(--font-ui);color:var(--text-2)}",
 ".un-lux .uc.is-focus{box-shadow:var(--focus-ring) !important;z-index:7}.un-lux .uc{outline:none}",
-".un-lux .ulog{min-height:4.35em;margin:.25rem 0;font:var(--fw-body) var(--fs-micro)/1.45 var(--font-ui);color:var(--text-2);text-align:center}",
+".un-lux .ulog{min-height:4.35em;margin:.25rem 0;font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui);color:var(--text-2);text-align:center}",
 ".un-sheet .un-shead{display:grid;gap:.25rem;margin-bottom:1rem}.un-sheet .un-shead .bg-sheet__sub{margin:0}",
 ".un-sheet .un-colors{grid-template-columns:repeat(2,minmax(0,1fr))}",
 ".un-sheet .un-sheetbtns{margin-top:1rem}",
 "@media(min-width:520px){.un-lux .uhand{--cw:74px}.un-lux .utbl .pile{--cw:100px}}",
 "html[data-tv] .un-lux .utbl{gap:2.5rem}",
-"html[data-tv] .un-lux .utbl .pile{--cw:11rem}",
+"html[data-tv] .un-lux .utbl .pile{--cw:11rem}html[data-tv] .un-lux[data-hr=\"2\"] .utbl .pile{--cw:9rem}html[data-tv] .un-lux[data-hr=\"3\"] .utbl .pile{--cw:7rem}",
 "html[data-tv] .un-lux .uhand{--cw:5.6rem;justify-content:flex-start;padding:1.25rem 1.5rem .5rem .5rem}",
 "html[data-tv] .un-lux .uhand[data-n=\"m\"]{--cw:4.6rem}html[data-tv] .un-lux .uhand[data-n=\"l\"]{--cw:3.8rem}",
 "html[data-tv] .un-lux .udir{width:3rem;height:3rem}html[data-tv] .un-lux .ucol{width:3.25rem;height:3.25rem}"
@@ -355,10 +357,9 @@ function create(cfg){
       if(BG.ambient&&BG.ambient.remove) old.forEach(function(c){ BG.ambient.remove(c); });
       stripKey=key; turnKey="";
     }
-    var tv=tvOn(); el.toggleAttribute("data-many",V.players.length>8);   // the TV: nine and ten players stand closer together
     V.players.forEach(function(p,i){
       var c=el.children[i]; if(!c) return;
-      var m=p.cards+(p.cards===1?" card":" cards")+(V.o.target?(tv||row?(p.score?" · "+p.score:""):" · "+p.score+" pts"):"")+(p.team>=0?" · Team "+(p.team+1):"")+(p.alive?"":" · out");
+      var m=p.cards+(p.cards===1?"\u00a0card":"\u00a0cards")+(V.o.target?" · "+p.score+"\u00a0pts":"")+(p.team>=0?" · Team\u00a0"+(p.team+1):"")+(p.alive?"":" · out");   /* a line breaks between the parts, never inside "16 cards" or "0 pts" */
       var mt=c.querySelector(".bg-player__meta"); if(mt.textContent!==m) mt.textContent=m;
       c.classList.toggle("is-out",!p.alive);
     });
@@ -371,6 +372,23 @@ function create(cfg){
   }
   function lbtn(txt,a,o){ o=o||{}; return '<button type="button" class="bg-btn '+(o.accent?"bg-btn--accent":o.primary?"bg-btn--primary":"bg-btn--secondary")+(o.cls?" "+o.cls:"")+'" data-a="'+a+'">'+(o.icon?ico(o.icon):"")+(o.html||esc(txt))+'</button>'; }
   function colorBtns(prefix){ return '<div class="un-colorrow" style="display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center">'+E.colorsNow({side:V.side}).map(function(c2){ return '<button type="button" class="bg-btn bg-btn--secondary un-cbtn" data-a="'+prefix+':'+c2+'"><i class="un-sw" style="'+swStyle(c2)+'"></i>'+CN[c2]+'</button>'; }).join("")+'</div>'; }
+  /* the TV: the hand's cards as big as its width allows (up to 7.5 rem, down to 4.6 rem before a second row; three rows at most), and the piles on the table smaller as the hand takes
+     more rows (data-hr on the root). On the Party TV the hand is not shown and nothing changes */
+  var handKey="";
+  function fitHandTV(n){
+    var h=$("uhand"), doc=document.documentElement; if(!h) return;
+    if(!doc.hasAttribute("data-tv")||!n||h.clientWidth<60){ if(h.style.getPropertyValue("--cw")) h.style.removeProperty("--cw"); root.removeAttribute("data-hr"); handKey=""; return; }
+    var cs=getComputedStyle(h), W=h.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight), rem=parseFloat(getComputedStyle(doc).fontSize)||12, lim=window.innerHeight-4;
+    var key=n+":"+Math.round(W)+":"+lim; if(key===handKey&&h.getBoundingClientRect().bottom<=lim) return;
+    var cw=7.5*rem, k, per, rows;
+    for(k=0;k<16;k++){   /* from the biggest size down until the hand's last row is on the screen */
+      per=Math.max(1,Math.floor((W/cw-.28)/.72)); rows=Math.ceil(n/per);
+      h.style.setProperty("--cw",Math.floor(cw)+"px"); root.setAttribute("data-hr",String(Math.min(3,rows)));
+      if(h.getBoundingClientRect().bottom<=lim||cw<=2.6*rem) break;
+      cw=Math.max(2.6*rem,cw*.93);
+    }
+    handKey=key;
+  }
   function renderLux(){
     var me=V.me, myTurn=V.actor===me&&me>=0&&!V.over&&!V.roundOver, tp=V.players[V.turn], tv=onTV();
     var fk=tvOn()?tvKey(document.activeElement):null;
@@ -392,7 +410,7 @@ function create(cfg){
     else if(V.phase==="challenge"){ var c=V.chal; st=V.actor===me?("<b>"+esc(V.players[c.by].name)+" played a "+esc(E.VNAME[c.v])+"</b> — accept the penalty or challenge it?"):(esc(V.players[V.actor].name)+" is deciding whether to challenge…"); }
     else if(V.phase==="roulette") st=V.actor===me?"<b>Color Roulette</b> — pick a colour; you'll draw until one shows up.":esc(V.players[V.actor].name)+" is spinning the roulette…";
     else if(V.phase==="drawn"&&V.turn===me) st="<b>You drew a playable card</b> — play it"+(V.canPass?" or keep it.":".");
-    else if(myTurn) st=V.pen?"<b>Stack a draw card</b> or take the "+V.pen.n+" cards.":(V.playable.length?"<b>Your turn</b> — "+(tv?"pick":ts)+" a glowing card.":"<b>Your turn</b> — nothing to play, draw a card.");
+    else if(myTurn) st=V.pen?"<b>Stack a draw card</b> or take the "+V.pen.n+" cards.":(V.playable.length?"<b>Your turn</b> — "+ts+" a glowing card.":"<b>Your turn</b> — nothing to play, draw a card.");
     else st="<b>"+esc(tp.name)+"</b> is playing…";
     if(!V.over&&!V.roundOver){
       if(V.needColor&&V.turn===me) acts+=colorBtns("scolor");
@@ -412,15 +430,15 @@ function create(cfg){
     if(V.over||V.roundOver) s.removeAttribute("data-seat"); else s.setAttribute("data-seat",seatOf(V.actor));
     put(s,(V.over||V.roundOver?"":'<span class="dot" aria-hidden="true"></span>')+'<span>'+st+'</span>'+(tv?"":nextHTML(V,V.cols)));
     put($("uacts"),acts);
-    // hand
+    // hand (data-n: its size class for the pages' layouts, as the classic table sets it)
+    $("uhand").setAttribute("data-n",me>=0&&V.hand.length>18?"l":me>=0&&V.hand.length>10?"m":"s");
     if(me>=0){
       var pl=V.playable||[], jmp=V.jump||[];
-      var hn=V.hand.length<=10?"s":V.hand.length<=18?"m":"l"; $("uhand").setAttribute("data-n",hn); root.setAttribute("data-hand",hn);   // a long hand: smaller cards that overlap more, so it stays one row
       put($("uhand"),V.hand.map(function(c){ var can=pl.indexOf(c.id)>=0, j=jmp.indexOf(c.id)>=0;
         return cardHTML(c,V.side,{dim:(myTurn||V.phase==="drawn")&&!can&&!j,glow:can&&myTurn,cls:j?"jmp":"",attrs:'data-h="1" role="button" aria-label="'+esc(faceName(c.f[V.side]))+(can&&myTurn?", playable":"")+'"'+(tv?' data-focus tabindex="-1"':"")}); }).join("")||'<div class="un-empty">no cards</div>');
     } else put($("uhand"),'<div class="un-empty" data-stage-text>'+esc(tp.name)+' is playing…</div>');
-    put($("ulog"),(V.log||[]).slice(-3).map(function(t){ return "<div>"+esc(t)+"</div>"; }).join(""));
-    if(BG.wholeLines) BG.wholeLines($("ulog"));   // never half a line at the edge
+    put($("ulog"),(V.log||[]).slice(-3).map(esc).join("<br>"));
+    fitHandTV(me>=0?V.hand.length:0);
     if(tvOn()) tvKeep(fk);
   }
 

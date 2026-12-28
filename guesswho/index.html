@@ -320,6 +320,23 @@
   html[data-tv] .gw-faces{gap:1.2rem .6rem}
   html[data-tv] .gw-c{border-radius:.5rem}
   html[data-tv] .gw-n{font-size:var(--fs-micro)}
+  /* Dec 2026: the names under the faces, the count, the board's caption and your person: 26 px or more in the TV picture, 16 px or more on a phone */
+  .gw-n{font:700 16.5px/1.25 var(--font-ui)}
+  html[data-tv] .gw-n{font-size:1.6rem}
+  .gw-cnt span{font-size:max(16px,var(--fs-micro))}
+  html[data-tv] .gw-cnt span{font-size:1.5rem}
+  .gw-cnt b{font-size:max(1.75rem,var(--fs-xl))}
+  html[data-tv] .gw-cnt b{font-size:2.6rem}
+  .gw-cap{font-size:max(16.5px,var(--fs-sm))}
+  .gw-cap small{font-size:max(16px,var(--fs-xs))}
+  html[data-tv] .gw-cap{font-size:1.6rem}
+  html[data-tv] .gw-cap small{font-size:1.5rem}
+  .gw-me__card{width:3.5rem}
+  html[data-tv] .gw-me__card{width:4.5rem}
+  .gw-me__txt span{font-size:max(16px,var(--fs-micro))}
+  html[data-tv] .gw-me__txt span{font-size:1.5rem; letter-spacing:.01em; white-space:normal}
+  html[data-tv] .gw-cnt span{letter-spacing:.02em}
+  .gw-turn span:last-child{white-space:normal; text-wrap:balance}
   html[data-tv] .gw-ans b{font-size:var(--fs-2xl)}
   html[data-tv] .gw-hints{display:flex; justify-content:center; margin:.4rem 0 0}
   html[data-tv] .gw-play.is-tight .gw-logbox{display:none !important}

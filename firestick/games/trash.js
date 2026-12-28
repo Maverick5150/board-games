@@ -215,7 +215,7 @@
   var Q = 'html[data-pgame="trash"] ';
   var CSS = [
     'html[data-pgame="trash"], html[data-game="trash"] { --accent: #8581af; --accent-bright: #b6b2d3; --accent-deep: #232235; --accent-ink: #14121d; --accent-text: #a6a2c9; --accent-paper: #494770; --accent-glow: rgba(133, 129, 175, .3); --felt: #0f5132; --felt-deep: #06261a; --felt-lite: #1f7a4d; --tr-gold: #f0d48a; }',
-    Q + ".trt{display:grid;grid-template-columns:minmax(0,1fr) 19rem;column-gap:1.25rem;width:100%;height:calc(100vh - 10.75rem);min-height:0}",
+    Q + ".trt{display:grid;grid-template-columns:minmax(0,1fr) 21rem;column-gap:1.25rem;width:100%;height:calc(100vh - 10.75rem);min-height:0}",
     Q + ".trt.is-over{height:calc(100vh - 15.5rem)}",
     Q + ".trt-table{position:relative;min-width:0;min-height:0;border-radius:1.25rem;overflow:hidden;user-select:none;background:radial-gradient(120% 90% at 50% 45%,#1f7a4d 0%,#0f5132 52%,#06261a 100%);box-shadow:inset 0 0 0 2px rgba(231,202,144,.45),inset 0 0 3rem rgba(0,0,0,.55),0 .75rem 2rem rgba(0,0,0,.5)}",
     Q + ".trt-table::before{content:'';position:absolute;inset:.6rem;border-radius:.9rem;box-shadow:inset 0 0 0 1px rgba(231,202,144,.22);pointer-events:none}",
@@ -227,6 +227,7 @@
     Q + ".trt-seat.is-out{box-shadow:inset 0 0 0 2.5px #ffd166,inset 0 3px 0 var(--seat),0 0 1.3rem .2rem rgba(255,209,102,.5)}",
     Q + ".trt-seat.is-win{box-shadow:inset 0 0 0 2.5px var(--gold-200),inset 0 3px 0 var(--seat),0 0 1.4rem .2rem rgba(231,202,144,.55)}",
     Q + ".trt-seat.is-first .trt-hd .bg-token{box-shadow:0 0 0 3px var(--gold-200),0 0 0 5px rgba(3,22,13,.9)}",
+    'html[data-tv][data-tvgame="trash"]{--fs-micro:1.3334rem;--fs-xs:1.3334rem;--fs-sm:1.3334rem;--fs-md:1.375rem;--fs-lg:1.5rem;--fs-xl:1.75rem;--fs-2xl:2.1rem;--fs-3xl:2.7rem;--fs-4xl:3.4rem;--fs-5xl:4.4rem}',   /* the table's words: the theme's 16 px scale (its tight 10.5 px scale could not be read from a sofa) */
     Q + ".trt-hd{flex:none;display:flex;align-items:center;gap:.3rem;padding:0 .4rem 0 .3rem;min-width:0}",
     Q + ".trt-hd .bg-token{flex:none;width:1.45rem;height:1.45rem;font-size:var(--fs-micro)}",
     Q + ".trt-seat.is-turn .trt-hd::before{content:'';flex:none;width:0;height:0;border-left:.65rem solid var(--gold-200);border-top:.42rem solid transparent;border-bottom:.42rem solid transparent}",
@@ -239,7 +240,7 @@
     Q + ".trt-gd{flex:1;min-height:0}",
     Q + ".trt-ft{flex:none;display:flex;align-items:center;justify-content:space-between;gap:.4rem;min-width:0;overflow:hidden;padding:0 .45rem}",
     Q + ".trt-left{flex:none;font:var(--fw-ui-strong) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-1);white-space:nowrap;font-variant-numeric:tabular-nums}",
-    Q + ".trt-sub{min-width:0;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-align:right}",
+    Q + ".trt-sub{min-width:0;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;overflow-wrap:anywhere;text-align:right}",   /* one line: the footer is one 16 px line high */
     Q + ".trt-sub:empty{display:none}",
     Q + ".trt-seat.is-out .trt-sub{color:#ffd166;font-weight:var(--fw-ui-strong)}",
     Q + ".trt-sl{position:absolute;z-index:4;box-sizing:border-box;text-align:center;font:var(--fw-ui-strong) var(--fs-micro)/1.25 var(--font-ui);font-style:normal;color:var(--gold-100);white-space:nowrap;overflow:hidden;pointer-events:none}",
@@ -299,7 +300,7 @@
     Q + ".trt-rail .bg-token{width:calc(var(--rh,2.5rem) * .66);height:calc(var(--rh,2.5rem) * .66);font:var(--fw-caps) var(--fs-micro)/1 var(--font-ui)}",
     Q + ".trt-rw{display:grid;min-width:0}",
     Q + ".trt-rnm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui-strong) var(--fs-micro)/1.05 var(--font-ui);color:var(--text-1)}",
-    Q + ".trt-rnm .bg-ico{width:.9em;height:.9em;margin-left:.3rem;vertical-align:-.1em;color:var(--text-2)}",
+    Q + ".trt-rnm .bg-ico{display:none}",   /* the robot is on the player's plate: the name gets its room */
     Q + ".trt-rsb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui) var(--fs-micro)/1.05 var(--font-ui);color:var(--text-2)}",
     Q + ".trt-rsb:empty{display:none}",
     Q + ".trt-rv{display:grid;justify-items:end;font:var(--fw-ui-strong) var(--fs-md)/1 var(--font-ui);color:var(--tr-gold);font-variant-numeric:tabular-nums;white-space:nowrap}",
@@ -626,7 +627,7 @@
       return subText(s).replace(/^Puts the (.+) in (slot \d+)(?: \(Ace\))?$/, "$1 to $2").replace(/^Discards the /, "Discards ").replace(/^Holds the /, "Holds ")
         .replace(/^Away: computer plays$/, "Away: computer").replace(/^Plays first next$/, "First next");
     }
-    function plateSub(s) { return n >= 5 ? railSub(s) : subText(s); }
+    function plateSub(s) { return railSub(s); }   // the short words on every plate: with the 16 px words "10 left · 8♥ to slot 8" fits one line
     function renderSeats() {
       if (!G) return;
       var need = needSeats();
@@ -634,7 +635,7 @@
         var el = seatEls[s]; if (!el) return;
         var sub = plateSub(s), win = !!(HOLEOVER && HOLEOVER.win.indexOf(s) >= 0) || !!(G.over && finalOn && G.winners.indexOf(s) >= 0), dn = downOf(s);
         el.querySelector(".trt-sub").innerHTML = C.pipText(esc(sub));
-        el.querySelector(".trt-left").textContent = dealing && !DB.g[s].some(function (x) { return x >= 0; }) && dn === 0 ? "" : plural(dn, "card") + " left";
+        el.querySelector(".trt-left").textContent = dealing && !DB.g[s].some(function (x) { return x >= 0; }) && dn === 0 ? "" : dn + " left";
         el.querySelector(".trt-won").textContent = DW[s] > 0 ? DW[s] + (DW[s] === 1 ? " win" : " wins") : "";
         el.classList.toggle("is-turn", need.indexOf(s) >= 0 && !win);
         el.classList.toggle("is-out", DB.out === s && !HOLEOVER);
