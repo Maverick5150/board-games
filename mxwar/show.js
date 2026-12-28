@@ -364,7 +364,7 @@ function post(G,ms,o){
   /* N5: the conversation over the pictures (show-talk.js): the result, the interview, the round in the points, the wrap; a fast game (or a day the people skipped) keeps the old short show */
   var endR=(!G.round||!!G.round.done)&&long&&!brief;
   if(MX.ShowTalk&&MX.ShowTalk.plan&&!fast&&!shortDay&&!one){ try{ MX.ShowTalk.plan("post",G,segs,{ brief:brief, endRound:endR, kind:kind, ri:Kp.ri, label:label, where:c.city||c.venue||"", ms:ms, slot:long&&!!(MX.InterviewUI&&MX.Interviews&&MX.Interviews.wanted&&MX.Interviews.wanted(G)) }); }catch(e){} }
-  if(!segs.len&&MX.ShowFormats&&MX.ShowFormats.short&&!fast&&!shortDay&&!one) try{ MX.ShowFormats.short(G,segs,"post",{ label:label, ms:ms }); }catch(e){}   /* (2026-12-28: a show between two races: 60 to 120 s, never in the order of the last one) */
+  if(!segs.len&&MX.ShowFormats&&MX.ShowFormats.short&&!fast&&!shortDay&&!one&&!brief) try{ MX.ShowFormats.short(G,segs,"post",{ label:label, ms:ms }); }catch(e){}   /* (2026-12-28: a show between two races: 60 to 120 s, never in the order of the last one) */
   return segs;
 }
 
