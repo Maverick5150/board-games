@@ -100,7 +100,7 @@ const SPEC={   /* v: [ahead (share of his speed more or less), up (m/s), to the 
   whoops:{v:[-0.03,1.9,0.06],w:[0.4,0,-6.0],t:[0.02,0.19],let:[0.05,0.09,0.04],d:[2.2,0.8]},
   tangle:{v:[-0.08,1.8,0.32],w:[2.6,3.0,-2.0],t:[0,0.15],let:[0.10,0.24,0.10],d:[2.0,1.9]},
   tip:{v:[-0.10,0.55,0.30],w:[1.5,0,-0.2],t:[0.04,0.40],let:[0.36,0.62,0.22],d:[-0.9,1.5]},
-  slam:{v:[-0.02,2.6,0.08],w:[1.0,0.3,-5.6],t:[0.11,0.28],let:[0.26,0.35,0.14],d:[3.6,1.3]}
+  slam:{v:[-0.02,2.6,0.08],w:[1.0,0.3,-5.6],t:[0.11,0.28],let:[0.13,0.17,0.12],d:[3.6,1.3]}
 };
 const AIM={highside:[86,12,0.9],bars:[100,12,0.9],case:[97,14,0.9],whoops:[98,10,0.9],slam:[100,14,0.9],tangle:[90,12,0.9]};   /* (build: how far his back is turned from upright as a thrown man meets the dirt, degrees: 90 = flat, more = head lower than his hips) */
 /* the rider as he sits, for a fall nobody saw begin (a race picked up in the middle of it) and for the tests: the drawn joints J in the bike's frame */
