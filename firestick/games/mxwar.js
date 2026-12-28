@@ -2614,6 +2614,7 @@
         n.classList.add("is-cond"); if (!cut() || !t || t.nodeType !== 3 || !A.initialName) return;
         var full = t.nodeValue, k = full.indexOf(" ("), head = k >= 0 ? full.slice(0, k) : full.replace(/\s+$/, ""), ini = A.initialName(head) + full.slice(head.length);
         if (ini !== full) { n.setAttribute("data-full", full); n.setAttribute("title", full.trim()); t.nodeValue = ini; }
+        var ot = cut() && n.parentNode ? n.parentNode.querySelector(".mxp-out") : null, om = ot && /^out, back at round (\d+)$/.exec(ot.textContent); if (om) ot.textContent = "back at round " + om[1];   /* (the name keeps its room: the standings showed "J. Co..." beside "out, back at round 3") */
       });
       /* review fix: measured again once the condensed face (mxwar/assets/fonts/) has loaded: a fallback face measured first can take an initial for nothing */
       if ((kind === "results" || kind === "podium" || kind === "final" || kind === "standings") && document.fonts && document.fonts.load) try {
