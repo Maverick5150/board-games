@@ -119,6 +119,7 @@ self.addEventListener("activate", e => {
 // loads on the very next launch instead of up to 10 minutes later (GitHub Pages' HTTP cache time), and a new page never runs
 // with an older script left in the browser's HTTP cache. Old engines that can't copy a request this way just fetch it as before.
 const fresh = req => { try { return new Request(req, { cache: "no-cache" }); } catch (x) { return req; } };
+const busy = res => { if (res && (res.status === 429 || res.status >= 500)) throw new Error("busy " + res.status); return res; };   // the site is overloaded (429, 5xx): the copy kept here is better than an error in place of a page or a script (2026-12-28)
 // [bcast] only a complete, good answer is kept (a 404, a 500 or a partial 206 never goes into a cache) [/bcast]
 const keep = (name, req, res) => { if (res && res.status === 200) { const c = res.clone(); caches.open(name).then(x => x.put(req, c)).catch(() => {}); } return res; };
 // [bcast] the audio: cache-first by URL (the names and the manifest's ?h= carry a content hash); a Range request gets its slice of the cached whole file (206)
@@ -173,7 +174,7 @@ self.addEventListener("fetch", e => {
   const isDoc = e.request.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith(".html") || url.pathname.endsWith(".js") || url.pathname.endsWith(".json");   // [bcast] .json too: a new manifest always loads [/bcast]
   if (isDoc) {
     e.respondWith(
-      fetch(fresh(e.request)).then(res => keep(VERSION, e.request, res))
+      fetch(fresh(e.request)).then(busy).then(res => keep(VERSION, e.request, res))
         .catch(() => caches.match(e.request).then(h => h || (e.request.mode === "navigate" ? caches.match("./index.html") : Response.error())))   // [bcast] only a page falls back to the game page: a script never cached fails as a script (it was handed index.html and threw "Unexpected token '<'") [/bcast]
     );
   } else {
