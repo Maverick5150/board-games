@@ -216,7 +216,7 @@
   }
   /* layout(n, W, H, rem, {rows, cols, tv}) -> GEO. W x H = the table's size in px. Never throws; GEO.bad = nothing fitted at any size (the plates overlap). */
   function layout(n, W, H, rem, o) {
-    o = o || {}; var rows = o.rows || 2, cols = o.cols || COLS, m = Math.round(rem * .45), gp = Math.max(4, Math.round(rem * .4)), others = n - 1, best = null, ci, mi, bl, br, l, t, r;
+    o = o || {}; var rows = o.rows || 2, cols = o.cols || COLS, m = Math.round(rem * (o.tv ? .75 : .45)), gp = Math.max(4, Math.round(rem * .4)), others = n - 1, best = null, ci, mi, bl, br, l, t, r;
     var minMine = o.tv ? 0 : 44, tryMine = CWM.map(function (v) { return Math.round(v * rem); }), tier, cwo, dO, cwm, dm, ar, cf, score;
     var pass, strict;   // strict: my cards are at least 44 px wide (a thumb); only when no layout has that does the search let them get smaller
     for (strict = o.tv ? 0 : 1; strict >= 0 && !best; strict--) for (pass = 0; pass < 2 && !best; pass++) { COMPACT = pass === 1; for (tier = 0; tier < 3 && !best; tier++) {
