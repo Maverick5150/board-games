@@ -58,6 +58,7 @@ var LX=[
 ".scT .scDie>svg{width:58%;height:58%}",
 ".scT .scDie.is-kw{width:auto;min-width:3.75rem;height:3rem;padding:0 .75rem;font-size:1.25rem;letter-spacing:.12em;border-radius:.9rem}",
 ".scHeadTxt{display:grid;gap:.25rem;min-width:0}",
+"html:not([data-tv]) .scHeadTxt .bg-eyebrow{font-size:var(--fs-xs)}",   /* "Round 1 of 3" on a phone: 13 px (was 12) */
 ".scRule{font:var(--fw-ui) var(--fs-md)/1.3 var(--font-ui);color:var(--text-1);text-wrap:balance}",
 ".scRule .nw{white-space:nowrap}",
 ".scRule .scLab{font-weight:var(--fw-ui-strong);color:var(--gold-100)}",
@@ -90,8 +91,8 @@ var LX=[
 ".scAns .ico{grid-area:ic;display:grid}.scAns .bg-ico{width:1em;height:1em}",
 ".scAns .t{grid-area:t}.scAns b{grid-area:b}",
 ".scAns .cap{grid-area:cap;display:flex;flex-wrap:wrap;gap:.05rem .5rem}",
-".scAns .w{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);letter-spacing:.02em}",
-".scAns .x{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui)}",
+".scAns .w{font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui);letter-spacing:.02em}",   /* who wrote it: 13 px on a phone (was 12) */
+".scAns .x{font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui)}",
 ".scAns b{display:inline-grid;place-items:center;min-width:1.5rem;height:1.5rem;padding:0 .4rem;border-radius:var(--r-pill);font:400 var(--fs-md)/1 var(--font-display);color:var(--text-on-gold);background:var(--gold-fill);box-shadow:inset 0 0 0 1px rgba(90,66,32,.35)}",
 ".scAns.ok{background:#d6efde;border-color:#2f8a4e;color:#0f2b1b}",
 ".scAns.dup{background:#f6dcd4;border-color:#b5513c;color:#4d1a0f}",
@@ -151,6 +152,33 @@ var LX=[
 "html[data-tv] .scLet{gap:1.5rem}",
 "html[data-tv] .scBtns2{gap:1.5rem}"
 ].join("\n");
+/* Party Mode's TV (firestick/index.html draws the letter, the timer, the list and the scoring there; html[data-tvgame="scatter"] while it
+   plays): the words on the theme's 16 px scale (its tight 10.5 px scale was too small from a sofa), the answers of the scoring at 16 px too,
+   and the screen is one fixed page: when the answers of many players do not fit, the list scrolls inside it (tvFit keeps the newest
+   category in view) and the totals and the hints stay on screen */
+var TVQ='html[data-tv][data-tvgame="scatter"] ';
+var TVCSS=[
+'html[data-tv][data-tvgame="scatter"]{--fs-micro:1.3334rem;--fs-xs:1.3334rem;--fs-sm:1.3334rem;--fs-md:1.375rem;--fs-lg:1.5rem;--fs-xl:1.75rem;--fs-2xl:2.1rem;--fs-3xl:2.7rem;--fs-4xl:3.4rem;--fs-5xl:4.4rem}',
+TVQ+'body.bg-app{height:100vh}',
+TVQ+'.wrap.is-game{flex:1 1 0;min-height:0}',
+TVQ+'.wrap.is-game>*{flex:none}',
+TVQ+'.wrap.is-game>#scTv{flex:0 1 auto;min-height:0}',
+TVQ+'#scTv>*{flex:none}',
+TVQ+'#scTv>.scGrid{flex:0 1 auto;min-height:0;overflow:hidden auto;scrollbar-width:none}',
+TVQ+'#scTv>.scGrid::-webkit-scrollbar{display:none}',
+TVQ+'#scTv .scCt.ans,#scTv .scCt .ch,#scTv .ch .w,#scTv .ch .x{font-size:3vh}',
+TVQ+'#scTv .ph-write .scL,#scTv .ph-write #scTm{width:16vh;height:16vh}',   /* writing: the die and the timer a little smaller (19vh) and */
+TVQ+'#scTv .ph-write .scL{font-size:9.7vh}',
+TVQ+'#scTv .ph-write~.scGrid .scCt{padding-top:.55vh;padding-bottom:.55vh}'   /* the list a little tighter: 8 players' chips at 16 px fit under it */
+].join("\n");
+function injectTV(){ if(typeof document==="undefined"||!document.head||document.getElementById("scatTvCss")) return; var s=document.createElement("style"); s.id="scatTvCss"; s.textContent=TVCSS; document.head.appendChild(s); }
+// the Party TV's scoring list, after each draw: when it scrolls, the newest category with answers is brought into view (a draw starts at the top)
+function tvFit(el){
+  var gr=el&&el.querySelector&&el.querySelector(".scGrid"); if(!gr||gr.scrollHeight<=gr.clientHeight+1) return;
+  var a=gr.querySelectorAll(".scCt.ans:not(.pend)"), last=a.length?a[a.length-1]:null; if(!last) return;
+  var top=gr.getBoundingClientRect().top, r=last.getBoundingClientRect();
+  gr.scrollTop=Math.max(0,Math.round(r.bottom-top-gr.clientHeight+8));
+}
 function injectCSS(luxe){ if(typeof document==="undefined"||document.getElementById("scatCss")) return; var s=document.createElement("style"); s.id="scatCss"; s.textContent=luxe?LX:CSS; document.head.appendChild(s); }
 function mmss(t){ t=Math.max(0,Math.ceil(t)); return Math.floor(t/60)+":"+("0"+(t%60)).slice(-2); }
 
@@ -442,5 +470,6 @@ function create(cfg){
     },setDeadlineIn:function(sec){ deadline=Date.now()+sec*1000; if(L&&S&&S.phase==="write"&&!sent) startRing(sec); },submitNow:function(){ submit(); },closeModal:closeModal,isSent:function(){ return sent; }};
   return self;
 }
-Sc.UI={create:create,CSS:CSS,mmss:mmss,PCOL:PCOL};
+injectTV();
+Sc.UI={create:create,CSS:CSS,mmss:mmss,PCOL:PCOL,tvFit:tvFit};
 })(typeof window!=="undefined"?window:globalThis);
