@@ -327,7 +327,7 @@ export function createShow(o){
   function prep(sp){ if(!can(sp)) return false; const key=keyOf(sp); if(CL&&CL.key===key) return true; if(NX&&NX.key===key&&NX.tm===tm0()){ if(sp.hurry) NX.hurry=true; return true; } NX=mk(sp); NX.hurry=!!sp.hurry; NX.gen=planOf(NX); NX.pr=new Promise(res=>{ NX.res=res; }); return true; }
   const ready=sp=>{ const key=keyOf(sp); return !!(CL&&CL.key===key||NX&&NX.key===key&&NX.done); };
   function* planOf(c){ const sp=c.sp;
-    const P=yield* planMoment(sp); c.P=P||null; c.done=true; if(P) remember(sp,P); return P; }   /* (the winner: his own two lenses, like a close finish with one man: the live finish show's cameras have a pole in the middle and a tiny man) */
+    const P=yield* planMoment(sp); c.P=P||null; if(P&&P.length&&o.start){ let m=0; for(const p of P) m=Math.max(m,p.from); while(!o.start(sp,m)) yield; }   /* (N1: a moment of the start: the way the field rides it is thought out first, r3d-zip.js) */ c.done=true; if(P) remember(sp,P); return P; }   /* (the winner: his own two lenses, like a close finish with one man: the live finish show's cameras have a pole in the middle and a tiny man) */
   function finish(ok,chain){ if(!CL) return; const c=CL; logPass(); c.phase="done";
     const n=ok&&chain&&NX&&NX.done&&NX.P&&NX.P.length&&NX.tm===tm0()&&!(c.sp.hold||NX.sp.wait)?NX:null, same=!!n&&c.seeked&&tmOf(n.sp)===tmOf(c.sp);   /* (the next play of the same race follows at once: its riders stay on the track, nothing is put back in between) */
     if(c.seeked&&!same) o.seek(false,c.sp.G); CL=null; ST.n=ST.n;
