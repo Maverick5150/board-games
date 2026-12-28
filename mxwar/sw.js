@@ -43,6 +43,7 @@ ASSETS3D.push("./r3d-lineone.js");   /* N1: the line at the end of lap 1 is no s
 ASSETS3D.push("./r3d-straight.js");   /* N1: outdoors a straight is straight */
 ASSETS3D.push("./r3d-gas.js");   /* N1: gas and brakes grow and fade */
 ASSETS3D.push("./r3d-zip.js");   /* N1: the field plans its start together */
+ASSETS3D.push("./r3d-mound.js");   /* N1: the mound a man did not clear */
 ASSETS3D.push("./r3d-motion.js");   // the physics audit: the picture moves like a bike (the drawn line, the back wheel on its line, the wheels' road speed; a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-helmet.js");   // the helmet and goggles of the owner's photographs (r3d-rider-model.js and r3d-rider-apparel.js import it)
 ASSETS3D.push("./r3d-leap.js");   // the leap: in the air the bike is one body, and how it comes down (race3d.js imports it; a line of its own: the list above is synced)
