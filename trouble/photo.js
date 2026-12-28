@@ -21,7 +21,9 @@ function css() {
     H + "#tbArt text.tb-nm{fill:#fffaf0}",
     H + "#board .tb-pop," + H + "#tboard .tb-pop{fill:#fffaf0;stroke:#0a0e24;stroke-width:5px;stroke-linejoin:round;paint-order:stroke;opacity:1;font-size:17px;transform:translateY(64px)}",
     /* a peg that can move stands up a little: the ring round its foot stays */
-    H + ".peg .ph-peg{transition:transform .16s ease-out}", H + ".peg.movable .ph-peg{transform:translateY(-4px)}"
+    H + ".peg .ph-peg{transition:transform .16s ease-out}", H + ".peg.movable .ph-peg{transform:translateY(-4px)}",
+    /* at home a peg is a flat numbered disc in its hole (four standing pegs would cover each other and the word HOME); in the finish lane they are smaller */
+    H + ".peg.is-in .ph-peg{display:none}", H + ".peg.is-in .ph-d{display:inline}", H + ".peg.is-fin .ph-peg{transform:scale(.78)}", H + ".peg.is-fin.movable .ph-peg{transform:scale(.78) translateY(-4px)}"
   ].join("\n"); d.head.appendChild(s);
 }
 function img(cls, n, x, y, w, h) { return '<image class="' + cls + '" href="' + u(n) + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" preserveAspectRatio="none"/>'; }
@@ -33,7 +35,7 @@ var A = {
   /* what the page's markup of a peg gets: the photograph, standing in the hole (the drawn peg stays under it, hidden while the look is on) */
   peg: function (c, k) {
     if (!PH.on() || !CO[c]) return ""; css();
-    return img("ph-i ph-peg", "peg-" + c, -50, -50, 100, 100) + '<text class="ph-i tb-pn" y="-21" text-anchor="middle" style="fill:' + (c === "yellow" ? "#2a1700" : "#fffaf0") + ';stroke:' + (c === "yellow" ? "#ffe9a0" : "rgba(10,4,6,.78)") + ';stroke-width:2.6px;stroke-linejoin:round;paint-order:stroke">' + (k + 1) + "</text>";
+    return img("ph-i ph-peg", "peg-" + c, -72.5, -72.5, 145, 145);   /* 1.45 times as large as it was; the number is a badge on its head (ui/tokens.js, drawn by the page) */
   },
   /* the die of the dome (the page's own markup is `drawn`): a photographed die turned by rot; size 62 as the page draws it */
   die: function (v, ox, oy, size, rot, drawn) {

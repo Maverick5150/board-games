@@ -15,7 +15,7 @@ export { dress, lin };
 export function createIvCrew(lo,max){
   const U={uT:{value:0}}, geo=crewBody(!!lo), mat=crewMat(U,{lo:!!lo}), MAXN=max||24, AT=["iP","iL","iT","iR","iQ","iC","iD","iG"];
   const BUF=AT.map(k=>{ const a=new THREE.InstancedBufferAttribute(new Float32Array(MAXN*4),4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k,a); return a; });
-  const RDY=mat.userData.RD, SHEET=mat.userData.sheet, mesh=new THREE.Mesh(geo,mat); mesh.name="mx-iv-crew"; mesh.frustumCulled=false; geo.instanceCount=0; mesh.renderOrder=2;
+  const RDY=mat.userData.RD, SHEET=mat.userData.sheet, mesh=new THREE.Mesh(geo,mat); mesh.name="mx-iv-crew"; geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1); mesh.frustumCulled=true; geo.instanceCount=0; mesh.renderOrder=2;   /* (the join, 2026-12-27: a sphere round the people on, made new each frame(): off the picture they cost nothing; at the stadium gate they were 46,000 triangles nobody saw) */
   const P=[];
   function add(o){ const p=Object.assign({x:0,y:0,z:0,th:0,c:lin("#3a3d46"),lk:[0,0],b:0,jk:1,wt:0.3,ph:0,v:0,gait:0,lean:0,tw:0,hy:0,hp:0,aP:0.1,aA:0.12,aE:0.25,aT:0,bP:0.1,bA:0.12,bE:0.25,bT:0,item:0,on:true,w:1},o||{}); if(P.length<MAXN) P.push(p); return p; }
   function legs(p,t,i,a,D){ const o=i*4; let hL,hR,kL,kR,H;
@@ -23,11 +23,12 @@ export function createIvCrew(lo,max){
     else { const sh=0.03*Math.sin(p.ph+t*0.31*p.w), w=p.wt||0, aw=Math.abs(w), L=w>0, hS=0.03+sh, kS=0.05, hX=0.02+0.15*aw, kX=hX+0.08; hL=L?hS:hX; kL=L?kS:kX; hR=L?hX:hS; kR=L?kX:kS;
       H=Math.min(LEG(L?hL:hR,L?kL:kR),REACH(L?hR:hL)-0.01); kL=PLANT(hL,kL,H); kR=PLANT(hR,kR,H); }
     a[o]=hL; a[o+1]=hR; a[o+2]=kL; a[o+3]=kR; D[o]=HIP-H; D[o+1]=p.b|0; D[o+2]=H; D[o+3]=p.jk|0; return (H-HIP)*HS[p.b&3]; }
-  function frame(t){ U.uT.value=t%600; RDY.value=SHEET.userData.ok?1:0; let n=0;
-    for(const p of P){ const i=n, o=i*4; if(!p.on) continue; n++; const dy=legs(p,t,i,BUF[1].array,BUF[6].array); let a=BUF[0].array; a[o]=p.x; a[o+1]=p.y+dy; a[o+2]=p.z; a[o+3]=p.th;
+  function frame(t){ U.uT.value=t%600; RDY.value=SHEET.userData.ok?1:0; let n=0, x0=1e9, x1=-1e9, y0=1e9, y1=-1e9, z0=1e9, z1=-1e9;
+    for(const p of P){ const i=n, o=i*4; if(!p.on) continue; n++; if(p.x<x0) x0=p.x; if(p.x>x1) x1=p.x; if(p.y<y0) y0=p.y; if(p.y>y1) y1=p.y; if(p.z<z0) z0=p.z; if(p.z>z1) z1=p.z; const dy=legs(p,t,i,BUF[1].array,BUF[6].array); let a=BUF[0].array; a[o]=p.x; a[o+1]=p.y+dy; a[o+2]=p.z; a[o+3]=p.th;
       a=BUF[2].array; a[o]=p.lean; a[o+1]=p.tw; a[o+2]=p.hy; a[o+3]=p.hp; a=BUF[3].array; a[o]=p.aP; a[o+1]=p.aA; a[o+2]=PK(p.aE,p.aT); a[o+3]=0; a=BUF[4].array; a[o]=p.bP; a[o+1]=p.bA; a[o+2]=PK(p.bE,p.bT); a[o+3]=p.item;
       a=BUF[5].array; a[o]=p.c[0]; a[o+1]=p.c[1]; a[o+2]=p.c[2]; a[o+3]=0; a=BUF[7].array; a[o]=p.lk[0]; a[o+1]=p.lk[1]; a[o+2]=0; a[o+3]=0; }
-    geo.instanceCount=n; mesh.visible=n>0; if(n) for(const a of BUF){ a.clearUpdateRanges(); a.addUpdateRange(0,n*4); a.needsUpdate=true; } }
+    geo.instanceCount=n; mesh.visible=n>0; if(n){ const S=geo.boundingSphere; S.center.set((x0+x1)/2,(y0+y1)/2+0.95,(z0+z1)/2); S.radius=0.5*Math.sqrt((x1-x0)*(x1-x0)+(y1-y0+1.9)*(y1-y0+1.9)+(z1-z0)*(z1-z0))+1.6; }   /* (a man is 1.9 m high, his arms and a step 1.6 m round him) */
+    if(n) for(const a of BUF){ a.clearUpdateRanges(); a.addUpdateRange(0,n*4); a.needsUpdate=true; } }
   function dispose(){ geo.dispose(); mat.dispose(); P.length=0; }
   return {mesh,add,frame,dispose,P};
 }

@@ -7,12 +7,12 @@
    - the FIRST TWO WORDS of a line: not the opening of one of the last 6 lines of that voice, not more than 3 times a race (openBad()).
    - every race has its own SHAPE drawn once at the gate from the race key and this memory (which subjects they like tonight, how much Eric talks, how the order is told, how a
      line hands over, busy or calm, how often it is quiet); the draw may not repeat the last three shapes.
-   Store: localStorage "bg_mxwar_said", at most 24 KB: {n: races so far, u: "hhhhhRR,..." (5 characters of unit hash, race number in base 36), sh: the last shapes}. */
+   Store: localStorage "bg_mxwar_said", at most 64 KB: {n: races so far, u: "hhhhhRR,..." (5 characters of unit hash, race number in base 36), sh: the last shapes}. */
 (function(g){
 "use strict";
 var MX=g.MXWar=g.MXWar||{};
 if(MX.BoothMemory) return;
-var KEY="bg_mxwar_said", MAXB=24000, KEEP=12, FREE=8, RECENT=5;
+var KEY="bg_mxwar_said", MAXB=64000, KEEP=90, FREE=8, RECENT=5;   /* (2026-12-27: a unit is remembered for 90 races, a whole season and more, not 12: the longest ago is said first all season long) */
 var st={n:0,u:{},sh:[]}, cur={key:null,units:{},opens:{},last:{C:[],A:[]},shape:null,lines:0}, dirty=0, store=true;
 function ls(){ try{ return g.localStorage||null; }catch(e){ return null; } }
 function fnv(s){ var h=0x811c9dc5; s=String(s); for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; } return h>>>0; }
@@ -32,10 +32,12 @@ function save(){
   try{ L.setItem(KEY,j); }catch(e){}
 }
 function norm(u){ return String(u).toLowerCase().replace(/[!?.,;:"⁠]/g,"").replace(/\s+/g," ").trim(); }
-/* a unit that is only a rider's name or a slot: not counted */
-function nameOnly(u){ var t=String(u).trim(); if(/^\{[^}]*\}[!,.]?$/.test(t)) return true; var w=t.replace(/[!,.]+$/,"").split(/\s+/); return w.length<=1; }
+/* a unit that is only a rider's name or a slot: not counted. A one-word phrase IS counted ("Leads.", "Wins.", "Victory!", "Holeshot!"): (2026-12-27) it was not, so a line made of
+   names and one word looked never heard and was said FIRST, every race (a season: "Leads." twice in a race in one race of three, "Wins." in every rundown). A word with a comma
+   is a name or a lead-in ("Eric,", "Now,"): not counted */
+function nameOnly(u){ var t=String(u).trim(); if(/^\{[^}]*\}[!,.?]?$/.test(t)) return true; var w=t.replace(/[!,.?]+$/,"").split(/\s+/); return w.length<=1&&/,$/.test(t); }
 /* exempt: places, gaps, ranks, the officials' ritual and the single words that must be said again and again */
-var EXEMPT=/^(in|that's|finishes|finished|takes|takes it|up to|down to|now in|is in|and in) ?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\{place\}|\{p\d?\})\b|\{(place|gap|gapS|atCity|leftN|n|lap|laps|t|tm|rn|race|pos|mins|secs|minutes|seconds)\}|^(one|two|three|four|five|ten) (lap|laps|minutes?|seconds?)|seconds? (back|behind|ahead|clear)|^(thirty|twenty|ten|five) seconds|^(here we go|any moment now|the board turns|here it comes|board's sideways)/i;
+var EXEMPT=/^(in|that's|finishes|finished|takes|takes it|up to|down to|now in|is in|and in) ?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\{place\}|\{p\d?\})\b|\{(place|gap|gapS|atCity|leftN|n|lap|laps|t|tm|rn|race|pos|mins|secs|minutes|seconds)\}|^(one|two|three|four|five|ten) (lap|laps|minutes?|seconds?)|seconds? (back|behind|ahead|clear)|^(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)[.!]?$|^(thirty|twenty|ten|five) seconds|^(here we go|any moment now|the board turns|here it comes|board's sideways)/i;
 var EXEV={board_30:1,board_sideways:1,engines:1,gate_drop:1,lineup_gate:1,line_go:1,line_end:1,line_wide:1,holeshot:1,laps_to_go:1,white_flag:1,checkered:1,photo_finish:1,time_up:1,clock:1};
 var UC={};   /* template -> unit list */
 function unitsOf(role,text){
@@ -53,13 +55,13 @@ function rate(ev,role,text){
     else if(a<=0) t=u.ex||exev?0:3;           /* heard in this very race (counted above unless exempt) */
     else if(a<=RECENT) t=u.ex||exev?0:3;
     else if(a<FREE) t=1;
-    if(t>tier) tier=t; sum+=Math.min(a,60); n++; }
+    if(t>tier) tier=t; sum+=Math.min(a,99); n++; }
   return {tier:tier,age:n?sum/n:60};
 }
 /* the candidates (templates, as render() has them) in the order the memory wants: free first, the longest ago first; a stable order inside equal ones */
 function order(ev,role,tries){
   var arr=tries.map(function(tp,i){ var r=rate(ev,role,tp.text); return {tp:tp,i:i,t:r.tier,a:r.age}; });
-  arr.sort(function(x,y){ return x.t-y.t||Math.min(y.a,20)-Math.min(x.a,20)||x.i-y.i; });   /* free first; the longest ago first; the booth's own order (least recently used, a little chance) inside equal ones */
+  arr.sort(function(x,y){ return x.t-y.t||Math.min(y.a,99)-Math.min(x.a,99)||x.i-y.i; });   /* free first; the longest ago first; the booth's own order (least recently used, a little chance) inside equal ones */
   return arr.map(function(x){ return x.tp; });
 }
 function tierOf(ev,role,text){ return rate(ev,role,text).tier; }
