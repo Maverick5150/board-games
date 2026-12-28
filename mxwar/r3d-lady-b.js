@@ -100,7 +100,7 @@ function personOf(kind,seed){
   const r=rng(hash("lady-b|"+kind+"|"+seed));
   return { kind:kind||"reporter", seed:seed|0, r:r,
     skin:[0.820,0.640,0.545], cheek:[0.875,0.505,0.465], shade:[0.60,0.40,0.32], lite:[0.95,0.82,0.72],
-    lip:[0.870,0.530,0.522], brow:[0.50,0.400,0.295],
+    lip:[0.862,0.482,0.482], brow:[0.425,0.332,0.243],
     iris:[0.215,0.420,0.665], irisIn:[0.520,0.735,0.900],
 
     hairC:[0.838,0.732,0.585], hairHi:[0.980,0.930,0.830], hairLo:[0.590,0.462,0.335],
@@ -301,7 +301,7 @@ async function buildLady(o){
     const vF=(sd,c,j)=>{ const slot=(HC+sd*c)*NY+j; if(id[slot]>=0) return id[slot]; const q=half[c].P[j], a=sd*q[0], y=q[1], f=q[2], rk=RW[j][0], rv=RW[j][1], X=half[c].X, uv=hUVs(a,y,q[4]||f), n=[0,0,0]; let col=ONE, sk=skinOf(a,y,f), tag=1, lip=0;
       if(rk==="U"||rk==="L"){ const e=[a-sd*EYE.a,y-EYE.y,f-EYE.f], l=Math.hypot(e[0],e[1],e[2])||1, up=rk==="U"?-1:1; n[0]=e[0]/l*0.5; n[1]=e[1]/l*0.5+up*0.75; n[2]=e[2]/l*0.5; { const so=half[c].s, w1=sst(0.84,0.91,so)*sst(1.02,0.95,so), w2=sst(0.96,1,so); col=rk==="U"?mix3(mix3([0.44,0.31,0.30],[0.82,0.76,0.80],w1),[0.55,0.40,0.38],w2):mix3(mix3([1.00,0.86,0.84],[0.94,0.90,0.94],w1),[0.55,0.40,0.38],w2); } sk=SK.wet; tag=18; }
       else if(rk==="c"){ const d=Math.abs(rv)===1; n[1]=rv>0?-1:1; n[2]=0.3; col=d?mix3([0.44,0.22,0.21],[0.155,0.078,0.074],sst(0.30,0.80,X/MW)):[0.09,0.03,0.03]; sk=SK.inside; tag=18; lip=X>=MW*0.999?0:rv>0?1:-1; }
-      else { const lm=rk==="m"&&X<MW*0.985&&Math.abs(rv)<0.0003; grad(lm?HP:HF,a,y,lm?q[4]:f,n,(LITE?0.0013:0.0008)+0.0024*Math.max(sst(0.034,0.052,X),sst(-0.064,-0.080,y))); if(rk==="m"&&X<MW*0.999) lip=rv>0?1:-1; if(lm){ n[1]+=(rv>0?-1.1:1.1)*Math.sqrt(1-(X/MW)*(X/MW)); const l=Math.hypot(n[0],n[1],n[2]); n[0]/=l; n[1]/=l; n[2]/=l; col=[0.72,0.60,0.60]; sk=SK.rim; } }
+      else { const lm=rk==="m"&&X<MW*0.985&&Math.abs(rv)<0.0003; grad(lm?HP:HF,a,y,lm?q[4]:f,n,(LITE?0.0013:0.0008)+0.0024*Math.max(sst(0.034,0.052,X),sst(-0.064,-0.080,y))+0.0100*sst(0.040,0.058,y)); if(rk==="m"&&X<MW*0.999) lip=rv>0?1:-1; if(lm){ n[1]+=(rv>0?-1.1:1.1)*Math.sqrt(1-(X/MW)*(X/MW)); const l=Math.hypot(n[0],n[1],n[2]); n[0]/=l; n[1]/=l; n[2]/=l; col=[0.72,0.60,0.60]; sk=SK.rim; } }
       return id[slot]=G.v(HM(a,y,f),[n[2],n[1],n[0]],UV(RC.head,uv[0],uv[1]),col,headW(a,y,f,lip),sk,null,tag); };
     const i0=G.I.length, both=[], tri=(a,b,c)=>{ const p=pt(G,a), q=pt(G,b), r=pt(G,c); if(dist3(p,q)<2e-6||dist3(q,r)<2e-6||dist3(p,r)<2e-6) return; G.tri(a,b,c); }, far=half.map(o=>o.P.map(p=>hairEl(p[0],p[1],p[2])>0.17));
     for(let c=0;c<HC;c++){ const K0=[], K1=[]; for(let j=0;j<NY;j++){ if(RW[j][2]>=c) K0.push(j); if(RW[j][2]>=c+1) K1.push(j); } const A=half[c], O=half[c+1], xm=(A.X+O.X)/2;
@@ -593,6 +593,7 @@ async function buildLady(o){
   /* (two edges laced together, the smallest sum of squared stitches) */
   const laceUp=(A1,B1)=>{ const n=A1.length-1, m=B1.length-1, P1=A1.map(i=>pt(G,i)), Q1=B1.map(i=>pt(G,i)), w=(x,y)=>dist3(P1[x],Q1[y])**2, T=new Float64Array((n+1)*(m+1)); for(let x=0;x<=n;x++) for(let y=0;y<=m;y++){ const k=x*(m+1)+y; T[k]=w(x,y)+(x||y?Math.min(x?T[k-m-1]:1e9,y?T[k-1]:1e9):0); }
     let i=n, j=m; while(i>0||j>0){ const k=i*(m+1)+j; if(j===0||(i>0&&T[k-m-1]<=T[k-1])){ G.tri(A1[i-1],B1[j],A1[i]); i--; } else { G.tri(A1[i],B1[j-1],B1[j]); j--; } } };
+  let bootMap=null;
   for(const side of [-1,1]){ const bT=side<0?B.thighL:B.thighR, bS=side<0?B.shinL:B.shinR, bFt=side<0?B.footL:B.footR, an=J(bFt);
     const LF=(a,y,f)=>{ const x=a*side; return Math.max(sideD(x,y,f)-0.0010,0.0010-x); }, NL=LITE?10:20, ys=spread(0.768,0.166,LITE?10:20,y=>1+0.8*gs(y,0.47,0.06)+0.5*gs(y,0.34,0.08)+0.6*gs(y,0.75,0.04)).concat([0.147,0.128]), i0=G.I.length, ids=[], czz=y=>lerp(-0.008,0.004,sst(0.20,0.50,y));
     ys.forEach((y,r)=>{ const c=[LEGX(y)*side,czz(y)], id=[], wS=sst(0.530,0.415,y); for(let i=0;i<=NL;i++){ const th=i/NL*TAU, dx=Math.sin(th), dz=Math.cos(th), t=hitOut(LF,c[0],y,c[1],dx,0,dz,0.17)-(y<0.130?0.0085:y<0.150?0.0050:0), p=[c[0]+dx*t,y,c[1]+dz*t]; grad(LF,p[0],p[1],p[2],g3);
@@ -606,13 +607,13 @@ async function buildLady(o){
       const R0=R1.map((e,i)=>e[2]?own(e[1],i?null:0):e[1]); R0.push(own(R1[0][1],1)); laceUp(R0,ids[0]); }
     G.orient(i0);
     /* THE ANKLE BOOT: a sole, a low heel, the foot, a short shaft, melted into one; rings round a line that comes down the ankle and bends forward to the toe */
-    const yaw=side*7*D2R, cy=Math.cos(yaw), sy=Math.sin(yaw), BF=(a,y,f)=>{ /* its frame: x across, y up, z toward the toe */ let d=sdE(a,y,f, 0,0.010,0.080, 0.0430,0.0170,0.0760); d=smin(d, sdE(a,y,f, 0,0.012,-0.026, 0.0315,0.0190,0.0400), 0.016);
-        d=smin(d, sdE(a,y,f, 0,0.034,0.066, 0.0380,0.0300,0.0880), 0.016); d=smin(d, sdE(a,y,f, 0,0.044,-0.030, 0.0310,0.0440,0.0360), 0.016); d=smin(d, sdE(a,y,f, 0,0.066,0.016, 0.0320,0.0420,0.0440), 0.020); d=smin(d, sdC(a/0.93,y,f, 0,0.070,-0.0075, 0,0.160,-0.0085, 0.0410,0.0432), 0.020); return smax(smax(d,y-0.146,0.004),0.0005-y,0.004); };
-    const toM=(a,y,f)=>[an[0]+0.004+f*cy-a*sy,y,an[2]+f*sy+a*cy], NBa=LITE?9:16, BR=(LITE?[[-0.0085,0.1435,0],[-0.0075,0.106,5],[-0.003,0.074,26],[0.003,0.058,52],[0.018,0.046,76],[0.060,0.035,87],[0.100,0.028,89],[0.130,0.023,90],[0.147,0.020,90]]:[[-0.0085,0.1438,0],[-0.0082,0.124,1],[-0.0074,0.105,4],[-0.006,0.089,12],[-0.003,0.074,26],[0.001,0.063,42],[0.007,0.054,57],[0.018,0.047,72],[0.038,0.040,83],[0.064,0.035,87],[0.090,0.030,88],[0.114,0.026,90],[0.134,0.022,90],[0.146,0.020,90],[0.1525,0.019,90]]), j0=G.I.length, bids=[];
-    for(const R1 of BR){ const A1=R1[2]*D2R, n1=[-Math.cos(A1),-Math.sin(A1)], id=[]; for(let i=0;i<=NBa;i++){ const th=i/NBa*TAU, ca=Math.cos(th), sa=Math.sin(th), d=[sa,n1[1]*ca,n1[0]*ca], q=hitIn(BF,0,R1[1],R1[0],d[0],d[1],d[2],0.12), p=[d[0]*q,R1[1]+d[1]*q,R1[0]+d[2]*q]; grad(BF,p[0],p[1],p[2],g3);
-        const ws=sst(0.070,0.120,p[1])*0.80; id.push(G.v(toM(p[0],p[1],p[2]),[g3[2]*cy-g3[0]*sy,g3[1],g3[2]*sy+g3[0]*cy],UV(RC.boot,i/NBa,1-clamp(p[1]/0.146,0,1)),ONE,[[bFt,1-ws],[bS,ws]],p[1]<0.014?SK.cloth:SK.leather,null,16)); } bids.push(id); }
+    const yaw=side*7*D2R, cy=Math.cos(yaw), sy=Math.sin(yaw), BF=(a,y,f)=>{ /* its frame: x across, y up, z toward the toe */ let d=sdE(a,y,f, 0,0.0095,0.078, 0.0425,0.0165,0.0780); d=smin(d, sdE(a,y,f, 0,0.012,-0.026, 0.0315,0.0190,0.0400), 0.016);
+        d=smin(d, sdE(a,y,f, 0,0.029,0.072, 0.0375,0.0270,0.0820), 0.014); d=smin(d, sdC(a,y,f, 0,0.060,0.018, 0,0.029,0.110, 0.0330,0.0250), 0.018); d=smin(d, sdE(a,y,f, 0,0.044,-0.030, 0.0310,0.0440,0.0360), 0.016); d=smin(d, sdE(a,y,f, 0,0.066,0.016, 0.0320,0.0420,0.0440), 0.020); d=smin(d, sdC(a/0.93,y,f, 0,0.070,-0.0075, 0,0.160,-0.0085, 0.0410,0.0432), 0.020); return smax(smax(d,y-0.146,0.004),0.0005-y,0.004); };
+    const toM=(a,y,f)=>[an[0]+0.004+f*cy-a*sy,y,an[2]+f*sy+a*cy], NBa=LITE?9:16, BR=(LITE?[[-0.0085,0.1435,0],[-0.0075,0.106,5],[-0.003,0.074,26],[0.003,0.058,52],[0.018,0.046,76],[0.060,0.035,87],[0.100,0.028,89],[0.130,0.023,90],[0.147,0.020,90]]:[[-0.0085,0.1438,0],[-0.0082,0.124,1],[-0.0074,0.105,4],[-0.006,0.089,12],[-0.003,0.074,26],[0.001,0.063,42],[0.007,0.054,57],[0.018,0.047,72],[0.038,0.040,83],[0.064,0.035,87],[0.090,0.030,88],[0.114,0.026,90],[0.134,0.022,90],[0.146,0.020,90],[0.1525,0.019,90]]), j0=G.I.length, bids=[], bgr=[], bSl=[0]; for(let k=1;k<BR.length;k++) bSl.push(bSl[k-1]+Math.hypot(BR[k][0]-BR[k-1][0],BR[k][1]-BR[k-1][1])); const bLen=bSl[bSl.length-1]+0.020;
+    for(let kb=0;kb<BR.length;kb++){ const R1=BR[kb], A1=R1[2]*D2R, n1=[-Math.cos(A1),-Math.sin(A1)], id=[], gr=[]; bgr.push(gr); for(let i=0;i<=NBa;i++){ const th=i/NBa*TAU, ca=Math.cos(th), sa=Math.sin(th), d=[sa,n1[1]*ca,n1[0]*ca], q=hitIn(BF,0,R1[1],R1[0],d[0],d[1],d[2],0.12), p=[d[0]*q,R1[1]+d[1]*q,R1[0]+d[2]*q]; grad(BF,p[0],p[1],p[2],g3); gr.push([Math.abs(p[0]),p[1],p[2]]);
+        const ws=sst(0.070,0.120,p[1])*0.80; id.push(G.v(toM(p[0],p[1],p[2]),[g3[2]*cy-g3[0]*sy,g3[1],g3[2]*sy+g3[0]*cy],UV(RC.boot,bSl[kb]/bLen,th<=PI?th/PI:2-th/PI),ONE,[[bFt,1-ws],[bS,ws]],p[1]<0.014?SK.cloth:SK.leather,null,16)); } bids.push(id); }
     for(let k=0;k+1<bids.length;k++) for(let i=0;i<NBa;i++) G.quad(bids[k][i],bids[k+1][i],bids[k+1][i+1],bids[k][i+1]);
-    { const lr=bids[bids.length-1], z1=hitIn(BF,0,0.018,0.140,0,0,1,0.05), tp=G.v(toM(0,0.018,0.140+z1),[cy,0,sy],UV(RC.boot,0.5,0.87),ONE,W1(bFt),SK.leather,null,16); for(let i=0;i<NBa;i++) G.tri(lr[i],tp,lr[i+1]); }
+    { const lr=bids[bids.length-1], z1=hitIn(BF,0,0.018,0.140,0,0,1,0.05), tp=G.v(toM(0,0.018,0.140+z1),[cy,0,sy],UV(RC.boot,1,0.5),ONE,W1(bFt),SK.leather,null,16); bootMap={g:bgr,s:bSl.map(x=>x/bLen),n:NBa,tip:[0,0.018,0.140+z1]}; for(let i=0;i<NBa;i++) G.tri(lr[i],tp,lr[i+1]); }
     G.orient(j0); }
   await step("legs");
 
@@ -784,7 +785,7 @@ async function buildLady(o){
 
   /* ===== THE ATLAS, drawn by code ===== */
   const cv=(typeof document!=="undefined")?document.createElement("canvas"):new OffscreenCanvas(AT,AT); cv.width=AT; cv.height=AT; const X=cv.getContext("2d",{willReadFrequently:true});
-  paintAtlas(X,P,{headUV:(a,y,f)=>{ const u=hUVs(a,y,f), q=UV(RC.head,u[0],u[1]); return [q[0]*AT,(1-q[1])*AT]; }, hairline:hairline, HO:HO, HF:HF, lipTop:lipTop, lipBot:lipBot, KE:KE, LITE:LITE, strap:strapPts, lock:lockPts, chestE:chestE, chestY:chestY, cardSh:cardSh});
+  paintAtlas(X,P,{headUV:(a,y,f)=>{ const u=hUVs(a,y,f), q=UV(RC.head,u[0],u[1]); return [q[0]*AT,(1-q[1])*AT]; }, hairline:hairline, HO:HO, HF:HF, lipTop:lipTop, lipBot:lipBot, KE:KE, LITE:LITE, strap:strapPts, lock:lockPts, chestE:chestE, chestY:chestY, cardSh:cardSh, boot:bootMap});
   const px=atlasData(X,P); skinShine(px,P,(a,y)=>{ const f=-0.06+hitOut(HF,a,y,-0.06,0,0,1,0.26), u=hUVs(a,y,f), q=UV(RC.head,u[0],u[1]); return [q[0]*AT,(1-q[1])*AT]; }); clothRelief(px,P); cv.width=1; cv.height=1;
   await step("atlas");
   const pack=g=>({P:new Float32Array(g.P),N:new Float32Array(g.N),U:new Float32Array(g.U),C:new Float32Array(g.C),SI:new Uint16Array(g.SI),SW:new Float32Array(g.SW),S:new Float32Array(g.S),T:new Float32Array(g.T),V:g.V,I:g.n>65535?new Uint32Array(g.I):new Uint16Array(g.I),n:g.n});
@@ -1041,7 +1042,7 @@ function paintAtlas(X,P,o){
       for(let k=0;k<17;k++){ const s=lerp(0.24,0.98,(k+0.3*rf())/16.5), l=(1.2+1.3*s)*(0.75+0.5*rf()), p=E(s,-0.4,false), q=E(s+0.030*(s-0.3)+0.014*(rf()-0.5),-0.4-l,false); X.strokeStyle=rgba(dk,0.19); X.lineWidth=0.55; X.beginPath(); X.moveTo(p[0],p[1]); X.lineTo(q[0],q[1]); X.stroke(); } }
     /* the brows: a soft shade first, then many short hairs that stand up a little at the inner end, where they are few and fine, and lie along the gentle arch */
     for(const sd of [-1,1]){ const by=u=>0.0296+0.0044*sst(-0.15,0.68,u)-0.0050*sst(0.60,1.08,u), ba=u=>sd*lerp(0.0150,0.0535,u), th=u=>lerp(0.0046,0.0039,sst(0.25,0.68,u))*lerp(1,0.26,sst(0.58,1,u)), full=u=>sst(-0.10,0.36,u)*(1-0.42*sst(0.62,1,u));
-      for(const [w,al] of [[1.40,0.10],[1.0,0.17],[0.65,0.21]]) for(let k=0;k<18;k++){ const u=(k+0.5)/18; line([U(ba(k/18),by(k/18)),U(ba((k+1)/18),by((k+1)/18))],th(u)*w*1850,P.brow,al*full(u)); }
+      for(const [w,al] of [[1.55,0.10],[1.12,0.19],[0.72,0.23]]) for(let k=0;k<18;k++){ const u=(k+0.5)/18; line([U(ba(k/18),by(k/18)),U(ba((k+1)/18),by((k+1)/18))],th(u)*w*1850,P.brow,al*full(u)); }
       for(let i=0;i<(LITE?430:700);i++){ const u=Math.pow(rf(),0.90); if(rf()>full(u)) continue; const a=ba(u), y=by(u)+(rf()+rf()-1)*0.60*th(u), p=U(a,y), up=lerp(0.80,-0.42,sst(0.0,0.80,u))+(rf()-0.5)*0.42, l=(0.0021+0.0019*rf())*lerp(0.80,0.85,u), q=U(a+sd*Math.cos(up)*l,y+Math.sin(up)*l); X.strokeStyle=rgba(mix3(P.brow,rf()<0.55?[0.31,0.240,0.175]:P.hairC,0.60*rf()),(0.16+0.30*rf())*lerp(0.7,1,sst(0,0.3,u))); X.lineWidth=0.45+0.50*rf(); X.beginPath(); X.moveTo(p[0],p[1]); X.lineTo(q[0],q[1]); X.stroke(); } }
     /* the lips: a soft rose that melts into the skin at its edge and runs out at the corners; the upper one in shade, light on the fullness of the lower one, a soft light on the skin over the bow */
     { const N=36, top=[], bot=[], mid=[]; for(let k=0;k<=N;k++){ const a=lerp(-0.0244,0.0244,k/N); top.push(U(a,o.lipTop(a))); bot.push(U(a,o.lipBot(a))); mid.push(U(a,mouthY(a))); }
@@ -1224,9 +1225,21 @@ function paintAtlas(X,P,o){
       for(const sd of [-1,1]){ seam([[sd*180,0.926],[sd*180,0.870],[sd*180,0.795]],0.75); seam([[sd*103,0.940],[sd*107,0.905],[sd*114,0.866],[sd*127,0.832],[sd*147,0.810],[sd*184,0.803]],0.85); seam([[sd*90,0.944],[sd*89,0.870],[sd*86,0.780]],0.80); } } X.restore();
     for(const lx of [0.5,0.75]){ const x0=p[0]+p[2]*lx, w=p[2]*0.25, fx=v=>x0+w*(((v%1)+1)%1), at=(v,y,rx,ry,a)=>{ for(const q of [-1,0,1]) blot(x0+w*(v+q),p[1]+p[3]*y,w*rx,p[3]*ry,hi,a); };
       X.save(); X.beginPath(); X.rect(x0,p[1],w,p[3]); X.clip(); at(0.0,0.30,0.17,0.20,0.46); at(0.0,0.505,0.13,0.060,0.45); at(0.0,0.72,0.10,0.20,0.24); at(0.5,0.68,0.17,0.13,0.34); at(0.25,0.30,0.10,0.20,0.22); at(0.75,0.30,0.10,0.20,0.22);
-      { const u=v=>x0+3*(lx===0.5?1:-1)*0+w*(lx===0.5?0.752:0.248), L=[]; for(let k=0;k<=20;k++) L.push([u(k/20),p[1]+p[3]*k/20]); line(L,3.0,dk,0.35); line(L.map(q=>[q[0]+(lx===0.5?1.7:-1.7),q[1]]),1.0,hi,0.55); line(L,1.2,[0.02,0.02,0.03],0.80); } X.restore(); void fx; } });
+      { const u=v=>p[0]+3+(lx+0.25*(lx===0.5?0.752-0.006*Math.exp(-v*9):0.248+0.006*Math.exp(-v*9)))*(p[2]-6), L=[]; for(let k=0;k<=20;k++) L.push([u(k/20),p[1]+p[3]*k/20]); line(L,3.0,dk,0.35); for(let k=0;k<20;k++) line([L[k],L[k+1]].map(q=>[q[0]+(lx===0.5?1.7:-1.7),q[1]]),1.0,hi,0.55*sst(0.02,0.22,(k+0.5)/20)); line(L,1.2,[0.02,0.02,0.03],0.80); } X.restore(); void fx; } });
   /* ---- the ankle boots: brown leather, a dark sole and heel, a gusset at the side ---- */
-  clip(R.boot,()=>{ const b=R.boot; rect(b,rgb(P.boot)); noise(b,0.07,1); for(let i=0;i<24;i++) blot(b[0]+r()*b[2],b[1]+b[3]*(0.2+0.6*r()),4+r()*9,2+r()*5,r()<0.5?[0.62,0.44,0.30]:[0.22,0.13,0.08],0.22); X.fillStyle="#17120e"; X.fillRect(b[0],b[1]+b[3]*0.87,b[2],b[3]*0.13); X.fillStyle="rgba(0,0,0,0.40)"; X.fillRect(b[0],b[1]+b[3]*0.845,b[2],1.6); for(const u of [0.27,0.73]){ X.fillStyle="rgba(20,14,10,0.75)"; X.fillRect(b[0]+b[2]*(u-0.035),b[1],b[2]*0.07,b[3]*0.42); } });
+  /* the boots, painted by the place on the boot (across, up, toward the toe): along the picture runs the way from the shaft over the instep to the toe, down it the way from the heel and the sole round to the top */
+  if(o.boot) clip(R.boot,()=>{ const b=R.boot, m=o.boot, S=m.s, W=[0,0,0]; for(let x=0;x<b[2];x++){ const u=clamp((x+0.5-1.92)/(b[2]-3.84),0,1); let k=0; while(k<S.length-1&&S[k+1]<u) k++; const last=k>=S.length-1, t=last?clamp((u-S[k])/(1-S[k]),0,1):(u-S[k])/(S[k+1]-S[k]);
+    for(let y=0;y<b[3];y++){ const q=clamp((y+0.5-1.92)/(b[3]-3.84),0,1)*m.n/2, i0=Math.min(Math.floor(q),m.n-1), v=q-i0; for(let i=0;i<3;i++){ const e=lerp(m.g[k][i0][i],m.g[k][i0+1][i],v), g=last?m.tip[i]:lerp(m.g[k+1][i0][i],m.g[k+1][i0+1][i],v); W[i]=lerp(e,g,t); }
+      const a=W[0], h=W[1], f=W[2]; let c=mix3(P.boot,[0.30,0.185,0.115],0.55*sst(0.105,0.150,f)+0.50*sst(-0.030,-0.052,f)+0.30*sst(0.055,0.030,h)*sst(0.03,0.09,f)); c=mix3(c,[0.52,0.355,0.235],0.42*gs(f,0.040,0.030)*sst(0.040,0.062,h)+0.30*gs(f,0.112,0.020)*sst(0.034,0.050,h));
+      let d=1; for(const [f0,w,dk,sl] of [[0.0640,0.0030,0.17,0.34],[0.0790,0.0036,0.22,0.12]]){ const e=f-f0+sl*a-0.004*Math.sin(a*210+f0*90), q=sst(0.020,0.042,h)*sst(0.036,0.018,a*0.8); d*=1-dk*Math.exp(-e*e/(w*w))*q; d*=1+0.10*Math.exp(-Math.pow((e-0.0052)/(w*1.3),2))*q; }
+      for(const [h0,w,dk] of [[0.0830,0.0036,0.20],[0.0985,0.0034,0.11]]){ const e=h-h0-0.30*(f-0.02)-0.10*a; d*=1-dk*Math.exp(-e*e/(w*w))*sst(0.006,0.026,f); }
+      c=[c[0]*d,c[1]*d,c[2]*d];
+      const gw=lerp(0.0085,0.0185,sst(0.056,0.120,h)), ge=Math.abs(f+0.0075)-gw; if(a>0.012&&h>0.054){ const inn=1-sst(-0.0010,0.0012,ge); c=mix3(c,[0.105,0.085,0.075],inn*sst(0.054,0.060,h)*(0.90+0.10*((y>>1)&1))); c=mix3(c,[0.20,0.12,0.075],0.7*Math.exp(-Math.pow((ge-0.0028)/0.0016,2))); }
+      if(a<0.0085&&f<-0.020&&h>0.108) c=mix3(c,[0.13,0.10,0.085],0.9);
+      c=mix3(c,[0.17,0.105,0.07],0.75*sst(0.1385,0.1420,h));
+      const so=f<0.010?0.0215:0.0120; c=mix3(c,[c[0]*0.42,c[1]*0.40,c[2]*0.38],0.85*Math.exp(-Math.pow((h-so-0.0062)/0.0030,2)));   /* the shade over the edge of the sole */
+      c=mix3(c,[0.47,0.345,0.235],0.80*sst(so+0.0048,so+0.0028,h)); c=mix3(c,f<0.010?[0.135,0.092,0.068]:[0.088,0.076,0.068],sst(so+0.0014,so-0.0010,h)); c=mix3(c,[0.050,0.044,0.040],sst(0.0060,0.0030,h));
+      X.fillStyle=rgb(c); X.fillRect(b[0]+x,b[1]+y,1,1); } } });
 
   /* ---- the strap and the pass (no words on it: she may be her own mirror image) ---- */
   clip(R.strap,()=>{ const s=R.strap; rect(s,rgb(P.strap)); for(let x=s[0];x<s[0]+s[2];x+=2){ X.fillStyle=rgba(P.strap,0.5,(x>>1)&1?1.25:0.8); X.fillRect(x,s[1],1,s[3]); } X.fillStyle="rgba(150,164,205,0.30)"; X.fillRect(s[0],s[1]+s[3]*0.36,s[2],s[3]*0.28); X.fillStyle=rgba(P.strap,0.7,0.6); X.fillRect(s[0],s[1],s[2],2); X.fillRect(s[0],s[1]+s[3]-2,s[2],2); });
@@ -1406,7 +1419,7 @@ function createPose(THREE,self,bones,hf,P,shadow){
     const hY=S.hy+0.022*noise(T,8)+0.020*speak*Math.sin(T*3.1), hP=S.hp-nodP+0.016*noise(T,9)-0.030*speak*Math.sin(T*4.3+1)-0.015, hR=S.tilt+0.022*noise(T,10)+0.020-0.06*S.lk;
     eul(qh,hY,hR,hP); qa.slerpQuaternions(Qw[B.chest],qh,0.42); put(B.neck,qa); put(B.head,qh);
     /* THE FACE: the jaw with her voice; the smile, which comes and goes while she listens and lives in the whole face: the corners go out and back, the cheeks rise and turn up to the light, the lids close in a little; the brows */
-    const sm=look===1?0.94:S.ask>0.5?0.58+0.10*noise(T*1.3,13):0.46+0.36*sst(-0.05,0.75,noise(T,13))+(S.nod>0?0.12:0); S.smile+=(sm-S.smile)*Math.min(1,dt*(sm>S.smile?3.6:2.0)); S.oo+=((0.5+0.5*Math.sin(T*8.7+Math.sin(T*3.3)*2))*speak-S.oo)*Math.min(1,dt*14);
+    const sm=look===1?0.94:S.ask>0.5?0.70+0.12*noise(T*1.3,13):0.50+0.34*sst(-0.05,0.75,noise(T,13))+(S.nod>0?0.12:0); S.smile+=(sm-S.smile)*Math.min(1,dt*(sm>S.smile?3.6:2.0)); S.oo+=((0.5+0.5*Math.sin(T*8.7+Math.sin(T*3.3)*2))*speak-S.oo)*Math.min(1,dt*14);
     eul(qb,0,0,-(0.001+0.018*sst(0.84,0.99,S.smile)+0.013*S.talk*sst(0.05,0.70,noise(T*0.8,17))+0.092*speak)); qa.multiplyQuaternions(Qw[B.head],qb); put(B.jaw,qa);
     { const s=S.smile, c=s+0.24*speak, out=0.0058*s-0.0046*S.oo, up=0.0072*s*(1-0.28*s)-0.0012*speak, bk=-0.0048*s+0.0018*S.oo; shift(B.lipU,-0.0010*s,0.0020*sst(0.72,1,s)+0.0014*speak,0);
       for(let k=0;k<2;k++){ const sg=k?1:-1, m=k?B.smR:B.smL, h=k?B.ckR:B.ckL; shift(m,bk,up,sg*out); eul(qb,-sg*0.35*s,0,-0.46*s); qa.multiplyQuaternions(Qw[B.head],qb); put(m,qa); shift(h,0.0052*c,0.0074*c,sg*0.0021*c); eul(qb,sg*0.07*c,0,0.30*c); qa.multiplyQuaternions(Qw[B.head],qb); put(h,qa); } }
