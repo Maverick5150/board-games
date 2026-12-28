@@ -278,7 +278,8 @@ export function createFinish(o){
   const ready=r=>{ const c=S.c1; if(!c||c.sight==null||!S.st) return true;
     if(!S.st.A){ if(!S.st.low||S.tk.k==="wheelie"||!r.pos) return true; const hh=Math.atan(Math.tan(fovOf(c,asp())/R2D/2)*asp()), ya=yaw(r.pos.x,r.pos.z,c,Math.atan2(c.lz-c.z,c.lx-c.x)); LE.set(c.x,c.y,c.z); LP.set(r.pos.x,r.pos.y+0.9,r.pos.z);
       return Math.abs(ya)<=0.35+hh*0.8&&CAMS.sees(LE,LP,0.12)||(S.DL-(r.D||0))/Math.max(8,r.v||0)<=1.0; }   /* (no jump: when the lens can have him in its picture; at Thunder Valley it stood 1.2 s at the line with nobody in it) */
-    const dl=S.DL+S.st.d-(r.D||0); return dl<=c.sight||dl/Math.max(8,r.v||0)<=0.6; };
+    const dl=S.DL+S.st.d-(r.D||0), tl=dl/Math.max(8,r.v||0); if(dl<=c.sight) return true; if(tl>0.6) return false; if(tl<=0.2||!r.pos) return true;
+    LE.set(c.x,c.y,c.z); LP.set(r.pos.x,r.pos.y+0.9,r.pos.z); return CAMS.sees(LE,LP,0.12); };   /* (over a jump the lens may not see the way to the lip: it waits until it sees him, never later than 0.2 s before he leaves it; at Ironman the first 0.35 s of the shot showed the take-off face with nobody on it) */
   function refit(r){ const c=S.c1; if(!c||c.dn==null||!S.st||!S.st.A) return; const lat=clamp(r.lat||0,-2.5,2.5); let dn=1e9; for(let q=0;q<=5;q++){ const p=way(S.DL+c.lip+(c.land-c.lip)*q/5,lat,1.2,a1); dn=Math.min(dn,Math.hypot(p.x-c.x,p.y-c.y,p.z-c.z)); } c.dn0=c.dn; c.dn=Math.max(3.2,Math.min(c.dn,dn)); }
   /* N8: the real flight is known once he is in it: the lens' limits grow softly to it (never a jump, never a zoom) */
   function grow(c,r,dt,snap){ const A=S.st&&S.st.A, J=r.jF||r.jR; if(!A||!J||J.A!==A||!(J.d>0)) return; const k=snap?1:1-Math.exp(-Math.max(0,dt)/0.25), land=S.st.d+J.d; if(land>c.land){ const n=c.land+(land-c.land)*k; c.e1+=n-c.land; c.e2+=n-c.land; c.land=n; }
