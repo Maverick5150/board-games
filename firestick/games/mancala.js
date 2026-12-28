@@ -152,11 +152,11 @@
     Q + ".mk-main{display:flex;flex-direction:column;min-width:0;min-height:0}",
     Q + ".mk-turn{position:relative;flex:none;height:4.4rem;display:grid;place-items:center;text-align:center;min-width:0}",
     Q + ".mk-idle{display:flex;align-items:center;justify-content:center;gap:.8rem;max-width:100%;font:400 var(--fs-2xl)/1.1 var(--font-display);color:var(--text-1);white-space:nowrap}",
-    Q + ".mk-idle span#mkTurnT{overflow:hidden;text-overflow:ellipsis}",
+    Q + ".mk-idle span#mkTurnT{overflow:hidden;text-overflow:ellipsis;padding-bottom:.16em;margin-bottom:-.16em}",   /* room below the clip for the tails of g, p and y (the layout is unchanged) */
     Q + ".mk-banner{position:absolute;inset:.1rem 0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;border-radius:var(--r-lg);background:linear-gradient(180deg,rgba(58,30,12,.97),rgba(24,12,4,.97));box-shadow:inset 0 0 0 1.5px var(--gold-200),0 .6rem 1.6rem rgba(0,0,0,.55);text-align:center;pointer-events:none;opacity:0;visibility:hidden;padding:0 1rem}",
     Q + ".mk-banner.is-on{opacity:1;visibility:visible}",
-    Q + ".mk-banner b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 var(--fs-2xl)/1.1 var(--font-display);color:#ffe6a8}",
-    Q + ".mk-banner span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui);color:#f6e9cf}",
+    Q + ".mk-banner b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 var(--fs-2xl)/1.1 var(--font-display);color:#ffe6a8;padding-bottom:.16em;margin-bottom:-.16em}",
+    Q + ".mk-banner span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui-strong) var(--fs-sm)/1.25 var(--font-ui);color:#f6e9cf;padding-bottom:.12em;margin-bottom:-.12em}",
     Q + ".mk-banner span:empty{display:none}",
     Q + ".mk-banner.is-win{background:linear-gradient(180deg,rgba(84,58,10,.97),rgba(30,20,4,.97))}",
     Q + ".mk-banner.is-calm{background:linear-gradient(180deg,rgba(30,22,16,.96),rgba(14,10,8,.96));box-shadow:inset 0 0 0 1px var(--line-2),0 .5rem 1.2rem rgba(0,0,0,.45)}",
@@ -183,7 +183,8 @@
     Q + ".mk-store .mk-n{right:auto;left:50%;bottom:calc(var(--cs) * .12);transform:translateX(-50%);min-width:calc(var(--cs) * .78);height:calc(var(--cs) * .5);border-radius:calc(var(--cs) * .25);font-size:max(1.1rem,calc(var(--cs) * .34))}",
     Q + ".mk-plate{position:absolute;left:calc(var(--cs) * .06);right:calc(var(--cs) * .06);top:calc(var(--cs) * .1);height:calc(var(--cs) * .38);display:flex;align-items:center;justify-content:center;gap:.3rem;border-radius:calc(var(--cs) * .19);background:rgba(24,12,4,.86);box-shadow:inset 0 0 0 calc(var(--cs) * .03) var(--ring,rgba(255,230,180,.5));overflow:hidden;white-space:nowrap;font:var(--fw-ui-strong) max(.875rem,calc(var(--cs) * .17))/1 var(--font-ui);color:#fff3d2}",
     Q + ".mk-plate i{flex:none;width:calc(var(--cs) * .13);height:calc(var(--cs) * .13);border-radius:50%;background:var(--ring,#fff)}",
-    Q + ".mk-plate span{min-width:0;overflow:hidden;text-overflow:ellipsis}",
+    Q + ".mk-plate span{min-width:0;overflow:hidden;text-overflow:ellipsis;padding-bottom:.2em;margin-bottom:-.2em}",
+    Q + "#mkPlate1.is-long{left:calc(var(--cs) * -.3);right:calc(var(--cs) * -.12)}" + Q + "#mkPlate0.is-long{left:calc(var(--cs) * -.12);right:calc(var(--cs) * -.3)}",   /* a long name: the plate reaches over the frame's edge (not the houses), the letters get smaller (fitPlates) */
     Q + ".mk-hand{position:absolute;left:0;top:0;z-index:12;width:calc(var(--cs) * .62);height:calc(var(--cs) * .62);border-radius:50%;display:grid;place-items:center;pointer-events:none;will-change:transform;background:radial-gradient(circle at 35% 30%,#fff3c4,#f0b84a 55%,#b6741a);box-shadow:0 calc(var(--cs) * .06) calc(var(--cs) * .16) rgba(0,0,0,.55),inset 0 0 0 calc(var(--cs) * .03) rgba(255,255,255,.5);font:700 max(1rem,calc(var(--cs) * .27))/1 var(--font-ui);color:#2a1604;font-variant-numeric:tabular-nums}",
     Q + ".mk-hand[hidden]{display:none}",
     /* the side column: the two players, the log */
@@ -460,7 +461,7 @@
       var cur = shownOver || fpShow ? -1 : G.cur;
       host.innerHTML = G.players.map(function (p, s) {
         var c = colorOf(s), away = H.isAway(c) && H.isPhone(c);
-        return H.chipHTML({ color: hex(s), name: p.name, tok: (p.name.trim().charAt(0) || "?").toUpperCase(), meta: (OW ? "Captured " : "Store ") + DB[storeOf(P, s)] + " · " + sideSum(s) + " on side" + (away ? " · away" : ""), cpu: !H.isPhone(c), turn: cur === s, badge: String(DB[storeOf(P, s)]) });
+        return H.chipHTML({ color: hex(s), name: p.name, tok: (p.name.trim().charAt(0) || "?").toUpperCase(), meta: sideSum(s) + " on side" + (away ? " · away" : ""),   /* the store (Oware: the seeds captured) is the gold badge: "Store 21 · 11 on si…" was cut */ cpu: !H.isPhone(c), turn: cur === s, badge: String(DB[storeOf(P, s)]) });
       }).join("");
       H.markTurn(host, "t" + cur + ":" + G.ply);
       $("mkMove").textContent = G.ply ? "Move " + G.ply : "";
@@ -468,6 +469,21 @@
       var sy = $("mkSay"); if (sy) sy.innerHTML = say ? '<span>' + esc(nm(say.s)) + ": “" + esc(say.text) + "”</span>" : "";
       $("mkStat").textContent = statusLine();
       [0, 1].forEach(function (s) { var pl = $("mkPlate" + s); if (pl) pl.querySelector("span").textContent = G.players[s].name; });
+      fitPlates();
+    }
+    function fitPlates() {   // a name too long for its store's plate ("Gran…", "Chris…"): a wider plate, then smaller letters (12 px at least)
+      [0, 1].forEach(function (s) {
+        var pl = $("mkPlate" + s), sp = pl && pl.querySelector("span"), f, k, w, cw, key; if (!sp) return;
+        key = sp.textContent + "|" + CS; if (pl._fit === key) return; pl._fit = key;
+        pl.classList.remove("is-long"); sp.style.fontSize = ""; if (!sp.clientWidth) { pl._fit = ""; return; }
+        f = parseFloat(getComputedStyle(sp).fontSize);
+        for (k = 0; k < 5 && f > 12; k++) {   // its whole width against the room it has, to the fraction of a pixel (a part of a pixel already brings the "…")
+          cw = sp.getBoundingClientRect().width; sp.style.flexShrink = "0"; w = sp.getBoundingClientRect().width; sp.style.flexShrink = "";
+          if (w <= cw + .01) break;
+          if (!pl.classList.contains("is-long")) { pl.classList.add("is-long"); continue; }
+          f = Math.max(12, Math.floor(f * (cw - 1) / w * 10) / 10); sp.style.fontSize = f + "px";
+        }
+      });
     }
     function underText(t) { var u = $("mkUnder"); if (u && u._t !== t) { u._t = t; u.innerHTML = t; } }
     function defaultUnder() {

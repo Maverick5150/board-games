@@ -154,9 +154,9 @@
     Q + ".bs-t.is-over{height:calc(100vh - 15.5rem)}",
     Q + ".bs-top{flex:none;display:flex;align-items:center;gap:22px;min-height:64px}",
     Q + ".bs-turn{flex:none;display:flex;align-items:center;gap:14px;min-height:56px;max-width:46%;font:400 34px/1.1 var(--font-display);color:var(--text-1);white-space:nowrap}",
-    Q + ".bs-turn span#bsTurnT{overflow:hidden;text-overflow:ellipsis}",
+    Q + ".bs-turn span#bsTurnT{overflow:hidden;text-overflow:ellipsis;padding-bottom:.16em;margin-bottom:-.16em}",   /* room for the tails of g p y inside the clip; the margin keeps the layout */
     Q + ".bs-call{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:18px;min-height:64px;margin:0;padding:4px 28px;box-sizing:border-box;border-radius:14px;background:rgba(4,23,16,.78);box-shadow:inset 0 0 0 2px var(--bs-line);text-align:center;max-width:100%}",
-    Q + ".bs-call b{font:700 42px/1.05 var(--font-ui);letter-spacing:.02em;color:var(--accent-bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    Q + ".bs-call b{font:700 42px/1.05 var(--font-ui);letter-spacing:.02em;color:var(--accent-bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.06em 0 .2em;margin:-.06em 0 -.2em}",   /* "Fleets hidden on the phones", "SUNK: Destroyer!" kept the tails of p and y cut off */
     Q + ".bs-call span{font:600 30px/1.2 var(--font-ui);color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     Q + ".bs-call span:empty{display:none}",
     Q + ".bs-call.is-hit{box-shadow:inset 0 0 0 3px var(--bs-hit);background:rgba(70,14,8,.82)}",
@@ -170,7 +170,7 @@
     Q + ".bs-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;justify-items:center;align-items:start}",
     Q + ".bs-side{display:flex;flex-direction:column;gap:6px;min-width:0}",
     Q + ".bs-hd{display:flex;align-items:center;gap:12px;height:56px;font:700 38px/1.1 var(--font-ui);color:var(--text-1);white-space:nowrap}",
-    Q + ".bs-hd h2{margin:0;font:inherit;display:flex;min-width:0;max-width:100%;white-space:nowrap}.bs-hd h2 span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}",
+    Q + ".bs-hd h2{margin:0;font:inherit;display:flex;min-width:0;max-width:100%;white-space:nowrap}.bs-hd h2 span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0;padding-bottom:.16em;margin-bottom:-.16em}",
     Q + ".bs-hd .bs-wat{flex:none;font:600 38px/1.1 var(--font-ui);color:var(--text-2)}",
     Q + ".bs-side.is-shooter .bs-hd h2 span:first-child{text-decoration:underline;text-decoration-color:var(--seat);text-decoration-thickness:4px;text-underline-offset:6px}",
     Q + ".bs-row{display:flex;gap:18px;align-items:flex-start}",

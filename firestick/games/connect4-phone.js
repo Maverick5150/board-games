@@ -23,14 +23,14 @@
       ".c4ph-me{flex:none;position:relative;width:2.75rem;height:2.75rem;border-radius:50%;background:radial-gradient(circle at 38% 32%,var(--d-hi) 0%,var(--d) 46%,var(--d-lo) 100%);box-shadow:inset 0 -3px 6px rgba(0,0,0,.3),0 0 0 2px var(--ink-1)}",
       ".c4ph-who.is-turn .c4ph-me{box-shadow:inset 0 -3px 6px rgba(0,0,0,.3),0 0 0 2px var(--ink-1),0 0 0 4px #fff3d1}",
       ".c4ph-who > div:nth-child(2){flex:1;min-width:0}",
-      ".c4ph-who h1{margin:0;font:400 var(--fs-xl)/1.1 var(--font-display);color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".c4ph-who h1{margin:0;font:400 var(--fs-xl)/1.1 var(--font-display);color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:.16em;margin-bottom:-.16em}",   /* room for the tails of g p y inside the clip */
       ".c4ph-who p{margin:.15rem 0 0;font:var(--fw-body) var(--fs-sm)/1.3 var(--font-ui);color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
       ".c4ph-cnt{flex:none;display:grid;gap:.1rem;padding:.35rem .7rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);text-align:center;min-width:4.2rem}",
       ".c4ph-cnt b{font:400 var(--fs-xl)/1 var(--font-display);color:var(--gold-100);font-variant-numeric:tabular-nums}",
       ".c4ph-cnt span{font:var(--fw-caps) var(--fs-micro)/1.2 var(--font-ui);letter-spacing:.05em;text-transform:uppercase;color:var(--text-2)}",
-      ".c4ph-ev{display:grid;gap:.1rem;height:3.9rem;overflow:hidden;margin:0;padding:.35rem .75rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);align-content:center}",
+      ".c4ph-ev{display:grid;gap:.1rem;height:3.9rem;overflow:hidden;margin:0;padding:.25rem .75rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);align-content:center}",
       ".c4ph-ev b{font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui);color:var(--gold-100);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-      ".c4ph-ev span{font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui);color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
+      ".c4ph-ev span{font:var(--fw-ui) var(--fs-xs)/1.25 var(--font-ui);color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
       ".c4ph-ev span:empty{display:none}",
       ".c4ph-ev.is-win{box-shadow:inset 0 0 0 2px var(--gold-300)}",
       /* the board: a strip for the ghost, the columns (buttons) with their holes */
