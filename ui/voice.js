@@ -833,6 +833,8 @@ var api={
   useEngine:function(e){ S.custom=e&&typeof e.play==="function"?e:null; },
   /* a line of two voices (mxwar/exchanges.js): the caption of the line now speaking changes speaker and words, at once */
   turn:function(who,text){ var it=S.cur; if(!it||!it.begun||it.done) return false; it.who=who==="b"?"b":"a"; it.text=String(text); caption(it,"start"); return true; },
+  /* the line on air ends now (soft: at the player's next natural stop); the lines waiting stay, the next follows a moment later (mxwar/callflow.js: a bigger call takes the floor) */
+  cutCur:function(soft){ var it=S.cur; if(!it||it.done) return false; it.soft=soft?1:0; finish(it,true); clearTimeout(S.cutT); S.cutT=setTimeout(pump,0); return true; },
   /* the delivery, for tests and previews: what the engine would be given for a line (no speech) */
   plan:function(text,o){ o=o||{}; var it={say:String(text),text:String(text),who:o.who==="b"?"b":"a",tier:/^T[0-3]$/.test(o.tier)?o.tier:null,line:o.line||(o.ev?{ev:o.ev}:null),energy:o.energy==="fired"||o.energy==="lively"?o.energy:null}; return deliver(it).chunks; },
   /* the loudness (0..1) a line would be spoken at: plan's partner for tests */
