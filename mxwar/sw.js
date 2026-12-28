@@ -46,7 +46,7 @@ ASSETS3D.push("./r3d-motion.js");   // the physics audit: the picture moves like
 ASSETS3D.push("./r3d-helmet.js");   // the helmet and goggles of the owner's photographs (r3d-rider-model.js and r3d-rider-apparel.js import it)
 ASSETS3D.push("./r3d-leap.js");   // the leap: in the air the bike is one body, and how it comes down (race3d.js imports it; a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-flow.js");   // the motion that is seen: a flight leaves the lip the way the bike goes (a line of its own)
-ASSETS3D.push("./r3d-lady-a.js");   // the lady reporter of the interviews: her own figure (a line of its own)
+ASSETS3D.push("./r3d-iv-people.js");   // the mechanic and the team manager who stand behind the rider in the interview, made by code (a line of its own)
 ASSETS3D.push("./r3d-phone-shadow.js");   // the phone's picture: its soft shadows (r3d-phone-post.js imports it; a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-lady-b.js");   // the woman reporter of the interviews (team B), made by code (a line of its own)
 // mxfix1 (review fix): the race screen's condensed face (index.html "MXW Barlow Condensed", assets/fonts/), offline from the first visit. The install drops
