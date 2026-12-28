@@ -496,7 +496,7 @@ function create(cfg){
     var rows=standing().map(function(i){ var p=V.players[i];
       var conts=MP.continents.filter(function(c){ return c.terrs.every(function(t){ return V.terr[t].o===i; }); }).map(function(c){ return c.name; });
       var st=V.terr.reduce(function(a,t){ return t.o===i?a+t.a:a; },0);
-      return '<div class="rkplayer'+(i===V.turn&&!V.over?" cur":"")+(p.alive?"":" dead")+'"><span class="sw" style="background:'+pcol(V,i).c+'"></span><span class="nm">'+esc(p.name)+(p.neutral?" (neutral)":"")+(p.alive?"":" — out")+'<small>'+p.terrs+' territories · '+p.armies+' armies'+(p.neutral?"":' · '+p.cards+' cards')+(conts.length?' · holds '+conts.map(esc).join(", "):"")+'</small></span></div>';
+      return '<div class="rkplayer'+(i===V.turn&&!V.over?" cur":"")+(p.alive?"":" dead")+'"><span class="sw" style="background:'+pcol(V,i).c+'"></span><span class="nm">'+esc(p.name)+(p.neutral&&!/neutral/i.test(p.name)?" (neutral)":"")+(p.alive?"":" — out")+'<small>'+p.terrs+' territories · '+p.armies+' armies'+(p.neutral?"":' · '+p.cards+' cards')+(conts.length?' · holds '+conts.map(esc).join(", "):"")+'</small></span></div>';
     }).join("");
     var cb=MP.continents.map(function(c){ return '<span style="display:inline-block;margin:2px 6px 2px 0;font-size:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+c.color+';margin-right:4px"></span>'+esc(c.name)+' +'+c.bonus+'</span>'; }).join("");
     openModal('<h2>👥 Players</h2>'+rows+'<div style="margin-top:8px">'+cb+'</div><div style="font-size:12px;opacity:.8;margin-top:6px">Sets traded so far: '+V.setsTraded+(V.nextSet?' · next set worth '+V.nextSet:'')+' · cards in the draw pile: '+V.deck+'</div><div class="rkacts"><button data-m="close">Close</button></div>');
@@ -531,7 +531,7 @@ function create(cfg){
     var lead=-1, best=-1; V.players.forEach(function(p,i){ if(!p.neutral&&p.alive&&p.terrs>best){ best=p.terrs; lead=i; } });
     var rows=standing().map(function(i){ var p=V.players[i];
       var conts=MP.continents.filter(function(c){ return c.terrs.every(function(t){ return V.terr[t].o===i; }); }).map(function(c){ return c.name; });
-      return '<tr'+(i===lead?' class="is-lead"':'')+'><td><span class="bg-score__who" data-seat="'+seatOf(i)+'"><span class="rk-pn">'+esc(p.name)+(p.neutral?" (neutral)":"")+(i===V.turn&&!V.over?' <span class="bg-tag bg-tag--accent">Turn</span>':'')+(p.alive?"":' <span class="bg-tag bg-tag--paper">Out</span>')+'</span></span>'+
+      return '<tr'+(i===lead?' class="is-lead"':'')+'><td><span class="bg-score__who" data-seat="'+seatOf(i)+'"><span class="rk-pn">'+esc(p.name)+(p.neutral&&!/neutral/i.test(p.name)?" (neutral)":"")+(i===V.turn&&!V.over?' <span class="bg-tag bg-tag--accent">Turn</span>':'')+(p.alive?"":' <span class="bg-tag bg-tag--paper">Out</span>')+'</span></span>'+
         (conts.length?'<span class="rk-holds">Holds '+conts.map(esc).join(", ")+'</span>':'')+'</td><td>'+p.terrs+'</td><td class="bg-score__total">'+p.armies+'</td><td>'+(p.neutral?"–":p.cards)+'</td></tr>';
     }).join("");
     var h=shead("The world","Players","","rkSheetTitle")+'<div class="bg-scorepad rk-pad"><table class="bg-score"><thead><tr><th scope="col">Player</th><th scope="col">Territories</th><th scope="col">Armies</th><th scope="col">Cards</th></tr></thead><tbody>'+rows+'</tbody></table></div>';

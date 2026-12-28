@@ -3122,7 +3122,7 @@ function playRisk(){
     board.setMarks(marks);
     $("rkPl").innerHTML='<ul class="bg-players">'+V.players.map(function(p,i){
       var c=colOf(i), cur=(!V.over&&i===V.turn);
-      return chipHTML({color:c,name:p.name+(p.neutral?" (neutral)":""),meta:p.terrs+" terr · "+p.armies+" armies"+(p.neutral?"":" · "+p.cards+" cards")+(opts.mode==="capital"&&p.hq!=null?" · HQ "+MPm.names[p.hq]:""),cpu:!p.neutral&&!p.human,out:!p.alive,turn:cur,cls:"rkpl"+(cur?" cur":"")+(p.alive?"":" dead")});
+      return chipHTML({color:c,name:p.name+(p.neutral&&!/neutral/i.test(p.name)?" (neutral)":""),meta:p.terrs+" terr · "+p.armies+(p.armies===1?" army":" armies")+(p.neutral?"":" · "+p.cards+(p.cards===1?" card":" cards"))+(opts.mode==="capital"&&p.hq!=null?" · HQ "+MPm.names[p.hq]:""),cpu:!p.neutral&&!p.human,out:!p.alive,turn:cur,cls:"rkpl"+(cur?" cur":"")+(p.alive?"":" dead")});
     }).join("")+'</ul>'; markTurn($("rkPl"),"t"+V.turn);
     if(V.lastAttack&&V.lastAttack.seq!==lastSeq){ lastSeq=V.lastAttack.seq; $("rkDice").innerHTML=CT.diceBlock(V.lastAttack,V); board.flash(V.lastAttack.to,V.lastAttack.conquered?"win":"hit",900); }
     $("rkLog").innerHTML=G.log.slice(-6).map(function(e){ return e.text; }).filter(Boolean).slice(-5).map(esc).join("<br>");
