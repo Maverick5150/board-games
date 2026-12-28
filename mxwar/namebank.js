@@ -2,6 +2,7 @@
    were switched off (2026-12-31). Too many to load with the page: a name is looked up when a person types it, in a small file for its first two letters (audio/booth/n/<ab>.json), and only then its recording is known to the announcers
    (MXWar.BoothClips) and to the name list (MXWar.SayNames), exactly like the 967 names the page has from the start.   MXWar.NameBank
      NameBank.ensure([names or profiles]) -> promise(true when something new was learned)     NameBank.look(name) -> promise({key, label, file, ways} | {same: "Myers"} | null)     NameBank.near(name, say, n) -> promise(the closest recorded names of the whole bank)
+     NameBank.riders([full names]) -> promise(how many names were found)    the riders of a race whose last names the booth has not recorded itself (the smaller classes, the men at the back): the same bank, under the rider's own spelling
      NameBank.onNew(fn)    built by BG_audit/games/mxwar/names40 (plan25k.py, cut25k.py, pack25k.py) */
 (function(g){
 "use strict";
@@ -24,6 +25,23 @@ function ensure(list){
 }
 /* the whole bank by its sounds (one file, only for a name that is not in it) */
 function near(name,say,n){ var C=MX.SayClose; if(!C||!C.rank) return Promise.resolve([]); ALL=ALL||g.fetch(BASE+DIR+"all.txt").then(function(r){ if(!r.ok) throw 0; return r.text(); }).catch(function(){ ALL=null; return ""; }); return ALL.then(function(t){ return C.rank(name,say,n||5,t); }); }
-MX.NameBank={ensure:ensure,look:look,near:near,onNew:function(f){ NEW.push(f); },_lo:lo};
+/* THE RIDERS OF A RACE (2026-12-28, the smaller classes brought 2,500 last names): a last name the booth's own recordings do not have in all three ways is taken out of the bank, under the spelling the booth looks for (the last name as announce.js recLast has it).
+   Only the men of the race that is about to be ridden are asked for (a few small files); what the booth has itself is never replaced */
+var PRE=/^(de|van|der|den|di|da|du|la|le|von|ten|ter|st|mc|mac)$/i, RD={};
+function lastOf(raw){
+  var t=String(raw||"").replace(/\s*\([^)]*\)/g," ").replace(/\s*"[^"]*"\s*/g," ").replace(/\s+/g," ").trim(), m=t.match(/^(.*?),?\s+(Jr\.?|Sr\.?|II|III|IV)$/i), core=(m?m[1]:t).trim(), p=core.split(" ");
+  if(p.length<2) return core?core.charAt(0).toUpperCase()+core.slice(1):core;
+  var k=p.length-1; while(k>1&&PRE.test(p[k-1])) k--;
+  var o=p.slice(k).join(" "); return o.charAt(0).toUpperCase()+o.slice(1);
+}
+function riders(list){
+  var C=MX.BoothClips; if(!C||!C.addName||!C.has||!g.fetch) return Promise.resolve(0);
+  return Promise.all((list||[]).map(function(raw){
+    var l=lastOf(raw); if(lo(l).length<2) return 0; if(RD[l]) return RD[l];
+    if(C.has("C",l+"!")&&C.has("C",l+",")&&C.has("A",l+",")) return 0;
+    return RD[l]=look(l).then(function(e){ return e&&e.same?look(e.same):e; }).then(function(e){ if(!e||!e.file) return 0; C.addName(l,e.file,e.ways); return 1; }).catch(function(){ delete RD[l]; return 0; });
+  })).then(function(r){ return r.reduce(function(a,b){ return a+(b|0); },0); });
+}
+MX.NameBank={ensure:ensure,look:look,near:near,riders:riders,_last:lastOf,onNew:function(f){ NEW.push(f); },_lo:lo};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.NameBank;
 })(typeof window!=="undefined"?window:globalThis);
