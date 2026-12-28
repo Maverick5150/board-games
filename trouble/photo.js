@@ -22,6 +22,8 @@ function css() {
     H + "#board .tb-pop," + H + "#tboard .tb-pop{fill:#fffaf0;stroke:#0a0e24;stroke-width:5px;stroke-linejoin:round;paint-order:stroke;opacity:1;font-size:17px;transform:translateY(64px)}",
     /* a peg that can move stands up a little: the ring round its foot stays */
     H + ".peg .ph-peg{transition:transform .16s ease-out}", H + ".peg.movable .ph-peg{transform:translateY(-4px)}",
+    /* the photograph is a 145-unit square: its clear corners covered the next peg, so a tap on your glowing peg beside a rival's only opened the rival's card; the ring and the number take the taps */
+    H + ".peg .ph-peg{pointer-events:none}",
     /* at home a peg is a flat numbered disc in its hole (four standing pegs would cover each other and the word HOME); in the finish lane they are smaller */
     H + ".peg.is-in .ph-peg{display:none}", H + ".peg.is-in .ph-d{display:inline}", H + ".peg.is-fin .ph-peg{transform:scale(.78)}", H + ".peg.is-fin.movable .ph-peg{transform:scale(.78) translateY(-4px)}"
   ].join("\n"); d.head.appendChild(s);

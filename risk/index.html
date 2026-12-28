@@ -292,6 +292,8 @@
   html[data-tv] .rk-zoom{gap:1.5rem}
   html[data-tv] #rklog{grid-area:log; align-self:stretch; width:auto; min-height:0; overflow:hidden; margin-top:.5rem; text-align:left}
   html[data-tv] .rk-hints{grid-area:hints; align-self:stretch; justify-content:flex-start; width:auto; min-height:0; overflow:hidden; margin:0 0 .75rem}   /* the remote's keys give way (never the status or the dice) when a long turn fills the column */
+  html[data-tv] .rk-hints{flex-flow:column wrap; align-items:flex-start; align-content:flex-start}   /* ...a whole line at a time: a line with no room moves to a second column, out of the box (it was cut in half) */
+  html[data-tv] .rk-hints > span{width:100%}
   /* TV choice sheets sit over the right-hand column, beside the map; the windows (cards, players) are wider */
   html.bg-fp-open #rkpanel{visibility:hidden}   /* step 10 review: the status and log say who goes first: hidden until the show ends */
   html[data-tv] #rkMove{top:5.25rem; left:auto; right:calc(var(--gutter) - .5rem); width:28rem; max-height:none; margin:0; padding-left:1.5rem; padding-right:1.5rem}   /* a full-height panel over the column */
@@ -301,6 +303,9 @@
   html[data-tv] .rk-cards .rkcard .cs img{max-width:7rem; max-height:3.9rem}
   html[data-tv] .rk-cards .rkcard .cf svg:not(.bg-ico){width:3.2rem; height:3.2rem}
   html[data-tv] .rk-sbtns, html[data-tv] .rk-pick{gap:1.5rem}
+  html[data-tv] .rk-pick{column-gap:1rem}   /* "All 165" stays on the row of the stepper and Min: a second row ran the move-in panel past the screen and cut its title in half */
+  html[data-tv] #rkMove .bg-sheet__grip{display:none}   /* a panel at the side, worked by the remote: nothing to drag, and the room goes to the content */
+  html[data-tv] .rk-cards.rkcards{margin-left:calc(-1 * var(--focus-room)); margin-right:calc(-1 * var(--focus-room))}   /* the room the focus ring needs, as the buttons below have it (the old .rkcards margin took it away): five cards fit on one row, so the sheet needs no scrolling and its title stays in view */
   html[data-tv] .rk-bonus{gap:.75rem 1.5rem}
   /* TV toasts in game sit in the right-hand column (over the log at worst), never on the map */
   html[data-tv] body:not(.rk-in-setup) .bg-toast{left:calc(100vw - var(--gutter) - 13rem); max-width:25rem}
@@ -757,7 +762,30 @@ $("menuBtn").addEventListener("click",()=>{
   if(result) menuResult();
   focusTV($("resumeBtn").style.display!=="none"?$("resumeBtn"):$("startBtn"));
 });
-$("resumeBtn").addEventListener("click",()=>showSetup(false,true));
+$("resumeBtn").addEventListener("click",()=>{
+  if(!G&&ui.cont){   // a fresh page: Continue the last game (the same path as "Continue last game" under Save and load)
+    const au=document.querySelector("#svbar button[data-a=au]"); if(au&&!au.disabled) au.click();
+    if(!G){ ui.cont=false; $("resumeBtn").style.display="none"; syncStart(); }
+    return;
+  }
+  showSetup(false,true);
+});
+/* a fresh page with an unfinished game saved: the dock offers Continue (gold) beside New game, on screen without scrolling, as the other
+   games do (it was only "Continue last game" at the foot of the page, under Start Risk) */
+function contOffer(){
+  ui.cont=false; if(G) return false;
+  let a=null; try{ a=Saves.get?Saves.get("risk","auto"):null; }catch(e){ a=null; }
+  const d=a&&a.data; if(!d||!d.G||d.G.over||!d.G.players) return false;
+  const t=d.stats&&d.stats.turns, tn=t?"Turn "+t:"Setting up";
+  const pl=d.G.players[d.G.turn]||{}, who=pl.human&&d.G.players.filter(x=>x.human).length===1?"Your turn":(pl.name||"")+(pl.human?"'s turn":" to play");
+  ui.contLines=[tn+" · "+(Saves.when&&a.ts?Saves.when(a.ts):who),tn+" · "+who,tn];
+  ui.cont=true; $("resumeBtn").style.display="block"; $("resumeLabel").textContent="Continue"; syncStart(); contFit();
+  focusTV($("resumeBtn")); return true;
+}
+function contFit(){   // the longest line that fits the half-width button
+  const sub=$("resumeSub"), box=sub.parentNode;
+  for(const line of ui.contLines||[]){ sub.textContent=line; if(!box.clientWidth||sub.scrollWidth<=box.clientWidth) break; }
+}
 // the new game is dealt before the map comes back, so the map never shows the old game for a moment and the new turn's pulse is not late
 $("startBtn").addEventListener("click",()=>{ Sound.skip(); closeWin(); $("winBox").classList.remove("show"); startGame(); showSetup(false); armBack(); });
 
@@ -1138,13 +1166,14 @@ document.addEventListener("DOMContentLoaded",()=>{
   if(B.icon) document.querySelectorAll("[data-icon]").forEach(el=>{ if(!el.querySelector("svg")) el.insertAdjacentHTML("afterbegin",B.icon(el.getAttribute("data-icon"))); });
   const hub=hubHref(); ["homeBtn","backHub","winHome"].forEach(id=>{ const a=$(id); if(a) a.setAttribute("href",hub); });   // TV: keeps ?tv=1
   saveBar.refresh(); deviceCopy(); drawSetup();
+  if(ui.cont&&!G){ contFit(); focusTV($("resumeBtn")); }   // TV: a saved game waits on Continue
   if(G){ ui.strip=""; refresh(); }
   document.addEventListener("bgui:tv",()=>{ deviceCopy(); drawSetup(); if(board&&board.setFocusable) board.setFocusable(onTV()); if(G){ ui.strip=""; refresh(); } });
   pulseWatch(); document.addEventListener("bgui:stage",pulseWatch);
 });
 
 Skins.apply("risk"); Sound.mountButton(); Sound.music("risk");
-deviceCopy(); drawSetup(); saveBar.refresh(); showSetup(true);
+deviceCopy(); drawSetup(); saveBar.refresh(); showSetup(true); contOffer();
 if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
 window.__risk={get G(){ return G; },get V(){ return V; },cfg:cfg,skill:()=>cfg.skill,send:send,get ctrl(){ return ctrl; },get board(){ return board; },startGame:startGame,get stats(){ return stats; },ui:ui,refresh:()=>{ if(G) refresh(); }};
 })();
