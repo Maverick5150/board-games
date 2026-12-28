@@ -285,6 +285,7 @@
         else if (R.out) { title = R.dnf === "crash" ? "Crashed out" : "Out"; sub = "Watch the rest of " + R.label + " on the TV."; }
         else if (R.over) { title = ord(R.place) + " of " + R.n; sub = st.iv ? "" : "Checkered flag. Watch the TV.";   /* (number 15: no race chip while the interview runs) */ }
         else { var py = R.you && R.you.tag === "down" ? "Down: getting going again" : ord(R.you ? R.you.place : R.place) + " of " + R.n; title = py; sub = R.label + (R.beat && R.head ? "" : " · lap " + R.lap + " of " + R.len) + (R.fast ? "" : isAuto ? " · Auto plays for you" : ""); }
+        if (R.pz && !R.over) sub = (sub ? sub + (/\.$/.test(sub) ? " " : " · ") : "") + "Paused: the Menu is open on the TV.";   /* (the race stood still with no word on the phones) */
       } else if (pn) {
         var mr = pn.res && pn.res.mine ? pn.res.mine[api.color()] : null;
         if (pn.kind === "results") {   /* mxfix1: a win said like a win ("You win Moto 2!"), a podium like a podium */
@@ -424,7 +425,7 @@
   function liveHTML(st, api) {
     var R = st.race, y = R.you, esc = api.esc, pre = R.gate || !y, cell = function (v, l, c) { return '<div class="mxph-stat' + (c ? " " + c : "") + '"><b>' + esc(v) + "</b><span>" + l + "</span></div>"; };
     var h = '<div class="mxph-stats">' + cell(R.out ? "Out" : pre ? "-" : ord(y.place), "of " + R.n) + cell(R.out || pre ? "-" : y.place === 1 ? "Lead" : y.gap || "-", "to the leader") + cell(R.out || pre || y.place === 1 || y.int == null ? "-" : "+" + gapFmt(y.int), "to the rider ahead") +
-      cell(pre ? "-" : y.last || "-", "last lap", "is-t") + cell(pre ? "-" : y.best || "-", y && y.fl ? "best · race's fastest" : "best lap", "is-t" + (y && y.fl ? " is-fl" : "")) + cell(R.gate ? "-" : String(R.lap), "lap of " + R.len) + "</div>";
+      cell(pre ? "-" : y.last || "-", y && y.l1 && !pre ? "first lap" : "last lap", "is-t") + cell(pre ? "-" : y.best || "-", y && y.fl ? "best · race's fastest" : "best lap", "is-t" + (y && y.fl ? " is-fl" : "")) + cell(R.gate ? "-" : String(R.lap), "lap of " + R.len) + "</div>";
     var dl = doingLine(R); if (dl && !R.out) h += '<p class="mxph-doing" role="status">' + esc(dl) + "</p>";
     if (!R.gate && (R.out || R.yellow || (y && y.tag === "down"))) h += '<div class="mxph-flagl' + (R.yellow && !R.out ? " is-yellow" : "") + '" role="status">' + (R.out ? (R.dnf === "crash" ? "You crashed out of the race" + (R.dw ? ": " + esc(R.dw) : "") + "." : "You're out of the race.") : y && y.tag === "down" ? "You are down" + (R.dw ? ": " + esc(R.dw) : "") + ". Getting back on..." : "Yellow flag: no passing there.") + "</div>";
     else if (!R.gate && R.cr) h += '<p class="mxph-last">You went down once and got back on.</p>';
@@ -483,7 +484,7 @@
     var esc = api.esc;
     var gap = R.gate ? "the gate drops on the TV" : y.tag === "fight" ? "fighting: his clock is stopped" : y.tag === "down" ? "down: getting going again" : y.tag === "out" ? "crashed out of the race" : y.tag === "pits" ? "pulled off the track" : y.place === 1 ? "leading the race" : (y.gap || "") + " to the leader" + (y.int != null ? " · " + secT(y.int) + " to the rider ahead" : "");
     return '<div class="mxph-you' + (y.tag === "down" ? " is-down" : "") + (y.tag === "out" || y.tag === "pits" ? " is-out" : "") + '" role="status"><div class="mxph-you__top"><b>' + (R.gate ? "On the gate" : ord(y.place) + " of " + y.of) + "</b><span>" + esc(gap) + "</span></div>" +
-      '<p class="mxph-you__laps">Previous lap ' + esc(y.last || "-") + " · Best " + esc(y.best || "-") + (y.fl ? " · fastest of the race" : "") + "</p>" +
+      '<p class="mxph-you__laps">' + (y.l1 ? "First lap " : "Previous lap ") + esc(y.last || "-") + " · Best " + esc(y.best || "-") + (y.fl ? " · fastest of the race" : "") + "</p>" +
       (y.line ? '<p class="mxph-you__line">' + esc(y.line) + "</p>" : "") +
       '<p class="mxph-you__red">' + (R.red ? '<span class="mx-pl is-red">' + esc(R.red.pl == null ? "-" : R.red.pl) + "</span> Red plate: " + esc(R.red.n) + (R.red.me ? " (you)" : "") : "Red plate: nobody yet") + "</p>" +
       (y.why && y.why.length ? '<ul class="mxph-why" aria-label="What the lap was worth">' + y.why.map(function (w) { return '<li class="' + (w[2] > 0 ? "is-up" : w[2] < 0 ? "is-dn" : "") + '"><span>' + esc(w[0]) + "</span>" + (w[1] ? "<b>" + esc(w[1]) + "</b>" : "") + "</li>"; }).join("") + "</ul>" : "") + "</div>";
@@ -880,7 +881,7 @@
   function fanPoints() {
     var st = fp.st, pn = st.panel, r = st.fan && st.fan.res, esc = fp.api.esc, dw = pn.dw || "today", mine = (pn.tn || []).filter(function (x) { return x[0] === st.mid; })[0];
     var HOW = { exact: "exact!", "one off": "one place off", "in the five": "in the top five" };
-    var h = r && r.rows ? fanHead(plural(r.pts, "point") + (r.pts >= 127 ? "!" : ""), (r.pts >= 127 ? "A perfect round · " : "") + (mine ? ord(mine[1]) + " of " + pn.of + " " + dw : "") + (r.x ? " · " + r.x + " exact" : "")) + (r.au ? '<p class="mxf-tip">The computer filled in your picks.</p>' : "") + '<ol class="mxf-rows mxf-pts" aria-label="Your picks and their points">' + r.rows.map(function (q) {
+    var h = r && r.rows ? fanHead(plural(r.pts, "point") + (r.pts >= 127 ? "!" : ""), (r.pts >= 127 ? "A perfect round · " : "") + (mine ? ord(mine[1]) + " of " + pn.of + " " + dw + ((pn.tn || []).filter(function (x) { return x[1] === mine[1]; }).length > 1 ? ", tied" : "") : "") + (r.x ? " · " + r.x + " exact" : "")) + (r.au ? '<p class="mxf-tip">The computer filled in your picks.</p>' : "") + '<ol class="mxf-rows mxf-pts" aria-label="Your picks and their points">' + r.rows.map(function (q) {
       return '<li class="' + (q[5] === "exact" ? "is-exact" : q[6] ? "is-some" : "") + '"><span>' + esc(q[0]) + (q[7] ? "<small>bonus</small>" : "") + "</span>" + plate(q[1] === "" ? "-" : q[1], mkOf(q[3]), false) + '<span class="mxf-n"><b>' + esc(q[2] || "Nobody") + "</b><small>" + esc((q[4] ? "finished " + ord(q[4]) : pn.ms || "not in the final") + (HOW[q[5]] ? " · " + HOW[q[5]] : "")) + "</small></span><em>" + (q[6] ? "+" + q[6] : "0") + "</em></li>"; }).join("") + "</ol>"
       : fanHead("No picks this round", "You sat it out.");
     return h + '<p class="mxph-lbl">Fantasy top five · the season</p><ol class="mxf-rows mxf-tab" aria-label="The season\'s fantasy table">' + (pn.sz || []).map(function (x) { return '<li class="' + (x[0] === st.mid ? "is-me" : "") + '"><span class="mxf-p">' + x[1] + '</span><span class="mxf-nm">' + esc(x[2]) + (x[0] === st.mid ? " (you)" : "") + "</span><small>" + (x[4] != null ? "+" + x[4] : "") + "</small><em>" + x[3] + "</em></li>"; }).join("") + "</ol>";
