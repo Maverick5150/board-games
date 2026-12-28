@@ -132,7 +132,7 @@
   .ck-stand .bg-player.is-turn::before{top:-.55rem}
   .ck-top{position:relative; min-width:0; min-height:2.6rem; display:grid; place-items:center; text-align:center}
   .ck-turn{display:flex; align-items:center; justify-content:center; gap:.5rem; max-width:100%; margin:0; font:400 var(--fs-xl)/1.1 var(--font-display); color:var(--text-1); white-space:nowrap}
-  .ck-turn #ckTurnT{overflow:hidden; text-overflow:ellipsis}
+  .ck-turn #ckTurnT{overflow:hidden; text-overflow:ellipsis; padding-bottom:.16em; margin-bottom:-.16em}   /* room for the tails of g p y inside the clip ("Who goes first?" lost the bottom of its g); the margin keeps the layout */
   .ck-turn .ck-tok{width:1.6rem; height:1.6rem; vertical-align:middle}
   .ck-banner{position:absolute; inset:0; z-index:6; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.05rem; border-radius:var(--r-md); padding:0 .75rem;
     background:linear-gradient(180deg,#36310c,#15130a); box-shadow:inset 0 0 0 1.5px var(--gold-200), 0 .6rem 1.6rem rgba(0,0,0,.55);
