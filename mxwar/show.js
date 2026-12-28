@@ -430,7 +430,7 @@ function pre(G,ri,race,o){
   try{ if(MX.Show){ MX.Show.progFirst=!!firstOfRound; MX.Show.skipGate=false; } }catch(e){}
   segs.raceLabel=label;
   /* N5: the conversation over the pictures (show-talk.js): the pre-game of a round is about five minutes of the place, the season, the qualifying, the picks and the rivals; a pre-race show gets its field */
-  if(MX.ShowTalk&&MX.ShowTalk.plan&&!fast&&!sh&&!one&&(firstOfRound||!startOfDay)){ try{ MX.ShowTalk.plan("pre",G,segs,{ first:firstOfRound, kind:kind, ri:ri, label:label, where:c.city||c.venue||"", venue:c.venue||c.city||"", race:race }); }catch(e){} }
+  if(MX.ShowTalk&&MX.ShowTalk.plan&&!fast&&!sh&&!one&&(firstOfRound||!startOfDay)){ try{ MX.ShowTalk.plan("pre",G,segs,{ first:firstOfRound, kind:kind, ri:ri, label:label, where:c.city||c.venue||"", venue:c.venue||c.city||"", race:race, flown:!!o.flown }); }catch(e){} }
   return segs;
 }
 

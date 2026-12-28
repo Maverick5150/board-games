@@ -89,6 +89,7 @@ function stops(max,hills){
   if(F.berm!=null&&!seen.berm) out.push({ type:"berm", name:SECN.berm, s0:F.berm-38, from:F.berm-6, to:F.berm+6 });
   if(!out.some(function(x){ return x.from>F.L-150; })) out.push({ type:"finish", name:SECN.finish, s0:F.L-110, from:F.L-60, to:F.L });   /* (the last stop of the lap: the finish line jump in front of the crowd) */
   (hills||[]).forEach(function(h){ var s=((h.at[0]+h.at[1])/2)*F.L; out=out.filter(function(x){ return Math.abs(x.from-s)>90; }); out.push({ type:"hill", name:h.name, s0:s-30, from:s, to:s+40, fact:h.id }); });
+  var two={}; if(out.length<6) F.list.forEach(function(f){ var ty=typeOf(f); if(!ty||two[ty]||out.length>=6) return; if(out.some(function(x){ return Math.abs(x.from-f.from)<220; })) return; two[ty]=1; out.push({ type:ty, name:"Another "+SECN[ty].replace(/^The /,""), s0:f.from-34, from:f.from, to:f.to }); });   /* (a short list of hard spots: a second one of a kind far from the first; a stop with nothing left to say about it is skipped) */
   out.sort(function(a,b){ return a.from-b.from; }); max=max||8;
   while(out.length>max){ var j=out.length-1; while(j>=0&&out[j].fact) j--; if(j<0) break; out.splice(j,1); }
   return out;
@@ -99,8 +100,11 @@ var PATS=[["L","S","W","B","Q","J","R","F"],["S","L","W","F","Q","R","J","B"],["
 function pre(G,segs,info){
   info=info||{}; words();
   var ri=info.ri|0, c=G.cal&&G.cal[ri]||{}, city=c.city||c.venue||"", venue=info.venue||c.venue||city, seed=(G.year||"")+"|"+ri+"|"+(G.sid||G.series||"")+"|rs";
-  var ti=-1, ie=-1, i; for(i=0;i<segs.length;i++){ if(ti<0&&segs[i].k==="title"&&segs[i].ph==="game") ti=i; if(segs[i].endGame) ie=i; }
-  if(ti<0||ie<ti) return false;
+  var ti=-1, ie=-1, g0=-1, i; for(i=0;i<segs.length;i++){ if(ti<0&&segs[i].k==="title"&&segs[i].ph==="game") ti=i; if(g0<0&&segs[i].ph==="game") g0=i; if(segs[i].endGame) ie=i; }
+  if(ti<0&&info.flown&&g0>=0) ti=g0-1;   /* (outdoors the flight over the place opened the day: no title card, the show starts with its first card) */
+  else if(ti<0) return false;
+  if(ie<=ti) return false;
+  PREF={ flown:!!info.flown };
   var head=segs.slice(0,ti+1), game=segs.slice(ti+1,ie+1), rest=segs.slice(ie+1), byTag={}, riders=[], shown={};
   game.forEach(function(s){ s.endGame=false; s.rs=1; byTag[s.tag]=s; if(s.cam==="rider"&&s.ids&&s.ids[0]){ riders.push(s); shown[s.ids[0]]=1; } });
   var race=info.race||G.race, inRace={}; if(race&&race.r) race.r.forEach(function(p){ inRace[p.id]=1; });
@@ -134,7 +138,7 @@ function pre(G,segs,info){
   var parts={ L:L, S:[S], W:W, B:B, F:F, Q:[], J:J, R:Rv }, Mm=mem(), pi=hs(seed)%PATS.length; if(Mm.pat.length&&Mm.pat[Mm.pat.length-1]===pi) pi=(pi+1)%PATS.length;
   Mm.pat.push(pi); if(Mm.pat.length>6) Mm.pat.shift(); memSave(Mm);
   var out=head.concat([P]); PATS[pi].forEach(function(k){ (parts[k]||[]).forEach(function(s){ if(out.indexOf(s)<0) out.push(s); }); });
-  game.forEach(function(s){ if(out.indexOf(s)<0&&s.tag!=="THE PLACE"&&s.tag!=="THE CROWD") out.push(s); });   /* (a card of the day this plan does not know keeps its place before the stakes) */
+  game.forEach(function(s){ if(out.indexOf(s)<0&&s.tag!=="THE PLACE"&&s.tag!=="THE CROWD"&&!(L.length&&s.tag==="THE TRACK")) out.push(s); });   /* (a card of the day this plan does not know keeps its place before the stakes) */
   out.push(K); out.push(K2);   /* (no "stay right there" in the middle of it: the race's own title line closes the pre-game) */
   /* the race's own part after the pre-game: the lap from the air was the track's picture, the men of the pre-game are not shown twice */
   rest=rest.filter(function(s){ if(L.length&&s.tag==="THE TRACK"&&s.cam==="venue") return false; if(s.cam==="rider"&&s.ids&&s.ids[0]&&shown[s.ids[0]]) return false; return true; });
@@ -175,7 +179,7 @@ function post(G,segs,info){
 }
 
 /* ---------------- 3. the pictures that fit the sentences ---------------- */
-var D=null;
+var D=null, PREF=null;
 function seatOf(id){ var r=D&&((D.api&&D.api.race)||(D.G&&D.G.race)); if(!r||!r.r||id==null) return -1; for(var s=0;s<r.r.length;s++) if(r.r[s].id===id) return s; return -1; }
 function pen(k){ try{ return MX.Show&&MX.Show.memPen?MX.Show.memPen("pre:"+k,0,"pre"):0; }catch(e){ return 0; } }
 /* the B-roll of the place: the scene used least in this show and the last shows */
@@ -225,7 +229,7 @@ function clipFor(id){
   function free(t0,t1){ for(var j=0;j<D.clips.length;j++){ var u=D.clips[j]; if(t1>u[0]-1500&&t0<u[1]+1500) return false; } return true; }
   var M=K.moments||[], best=null;
   M.forEach(function(m){ if(m.a!==s&&m.d!==s) return; var sh=false; try{ sh=MX.Show.wasShown(m); }catch(e){} if(sh||!free(m.t0,m.t1)) return; if(!best||m.score>best.score) best=m; });
-  if(best) return { t0:best.t0, t1:best.t1, tm:best.tm, a:best.a, d:best.d, k:best.k, s:s, why:"m" };
+  if(best) return { t0:best.t0, t1:best.t1, tm:best.tm, a:best.a, d:best.d, k:best.k, s:s, why:"m", m:best };
   if(row&&!row.dnf&&row.place>1&&row.t>0&&free(row.t-4200,row.t+900)) return { t0:row.t-4200, t1:row.t+900, tm:row.t, a:s, d:-1, k:"pass", s:s, why:"fin", place:row.place };
   var fr=[0.35,0.55,0.75,0.2,0.65,0.45,0.85], st=null; for(i=0;i<fr.length;i++){ var tf=Math.round(endT*fr[i]); try{ st=MX.Beat&&MX.Beat.stateAt?MX.Beat.stateAt(R,s,tf):"run"; }catch(e){ st="run"; } if(st!=="run"||!free(tf-2600,tf+2600)) continue; return { t0:tf-2600, t1:tf+2600, tm:tf, a:s, d:-1, k:"form", s:s, why:"ride" }; }
   return null;
@@ -238,13 +242,15 @@ function roll(c){
   var me={ c:c, t:Date.now(), id:null }; try{ var K=Kp(); me.id=K&&K.R&&K.R.r[c.s]?K.R.r[c.s].id:null; }catch(e){} D.cl=me; D.clips.push([c.t0,c.t1]); D.log.push({ at:Date.now(), key:"clip|"+c.k+"|"+Math.round(c.tm)+"|"+c.s, seg:D.si });
   p.then(function(){ if(D&&D.cl===me) D.cl=null; },function(){ if(D&&D.cl===me) D.cl=null; });
   try{ el.classList.add("is-clip"); var mn=g.document.getElementById("mxsMain"); if(mn&&!/is-ovl/.test(mn.className)){ mn.className+=" is-ovl"; setTimeout(function(){ if(D&&D.seg===sg&&mn) mn.className=mn.className.replace(/\s*is-gone/,"")+" is-gone"; },2400); }
-    var lt=g.document.getElementById("mxsLt"), K2=Kp(), G=D.G; if(lt&&K2&&me.id&&G&&G.riders[me.id]){ var Rd=G.riders[me.id], l2=c.why==="fin"?(MX.Show.ord?MX.Show.ord(c.place):c.place)+" at the flag":c.why==="m"?(MX.Show.lower(G,K2.R,c).l2||""):"On his way round"; lt.innerHTML='<div class="mxs-lt1">'+esc(Rd.name)+'</div><div class="mxs-lt2">'+esc(l2)+"</div>"; void lt.offsetWidth; lt.classList.add("is-on"); setTimeout(function(){ if(D&&D.cl===me) lt.classList.remove("is-on"); },3800); } }catch(e){}
+    var lt=g.document.getElementById("mxsLt"), K2=Kp(), G=D.G; if(lt&&K2&&me.id&&G&&G.riders[me.id]){ var Rd=G.riders[me.id], l2=c.why==="fin"?(MX.Show.ord?MX.Show.ord(c.place):c.place)+" at the flag":c.why==="m"?lowerOf(G,K2.R,c):"On his way round"; lt.innerHTML='<div class="mxs-lt1">'+esc(Rd.name)+'</div><div class="mxs-lt2">'+esc(l2)+"</div>"; void lt.offsetWidth; lt.classList.add("is-on"); setTimeout(function(){ if(D&&D.cl===me) lt.classList.remove("is-on"); },3800); } }catch(e){}
   return true;
 }
+/* the second line of a clip's lower third: what the moment was (the show's own words; a moment with a field it lacks says only who it was) */
+function lowerOf(G,R,c){ var m=c.m||c, t=""; try{ t=MX.Show.lower(G,R,m).l2||""; }catch(e){ t=""; } if(/undefined|NaN|null/.test(t)) t=""; return t||"In the race"; }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 function rolling(sg){ return !!(sg&&sg.roll&&sg.talk&&sg.k!=="points"&&sg.k!=="slot"); }
 function seg(V,G,api,sg,el,kind){
-  if(!D||!D.on||D.el!==el){ off(null,true); D={ on:true, V:V, G:G, api:api, el:el, kind:kind, used:{}, seen:{}, flown:[], clips:[], seg:null, pic:null, cl:null, n:0, si:-1, seed:(G&&G.year||"")+"|"+(G&&G.ri|0)+"|"+kind, conv:[], log:[] }; D.tm=setInterval(tick,400); }
+  if(!D||!D.on||D.el!==el){ off(null,true); D={ on:true, V:V, G:G, api:api, el:el, kind:kind, used:{}, seen:{}, flown:[], clips:[], seg:null, pic:null, cl:null, n:0, si:-1, seed:(G&&G.year||"")+"|"+(G&&G.ri|0)+"|"+kind, conv:[], log:[] }; if(kind==="pre"&&PREF&&PREF.flown) D.seen.air=1;   /* (the flight was the place from the air: not again) */ D.tm=setInterval(tick,400); }
   D.seg=sg; D.si++; D.segT=Date.now(); D.cl=null; D.rm0=0; D.q=[];
   if(sg.conv&&D.conv.indexOf(sg.conv)<0) D.conv.push(sg.conv);
   if(kind==="pre"){ if(!sg.rs||!sg.talk||!V||!V.pre||sg.k==="clip"||sg.k==="photo") return false; D.pic=null; var fp=firstPic(sg); return play(fp,sg,sg.sec?Math.min(12000,sg.ms||10500):fp&&fp.k==="rider"?10500:8200); }
@@ -259,7 +265,7 @@ function tick(){
     var p=null; if(sg.sec) p=lapPic(sg,D.pic&&D.pic.lap?(D.pic.s0-sg.sec.s0)+150:0); else if(D.pic&&D.pic.k==="rider"&&D.pic.id) p=riderPic(D.pic.id); if(!p) p=bpic(sg.cam==="crowd"?"crowd":sg.cam==="crew"?"crew":"venue");
     play(p,sg,sg.sec?9000:7600); return;
   }
-  if(D.kind==="post"&&rolling(sg)&&!D.cl&&now-D.segT>650){ var c=null; if(sg.rm&&!D.rm0){ D.rm0=1; var m=sg.rm; c={ t0:m.t0, t1:m.t1, tm:m.tm, a:m.a, d:m.d, k:m.k, s:m.a, why:"m" }; } while(!c&&D.q&&D.q.length) c=clipFor(D.q.shift()); if(!c) c=clipFor(null); if(c) roll(c); else D.cl={ none:1 }; }
+  if(D.kind==="post"&&rolling(sg)&&!D.cl&&now-D.segT>650){ var c=null; if(sg.rm&&!D.rm0){ D.rm0=1; var m=sg.rm; c={ t0:m.t0, t1:m.t1, tm:m.tm, a:m.a, d:m.d, k:m.k, s:m.a, why:"m", m:m }; } while(!c&&D.q&&D.q.length) c=clipFor(D.q.shift()); if(!c) c=clipFor(null); if(c) roll(c); else D.cl={ none:1 }; }
 }
 function line(L){
   if(!D||!D.on||!L) return; var sg=D.seg; if(!sg) return; var f=L.facts||{}, ev=String(L.ev||""), ids=(f.named||[]).slice();
@@ -281,6 +287,6 @@ function off(V,quiet){
   LAST={ log:d.log, conv:d.conv, used:d.used };
 }
 var LAST=null;
-MX.RaceShow={ pre:pre, post:post, seg:seg, line:line, off:off, convs:convs, facts:facts, stops:stops, CONV:CONV, words:words, last:function(){ return LAST; }, on:function(){ return !!(D&&D.on); } };
+MX.RaceShow={ pre:pre, post:post, seg:seg, line:line, off:off, convs:convs, facts:facts, stops:stops, CONV:CONV, words:words, last:function(){ return LAST; }, on:function(){ return !!(D&&D.on); }, pic:function(){ return D&&D.pic?D.pic.key:null; } };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.RaceShow;
 })(typeof window!=="undefined"?window:typeof globalThis!=="undefined"?globalThis:this);
