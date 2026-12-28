@@ -265,7 +265,7 @@ function start(kind,G,api,segs,resolve){
   function mark(){ var a=prog.children; for(var k=0;k<a.length;k++) a[k].className=k<i?"is-done":k===i?"is-on":""; }
   /* 2026-12-28, THE LENGTH (the owner: "They're too short"): a show has its length (segs.len: the long ones 4:30 to 5:30, the ones between two races 60 to 120 s). Short of it at its
      spare point (before the result, before the stakes), the spare plays of this race come in (each once); over it, a card that may go (opt) goes. The interview counts as it really was. */
-  var LEN=segs.len||null, SPARE=(segs.spare||[]).slice(), SPAT=segs.spareAt||null;
+  var LEN=segs.len||null, SPARE=(segs.spare||[]).slice(), SPAT=segs.spareAt||null, LOST=0;
   function estOf(s){ if(!s) return 0; if(s.k==="slot") return api.slot&&kind==="post"?45000:0; if(s.k==="clip") return s.ms||8000; if(s.talk) return Math.max(s.min||0,Math.min(s.max||30000,1400+(s.talk.length||1)*1800)); return s.ms||4000; }
   function restEst(j,all){ var t=0; for(var q=j;q<segs.length;q++) if(all||!segs[q].opt||segs[q].spare) t+=estOf(segs[q]); return t; }
   function lenFit(){ if(!LEN||i>=segs.length) return; var el=Date.now()-born;
@@ -274,8 +274,9 @@ function start(kind,G,api,segs,resolve){
   /* A PLAY (the CEO, 2026-12-27: "the announcer should be talking about it, and you should be watching at the same time"): the picture comes first; its title, its name plate and its words start with the first frame of the ride, never over the picture before it */
   function playSeg(seg,took){
     QC=null; var on=false, done=false, mine=function(){ return !over&&segs[i]===seg; }, fwd=function(){ if(done||!mine()) return; done=true; clearTimeout(T); next(); };
-    T=setTimeout(function(){ if(!on){ STAT.lost=(STAT.lost||0)+1; fwd(); } },16500);   /* (its riders never came: on to the next card) */
-    takeClip(specOf(seg),mine,function(){ if(on||!mine()) return; on=true; clearTimeout(T);
+    if(LOST>=2){ STAT.lost=(STAT.lost||0)+1; T=setTimeout(fwd,0); return; }   /* (two plays in a row never came: the picture is gone, the show goes on with its cards, never a frozen picture) */
+    T=setTimeout(function(){ if(!on){ STAT.lost=(STAT.lost||0)+1; LOST++; fwd(); } },LOST?6000:16500);   /* (its riders never came: on to the next card) */
+    takeClip(specOf(seg),mine,function(){ if(on||!mine()) return; on=true; LOST=0; clearTimeout(T);
       T=setTimeout(function(){ try{ if(mine()&&V.clipStop) V.clipStop(); }catch(x){} fwd(); },(seg.ms||4000)+14000);   /* (a clip that never ends) */
       mark(); show(seg); if(!took&&i>0&&segs[i-1].k!=="clip") wipe("is-soft");
       if(api.seg) try{ api.seg(seg,i,segs.length); }catch(e){}

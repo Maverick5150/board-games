@@ -9,6 +9,7 @@ import {BN,NB,REST,LEN} from "./r3d-rider-model.js";
 import {BIKE,KICK,kickTip,steerOf,steerXYZ,gripAt,barShake} from "./r3d-bike.js";
 import {traitsOf,poseStyle} from "./r3d-style.js";   /* number 19: his own riding style */
 import {newGateLife,gateStep,gateFeet,gv,GC,GATE} from "./r3d-rider-gate.js";   /* package 4: how twenty men wait at the gate */
+import {neckIn} from "./r3d-hand.js";   /* how far his helmet sits down on his shoulders (one rule for the pose and for the microphone in front of the chin bar) */
 
 const clamp=(x,a,b)=>x<a?a:x>b?b:x;
 const sst=(a,b,x)=>{ const t=clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
@@ -173,6 +174,10 @@ function put(b,R,o){ RR.set(R,b*9); O[b*3]=o[0]; O[b*3+1]=o[1]; O[b*3+2]=o[2]; }
 function off(b,par){ return [REST[b][0]-REST[par][0],REST[b][1]-REST[par][1],REST[b][2]-REST[par][2]]; }
 const OFF_SP=off(BN.SPINE,BN.PELVIS), OFF_CH=off(BN.CHEST,BN.SPINE), OFF_NK=off(BN.NECK,BN.CHEST), OFF_HD=off(BN.HEAD,BN.NECK);
 const SHO_L=off(BN.UAL,BN.CHEST), SHO_R=off(BN.UAR,BN.CHEST), HIP_L=REST[BN.THL], HIP_R=REST[BN.THR];
+/* THE HELMET SITS ON HIS SHOULDERS (2026-12-28, the interview's pictures: 8 to 10 cm of bare dark neck between the collar and the shell: a man on a stalk; a real shell's rim is 3 to 5 cm over the collar). The rest skeleton keeps its
+   joints (the skin is bound to them); the pose sets the head NKS lower along the neck when he is upright and looks ahead, NKB when the head is bent back over the bars (the shell's tail would press into his back), and nothing for a man
+   whose helmet comes off (neckOf below, called by r3d-riders.js: the fist fight has bare heads of its own). micSpot in r3d-hand.js reckons with the same number: neckIn(). */
+let NKE=1;
 
 /* the skeleton: a pelvis (origin P, frame Rp), the torso's angles, the head, and the hand and foot targets (all in one space) -> every bone's frame.
    o = {pitch, roll, hpitch, hyaw, hand: [gLx,gLy,gLz,gRx,gRy,gRz], foot: [aLx..aRz] (ankle targets), fwdX: the hint for hands / feet, elbow: pole mix, toe: [pitch L, R], toeOut}.
@@ -185,8 +190,8 @@ function skeleton(Pp,Rpel,o){
   const yw=o.yaw||0; body(Rs,Rpel,sp*o.bS,ro*0.32,yw*0.4); mulv(Rpel,OFF_SP[0],OFF_SP[1],OFF_SP[2],tv); Os[0]=Pp[0]+tv[0]; Os[1]=Pp[1]+tv[1]; Os[2]=Pp[2]+tv[2]; put(BN.SPINE,Rs,Os);
   body(Rc,Rs,sp*o.bC,ro*0.38,yw*0.6); mulv(Rs,OFF_CH[0],OFF_CH[1],OFF_CH[2],tv); Oc[0]=Os[0]+tv[0]; Oc[1]=Os[1]+tv[1]; Oc[2]=Os[2]+tv[2]; put(BN.CHEST,Rc,Oc);
   /* the neck and head: they look ahead: the neck takes back the torso's lean, the head turns */
-  body(Rn,Rc,o.hpitch*PT.nkS,(o.hroll||0)*0.5,o.hyaw*0.4); mulv(Rc,OFF_NK[0],OFF_NK[1],OFF_NK[2],tv); On[0]=Oc[0]+tv[0]; On[1]=Oc[1]+tv[1]; On[2]=Oc[2]+tv[2]; put(BN.NECK,Rn,On);
-  body(Rh,Rn,o.hpitch*(1-PT.nkS),(o.hroll||0)*0.5,o.hyaw*0.6); mulv(Rn,OFF_HD[0],OFF_HD[1],OFF_HD[2],tv); Oh[0]=On[0]+tv[0]; Oh[1]=On[1]+tv[1]; Oh[2]=On[2]+tv[2]; put(BN.HEAD,Rh,Oh);
+  body(Rn,Rc,o.hpitch*PT.nkS,(o.hroll||0)*0.5,o.hyaw*0.4); body(Rh,Rn,o.hpitch*(1-PT.nkS),(o.hroll||0)*0.5,o.hyaw*0.6); const nk=NKE*neckIn(Rc[1]*Rh[1]+Rc[4]*Rh[4]+Rc[7]*Rh[7]);
+  mulv(Rc,OFF_NK[0],OFF_NK[1]-0.35*nk,OFF_NK[2],tv); On[0]=Oc[0]+tv[0]; On[1]=Oc[1]+tv[1]; On[2]=Oc[2]+tv[2]; put(BN.NECK,Rn,On); mulv(Rn,OFF_HD[0],OFF_HD[1]-0.65*nk,OFF_HD[2],tv); Oh[0]=On[0]+tv[0]; Oh[1]=On[1]+tv[1]; Oh[2]=On[2]+tv[2]; put(BN.HEAD,Rh,Oh);
   /* the arms: shoulders on the chest, two-bone IK to the grips (elbows out and up), then the hand on the bar */
   const hint=o.fwdX;
   for(let sd=-1;sd<=1;sd+=2){
@@ -565,13 +570,15 @@ const JM=[new Float64Array(9),new Float64Array(9),new Float64Array(9),new Float6
 function qR(q,k,R){ const x=q[k], y=q[k+1], z=q[k+2], w=q[k+3]; R[0]=1-2*(y*y+z*z); R[1]=2*(x*y-w*z); R[2]=2*(x*z+w*y); R[3]=2*(x*y+w*z); R[4]=1-2*(x*x+z*z); R[5]=2*(y*z-w*x); R[6]=2*(x*z-w*y); R[7]=2*(y*z+w*x); R[8]=1-2*(x*x+y*y); return R; }
 const QH=new Float64Array(4);
 function qHalf(q,a,b,R){ const s=q[a]*q[b]+q[a+1]*q[b+1]+q[a+2]*q[b+2]+q[a+3]*q[b+3]<0?-1:1; let l=0; for(let k=0;k<4;k++){ QH[k]=q[a+k]+s*q[b+k]; l+=QH[k]*QH[k]; } l=1/(Math.sqrt(l)||1); for(let k=0;k<4;k++) QH[k]*=l; return qR(QH,0,R); }
+/* (rig, off, dt): off = 1 while his helmet is off or comes off: the neck at its full length; it goes there and back in a third of a second */
+export function neckOf(rig,off,dt){ const g=off?0:1; if(rig.nkE==null) rig.nkE=g; rig.nkE+=(g-rig.nkE)*Math.min(1,(dt||0)*6); NKE=rig.nkE; }
 export function poseJoints(rig,J,out,base){
   rig.init=false; rig.fl0=false; rig.wk.on=false; { const to=rig.to; to.on=false; to.stg=0; to.A=0; to.P=0; to.off=false; to.ev=0; }
   P[0]=J[0]; P[1]=J[1]; P[2]=J[2]; qR(J,3,Rp); put(BN.PELVIS,Rp,P);
   qHalf(J,3,10,Rs); mulv(Rp,OFF_SP[0],OFF_SP[1],OFF_SP[2],tv); Os[0]=P[0]+tv[0]; Os[1]=P[1]+tv[1]; Os[2]=P[2]+tv[2]; put(BN.SPINE,Rs,Os);
   Oc[0]=J[7]; Oc[1]=J[8]; Oc[2]=J[9]; qR(J,10,Rc); put(BN.CHEST,Rc,Oc);
-  qHalf(J,10,14,Rn); mulv(Rc,OFF_NK[0],OFF_NK[1],OFF_NK[2],tv); On[0]=Oc[0]+tv[0]; On[1]=Oc[1]+tv[1]; On[2]=Oc[2]+tv[2]; put(BN.NECK,Rn,On);
-  qR(J,14,Rh); mulv(Rn,OFF_HD[0],OFF_HD[1],OFF_HD[2],tv); Oh[0]=On[0]+tv[0]; Oh[1]=On[1]+tv[1]; Oh[2]=On[2]+tv[2]; put(BN.HEAD,Rh,Oh);
+  qHalf(J,10,14,Rn); qR(J,14,Rh); const nk=NKE*neckIn(Rc[1]*Rh[1]+Rc[4]*Rh[4]+Rc[7]*Rh[7]);
+  mulv(Rc,OFF_NK[0],OFF_NK[1]-0.35*nk,OFF_NK[2],tv); On[0]=Oc[0]+tv[0]; On[1]=Oc[1]+tv[1]; On[2]=Oc[2]+tv[2]; put(BN.NECK,Rn,On); mulv(Rn,OFF_HD[0],OFF_HD[1]-0.65*nk,OFF_HD[2],tv); Oh[0]=On[0]+tv[0]; Oh[1]=On[1]+tv[1]; Oh[2]=On[2]+tv[2]; put(BN.HEAD,Rh,Oh);
   for(let s=0;s<2;s++){ const L=s===0, S=L?SL:SRr, so=L?SHO_L:SHO_R, k=18+s*9, UA=L?BN.UAL:BN.UAR, FA=L?BN.FAL:BN.FAR, HA=L?BN.HAL:BN.HAR;
     mulv(Rc,so[0],so[1],so[2],tv); S[0]=Oc[0]+tv[0]; S[1]=Oc[1]+tv[1]; S[2]=Oc[2]+tv[2]; E[0]=J[k]; E[1]=J[k+1]; E[2]=J[k+2]; W[0]=J[k+3]; W[1]=J[k+4]; W[2]=J[k+5];
     let dx=E[0]-S[0], dy=E[1]-S[1], dz=E[2]-S[2]; const ul=Math.sqrt(dx*dx+dy*dy+dz*dz)||1, ux=dx/ul, uy=dy/ul, uz=dz/ul; let fx=W[0]-E[0], fy=W[1]-E[1], fz=W[2]-E[2]; const fl=Math.sqrt(fx*fx+fy*fy+fz*fz)||1; fx/=fl; fy/=fl; fz/=fl;

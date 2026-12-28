@@ -1291,7 +1291,7 @@
       onShown: function (fn) { shownFn = fn; },                                   /* the moments the 3D picture shows (the announcers) */
       storyReady: function (id) { if (!is3() || !V3.storyReady) return true; try { return V3.storyReady(id); } catch (e) { return true; } },   /* E1 (v131): the picture has gone to what the line is about (the voice waits up to 0.6 s) */
       voiceStart: function (id) { if (is3() && V3.voiceStart) try { V3.voiceStart(id); } catch (e) { } },
-      picture: { reach: function (seats) { if (!is3() || !V3.canSeat) return 1; var all = 2, i, c; for (i = 0; i < seats.length; i++) { try { c = V3.canSeat(seats[i]); } catch (e) { c = 1; } if (c <= 0) return 0; try { if (!V3.see(seats[i])) all = 1; } catch (e) { } } return all; }, replaying: function () { try { return !!(is3() && V3.replaying && V3.replaying()); } catch (e) { return false; } }, age: function () { try { return is3() && V3.shotAge ? V3.shotAge() : 99; } catch (e) { return 99; } }, crash: function () { try { return !!(is3() && V3.crashOn && V3.crashOn()); } catch (e) { return false; } } },
+      picture: { reach: function (seats) { if (!is3() || !V3.canSeat) return 1; var all = 2, i, c; for (i = 0; i < seats.length; i++) { try { c = V3.canSeat(seats[i]); } catch (e) { c = 1; } if (c <= 0) return 0; try { if (!V3.see(seats[i])) all = 1; } catch (e) { } } return all; }, replaying: function () { try { return !!(is3() && V3.replaying && V3.replaying()); } catch (e) { return false; } }, age: function () { try { return is3() && V3.shotAge ? V3.shotAge() : 99; } catch (e) { return 99; } }, crash: function () { try { return !!(is3() && V3.crashOn && V3.crashOn()); } catch (e) { return false; } }, tear: function () { try { return is3() && V3.tearNow ? V3.tearNow() : null; } catch (e) { return null; } } },
       focus: function (st) { if (is3() && V3.focus) try { return V3.focus(st); } catch (e) { } return false; },   /* the camera goes where the announcers talk: the booth's story of the line being said (the same director the solo page has: r3d-cams.js) */
       onMode: function (fn) { modeFn = fn; },                                     /* 3D on / off (the layout) */
       camNext: function () { if (!is3() || !V3.camNext) return null; var id = V3.camNext(), l = V3.camModes().filter(function (x) { return x.id === id; })[0]; return l ? l.name : id; },
@@ -1647,7 +1647,7 @@
       G = DAY.home; try { st = phoneSt0(c, ask, true); } finally { G = Gc; }
       try {
         var d = DAY.d, big = dayBig(), nx = null; try { G = DAY.home; nx = S.next(G); } catch (e1) { } finally { G = Gc; }
-        var nl = nx && nx.label ? nx.label : "race";
+        var nl = nx && nx.label ? (nx.kind === "heat" ? "heat" : nx.label) : "race";   /* ("Your 250 heat is next": which heat is the line-up's, after the small race) */
         st.cls = { many: d ? d.nick : "", cls: d ? d.cls : "", next: "Your " + big.replace(/s$/, "") + " " + nl + " is next.", line: "The " + (d ? d.nick : "small class") + " are racing. Your " + big.replace(/s$/, "") + " " + nl + " is next." };
         if (MX.RCard) { st.yr = G.year; st.fm = formMap(); }
         if (ui.rc && (ui.ph === "race" || ui.ph === "gate")) raceSt(st, c, ixOf(c), ui.rc, null, null);
@@ -1773,6 +1773,7 @@
       if (!dayOn() || DAY.on || !G || G.over || G.race) return null;
       try { return DAY.D.due() || null; } catch (e) { stats.errors.push("day due: " + (e && e.message || e)); return null; }
     }
+    function smCls() { try { return MX.Day.nick(G).cls || G.cls || ""; } catch (e) { return G.cls || ""; } }   /* the small race's class in the same words as the season panel and the phones: "125 West" */
     function dayBig() { try { return MX.Day.nick(homeG()).many || "main class"; } catch (e) { return "main class"; } }
     function dayLine(d) { return (dayW() === "today" ? "Today" : "Tonight") + ": the " + d.cls + " " + d.label + ", then the " + dayBig() + "."; }
     function firstDay() { try { return MX.Show && MX.Show.firstOfDay ? !!MX.Show.firstOfDay(G) : (G.round ? (G.round.cur | 0) === 0 : true); } catch (e) { return G.round ? (G.round.cur | 0) === 0 : true; } }   /* the flight and the pre-game belong to the first race of the day (show.js firstOfDay: the small class's, or the big class's when the small one was skipped quietly) */
@@ -2199,7 +2200,7 @@
       disp = { cnt: pre };
       if (beatOn()) {   /* mxbeat: the riders leave as the gate drops; the drop's show plays on while the race runs (never awaited: the first beat's show cuts it) */
         var dd = disp, my = bt.show; await playEvents((r.ev || []).filter(function (e) { return e.e === "gate"; }));
-        playEvents((r.ev || []).filter(function (e) { return e.e !== "gate"; }), function () { return bt.show !== my; }).then(function () { if (disp === dd) disp = null; });
+        playEvents((r.ev || []).filter(function (e) { return e.e !== "gate"; }), function () { return bt.show !== my || disp !== dd; }).then(function () { if (disp === dd) disp = null; });
         return;
       }
       await playEvents(r.ev || []);
@@ -2804,7 +2805,7 @@
       return won || (fin && e.order.slice(1, 3).some(function (id) { return kOfId(id) >= 0; })) ? '<b class="mxp-winline">' + esc(t) + "</b>" : esc(t);
     }
     async function resultsPanel(e, simmed, sm) {   /* sm: the small class's race of the day (G is its season): no next race, no podium of the person's night, "Now the 250s" */
-      var c = G.cal[e.ri], last = G.last || {}, rt = (sm && G.cls ? G.cls + " " : "") + e.label + " results";
+      var c = G.cal[e.ri], last = G.last || {}, rt = (sm ? smCls() + " " : "") + e.label + " results";
       ui.lastRes = { label: e.label, order: e.order.slice(), city: c.city || c.venue };
       var TX = e.tm || last.tm || null, Tt = MX.Time, tmap = {}, topT = null;
       if (TX && Tt) TX.rows.forEach(function (r) { tmap[r[0]] = { laps: r[1], t: r[2], dnf: !!r[3] }; if (topT == null && !r[3]) topT = r; });
@@ -2838,11 +2839,11 @@
       /* [bcast] the podium's music (Megasong's finish) plays instead of the old fanfare when the package is on */ if (!(BCM && BCM.plays())) H.sfx("win"); /* [/bcast] */
       var B = BG(); if (B && B.celebrate && !reduced()) try { B.celebrate(); } catch (e) { }
       var tops = '<ol class="mxp-res" data-cols="1" aria-label="Season standings">' + L.slice(0, 5).map(function (r) { return resLi(r.id, r.place, '<span class="mxp-rx">' + r.pts + (r.place > 1 && top > r.pts ? " · -" + (top - r.pts) : " pts") + "</span>"); }).join("") + "</ol>";
-      await panel({ kind: "podium", eyebrow: roundOf(res.ri) + " · " + (c.venue || c.city), title: (sm && G.cls ? G.cls + ": " : "") + (c.city || c.venue) + " podium",
-        sub: esc(G.riders[res.cls[0]].name + " wins the night" + (c.title ? "" : " (no points: an exhibition)") + (sm ? ". The " + G.cls + " championship: the top five." + (G.over ? " " + G.riders[S.standings(G)[0].id].name + " is the " + G.cls + " champion." : "") : "")),
+      await panel({ kind: "podium", eyebrow: roundOf(res.ri) + " · " + (c.venue || c.city), title: (c.city || c.venue) + (sm ? " " + smCls() : "") + " podium",
+        sub: esc(G.riders[res.cls[0]].name + " wins the night" + (c.title ? "" : " (no points: an exhibition)") + (sm ? ". The " + smCls() + " championship: the top five." + (G.over ? " " + G.riders[S.standings(G)[0].id].name + " is the " + smCls() + " champion." : "") : "")),
         body: '<div class="mxp-podwrap"><div class="mxp-pod">' + podiumHTML(res.cls, function (id) { return res.pts[id] ? "+" + res.pts[id] + " pts" : (c.title ? "" : "exhibition"); }) + "</div>" + tops + "</div>",
         buttons: [{ id: "go", label: sm ? "Now the " + sm.now : fanLast() ? "Fantasy points" : G.over ? (G.one ? "The winner" : "The champion") : "Season standings" }], countdown: 15000, hold: function () { return annWaits("fan_best"); },   /* (nobody presses, Game speed Fast: whose sheet was the best is still heard) */
-        info: { kind: "podium", title: (c.city || c.venue) + " podium", pod: res.cls.slice(0, 3).map(function (id) { return G.riders[id].name; }) } });
+        info: { kind: "podium", title: (c.city || c.venue) + (sm ? " " + smCls() : "") + " podium", pod: res.cls.slice(0, 3).map(function (id) { return G.riders[id].name; }) } });
       if (MX.Pod3D) MX.Pod3D.hide(); annLeave(G.over && !sm ? "season" : "");   /* the podium is closed */
     }
     function susText() { try { if (!MX.Rough || !G.ro || !G.ro.s) return ""; var a = Object.keys(G.ro.s).filter(function (id) { return MX.Rough.back(G, id) && G.riders[id]; }).slice(0, 2).map(function (id) { return G.riders[id].name + " suspended, back at round " + MX.Rough.back(G, id); }); return a.join(" · "); } catch (x) { return ""; } }   /* number 10: for the phones' line */
