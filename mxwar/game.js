@@ -103,6 +103,7 @@ function fixSeason(){
   if(!LONG[cfg.series]) cfg.series="sx";
   var si=seasonInfo(cfg.sid);
   if(!si||si.series!==cfg.series){ var list=seasonsOf(cfg.series); cfg.sid=list.length?list[0].id:null; }
+  else if(si.tier&&MX.Class){ cfg.sid=MX.Class.baseId(si.id); }   /* both classes every race day: no Class row; an old setting that names a smaller class goes to the premier of that year */
 }
 function warOpts(){ var o={}, k, w=cfg.war||{}; for(k in DEF_WAR) o[k]=DEF_WAR[k]; for(k in w) if(DEF_WAR.hasOwnProperty(k)) o[k]=w[k];
   /* Real riders' strength: a setting saved before the row (it has the old "Real form" switch and no strength) keeps its meaning: form off = Off, form on = the old edges */
@@ -381,18 +382,8 @@ function drawSeries(){
   var box=$("seriesSeg");
   keepFocus(box,"data-sr",function(){
     box.innerHTML=segHTML([["sx","Supercross"],["mx","Motocross"],["smx","SMX Playoffs"]],cfg.series,"data-sr");
-    box.querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ if(cfg.series===b.dataset.sr) return; var y=(seasonInfo(cfg.sid)||{}).year, k=classOf(cfg.sid); cfg.series=b.dataset.sr;
-      var same=MX.Class?MX.Class.pick(IDX,cfg.series,y,k):seasonsOf(cfg.series).filter(function(s){ return s.year===y; })[0]; cfg.sid=same?same.id:null; drawSetup(); }); });
-  });
-}
-/* the Class row (class.js): directly under the series, only the classes this year has, biggest first, with that year's own names ("250cc", "125cc West", "125cc East"); hidden when the year has one */
-function drawClass(){
-  var box=$("classSeg"); if(!box) return; var si=seasonInfo(cfg.sid), o=si&&MX.Class?MX.Class.options(IDX,si.series,si.year):[];
-  if(o.length<2){ box.hidden=true; box.innerHTML=""; return; }
-  box.hidden=false;
-  keepFocus(box,"data-cl",function(){
-    box.innerHTML=segHTML(o.map(function(x){ return [x.id,x.cls]; }),cfg.sid,"data-cl");
-    box.querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ if(cfg.sid===b.dataset.cl) return; cfg.sid=b.dataset.cl; cfg.one=false; drawSetup(); }); });
+    box.querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ if(cfg.series===b.dataset.sr) return; var y=(seasonInfo(cfg.sid)||{}).year; cfg.series=b.dataset.sr;
+      var same=seasonsOf(cfg.series).filter(function(s){ return s.year===y; })[0]; cfg.sid=same?same.id:null; drawSetup(); }); });
   });
 }
 /* the program of a format in words ("2 heats of 20, the top 9 of each to the Main; LCQ of 22, the top 4; a 22-rider Main Event") */
@@ -454,7 +445,7 @@ function pointsWords(F){
 function openYearPicker(){
   var B=BG(); fixSeason();
   if(!B||!B.picker){ toast("The year list needs the page to finish loading."); return; }
-  var list=seasonsOf(cfg.series,classOf(cfg.sid)), groups=[], byDec={};
+  var list=seasonsOf(cfg.series), groups=[], byDec={};
   list.forEach(function(s){ var d=Math.floor(s.year/10)*10; if(!byDec[d]){ byDec[d]={head:d+"s",items:[]}; groups.push(byDec[d]); }
     byDec[d].items.push({id:s.id,name:String(s.year),meta:s.cls+" · "+plural(s.rounds,"round"),desc:"The real calendar and riders",detail:s.riders+" riders"}); });
   var oldY=function(){ B.picker.open({eyebrow:"Choose the year",title:LONG[cfg.series],sub:"Every season from "+list[list.length-1].year+" to "+list[0].year+": the real calendar and the real "+(list[0].cls||"premier")+" riders of that year.",
@@ -688,7 +679,7 @@ function syncRules(){
   $("rulesToggle").setAttribute("aria-expanded",String(open)); $("houseRules").hidden=!open; $("rulesLegend").hidden=!open;
 }
 $("rulesToggle").addEventListener("click",function(){ ui.rulesOpen=!ui.rulesOpen; syncRules(); });
-function drawSetup(){ fixSeason(); drawSeries(); drawClass(); drawSeasonCard(); drawRiders(); drawLength(); drawRules(); drawAnn(); drawBike(); drawGfx(); $("skillNote").textContent=BR.skillNote; syncStart(); }
+function drawSetup(){ fixSeason(); drawSeries(); drawSeasonCard(); drawRiders(); drawLength(); drawRules(); drawAnn(); drawBike(); drawGfx(); $("skillNote").textContent=BR.skillNote; syncStart(); }
 function setSpeedSeg(){ cfg.speed=normSpeed(cfg.speed); window.bgGameSpeed=cfg.speed; if(BOOTH) BOOTH.setSpeed(cfg.speed); $("speedSeg").querySelectorAll("button").forEach(function(x){ var on=x.dataset.s===cfg.speed; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); }
 $("speedSeg").querySelectorAll("button").forEach(function(b){ b.addEventListener("click",function(){ cfg.speed=b.dataset.s; setSpeedSeg(); save(); drawLength(); }); });
 function setSkillSeg(){ cfg.skill=normSkill(cfg.skill); if(G&&G.o) G.o.skill=cfg.skill; $("skillSeg").querySelectorAll("button").forEach(function(x){ var on=x.dataset.k===cfg.skill; x.classList.toggle("on",on); x.setAttribute("aria-pressed",String(on)); }); }
