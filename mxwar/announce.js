@@ -1296,6 +1296,7 @@ function create(o){
      intro line) that has nothing to say renders its alternative instead */
   function useAlt(it){ if(!it.alt||it.altUsed) return false; it.altUsed=true; it.ev=it.alt.ev; if(it.alt.role) it.role=it.alt.role; it.ctx=it.alt.ctx; return true; }
   function prepare(it){
+    if(it.xch) return XC?XC.prep(it):null;
     if(it.replay){ var rp=it.replay; return {ctx:{facts:rp.facts||{named:[]},slots:{},tags:{}},role:rp.role,out:rp.out,who:rp.role==="C"?"a":"b",est:rp.est||estMs(rp.role==="C"?"a":"b",rp.out.text)}; }   /* N5: the original call, said again over its clip */
     var ctx=null; try{ ctx=it.ctx?it.ctx():baseCtx(); }catch(e){ ctx=null; if(o.debug) throw e; }
     if(!ctx) return useAlt(it)?prepare(it):null;
@@ -1315,6 +1316,7 @@ function create(o){
   }
   function staleFol(ev,pr){ var bm=BMM(); if(!bm||!pr.out) return false; var tx=tplText(pr.out.tpl), rn=A.usedRn[pr.out.tpl]; return (rn!=null&&bm.races()-rn<=2)||(!!tx&&bm.tierOf(ev,pr.role,tx)>=3); }
   function emit2(it,cut){
+    if(it.xch) return XC?XC.emit(it,cut):false; if(XC&&XC.instead(it,cut)) return true;   /* (2026-12-28) Adam and Eric together: exchanges.js */
     if(it.follow&&it.parent&&!it.answer&&(!A.booth.cur||A.booth.cur.id!==it.parent)) return false;   /* another line came between the call and its answer: the answer is dropped (Hutch's answer to Wes's question still comes after a call that cut in) */
     var pr=it.pre||prepare(it); if(TR&&it.pre&&pr&&!TR.ok(it.ev,{role:pr.role,tags:tplTags(pr.out.tpl),text:tplText(pr.out.tpl)},pr.ctx,pr.out,it.follow)) pr=prepare(it); it.pre=null;   /* (a line made a moment ago is looked at again as it is said) */
     if(!pr) return false;
@@ -1385,7 +1387,7 @@ function create(o){
     if(it.ev==="board_sideways"&&A.race) A.race.sideways=true;
     if(it.ev==="engines"&&A.race){ A.race.enginesSaid=true; A.q=A.q.filter(function(x){ return x.ev!=="engines"||x.follow; }); }
     /* the analyst's follow-up of a call (one line, about 1.2 s after an interrupt, 0.7 s after a pass) */
-    var askQ=REC&&role==="C"&&EV[it.ev].p==="F"&&/\?\s*$/.test(String(out.text||"")); if(role==="C"&&(it.followP||askQ)&&chance(askQ?1:it.followP)){ var fcr=REC&&/^crash_(remount|out)$/.test(it.ev), fu=q(it.ev,{role:"A",pri:fcr?2:1,due:A.now+line.est+(it.pri===3?1200:700),ttl:fcr?8:5,ctx:it.ctx,follow:true,budget:false,story:it.story,showT:it.showT,key:it.pri===3&&/war/.test(it.ev)?"warf@"+lapNo():null}); if(fu){ if(askQ) fu.keep=1; if(it.showT) fu.showT=1; if(it.hard!=null){ fu.hard=it.hard; fu.exp=Math.min(fu.exp,it.hard); } fu.parent=line.id; if(REC){ var ct=tplText(out.tpl), cg=tplTags(out.tpl); fu.call={tags:cg,tpl:ct,text:out.text,n:cg.indexOf("many")>=0?3:(ct.match(/\{(?:you|otherLast|last\d?|p\d|[abc]Last|[abc]|aheadLast|behindLast)\}/g)||[]).length}; } } }
+    var askQ=REC&&role==="C"&&EV[it.ev].p==="F"&&/\?\s*$/.test(String(out.text||"")), xa=!askQ&&role==="C"&&!it.follow&&!!XC&&XC.answer(it,line); if(!xa&&role==="C"&&(it.followP||askQ)&&chance(askQ?1:it.followP)){ var fcr=REC&&/^crash_(remount|out)$/.test(it.ev), fu=q(it.ev,{role:"A",pri:fcr?2:1,due:A.now+line.est+(it.pri===3?1200:700),ttl:fcr?8:5,ctx:it.ctx,follow:true,budget:false,story:it.story,showT:it.showT,key:it.pri===3&&/war/.test(it.ev)?"warf@"+lapNo():null}); if(fu){ if(askQ) fu.keep=1; if(it.showT) fu.showT=1; if(it.hard!=null){ fu.hard=it.hard; fu.exp=Math.min(fu.exp,it.hard); } fu.parent=line.id; if(REC){ var ct=tplText(out.tpl), cg=tplTags(out.tpl); fu.call={tags:cg,tpl:ct,text:out.text,n:cg.indexOf("many")>=0?3:(ct.match(/\{(?:you|otherLast|last\d?|p\d|[abc]Last|[abc]|aheadLast|behindLast)\}/g)||[]).length}; } } }
     try{ say(line); }catch(e){}
     if(capt) try{ capt(line); }catch(e){}
     return true;
@@ -1435,6 +1437,7 @@ function create(o){
   function tick(now){
     if(now!=null) A.now=now;
     if(A.paused) return;
+    if(XC) XC.tick();
     var b=A.booth, t=A.now;
     if(TR){ TR.watch(); raceWatch(); lap1Watch(); }
     lineScan();   /* n16: the inside and outside lines */
@@ -1453,7 +1456,7 @@ function create(o){
       if(A.race&&A.race.sideways&&it.ev!=="gate_drop"){ /* nothing between "sideways" and the drop */ return; }
       /* an interrupt cuts a normal or filler line that is speaking, unless that line is nearly over (under 0.9 s left: it waits for the
          end, nobody is cut off in the last word) or has run long (past 1.4 times its length: a slow voice is cut after all) */
-      if(busy){ if(it.pri===3&&b.cur&&(b.cur.pri<3||((it.ev==="checkered"||it.ev==="photo_finish")&&b.cur.ev!==it.ev))&&!b.cur.done&&cutOK(b.cur,t,it)){ emit(it,true); } return; }
+      if(busy){ if((it.pri===3||(XC&&b.cur&&b.cur.xch&&XC.cutOK(it)))&&b.cur&&(b.cur.pri<3||((it.ev==="checkered"||it.ev==="photo_finish")&&b.cur.ev!==it.ev))&&!b.cur.done&&cutOK(b.cur,t,it)){ emit(it,true); } return; }
       var gap=gapNeeded(it); if(t<lastEnd()+gap) return;
       /* a normal line that would still be speaking when the next lap's cards turn (a war call there would cut it) waits for that moment, while it
          stays true long enough */
@@ -1473,7 +1476,7 @@ function create(o){
   /* may an interrupt cut the line that is speaking? A BIG or HUGE line: never (unless it has run past 2.5 times its length: a stuck engine).
      A lively or calm line: when more than 0.9 s of it is left, or it has run long (1.4 times its length). A line chained after another
      (the post-race read-outs) waits for it instead of cutting it (INTENSITY.md 5.2, 6.3). */
-  function cutOK(cur,t,it){ if(it.post) return false; var lv=cur.lv|0, left=A.booth.until-t; if(it.ev==="checkered"||it.ev==="photo_finish") return left>300;   /* the flag waits for nobody */
+  function cutOK(cur,t,it){ if(it.post) return false; if(cur.xch) return !!(XC&&XC.cutOK(it)); var lv=cur.lv|0, left=A.booth.until-t; if(it.ev==="checkered"||it.ev==="photo_finish") return left>300;   /* the flag waits for nobody */
     if(lv<2&&t<cur.at+650&&cur.est>1200) return false;   /* (announcers audit) a line is heard for a moment before another cuts it: never chopped in its first word */
     if(lv===2&&(it.ev==="lead_change"||it.ev==="last_lap_battle"||it.ev==="crash_out")) return left>1500&&t>=cur.at+650;   /* a new leader does not wait for the rest of a lively line */
     if(lv>=2) return t>cur.at+cur.est*2.5; return left>900||t>cur.at+cur.est*1.4; }
@@ -2902,6 +2905,7 @@ function create(o){
     var bigAt=n3?n3.due:Infinity; if(lapEnd!=null&&lapEnd<bigAt) bigAt=lapEnd;
     var fit=room+700;   /* a line may end up to 0.7 s after the next call is due: that call waits for it (a line with under 0.9 s left is never cut) */
     if(lapEnd!=null&&A.race.lap>=A.race.len) fit=room;   /* (2026-12-28) but not over the flag: on the last lap a talk line ends before the winner is home */
+    if(XC&&XC.talk(t,room)){ tk.gap=null; tk.n++; return true; }   /* (2026-12-28) the two of them about what is happening (exchanges.js) */
     var cl=rclock(), rows=cl!=null?liveRows(cl):null, short=null;
     function said(cd,it){ if(TR) TR.told(cd.k,cd); tk.at[cd.k]=t; if(!cd.race) tk.ctxAt=t; tk.gap=null; tk.n++; if(cd.mark) cd.mark(); tk.emptyRun=it&&it.pre&&it.pre.out&&it.pre.out.refs&&it.pre.out.refs.length?0:(tk.emptyRun|0)+1;
       if(cd.k==="you"&&A.race) A.race.youTalkN=(A.race.youTalkN|0)+1; if(A.race){ var tn9=A.race.topN||(A.race.topN={}); tn9[cd.k]=(tn9[cd.k]|0)+1; }
@@ -4412,10 +4416,10 @@ function create(o){
   function setTrack(t){ t=t||{}; A.track.layout=t.layout||null; A.track.sectionAt=typeof t.sectionAt==="function"?t.sectionAt:null; }
   /* the variety memory (which lines were heard and how long ago) and the sitting's flags, for the page to keep with its save */
   function state(){ var age={}, sd={}; for(var k in A.used) age[k]=Math.max(0,Math.round(A.now-A.used[k])); for(var h in A.said){ var a=A.now-A.said[h]; if(a<SAIDMS) sd[h]=Math.max(0,Math.round(a)); }
-    var out={v:1,recent:A.recent,age:age,sit:A.sit,said:sd,showRing:A.showRing,showNo:A.showNo,night:A.night};   /* N5: the shows' memory (the last shows' sentences, this night's told facts) */
+    var out={v:1,recent:A.recent,age:age,sit:A.sit,said:sd,showRing:A.showRing,showNo:A.showNo,night:A.night}; if(XC) out.xm=XC.state();   /* N5: the shows' memory (the last shows' sentences, this night's told facts) */
      if(A.mem){ memPrune(); out.mem=A.mem; }   /* mxann4: mem = the ledger (what was said about the season: a reload grades the right pick and tells nothing twice) */
     return JSON.parse(JSON.stringify(out)); }   /* said: the texts of the last 10 minutes (hashes), so a reload never repeats them */
-  function restore(st,now){ if(!st||st.v!==1) return; if(now!=null) A.now=now; if(Array.isArray(st.recent)) A.recent=st.recent.slice(-12); if(st.age) for(var k in st.age) A.used[k]=A.now-(+st.age[k]||0); if(st.sit) for(var k2 in st.sit) A.sit[k2]=st.sit[k2]; if(st.said&&typeof st.said==="object") for(var h in st.said) A.said[h]=A.now-(+st.said[h]||0);
+  function restore(st,now){ if(!st||st.v!==1) return; if(now!=null) A.now=now; if(st.xm&&XC) XC.restore(st.xm); if(Array.isArray(st.recent)) A.recent=st.recent.slice(-12); if(st.age) for(var k in st.age) A.used[k]=A.now-(+st.age[k]||0); if(st.sit) for(var k2 in st.sit) A.sit[k2]=st.sit[k2]; if(st.said&&typeof st.said==="object") for(var h in st.said) A.said[h]=A.now-(+st.said[h]||0);
     if(st.showRing&&typeof st.showRing==="object"){ A.showRing=JSON.parse(JSON.stringify(st.showRing)); A.showNo=+st.showNo||0; } if(st.night&&typeof st.night==="object"&&st.night.set) A.night={key:String(st.night.key||""),set:JSON.parse(JSON.stringify(st.night.set)),cur:{}};
     if(st.mem&&typeof st.mem==="object"&&st.mem.v===1&&st.mem.jid) try{ A.mem=JSON.parse(JSON.stringify(st.mem)); }catch(e){} }   /* an older state without it restores as before; a ledger of another season is dropped on its first use (memL: the journal's id) */
   function set(k,v){ if(k==="rec"){ setRec(v); return; } if(k==="recHas"){ o.recHas=typeof v==="function"?v:null; return; } if(k==="recPair"){ o.recPair=typeof v==="function"?v:null; return; } if(k==="speed"||k==="chatter"||k==="era"||k==="lapMs") o[k]=v; if(k==="sayNames"){ sayNames=v||{}; A.names={}; } }
@@ -4434,6 +4438,9 @@ function create(o){
   function liveLine(){ var c=A.booth.cur; return !!(c&&!c.done&&!c.post&&A.race&&A.race.gated&&c.ev!=="checkered"&&c.ev!=="photo_finish"&&(A.booth.fb||A.now<A.booth.until)); }
   function reset(){ A.showUntil=0; A.q=[]; A.race=null; A.R=null; A.rmap=null; A.rounds={}; var b=A.booth; b.until=0; b.cur=null; }
 
+  /* (2026-12-28) Adam and Eric together: the whole exchanges (exchanges.js), asked by emit2, prepare, cutOK, tick, talk and the call's follow-up */
+  var XC=null; try{ XC=MX.Exchanges&&MX.Exchanges.attach({A:A,o:o,rec:function(){ return REC; },T:TMm,clock:rclock,rows:liveRows,lapsKnown:lapsKnown,nextBigAt:nextBigAt,seat:seatId,rider:rider,human:isHumanSeat,
+    pic:PIC,mem:BMM,rnd:rnd,trend:trendOf,setStory:setStory,say:function(l){ say(l); },dropQ:dropQ,resolveAfter:resolveAfter,emit:emit,told:recTold})||null; }catch(e){ XC=null; }
   /* the booth must never break the game: a bug in here is swallowed (and logged once), the race goes on. create({debug:true}) throws instead
      (the tests). */
   var warned=false;

@@ -61,6 +61,8 @@
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/rough-ui.js"); if (t.indexOf("../mxwar/injury.js") < 0) t.splice(j >= 0 ? j + 1 : t.length, 0, "../mxwar/injury.js"); } })();
   /* the long pre-game and post-game of a round (mxwar/race-show.js), right after the talk of the shows (show-talk.js); the phones never load it */
   (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/show-talk.js"); if (j >= 0 && t.indexOf("../mxwar/race-show.js") < 0) t.splice(j + 1, 0, "../mxwar/race-show.js"); } })();
+  /* Adam and Eric together (mxwar/exchanges-28.js the texts, mxwar/exchanges.js the player): after the recorded booth's player, as on the solo page */
+  (function () { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === "mxwar") { var t = LIST[i].files.tv, j = t.indexOf("../mxwar/boothclips.js"); if (j >= 0 && t.indexOf("../mxwar/exchanges.js") < 0) t.splice(j + 1, 0, "../mxwar/exchanges-28.js", "../mxwar/exchanges.js"); } })();
   var tvDefs = {}, phoneDefs = {}, loaded = {}, loading = {};
   function get(id) { for (var i = 0; i < LIST.length; i++) if (LIST[i].id === id) return LIST[i]; return null; }
   function loadOne(src) {

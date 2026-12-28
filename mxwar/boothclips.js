@@ -26,7 +26,7 @@ if(MX.BoothClips) return;
 var KEY="mxw_booth_rec", doc=g.document;
 var D={idx:null,p:null,url:"",base:"",opt:{},on:true,packs:{},q:[],active:0,seq:0,cur:null,own:null,attached:false,tick:0,busy:0,
   st:{played:0,captionOnly:0,dropped:0,why:{},missing:0,missingKeys:[],late:0,unloaded:0,fetchedBytes:0,fetches:0,decoded:0,evicted:0,firstMs:[],lines:0}};
-var ENGINE={withVoice:true,play:function(l,d,b){ return play(l,d,b); },stop:function(){ stop(); }};
+var ENGINE={withVoice:true,play:function(l,d,b){ return play(l,d,b); },stop:function(m){ return stop(m); }};
 
 function now(){ return g.performance&&performance.now?performance.now():Date.now(); }
 function lsGet(){ try{ return g.localStorage.getItem(KEY); }catch(e){ return null; } }
@@ -39,7 +39,7 @@ function isTV(){
 }
 function budgetAll(){ return D.opt.memBytes||(isTV()?8*1048576:16*1048576); }
 function budget(){ return sliced()?budgetAll()*0.5:budgetAll(); }   /* the decoded sound; the other half holds the packs as they came (MP3) when clips are decoded one by one */
-function W(w){ if(typeof w==="string"&&/^V\d+$/.test(w)) return w; if(w==="L") return "L";   /* (E3: the reporter, speaker L, her clips are "L|the sentence") */ return w==="b"||w==="A"?"A":"C"; }   /* (number 15: a rider's own voice, "V3|the sentence", is a clip of its own role) */
+function W(w){ if(typeof w==="string"&&/^V\d+$/.test(w)) return w; if(w==="L"||w==="D") return w;   /* (D: Adam and Eric together, a whole exchange in one clip, exchanges.js) */   /* (E3: the reporter, speaker L, her clips are "L|the sentence") */ return w==="b"||w==="A"?"A":"C"; }   /* (number 15: a rider's own voice, "V3|the sentence", is a clip of its own role) */
 function hash(s){ var h=5381; s=String(s); for(var i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return Math.abs(h); }
 function clips(){ return D.idx&&D.idx.clips||{}; }
 
@@ -510,14 +510,18 @@ function poll(me,endCtx){
   if(left<=0||now()>me.wall){ finish(me); return; }
   me.timers.push(setTimeout(function(){ poll(me,endCtx); },Math.max(8,Math.min(60,left*1000))));
 }
-function stop(){
-  var me=D.cur; if(!me) return; D.cur=null; me.fin=true; me.timers.forEach(clearTimeout); me.done=null;
+function stop(how){
+  var me=D.cur; if(!me) return 0; D.cur=null; me.fin=true; me.timers.forEach(clearTimeout); me.done=null;
   if(me.snd&&me.cx){
-    var cx=me.cx, t=cx.currentTime, m=me.snd.master; D.busy=Math.min(D.busy,t+0.02);
-    try{ m.gain.cancelScheduledValues(t); m.gain.setValueAtTime(m.gain.value,t); m.gain.linearRampToValueAtTime(0,t+0.012); }catch(e){}
-    me.snd.nodes.forEach(function(n){ try{ if(n.stop) n.stop(t+0.016); }catch(e){} });
-    setTimeout(function(){ me.snd.nodes.forEach(function(n){ try{ n.disconnect(); }catch(e){} }); },80);
+    var cx=me.cx, t=cx.currentTime, m=me.snd.master, at=t, fo=0.012, X=null;
+    if(how==="soft"&&me.line&&me.line.xch&&MX.Exchanges){ try{ X=MX.Exchanges.cutAt(me.line,me.t,t); }catch(e){ X=null; } if(X&&X.at>=t&&X.at<t+1.5){ at=X.at; fo=X.fade; } }   /* (an exchange ends with the turn now speaking, or fades: exchanges.js) */
+    D.busy=Math.min(D.busy,at+fo+0.008);
+    try{ m.gain.cancelScheduledValues(at); m.gain.setValueAtTime(m.gain.value,at); m.gain.linearRampToValueAtTime(0,at+fo); }catch(e){}
+    me.snd.nodes.forEach(function(n){ try{ if(n.stop) n.stop(at+fo+0.004); }catch(e){} });
+    setTimeout(function(){ me.snd.nodes.forEach(function(n){ try{ n.disconnect(); }catch(e){} }); },Math.round((at+fo-t)*1000)+80);
+    return Math.round((at-t)*1000);
   }
+  return 0;
 }
 
 /* ---------------- "Hear them": two recorded lines through the voice queue (captions, ducking, roar as in a race) ---------------- */
