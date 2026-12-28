@@ -757,7 +757,27 @@ $("menuBtn").addEventListener("click",()=>{
   if(result) menuResult();
   focusTV($("resumeBtn").style.display!=="none"?$("resumeBtn"):$("startBtn"));
 });
-$("resumeBtn").addEventListener("click",()=>showSetup(false,true));
+$("resumeBtn").addEventListener("click",()=>{
+  if(!G&&ui.cont){   // a fresh page: Continue the last game (the same path as "Continue last game" under Save and load)
+    const au=document.querySelector("#svbar button[data-a=au]"); if(au&&!au.disabled) au.click();
+    if(!G){ ui.cont=false; $("resumeBtn").style.display="none"; syncStart(); }
+    return;
+  }
+  showSetup(false,true);
+});
+/* a fresh page with an unfinished game saved: the dock offers Continue (gold) beside New game, on screen without scrolling, as the other
+   games do (it was only "Continue last game" at the foot of the page, under Start Risk) */
+function contOffer(){
+  ui.cont=false; if(G) return false;
+  let a=null; try{ a=Saves.get?Saves.get("risk","auto"):null; }catch(e){ a=null; }
+  const d=a&&a.data; if(!d||!d.G||d.G.over||!d.G.players) return false;
+  const t=d.stats&&d.stats.turns;
+  ui.cont=true; $("resumeBtn").style.display="block"; $("resumeLabel").textContent="Continue"; syncStart();
+  const sub=$("resumeSub"), box=sub.parentNode, tn=t?"Turn "+t:"Setting up";   // the longest line that fits the half-width button
+  const pl=d.G.players[d.G.turn]||{}, who=pl.human&&d.G.players.filter(x=>x.human).length===1?"Your turn":(pl.name||"")+(pl.human?"'s turn":" to play");
+  for(const line of [tn+" · "+(Saves.when&&a.ts?Saves.when(a.ts):who),tn+" · "+who,tn]){ sub.textContent=line; if(!box.clientWidth||sub.scrollWidth<=box.clientWidth) break; }
+  focusTV($("resumeBtn")); return true;
+}
 // the new game is dealt before the map comes back, so the map never shows the old game for a moment and the new turn's pulse is not late
 $("startBtn").addEventListener("click",()=>{ Sound.skip(); closeWin(); $("winBox").classList.remove("show"); startGame(); showSetup(false); armBack(); });
 
@@ -1144,7 +1164,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 Skins.apply("risk"); Sound.mountButton(); Sound.music("risk");
-deviceCopy(); drawSetup(); saveBar.refresh(); showSetup(true);
+deviceCopy(); drawSetup(); saveBar.refresh(); showSetup(true); contOffer();
 if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
 window.__risk={get G(){ return G; },get V(){ return V; },cfg:cfg,skill:()=>cfg.skill,send:send,get ctrl(){ return ctrl; },get board(){ return board; },startGame:startGame,get stats(){ return stats; },ui:ui,refresh:()=>{ if(G) refresh(); }};
 })();
