@@ -1013,7 +1013,7 @@ function create0(host,hooks){
     let T0=T;   /* (the race clock before this frame: dtP below) */
     if(SHOW){ const h0=HOMES; SHOW.pre(dt); if(HOMES!==h0){ racing=mode==="race"; T0=1e12; } }   /* (the riders of another race have just come or gone, THE CAST: they are only placed in this frame) */   /* number 14: the clip's clock, or its camera search */
     if(LIVE&&racing) liveStep(dt);   /* a time-model race: the model's clock (the lap loop below is the view's own clock) */
-    const dtM=LIVE&&racing?dt*LIVE.rate:dt;   /* the motion zone's time step: the race clock's (its rate: 1 in the game; a test's faster clock moves the pack as a sped-up race) */
+    const dtM=LIVE&&racing?Math.max(0,T-T0):dt;   /* the motion zone's time step: the race clock's OWN step this frame, as the speed plan's below (N1: it was the picture's step times a smoothed rate: whenever a picture came early or late, and in the first half second of every slow motion, a man went along the road by one time and across it by another, and the solid bikes braked him by a third) */
     ENG.dt=dt;
     const dtP=LIVE&&racing?Math.max(0,T-T0):dt;   /* the speed plan's step (the milestone 2 motion hotfix, below): the race clock's OWN step this frame, exact (the schedule moved by exactly this much race time;
                                                       the smoothed rate in dtM lags a clock that stops or starts again): 0 while the clock waits (nobody moves, the plan waits), its whole step from the frame it runs again */
@@ -1180,7 +1180,7 @@ function create0(host,hooks){
     }
     /* the frames and the lateral lines, front to back (as drawn) */
     const ordB=ordA.slice().sort((a,b)=>(b.D-a.D)||(a.k-b.k)), loopStart=!(C.S&&C.S.n), turn1=loopStart?C.hsD:C.Ls, sl=racing&&!atGate&&slOn(); if(sl&&dt>0&&lapNo<=1&&!ZP.all) startLanes();   /* (brief 91: the lanes of the start) */
-    if(racing&&!atGate&&dtM>0) LA.step(rs,C);
+    if(racing&&!atGate&&dt>0) LA.step(rs,C);
     for(let a=0;a<ordB.length;a++){
       const r=ordB[a];
       let fr;
@@ -1270,7 +1270,7 @@ function create0(host,hooks){
       if(dt>0&&T<2.5&&(r.init||r.rem)){ for(let b2=0;b2<a;b2++){ const o=ordB[b2]; if(!(o.onStart&&r.onStart)||o.crash||o.gone||Math.abs(apart(o.D-r.D))>=2.0) continue;   /* (N1: in the first moments after the gate only; from then on r3d-solid.js keeps them apart, at a pace a bike can have: this rule threw a slow man 5 cm aside in one picture) */
           const dp=lat0-(o.latP!=null?o.latP:o.lat); if(Math.abs(dp)<0.76||Math.abs(r.lat-o.lat)>=0.76) continue;   /* (inside each other already last frame: left to the speed plan) */
           const sg=dp>0?1:-1, nl=o.lat+sg*0.76; if(nl<ia-0.15||nl>ib+0.15) continue; const lm=Math.max(0.02,vSide*dtM); r.lat+=clamp(nl-r.lat,-lm,lm); if(r.vl*sg<0) r.vl=0; } }   /* (brief 74: at most vSide sideways, never a jump; the speed plan takes the rest) */
-      r.vlD=dtM>0&&(r.init||r.rem)?(r.lat-lat0)/dtM:(r.vl||0);   /* (brief 74, defect 4) how fast he is REALLY drawn moving sideways this frame, every limit included: the heading follows it (rider(): the bike points where it goes) */
+      r.vlD=r.init||r.rem?dtM>0?(r.lat-lat0)/dtM:dt>0?0:(r.vl||0):(r.vl||0);   /* (brief 74, defect 4) how fast he is REALLY drawn moving sideways this frame, every limit included: the heading follows it (rider(): the bike points where it goes) */
       r.latP=lat0;
     }
     if(racing&&!atGate&&dtM>0) SOL.step(rs,C,dtM,T);   /* (N1: nobody rides through anybody: r3d-solid.js) */
