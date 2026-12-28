@@ -1,5 +1,5 @@
 // Offline cache for Motocross War (the season files data/<series>-<year>.js are cached on first use: every .js the page fetches is stored) (bump VERSION to force update)
-const VERSION = "mxwar-v148";
+const VERSION = "mxwar-v150";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 // [bcast] the music (mxshow S0): mxwar/audio/<pkg>/ (pkg.json + the content-hashed .m4a files) lives in its own cache, filled on first use and KEPT across
 // versions (a new VERSION never re-downloads audio: a changed file has a new name), cache-first; Range requests (the streamed menu tracks) are answered
@@ -40,6 +40,8 @@ ASSETS3D.push("./r3d-short.js");   /* N1: nobody loses his time in the air; who 
 ASSETS3D.push("./r3d-rideable.js");   /* N1: the measured ground without its steps */
 ASSETS3D.push("./r3d-lineone.js");   /* N1: the line at the end of lap 1 is no step */
 ASSETS3D.push("./r3d-straight.js");   /* N1: outdoors a straight is straight */
+ASSETS3D.push("./r3d-gas.js");   /* N1: gas and brakes grow and fade */
+ASSETS3D.push("./r3d-zip.js");   /* N1: the field plans its start together */
 ASSETS3D.push("./r3d-motion.js");   // the physics audit: the picture moves like a bike (the drawn line, the back wheel on its line, the wheels' road speed; a line of its own: the list above is synced)
 ASSETS3D.push("./r3d-helmet.js");   // the helmet and goggles of the owner's photographs (r3d-rider-model.js and r3d-rider-apparel.js import it)
 ASSETS3D.push("./r3d-leap.js");   // the leap: in the air the bike is one body, and how it comes down (race3d.js imports it; a line of its own: the list above is synced)
