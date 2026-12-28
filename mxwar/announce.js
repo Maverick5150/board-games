@@ -1247,7 +1247,7 @@ function create(o){
     return again||near||weak||fb;
   }
   /* (2026-12-28) a place said again in this race ("In second." for the third time in the order reads): while the race runs, the same place in other words of the recording ("Running second.", "Holding second."), whole phrases as they were recorded */
-  var RECPLW=/^In (first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\.$/, RECPLA=["Running ","Holding ","Runs ","Sits "], RECPL1=["Out in front.","Up front."];   /* (first: "Hill, out in front.") */
+  var RECPLW=/^In (first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\.$/, RECPLA=["Running ","Holding ","Runs ","Sits "], RECPL1=["Out in front.","Up front.","Heads the field.","Still in front."];   /* (first: "Hill, out in front."; the last two once they are recorded) */
   function recPlaceSwap(role,out){ var r=A.race, h=r&&r.hu, has=o.recHas, ch=false; if(!h||!out.units||typeof has!=="function"||!r.gated||r.ckSaid||r.flagged) return;
     out.units.forEach(function(u){ var m=u.nm?null:RECPLW.exec(u.key||u.c), i, a, ok; if(!m||!h[role+"|"+(u.key||u.c)]) return;
       var alts=m[1]==="first"?RECPL1:RECPLA.map(function(x){ return x+m[1]+"."; });
