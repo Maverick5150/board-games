@@ -25,7 +25,7 @@ function css(){ if(!doc||doc.getElementById("mxivCss")) return; var s=doc.create
 var CAPS=["Adam","Eric"];
 function who(role,p){ return role==="C"?"Adam":role==="A"?"Eric":role==="L"?(MX.Interviews&&MX.Interviews.ladyName?MX.Interviews.ladyName():"Victoria"):(p&&p.name||""); }
 function kept(){ try{ return MX.Interviews&&MX.Interviews.last&&MX.Interviews.last(); }catch(e){ return null; } }
-function eventTitle(G){ var kd=kept(), nm=kd&&kd.city||"", kind=kd&&kd.kind==="main"?"Main Event":kd&&kd.kind==="moto"?"Moto":"", lab=kd&&kd.label||""; return (nm||"")+(kind?" - "+kind:(lab&&nm?" - "+lab:""))||lab||"The race"; }
+function eventTitle(G){ var kd=kept(), nm=kd&&kd.city||"", kind=kd&&kd.kind==="main"?"Main Event":kd&&kd.kind==="moto"?"Moto":"", lab=kd&&kd.label||"", dc=""; try{ if(MX.Day&&G&&MX.Day.small(G)) dc=MX.Day.nick(G).cls+" "; }catch(e){} return (nm||"")+(kind?" - "+dc+kind:(lab&&nm?" - "+dc+lab:""))||lab||"The race"; }   /* (the smaller class says its class: "Race winner, 125 West Main Event, Los Angeles") */
 function eventSub(G){ var kd=kept(); if(kd&&kd.one) return (kd.year||G.year||"")+" "+(kd.sname||G.seriesName||"")+" - single race"; return (kd&&kd.year||G.year||"")+" "+(kd&&kd.sname||G.seriesName||"")+(kd&&kd.rn!=null&&kd.rounds?" - Round "+kd.rn:""); }
 var SAD=/^(fall|dnf|s_bad|back|passed|l_lost|l_held|t_ruts|t_whoops|t_rough)/, GLAD=/^(win|took_lead|c_win|p2|pass$|l_pass|climb)/, MOVE=/^(pass|battle|l_push|l_out|t_in|t_out|s_hole|alone)/;
 var HARD=/(q_dnf|q_fall|q_back|f_fall)/, HARDW=/tough one|better luck|wasn't the day/i, NICE=/(q_win|q_p2|q_p3|q_climb|f_pass|f_fast)/, NICEW=/congratulations|celebrate|enjoy the moment|great stuff/i;   /* (her own lines: serious about a fall or a lost race, bright about a win: r3d-lady-b.js moves and looks that way) */
@@ -50,7 +50,7 @@ function lineOf(s,p){ return {who:s.who,units:s.units,text:s.text,rate:s.who.cha
 function play(G,o){
   o=o||{}; var IV=MX.Interviews; if(!IV||!doc||!o.V||!on()) return null; if(!IV.wanted(G)) return null;
   var B0=MX.BoothClips, has=o.has||(B0&&B0.on&&B0.on()&&B0.has?function(r,u){ return B0.has(r,u); }:undefined);   /* (the recorded booth: only what can be said is planned; with her own clips Victoria asks) */
-  var plans=IV.plan(G,{has:has,limit:o.limit}); if(!plans||!plans.length) return null; IV.heard(plans);
+  var lim0=o.limit||IV.limitNext||0; IV.limitNext=0; var plans=IV.plan(G,{has:has,limit:lim0,brief:lim0>0&&lim0<=30000}); if(!plans||!plans.length) return null; IV.heard(plans);
   try{ if(o.V&&o.V.interviewWoman&&plans.some(function(p){ return !!p.lady; })) o.V.interviewWoman(true); }catch(e){}   /* (her figure is made while the show begins) */
   css(); var host=o.host||doc.body, root=doc.createElement("div"); root.className="mxiv"; root.setAttribute("aria-live","polite");
   var soft=false;   /* (the CEO, 2026-12-27: "crystal clear": no blur in the interview either; the soft edge of the picture also fell on the rider's face when the two stood side by side) */

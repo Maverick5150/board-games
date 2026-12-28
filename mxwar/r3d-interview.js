@@ -9,6 +9,7 @@
    createInterview(env) -> I: I.start(spec), I.stop(), I.on, I.i, I.J (his joints for poseRider), I.bikeM, I.ext[] ({i, J, bikeM}: team mates posed the same way), I.step(dt, T, level, talking, tone, ask, key), I.camera(shot, u) -> {eye, target, fov}.
    env = {THREE, scene, gy(x, z)}. The set is made once in start() (about 6,000 triangles, 12 draw calls) and taken out by stop(). */
 import {createMan} from "./r3d-iv-man.js";
+import {handsOfMan,HK_EXT,micSpot} from "./r3d-hand.js";   /* (2026-12-28: the hands that are hands: on his hip, pointing, a fist, on his chest) */
 import {makeStatic} from "./r3d-iv-folk.js";
 import {createIvCrew,dress,hex,jacket,lin} from "./r3d-iv-crew.js";
 const PI=Math.PI;
@@ -45,14 +46,14 @@ export function stageAny(world,C,G,x0,z0,sx,sz){ let best=null; for(let r=0;r<=9
   return best; }
 export function createInterview(env){
   const THREE=env.THREE, scene=env.scene, gy0=env.gy||((x,z)=>0);
-  const I={on:false,i:-1,level:0,talk:0,ask:0,J:null,bikeM:new Float64Array(16),ext:[],x:0,y:0,z:0,kind:"",guests:null,shared:false}, HER={on:false,P:new Float32Array(33)}; let spec=null, t=0, M=null, own=[], grp=null, statics=null, CR=null, bottle=null, mic=null, MECH=null, FANS=[], WALK=[], RP=null, repC=null, repS=null, LKS=[], curShot="close", setup=0, camSide=1, anchor={x:0,z:0}, E1=[1,0], RR=[0,1], gesture=null, gT=0, gD=1, gNext=2.5, gi=0, tone=0, key="", drink=0, lastLevel=0, kick=0, nodT=-9, looks=0, tLook=0, shW=0;
+  const I={hk:["WAIST","RELAX","hip",null,1,0],handsOf:k=>{ if(k===I.i) return I.hk; for(let q=0;q<I.ext.length;q++) if(I.ext[q].i===k) return HK_EXT; return null; },on:false,i:-1,level:0,talk:0,ask:0,J:null,bikeM:new Float64Array(16),ext:[],x:0,y:0,z:0,kind:"",guests:null,shared:false}, HER={on:false,P:new Float32Array(33)}; let spec=null, t=0, M=null, own=[], grp=null, statics=null, CR=null, bottle=null, mic=null, MECH=null, FANS=[], WALK=[], RP=null, repC=null, repS=null, LKS=[], curShot="close", setup=0, camSide=1, anchor={x:0,z:0}, E1=[1,0], RR=[0,1], gesture=null, gT=0, gD=1, gNext=2.5, gi=0, tone=0, key="", drink=0, lastLevel=0, kick=0, nodT=-9, looks=0, tLook=0, shW=0;
   const out={eye:[0,0,0],target:[0,0,0],fov:30}; I.out=out;
   const V3=()=>new THREE.Vector3(), hv=V3(), wv=V3(), rv=V3(), rq=new THREE.Quaternion();
   const wp=(a,b)=>[anchor.x+E1[0]*a+RR[0]*b*camSide, anchor.z+E1[1]*a+RR[1]*b*camSide];   /* a place in the stage's frame: a along the lens' axis (toward the camera), b to the screen's right */
   const gyF=(x,z)=>gy0(x,z);
   function mat16(o,x,y,z,h,roll){ const c=Math.cos(h), s=Math.sin(h), cr=Math.cos(roll), sr=Math.sin(roll); o[0]=c; o[1]=0; o[2]=s; o[3]=0; o[4]=-s*sr; o[5]=cr; o[6]=c*sr; o[7]=0; o[8]=-s*cr; o[9]=-sr; o[10]=c*cr; o[11]=0; o[12]=x; o[13]=y; o[14]=z; o[15]=1; }
   /* his mechanic and the team's manager (r3d-iv-people.js, given by race3d.js as I.peopleObj): behind him, left and right, watching, in his team's colour. Until they are made one of the game's own men stands there; they step in at a cut (I.people()) */
-  let PEO=null; const LST={ask:0,level:0,talk:0,air:0,go:0,mouth:[0,0,0],nod:0,lens:0,shade:false,key:"",tone:0}, SPOT={mc:null,mg:null}, PST={rider:[0,0,0],lady:[0,0,0],talk:0,ask:0}, PSH={mesh:{visible:true,geometry:{instanceCount:2,attributes:{iP:{array:new Float32Array(8),count:2}}}}};
+  let PEO=null; const LST={ask:0,level:0,talk:0,air:0,go:0,mouth:[0,0,0],mic:[0,0,0],nod:0,lens:0,shade:false,key:"",tone:0}, SPOT={mc:null,mg:null}, PST={rider:[0,0,0],lady:[0,0,0],talk:0,ask:0}, PSH={mesh:{visible:true,geometry:{instanceCount:2,attributes:{iP:{array:new Float32Array(8),count:2}}}}};
   I.people=function(){ const P=I.peopleObj; if(!P||!P.root||!spec||PEO===P) return; PEO=P; if(MECH) MECH.on=false; const A=PSH.mesh.geometry.attributes.iP.array, c=lin(spec.cap!=null?spec.cap:0x3366aa);
     for(let k=0;k<2;k++){ const sa=(k?SPOT.mg:SPOT.mc)||[9,k], q=wp(sa[0],sa[1]), y=gyF(q[0],q[1]), h=Math.atan2(anchor.z-q[1],anchor.x-q[0]);   /* (their places are looked for with the lenses: seatsFor; who finds none stands behind them) */ P.set(k,q[0],y,q[1],h); A[k*4]=q[0]; A[k*4+1]=y; A[k*4+2]=q[1]; A[k*4+3]=h; }
     P.team(c[0],c[1],c[2]); scene.add(P.root); P.root.visible=true; if(I.guests) I.guests.unshift(PSH); };
@@ -205,9 +206,10 @@ export function createInterview(env){
     if(!I.walkSet){ if(M.h0==null) M.h0=M.h; const dc=((Math.atan2(E1[1],E1[0])-M.h0+PI)%(2*PI)+2*PI)%(2*PI)-PI; M.h=M.h0+dc*0.7*bent; }   /* (bent over he looks down ahead of him, toward the lens, and turns to her as he straightens: bent toward her, his peak crossed her face) */
     M.lean+=((lean+0.0)-M.lean)*Math.min(1,dt*(bent>0.02?3:5)); M.crouch+=(cr-M.crouch)*Math.min(1,dt*6); M.twist+=(twist-M.twist)*Math.min(1,dt*5);
     /* his head: at the reporter while he is asked, at the lens a little when he is glad, away to the track on a look */
-    const toRep=Math.atan2(repS.z-M.z,repS.x-M.x), dh=((toRep-M.h+PI)%(2*PI)+2*PI)%(2*PI)-PI; const tl2=(lst?0.0:0.0)+look*1+0.25*Math.sin(t*0.31+sg)*(lst?0.4:1);
+    const toRep=Math.atan2(repS.z-M.z,repS.x-M.x), dh=((toRep-M.h+PI)%(2*PI)+2*PI)%(2*PI)-PI; let tl2=(lst?0.0:0.0)+look*1+0.25*Math.sin(t*0.31+sg)*(lst?0.4:1);
+    { const yw=((M.h+M.twist+tl2-toRep+PI)%(2*PI)+2*PI)%(2*PI)-PI, ex=Math.abs(yw)-0.75; if(ex>0) tl2-=Math.sign(yw)*ex*clamp(I.lastGo||0,0,1); }   /* (while she holds the microphone to him his chin turns at most 43 degrees away from her: further, her arm cannot keep it in front of his mouth; his chest and his pointing arm still turn) */
     M.look+=(((I.walkSet?clamp(dh,-0.9,0.9)*0.8:0)+tl2)-M.look)*Math.min(1,dt*4); M.pitch+=((pitch+0.04*Math.sin(t*0.7))-M.pitch)*Math.min(1,dt*7); M.tilt+=(tilt-M.tilt)*Math.min(1,dt*4);
-    M.hand[0].w=wh; M.hand[1].w=wh; M.goal(0,g0[0],g0[1],g0[2]); M.goal(1,g1[0],g1[1],g1[2]); void a; void b; void sp; void bL; void w0; void w1; void wave; }
+    M.hand[0].w=wh; M.hand[1].w=wh; M.goal(0,g0[0],g0[1],g0[2]); M.goal(1,g1[0],g1[1],g1[2]); handsOfMan(I.hk,G,e,lst,bent);   /* (r3d-hand.js: what each hand does, and where it lies on him) */ void a; void b; void sp; void bL; void w0; void w1; void wave; }
   I.pose=function(){};
   /* while a moment of the race plays under his words (r3d-show.js) the whole stage steps aside: nobody of it stands frozen by the track in the race's own pictures (race3d.js calls this when the two take turns) */
   I.away=function(a){ const v=!a; if(statics) statics.visible=v; if(CR&&CR.mesh) CR.mesh.visible=v; if(PEO&&PEO.root) PEO.root.visible=v; if(a){ const LD=I.reporterObj; if(LD&&LD.root) LD.root.visible=false; if(mic) mic.visible=false; if(bottle) bottle.visible=false; } };
@@ -233,7 +235,7 @@ export function createInterview(env){
         m.goal(1,lerp(0.26,hx,go),lerp(0.02,hz,go),lerp(-0.12,hy-SHY,go)+0.006*Math.sin(t*1.7)); m.goal(0,0.05,-0.30,-0.45); m.step(dt,t); RP.J=m.J; }
       /* HER: a figure loaded from a file by the lead (I.reporterObj = {root, update(dt,t,st)?, hand?}); root faces +x; she stands at repS, turned to him */
       const LD=I.reporterObj; if(LD&&LD.root){ if(!LD.root.parent) scene.add(LD.root); LD.root.position.set(repS.x,ry,repS.z); LD.root.rotation.y=-hd; LD.root.visible=true;
-        if(LD.update) try{ { const q=LST; q.ask=I.ask; q.level=I.askLv; q.talk=I.talk; q.air=key==="booth"?1:key==="lens"?2:0; q.go=I.lastGo; q.mouth[0]=mxw; q.mouth[1]=myw; q.mouth[2]=mzw; q.nod=0.5+0.5*Math.sin(t*0.9); q.lens=-E1[0]*sh+E1[1]*ch; q.shade=I.shared; q.key=key; q.tone=tone; LD.update(dt,t,q); } }catch(e){} HER.on=!!(LD.joints&&LD.joints(HER.P)); }
+        if(LD.update) try{ { const q=LST; q.ask=I.ask; q.level=I.askLv; q.talk=I.talk; q.air=key==="booth"?1:key==="lens"?2:0; q.go=I.lastGo; q.mouth[0]=mxw; q.mouth[1]=myw; q.mouth[2]=mzw; micSpot(M.J,repS.x,repS.z,q.mic);   /* (r3d-hand.js: the microphone's ball 13 cm in front of his drawn chin bar, never in it) */ q.nod=0.5+0.5*Math.sin(t*0.9); q.lens=-E1[0]*sh+E1[1]*ch; q.shade=I.shared; q.key=key; q.tone=tone; LD.update(dt,t,q); } }catch(e){} HER.on=!!(LD.joints&&LD.joints(HER.P)); }
       /* the microphone: on the hand of the forearm that is drawn */
       if(mic){ let hxw=0, hyw=0, hzw=0, dX=0, dY=0, dZ=0, on=true;
         if(rc){ RP.m.handAt(1,_h); hxw=_h[0]; hyw=_h[1]; hzw=_h[2]; dX=mxw-hxw; dY=myw-hyw; dZ=mzw-hzw; const dl=Math.hypot(dX,dY,dZ)||1; dX/=dl; dY/=dl; dZ/=dl; }

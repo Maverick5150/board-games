@@ -72,9 +72,9 @@ export function createShow(o){
 
   /* the lens for a pass: candidates {al: metres along the road from the spot, sd: the side, off: metres beyond the lane's edge, h: heights}; best by what it sees of P (weights W) and by taste (bias(q, al, off, h)).
      A generator: it yields after every place, the show's frame loop gives it a few ms at a time. The result goes to out.best */
-  function* findLens(frameAt,al,off,hs,P,W,bias,out,PA,tg){
+  function* findLens(frameAt,al,off,hs,P,W,bias,out,PA,tg,side){
     const C=V.C; let bs=-1e9, best=null, all=0; for(let i=0;i<W.length;i++) all+=W[i];
-    for(const a of al) for(const sd of [-1,1]) for(const ofs of off){ const fa=frameAt(a), l=sd*((fa.hw||5)+ofs), p=CAMS.inFloor({x:fa.x-Math.sin(fa.th)*l,z:fa.z+Math.cos(fa.th)*l}), cd=clearDist(C,p.x,p.z)-0.1, g0=CAMS.terrainAt(p.x,p.z,fa.y);
+    for(const a of al) for(const sd of (side?[side]:[-1,1])) for(const ofs of off){ const fa=frameAt(a), l=sd*((fa.hw||5)+ofs), p=CAMS.inFloor({x:fa.x-Math.sin(fa.th)*l,z:fa.z+Math.cos(fa.th)*l}), cd=clearDist(C,p.x,p.z)-0.1, g0=CAMS.terrainAt(p.x,p.z,fa.y);
       for(const h of hs){ if(h<minH(cd)) continue; const q=CAMS.safeCam(q1.set(p.x,g0+h,p.z),0.7), s=seesW(q,P,W,PA)/all, v=9*s-16*Math.max(0,0.93-sa1)-tight(cd)-legPen(q,P)-fore(q,P)-(tg?poleCost(q,tg):0)+bias(q,a,ofs,h,sd); if(v>bs){ bs=v; best={x:q.x,y:q.y,z:q.z,s,sa:sa1,sd,a,of:ofs,h,v}; } if(s>0.985) break; }
       yield; }
     out.best=best; return best; }
@@ -112,14 +112,16 @@ export function createShow(o){
     const ra=V.rs[P.subj[0]], pa=ra&&ra.pos&&(!ra.gone||ra.crash)?ra.pos:null, as=asp(); let az, ep, dh, size=0;
     eyeOf(P,dt,snap,E,pa);
     if(pa){ const dx=pa.x-E.x, dz=pa.z-E.z; dh=Math.max(1.5,Math.hypot(dx,dz)); az=Math.atan2(dz,dx); const d3=Math.hypot(dh,pa.y-0.05-E.y), hA=1.75/d3;
-      const v=Math.max(clamp(hA/P.fill,P.fmin*PI/180,P.fmax*PI/180),hA/0.5), Hf=2*Math.atan(Math.tan(v/2)*as); let sh2=0;
+      let v=Math.max(clamp(hA/P.fill,P.fmin*PI/180,P.fmax*PI/180),hA/0.5); let sh2=0;
       const rb=P.subj.length>1?V.rs[P.subj[1]]:null, pb=rb&&rb.pos&&(!rb.gone||rb.crash)?rb.pos:null;
+      if(as<1){ const wA=2.3/d3, ab=pb?Math.abs(wr(Math.atan2(pb.z-E.z,pb.x-E.x)-az)):0, need=Math.min(1.6,(ab+wA)*1.2); v=Math.min(Math.max(v,2*Math.atan(Math.tan(need/2)/as)),75*PI/180); }   /* (a phone held upright: the picture is narrow, so the lens widens until the man and his bike, and the other man of the play, fit across it whole) */
+      const Hf=2*Math.atan(Math.tan(v/2)*as);
       if(pb){ const off=wr(Math.atan2(pb.z-E.z,pb.x-E.x)-az); sh2=clamp(off*0.5,-0.13*Hf,0.13*Hf); }
       az+=sh2; ep=Math.atan2(pa.y-0.05-E.y,dh)-0.08*v; size=hA/v;
       if(snap||!FR.on||FR.pass!==CL.pi){ FR.az=az; FR.ep=ep; FR.f=v; FR.on=true; FR.pass=CL.pi; FR.zd=0; } else if(dt>0){ FR.az=wrf(FR.az,az,P.pan,dt); FR.ep=fol(FR.ep,ep,P.pan*1.6,dt); { const dv=v-FR.f; let vt=v; if(Math.abs(dv)>0.003){ const s=dv<0?1:-1; if(FR.zd===0) FR.zd=s; else if(s!==FR.zd) vt=FR.f; } FR.f=fol(FR.f,vt,P.pan*3,dt); } }   /* (E2: inside one shot the lens never zooms in and then out: it drifts one way or stands still) */
       if(dt>0&&CL.phase==="play"){ const Hc=2*Math.atan(Math.tan(FR.f/2)*as), sz=hA/FR.f, xo=Math.abs(wr(Math.atan2(pa.z-E.z,pa.x-E.x)-FR.az))/Hc; ST.n++; ST.sm+=sz; ST.s0=Math.min(ST.s0,sz); ST.s1=Math.max(ST.s1,sz); ST.xm+=xo; ST.x1=Math.max(ST.x1,xo); if(sz<0.25) ST.small++; if(xo>1/6) ST.edge++; } }
     else { dh=Math.max(3,Math.hypot(P.lx-E.x,P.lz-E.z)); const a2=Math.atan2(P.lz-E.z,P.lx-E.x), e2=Math.atan2(P.ly+0.8-E.y,dh); if(!FR.on||FR.pass!==CL.pi){ FR.az=a2; FR.ep=e2; FR.f=0.5; FR.on=true; FR.pass=CL.pi; } else { FR.az=a2; FR.ep=e2; } }
-    const dL=Math.max(3,dh), ay=FR.az; T.set(E.x+Math.cos(ay)*dL,E.y+Math.tan(clamp(FR.ep,-1.2,1.2))*dL,E.z+Math.sin(ay)*dL); RG.fov=clamp(FR.f*R2D,6,60); RG.roll=0; RG.near=0.4; RG.clr=0.7; RG.follow=true; }
+    const dL=Math.max(3,dh), ay=FR.az; T.set(E.x+Math.cos(ay)*dL,E.y+Math.tan(clamp(FR.ep,-1.2,1.2))*dL,E.z+Math.sin(ay)*dL); RG.fov=clamp(FR.f*R2D,6,as<1?75:60); RG.roll=0; RG.near=0.4; RG.clr=0.7; RG.follow=true; }
 
   /* ---------------- the plans: which passes a kind of moment has ---------------- */
   /* a seat -> the rider's index; G: another race of the day, its own men (they may not be on the track yet while the lens is searched) */
@@ -152,34 +154,34 @@ export function createShow(o){
   const POOL=[
     {id:"berm",ven:"A",m:ALL,st:"rs",w:0.70,mk:c=>({mode:"fix",fl:c.here,al:[-9,-5,-2,3,6],off:[2.4,3.4],hs:[0.55,0.8,1.1],fill:0.46,fmin:9,fmax:40,pan:0.07,
       bias:(q,a,of,h)=>-0.04*Math.abs(a+2)-0.2*Math.max(0,dist2(q,c.PM)-12)-(c.fall&&h<1.3?1.2:0)})},
-    {id:"sidetele",ven:"A",m:ALL,st:"r",w:0.60,mk:c=>({mode:"fix",fl:c.here,al:[-14,-8,-2,6],off:[13,18,24],hs:[1.8,2.6],fill:0.30,fmin:5,fmax:24,pan:0.09,
+    {id:"sidetele",ven:"A",m:ALL,st:"r",w:0.60,mk:c=>({mode:"fix",fl:c.here,al:[-14,-8,-2,6],off:[13,18,24],hs:[1.8,2.6],fill:0.36,fmin:5,fmax:24,pan:0.09,
       bias:(q,a,of,h)=>-0.05*Math.abs(of-17)-0.15*Math.max(0,dist2(q,c.PM)-30)})},
-    {id:"headon",ven:"A",m:ALL,st:"rs",w:0.70,mk:c=>({mode:"fix",fl:c.here,al:[28,38,48],off:[2.5,4],hs:[0.9,1.4,2.0],fill:0.30,fmin:5,fmax:22,pan:0.09,
+    {id:"headon",ven:"A",m:ALL,st:"rs",w:0.70,mk:c=>({mode:"fix",fl:c.here,al:[28,38,48],off:[2.5,4],hs:[0.9,1.4,2.0],fill:0.36,fmin:5,fmax:22,pan:0.09,
       bias:(q,a,of,h)=>-0.03*Math.abs(a-38)-0.15*Math.max(0,dist2(q,c.PM)-48)})},
     {id:"jumpface",ven:"A",m:ALL,st:"rs",w:0.95,need:c=>!!c.arc,mk:c=>({mode:"fix",fl:c.arcFrame(c.arc.a),al:[-14,-9,-5],off:[2.8,4,5.5],hs:[0.9,1.5,2.2],fill:0.36,fmin:10,fmax:42,pan:0.08,
       bias:(q,a,of,h)=>-0.12*Math.max(0,dist2(q,c.PM)-24)})},
     {id:"landing",ven:"A",m:ALL,st:"rs",w:0.90,need:c=>!!c.arc,mk:c=>({mode:"fix",fl:c.arcFrame(c.arc.b),al:[4,9,14],off:[6,9,12],hs:[1.3,2.0,3.2],fill:0.34,fmin:7,fmax:30,pan:0.08,
       bias:(q,a,of,h)=>-0.10*Math.max(0,dist2(q,c.PM)-26)})},
-    {id:"whoops",ven:"A",m:ALL,st:"rs",w:0.95,need:c=>c.whoop,mk:c=>({mode:"fix",fl:c.here,al:[-18,-8,2,12],off:[7,10,13],hs:[1.6,2.2,3.0],fill:0.32,fmin:6,fmax:26,pan:0.10,
+    {id:"whoops",ven:"A",m:ALL,st:"rs",w:0.95,need:c=>c.whoop,mk:c=>({mode:"fix",fl:c.here,al:[-18,-8,2,12],off:[7,10,13],hs:[1.6,2.2,3.0],fill:0.36,fmin:6,fmax:26,pan:0.10,
       bias:(q,a,of,h)=>-0.10*Math.max(0,dist2(q,c.PM)-26)})},
     {id:"helmet",ven:"A",m:ALL,st:"rs",w:0.80,need:c=>c.pos0,mk:c=>({mode:"chase",back:2.9,up:0.62,side:0.32,fill:0.46,fmin:16,fmax:62,pan:0.06})},
-    {id:"behind",ven:"A",m:"FNLPBZ",st:"rs",w:0.70,need:c=>c.pair&&c.pos0,mk:c=>({mode:"chase",back:7.0,up:2.2,side:0.9,fill:0.30,fmin:12,fmax:48,pan:0.08,pair:true})},
+    {id:"behind",ven:"A",m:"FNLPBZ",st:"rs",w:0.70,need:c=>c.pair&&c.pos0,mk:c=>({mode:"chase",back:7.0,up:2.2,side:0.9,fill:0.34,fmin:12,fmax:48,pan:0.08,pair:true})},
     {id:"crane",ven:"A",m:ALL,st:"s",w:0.75,mk:c=>({mode:"rise",fl:c.here,al:[-8,-3,3,8],off:[6,9],hs:[1.4],rise:9.5,fill:0.34,fmin:8,fmax:38,pan:0.09,
       bias:(q,a,of,h)=>-0.10*Math.max(0,dist2(q,c.PM)-22)})},
-    {id:"drone",ven:"O",m:ALL,st:"rs",w:0.65,mk:c=>({mode:"fix",fl:c.here,al:[-12,-4,4,12],off:[8,13],hs:[14,20],fill:0.26,fmin:8,fmax:34,pan:0.10,
+    {id:"drone",ven:"O",m:ALL,st:"rs",w:0.65,mk:c=>({mode:"fix",fl:c.here,al:[-12,-4,4,12],off:[8,13],hs:[14,20],fill:0.32,fmin:8,fmax:34,pan:0.10,
       bias:(q,a,of,h)=>-0.06*Math.abs(h-17)-0.10*Math.max(0,dist2(q,c.PM)-34)})},
-    {id:"deck",ven:"S",m:ALL,st:"rs",w:0.65,mk:c=>({mode:"fix",fl:c.here,al:[-12,-4,4,12],off:[6,10],hs:[7,9.5,12],fill:0.26,fmin:8,fmax:34,pan:0.10,
+    {id:"deck",ven:"S",m:ALL,st:"rs",w:0.65,mk:c=>({mode:"fix",fl:c.here,al:[-12,-4,4,12],off:[6,10],hs:[7,9.5,12],fill:0.32,fmin:8,fmax:34,pan:0.10,
       bias:(q,a,of,h)=>-0.06*Math.abs(h-9)-0.10*Math.max(0,dist2(q,c.PM)-30)})},
-    {id:"fence",ven:"A",m:ALL,st:"r",w:0.50,mk:c=>({mode:"fix",fl:c.here,al:[-10,-4,3,9],off:[9,12],hs:[1.6,1.9],fill:0.30,fmin:5,fmax:20,pan:0.09,
+    {id:"fence",ven:"A",m:ALL,st:"r",w:0.50,mk:c=>({mode:"fix",fl:c.here,al:[-10,-4,3,9],off:[9,12],hs:[1.6,1.9],fill:0.36,fmin:5,fmax:20,pan:0.09,
       bias:(q,a,of,h)=>-0.12*Math.max(0,dist2(q,c.PM)-26)})},
-    {id:"tower",ven:"A",m:"FNW",st:"rs",w:0.85,mk:c=>({mode:"fix",fl:c.here,al:[-9,-3,3],off:[8,11],hs:[5.5,7.5],fill:0.26,fmin:8,fmax:30,pan:0.09,
+    {id:"tower",ven:"A",m:"FNW",st:"rs",w:0.85,mk:c=>({mode:"fix",fl:c.here,al:[-9,-3,3],off:[8,11],hs:[5.5,7.5],fill:0.32,fmin:8,fmax:30,pan:0.09,
       bias:(q,a,of,h)=>-0.10*Math.max(0,dist2(q,c.PM)-20)})},
     {id:"knee",ven:"A",m:ALL,st:"rs",w:0.85,need:c=>c.turn!==0,mk:c=>({mode:"fix",fl:c.here,al:[-5,0,5],off:[2.2,3.2],hs:[0.45,0.65,0.9],fill:0.40,fmin:12,fmax:55,pan:0.08,
       bias:(q,a,of,h,sd)=>(sd===c.turn?0.9:-0.6)-0.15*Math.max(0,dist2(q,c.PM)-14)-(c.fall&&h<1?1:0)})},
-    {id:"orbit",ven:"A",m:"FNLPBZ",st:"s",w:0.80,need:c=>c.pair,mk:c=>({mode:"orbit",special:"orbit",fill:0.30,fmin:10,fmax:46,pan:0.08})},
+    {id:"orbit",ven:"A",m:"FNLPBZ",st:"s",w:0.80,need:c=>c.pair,mk:c=>({mode:"orbit",special:"orbit",fill:0.34,fmin:10,fmax:46,pan:0.08})},
     {id:"ground",ven:"A",m:ALL,st:"rs",w:0.55,mk:c=>({mode:"fix",fl:c.here,al:[-6,-2,3],off:[2.2,3.0],hs:[0.35,0.5],fill:0.50,fmin:12,fmax:60,pan:0.07,
       bias:(q,a,of,h)=>-0.2*Math.max(0,dist2(q,c.PM)-11)-(c.fall?2:0)})},
-    {id:"overhead",ven:"A",m:ALL,st:"s",w:0.50,mk:c=>({mode:"fix",fl:c.here,al:[-3,0,3],off:[0.5,2],hs:[15,22],fill:0.26,fmin:8,fmax:30,pan:0.08,
+    {id:"overhead",ven:"A",m:ALL,st:"s",w:0.50,mk:c=>({mode:"fix",fl:c.here,al:[-3,0,3],off:[0.5,2],hs:[15,22],fill:0.32,fmin:8,fmax:30,pan:0.08,
       bias:(q,a,of,h)=>-0.06*Math.abs(h-18)-0.10*Math.max(0,dist2(q,c.PM)-24)})}
   ];
   /* THE ORBIT: round the midpoint of the two men, radius 8 to 11 m, 2.4 m up, a half turn's worth of angle over the pass; every place on the circle at three times must stand outside the lane and see them */
@@ -195,9 +197,9 @@ export function createShow(o){
   /* the walk: the first man's ride (the model's walker) through the lens, a tenth of a second at a time */
   /* the sun's glow (world.ctx.sunMesh, a 420 m additive disc at 2300 m, r3d-world.js): a lens that looks toward it shows a big white ball in the sky: such a lens is not used */
   const sunIn=(q,p,v)=>{ const sm=V.world&&V.world.ctx&&V.world.ctx.sunMesh; if(!sm||!sm.visible) return false; const sx=sm.position.x-q.x, sy=sm.position.y-q.y, sz=sm.position.z-q.z, sl=Math.hypot(sx,sy,sz)||1, dx=p.x-q.x, dy=p.y-q.y, dz=p.z-q.z, dl=Math.hypot(dx,dy,dz)||1, cs=(sx*dx+sy*dy+sz*dz)/(sl*dl); return Math.acos(Math.max(-1,Math.min(1,cs)))<v*0.5*asp()+0.18; };
-  const SZMIN={crane:0.07,drone:0.07,overhead:0.07,deck:0.07,tower:0.07};
+  const SZMIN={crane:0.2,drone:0.2,overhead:0.2,deck:0.2,tower:0.2};   /* (2026-12-28: the named man large and whole: a fifth of the picture's height at the least, a quarter from a lens beside the track) */
   function* visTrim(pk,c,from,to,slowK,tm){
-    const cf=pk.cfg, id=pk.d.id, seat=c.seats[0], N=Math.max(2,Math.floor((to-from)/100)+1), ok=new Array(N), szMin=SZMIN[id]||0.12; let nok=0;
+    const cf=pk.cfg, id=pk.d.id, seat=c.seats[0], N=Math.max(2,Math.floor((to-from)/100)+1), ok=new Array(N), szMin=SZMIN[id]||0.25; let nok=0;
     const free=cf.mode==='chase'||cf.mode==='orbit'; const q=new V3(), p=new V3(), e0=pk.eye, e2=pk.cfg.mode==='rise'&&pk.cfg.rise?{x:e0.x,y:e0.y+pk.cfg.rise,z:e0.z}:e0;
     for(let i=0;i<N;i++){ const t=from+i*100, w=o.where(seat,t,c.G); if(!w||w.D==null){ ok[i]=false; continue; } ptD(w.D,0,1.0,p);
       if(free){ let g=true; if(cf.mode==='chase'){ const th=frameD(w.D).th; q.set(p.x-Math.cos(th)*cf.back,p.y+cf.up-0.4,p.z-Math.sin(th)*cf.back); const hA2=1.75/Math.max(1,cf.back), v2=clamp(hA2/cf.fill,cf.fmin*PI/180,cf.fmax*PI/180); g=!sunIn(q,p,v2); } ok[i]=g; if(g) nok++; continue; }
@@ -227,6 +229,8 @@ export function createShow(o){
     const bucket=bucketOf(C,s0), c={C,K,tm,k,L,G:sp.G,seats,subj,fall,P1,W1,PA1,PM,D0,s0,here,stad,arc,turn,whoop,pair:subj.length>1,pos0:true,extra:q=>blocked(q),bucket,
       arcFrame:base=>a=>K.frame(C,K.wrap(C,base+a),tB)};
     const SM=SHOWMEM(), lo=sp.t0!=null?sp.t0:0, hi=sp.t1!=null?sp.t1:1e12, n=sp.one?1:2, used=[], P=[];
+    const SF=GL.MXWar&&GL.MXWar.ShowFormats, SH=SF&&SF.shots?SF.shots(k,!!sp.hi,!!sp.one):null;
+    if(SH&&SH.length) return yield* planShots(sp,c,SH,{SM,lo,hi,bucket,subj,seats,mid,D0,PM,P1,W1,PA1,tg,stad,L,k,tm,fall});
     const slowK=clamp(sp.slow>0?sp.slow:(SLOWK[k]||0.45),0.12,1), end=fall?Math.max(tm+1500,passEnd(sp,D0)):tm+1500;
     for(let pi=0;pi<n;pi++){
       const style=n===1?"r":pi===0?"r":"s", ven=stad?"S":"O", list=[];
@@ -259,6 +263,49 @@ export function createShow(o){
     /* the spans overlap in the race clock (the second pass begins before the moment again): an end that is not after its start is dropped */
     return P.filter(p=>p.to>p.from+500); }
 
+  /* ---------------- 2026-12-28: THE SHOTS OF A PLAY (MXWar.ShowFormats.shots: 2 to 4 shots, each held 2 to 5 s and cut on the action) ----------------
+     The owner: "they need the cameraman there just all over the place". Every shot of a play comes from another PLACE (a group of set-ups: low beside the track, a long lens from outside,
+     high above, head-on, riding behind, round the two men, at a jump, at the whoops), the first shot of a play never from the place the last play ended on; all lenses of one play stand on ONE
+     side of the track (the line of action is never crossed); the slow shot is the contact, close and low, and it is back at real time before its cut. The first and the last play of a show
+     (sp.hero) take the finest set-ups. */
+  const GRP={berm:"LOW",ground:"LOW",knee:"LOW",sidetele:"TELE",fence:"TELE",crane:"HIGH",deck:"HIGH",drone:"HIGH",tower:"HIGH",overhead:"HIGH",headon:"AXIS",helmet:"CHASE",behind:"CHASE",orbit:"ORBIT",jumpface:"JUMP",landing:"JUMP",whoops:"WHOOP"};
+  const ROLES={wide:["TELE","JUMP","WHOOP","HIGH","AXIS"],close:["LOW","JUMP","ORBIT","AXIS"],line:["LOW","HIGH","TELE"],exit:["CHASE","AXIS","HIGH","TELE"],air:["HIGH","ORBIT"],high:["HIGH","TELE"],near:["LOW","CHASE","AXIS","ORBIT"]};
+  let LASTG=null;
+  function* planShots(sp,c,SH,X){
+    const {SM,lo,hi,bucket,subj,seats,mid,D0,PM,P1,W1,PA1,tg,stad,L,k,tm,fall}=X, ven=stad?"S":"O", gUsed=[], idUsed=[], P=[], noSlow=sp.slow===1; let side=0;
+    const fEnd=fall?Math.max(tm+4300,passEnd(sp,D0)):0;
+    for(let si=0;si<SH.length;si++){
+      const sh=SH[si], slowS=noSlow?1:clamp(sh.slow||1,0.12,1), style=slowS<1?"s":"r", groups=ROLES[sh.role]||ROLES.wide, avoid=si===0?LASTG:null, list=[];
+      for(const d of POOL){ const gr=GRP[d.id]||d.id; if(!(d.ven==="A"||d.ven===ven)||d.m.indexOf(L)<0||groups.indexOf(gr)<0||gUsed.indexOf(gr)>=0||idUsed.indexOf(d.id)>=0||gr===avoid) continue; if(d.st.indexOf(style)<0) continue; if(d.need&&!d.need(c)) continue;
+        const pen=SM?SM.memPen(d.id,bucket,k):0, pre=2.4*d.w+(sp.hero?1.6*d.w:0)+(groups.length-groups.indexOf(gr))*0.3+jit(k+"|"+(tm|0)+"|"+d.id+"|"+si)*1.3-pen; list.push({d,pen,pre,gr}); }
+      list.sort((a,b)=>b.pre-a.pre);
+      const cands=[];
+      for(const e of list.slice(0,6)){ const cfg=e.d.mk(c), o1={}; if(!cfg) continue;
+        if(cfg.mode==="chase"){ o1.best={v:5.4,s:1,sa:1,x:PM[0].x,y:PM[0].y,z:PM[0].z}; }
+        else if(cfg.special==="orbit") yield* findOrbit(c,cfg,o1);
+        else yield* findLens(cfg.fl,cfg.al,cfg.off,cfg.hs,P1,W1,(q,a,of,h,sd)=>cfg.bias(q,a,of,h,sd)-taboo(sp,q)-bd(c,q),o1,PA1,tg,side||0);
+        const b=o1.best; if(!b) continue; const eye=cfg.mode==="chase"?PM[0]:cfg.mode==="orbit"?{x:b.x+Math.cos(b.a0)*b.rad,y:b.y+2.4,z:b.z+Math.sin(b.a0)*b.rad}:b;
+        const d3=Math.hypot(eye.x-PM[0].x,eye.y-PM[0].y,eye.z-PM[0].z), size=1.75/Math.max(1,d3)/(cfg.fmin*PI/180);
+        const sc=b.v+2.0*e.d.w+(sp.hero?1.2*e.d.w:0)-e.pen*1.7+jit(k+"|"+(tm|0)+"|"+e.d.id+"|"+si)*0.8-(b.sa<0.85?12:0)-(size<0.3?9:0)-(cfg.mode==="fix"&&b.s<0.8?6:0);
+        cands.push({sc,pick:{d:e.d,cfg,b,eye,gr:e.gr}}); yield; }
+      cands.sort((x,y)=>y.sc-x.sc);
+      const top=fall&&sh.tail?Math.min(fEnd,tm+sh.b):tm+sh.b, from0=Math.max(lo,tm+sh.a), to0=Math.min(Math.max(hi,top),top);
+      if(to0<=from0+500) continue;
+      let pick=null, from=from0, to=to0, vis=1, tried=0;
+      for(const cd of cands){ const r=yield* visTrim(cd.pick,c,from0,to0,slowS,tm); tried++; if(r.ok){ pick=cd.pick; from=r.from; to=r.to; vis=r.vis; break; } if(tried>=6) break; }
+      if(!pick) continue; gUsed.push(pick.gr); idUsed.push(pick.d.id); const cf=pick.cfg, b=pick.b; if(!side&&cf.mode==="fix"&&b.sd) side=b.sd;
+      const sa=(tm+(sh.sa!=null?sh.sa:-450))/1000, sb=(tm+(sh.sb!=null?sh.sb:550))/1000;
+      const Pz={from:from,to:to,sa:sa,sb:sb,slow:slowS,subj:subj,lx:mid.x,lz:mid.z,ly:mid.y,fill:cf.fill,fmin:cf.fmin,fmax:cf.fmax,pan:cf.pan,name:pick.d.id,cam:pick.d.id,grp:pick.gr,role:sh.role,vis:vis,bucket:bucket,mode:cf.mode,eye:cf.mode==="chase"||cf.mode==="orbit"?null:b,L:L};
+      if(cf.mode==="rise"){ const e2=CAMS.safeCam(new V3(b.x,b.y+cf.rise,b.z),0.7); Pz.e2={x:e2.x,y:e2.y,z:e2.z}; }
+      if(cf.mode==="orbit"){ Pz.rad=b.rad; Pz.a0=b.a0; Pz.a1=b.a1; Pz.oh=b.oh; }
+      if(cf.mode==="chase"){ Pz.back=cf.back; Pz.up=cf.up; Pz.side=cf.side; Pz.carry=subj[0]; if(cf.pair){ let lowI=subj[0], lowD=1e9, hiD=-1e9; for(const seat of seats){ const w=o.where(seat,tm-1500,sp.G); if(w&&w.D!=null){ if(w.D>hiD) hiD=w.D; if(w.D<lowD){ lowD=w.D; lowI=idxOf(seat,sp.G); } } } Pz.carry=(lowI>=0&&hiD-lowD<22)?lowI:subj[0]; } const f0=frameD(D0); Pz.h0=f0.th; }
+      P.push(Pz); }
+    const out=P.filter(p=>p.to>p.from+500);
+    /* the shots follow one another in the race clock: one that would begin before the last one ends begins where it ends, less a quarter of a second (the action goes on across the cut) */
+    for(let i=1;i<out.length;i++){ const f=out[i-1].to-250; if(out[i].from<f&&out[i].to-f>900) out[i].from=f; }
+    if(out.length) LASTG=out[out.length-1].grp||null;
+    return out.length?out:false; }
+
   /* ---------------- the clip ---------------- */
   let NX=null;   /* the next clip, its lens being searched while another clip plays (or while the live picture is on): clip() with the same moment takes it over at once */
   const keyOf=sp=>(sp.k||"")+"|"+(sp.tm|0)+"|"+sp.a+"|"+sp.d+(sp.G&&sp.G.tm!==tm0()?"|r"+raceNo(sp):"");   /* (two races of a day can have the same moment: the race is part of the name) */
@@ -280,7 +327,7 @@ export function createShow(o){
   function prep(sp){ if(!can(sp)) return false; const key=keyOf(sp); if(CL&&CL.key===key) return true; if(NX&&NX.key===key&&NX.tm===tm0()){ if(sp.hurry) NX.hurry=true; return true; } NX=mk(sp); NX.hurry=!!sp.hurry; NX.gen=planOf(NX); NX.pr=new Promise(res=>{ NX.res=res; }); return true; }
   const ready=sp=>{ const key=keyOf(sp); return !!(CL&&CL.key===key||NX&&NX.key===key&&NX.done); };
   function* planOf(c){ const sp=c.sp;
-    const P=yield* planMoment(sp); c.P=P||null; c.done=true; if(P) remember(sp,P); return P; }   /* (the winner: his own two lenses, like a close finish with one man: the live finish show's cameras have a pole in the middle and a tiny man) */
+    const P=yield* planMoment(sp); c.P=P||null; if(P&&P.length&&o.start){ let m=0; for(const p of P) m=Math.max(m,p.from); while(!o.start(sp,m)) yield; }   /* (N1: a moment of the start: the way the field rides it is thought out first, r3d-zip.js) */ c.done=true; if(P) remember(sp,P); return P; }   /* (the winner: his own two lenses, like a close finish with one man: the live finish show's cameras have a pole in the middle and a tiny man) */
   function finish(ok,chain){ if(!CL) return; const c=CL; logPass(); c.phase="done";
     const n=ok&&chain&&NX&&NX.done&&NX.P&&NX.P.length&&NX.tm===tm0()&&!(c.sp.hold||NX.sp.wait)?NX:null, same=!!n&&c.seeked&&tmOf(n.sp)===tmOf(c.sp);   /* (the next play of the same race follows at once: its riders stay on the track, nothing is put back in between) */
     if(c.seeked&&!same) o.seek(false,c.sp.G); CL=null; ST.n=ST.n;
@@ -307,6 +354,7 @@ export function createShow(o){
     if(NX&&!NX.done&&CL.pi+1>=CL.P.length&&CL.soon!==CL.pi&&CL.ct>=P.to-420*CL.rate&&(CL.over||0)<5&&NX.tm===tm0()&&modeOK(NX.sp)&&!CL.sp.hold&&!NX.sp.wait){   /* (the next play's lens is not found yet: this picture runs on, into slow motion, 5 s at most: never a look at the gate between two plays) */
       search(NX,share(dt,12,0.45,60)); if(!NX.done){ CL.over=(CL.over||0)+dt; P.to=Math.max(P.to,CL.ct+430*CL.rate); } }
     if(CL.ct>=P.to-160*CL.rate&&CL.soon!==CL.pi){ CL.soon=CL.pi; try{ GL.document&&GL.document.dispatchEvent(new GL.CustomEvent("mxclipcut",{detail:{pass:CL.pi,of:CL.P.length}})); }catch(e){} }   /* (the page's wipe starts a moment before the cut) */
+    if(!CL) return;   /* (the page may stop the clip from inside that event: a play nobody talks over is cut short, show-ui.js) */
     if(CL.ct>=P.to){ if(CL.pi+1<CL.P.length) cut(CL.pi+1); else finish(true,true); } else if(CL.wall>(CL.sp.maxS||40)) finish(true); }
   const info=()=>CL?{vis:!!ST.vis,k:CL.sp.k||"",key:CL.key,phase:CL.phase,pass:CL.pi,of:CL.P?CL.P.length:0,name:CL.P&&CL.P[CL.pi]?CL.P[CL.pi].name:"",cam:CL.P&&CL.P[CL.pi]?CL.P[CL.pi].cam:"",mode:CL.P&&CL.P[CL.pi]?CL.P[CL.pi].mode:"",ct:Math.round(CL.ct),t:+CL.wall.toFixed(2),rate:+CL.rate.toFixed(2),log:CL.log,fr:{n:ST.n,smin:+ST.s0.toFixed(3),smax:+ST.s1.toFixed(3),smean:ST.n?+(ST.sm/ST.n).toFixed(3):0,xmax:+ST.x1.toFixed(3),small:ST.small,edge:ST.edge,ny:ST.nn?+(ST.ny/ST.nn).toFixed(2):0,nyLo:ST.nn?+ST.nyLo.toFixed(2):0,nyHi:ST.nn?+ST.nyHi.toFixed(2):0,nx:+ST.nx1.toFixed(2),pix:ST.szN?+(ST.sz/ST.szN).toFixed(3):0}}:null;
   function resetPass(){ ST.nn=0; ST.ny=0; ST.sz=0; ST.szN=0; ST.s0=9; ST.small=0; ST.n=0; }

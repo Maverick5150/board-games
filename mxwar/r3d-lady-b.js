@@ -1486,6 +1486,7 @@ function createPose(THREE,self,bones,hf,P,shadow){
   const HL=[V3(hf[-1].l),V3(hf[1].l)], HT=[V3(hf[-1].t),V3(hf[1].t)];
   const mic=hf.mic, micGrip=V3(hf[1].H(mic.gc[0],mic.gc[1],mic.gc[2])).sub(rest[B.handR]), micHead=V3(hf[1].H(mic.head[0],mic.head[1],mic.head[2])).sub(rest[B.handR]);
   const micAx=new THREE.Vector3().subVectors(micHead,micGrip).normalize(), micLen=micHead.distanceTo(micGrip);
+  A.micAt=o=>o.copy(micHead).applyMatrix4(bones[B.handR].matrixWorld);   /* (the ball of the microphone in the world, as last drawn: for the test bench) */
   const FY=BY-0.10, feet=[[0.034,-0.080],[-0.016,0.076]].map(f=>new THREE.Vector3(f[0]*Math.cos(FY)+f[1]*Math.sin(FY),0,f[1]*Math.cos(FY)-f[0]*Math.sin(FY)));
   const noise=(t,a)=>Math.sin(t*0.37+a)*0.5+Math.sin(t*0.61+a*2.1)*0.3+Math.sin(t*1.13+a*0.7)*0.2;
   const spring=(i,goal,K,D,dt,lim)=>{ const h=S.h; h[i+1]+=(K*(goal-h[i])-D*h[i+1])*dt; h[i]=clamp(h[i]+h[i+1]*dt,-lim,lim); return h[i]; };
@@ -1507,6 +1508,7 @@ function createPose(THREE,self,bones,hf,P,shadow){
     const mo=tv[0]; if(st.mouth&&st.mouth.length===3){ mo.set(st.mouth[0],st.mouth[1],st.mouth[2]).applyMatrix4(inv); mo.z*=mz; } else mo.set(0.66,1.60,0.02); if(!isFinite(mo.x)||mo.length()>4) mo.set(0.66,1.60,0.02);
     if(first){ S.gx=mo.x; S.gy=mo.y; S.gz=mo.z; S.ask=ask; S.talk=talk; S.mic=clamp(+st.go||0,0,1); S.micV=0; S.look=0; S.lookT=T+2.5+r()*4; S.was=ask>0.5; S.legS=S.leg; S.h.fill(0); G2.fill(0); G2[0]=S.leg; G2[10]=S.mic; S.cl=ask>0.5?0:1; S.clT=T+2+r()*3; G2[14]=S.cl; }
     { const k=Math.min(1,dt*6); S.gx+=(mo.x-S.gx)*k; S.gy+=(mo.y-S.gy)*k; S.gz+=(mo.z-S.gz)*k; }
+    if(st.mic&&st.mic.length===3){ const q=tv[13].set(st.mic[0],st.mic[1],st.mic[2]).applyMatrix4(inv); q.z*=mz; if(first||S.mx==null){ S.mx=q.x; S.my=q.y; S.mz=q.z; } const k=Math.min(1,dt*18); S.mx+=(q.x-S.mx)*k; S.my+=(q.y-S.my)*k; S.mz+=(q.z-S.mz)*k; } else S.mx=null;   /* (where the stage wants the microphone's ball: r3d-hand.js micSpot, in front of his drawn chin bar) */
     /* HER PLACE: while he is bent over, out of breath, she waits half a step back; when he straightens up she steps in, one boot after the other */
     const want=clamp(0.575-Math.hypot(mo.x,mo.z),0,0.36); if(first) G2[12]=clamp(1.50-S.gy,0,0.16); const low=glide(12,clamp(1.50-S.gy,0,0.16),3.0,dt);
     if(first){ S.bk=S.bk0=want>0.09?want:0; S.stp=-1; if(S.bk0>0){ S.leg=S.legS=G2[0]=-1; S.legT=T+12; } } else if(S.stp<0&&S.bk0>0&&want<0.45*S.bk0){ S.stp=0; S.flip=0; S.k1=S.leg>0?0:1; S.legT=T+9; }
@@ -1570,7 +1572,7 @@ function createPose(THREE,self,bones,hf,P,shadow){
     const shR=tv[7].copy(rest[B.armR]).sub(rest[B.chest]).applyQuaternion(Qw[B.chest]).add(Pw[B.chest]);
     /* at her mouth: a hand's breadth in front and below, leaning back to it; at his: under his chin, almost upright, leaning to him */
     const pA=tv[3].set(0.062,-0.064,0.030).applyQuaternion(Qw[B.head]).add(myMouth), aA=tv[4].set(-0.46,0.88,-0.10).applyQuaternion(Qw[B.head]);
-    const dh=tv[8].set(hisMouth.x-shR.x,0,hisMouth.z-shR.z).normalize(), pB=tv[9].copy(hisMouth).addScaledVector(dh,-0.160); pB.y-=0.098;   /* (a hand off the chin bar of his helmet and below it; her elbow stays bent) */
+    const dh=tv[8].set(hisMouth.x-shR.x,0,hisMouth.z-shR.z).normalize(), pB=tv[9].copy(hisMouth).addScaledVector(dh,-0.160); pB.y-=0.098; if(S.mx!=null) pB.set(S.mx,S.my,S.mz);   /* (a hand off the chin bar of his helmet and below it; her elbow stays bent) */
     const aB=tv[10].copy(dh).multiplyScalar(0.30); aB.y=0.954;
     const head=tv[0].copy(pA).lerp(pB,u); head.y-=0.030*Math.sin(PI*u); head.y+=0.004*Math.sin(T*1.9)*(1-0.5*u)+0.009*u*noise(T*1.5,15); head.x+=0.006*u*noise(T*1.2,16); const aim=tv[1].copy(aA).lerp(aB,u).normalize(), grip=tv[2].copy(head).addScaledVector(aim,-micLen);
     /* the hand: the microphone's axis through the fist, the knuckles away from the elbow */
