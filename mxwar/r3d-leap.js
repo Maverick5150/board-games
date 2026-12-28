@@ -35,7 +35,8 @@ const LMIS=0.10;     /* rad: a good landing's bike meets the slope where it runs
    top (the bike came down flat there, the rear tyre first: Anaheim's 400 m double, 14 of 20): the slope under the REAR tyre, the one that meets it first, is what counts; a long one comes down deep, both tyres still on the slope, never on the flat beyond it (8 m/s
    across it); a short one is short: the rear tyre on the top's edge, and that shows */
 export function leapAim(A,H,v,to,g){
-  const L=A.jl; if(!H||!(v>4)||!(to>2)) return to; if(!L||to<L.edge-0.6) return Math.max(1.2,to-HW);
+  const L=A.jl; if(!H||!(v>4)||!(to>2)) return to; if(A.ct&&GOOD[H.k]) return clamp(A.ct.x+(H.k==="good"?(H.u-0.5)*0.6:0),A.ct.lo,Math.max(A.ct.lo,A.ct.hi-2*HW));   /* (a landing ramp built for this flight, r3d-catch.js: his rear tyre where it was built to meet him) */
+  if(!L||to<L.edge-0.6) return Math.max(1.2,to-HW);
   const lo=L.edge+HW+0.3, hi=Math.max(lo,L.foot-HW-0.15); let m=to;
   if(H.k==="short") m=to+0.25;
   else if(H.k==="long") m=clamp(to,lo,hi);

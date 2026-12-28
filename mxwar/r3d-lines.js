@@ -48,8 +48,8 @@ export function turnsOf(C,Co){
    r.yd = {on, by: whose, sd: the side he goes to (-1 left, 1 right), y: where to (m), blue: 0..2, late ..}; r.yl = how far behind his schedule he lets himself fall for it (m; race3d.js's speed plan): the other one is by in two or three seconds and he stays behind him */
 const FARB=34, YSEP=1.95;
 /* how far a man still drifts across the track before his sideways speed is gone (m): where a new line starts, where a landing leaves him (N1: no hook at the start of a line) */
-/* from the place where the tyres meet the dirt to the one where the middle of the bike comes down (r3d-leap.js: half a wheelbase; on the long measured landings outdoors less) */
-export const tail=A=>A.real?0.3:0.74;
+/* from the place where the tyres meet the dirt to the one where the middle of the bike comes down (r3d-leap.js: half a wheelbase; on the long measured landings outdoors less; on a ramp built there, r3d-catch.js, the half again) */
+export const tail=A=>A.real&&!A.ct?0.3:0.74;
 export const carry=v=>clamp((v||0)*Math.abs(v||0)/5.2,-1,1);
 const fA={}, fB={};
 
