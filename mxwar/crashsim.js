@@ -72,7 +72,7 @@ export function quatOf(o,k,xx,xy,xz,yx,yy,yz,zx,zy,zz){ const t=xx+yy+zz; let x,
 export function newSim(){
   const n=Math.ceil(TMAX/DT)+2;
   return {p:new Float64Array(NB*3),q:new Float64Array(NB*4),v:new Float64Array(NB*3),w:new Float64Array(NB*3),pp:new Float64Array(NB*3),pq:new Float64Array(NB*4),Iw:new Float64Array(NB*6),tq:new Float64Array(NB*3),
-    gp:new Float64Array(NS*6),ln:new Float64Array(NS),cr:new Float64Array(NS*3),vn:new Float64Array(NS),cn:new Float64Array(NS*3),free:new Uint8Array(NS*6),near:new Uint8Array(NS),hit:new Uint8Array(NS),lastHit:new Float64Array(NS),
+    gp:new Float64Array(NS*6),ln:new Float64Array(NS),cr:new Float64Array(NS*3),vn:new Float64Array(NS),cn:new Float64Array(NS*3),free:new Uint8Array(NS*6),fp:new Float32Array(NS*6),zs:new Int8Array(NS*3),near:new Uint8Array(NS),hit:new Uint8Array(NS),lastHit:new Float64Array(NS),
     b0:new Float64Array(7),b1:new Float64Array(7),bk:new Float64Array(7),bv:new Float64Array(7),bc:new Float64Array(NS*3),br:0,sp0:0,dd:new Float64Array(3),tT:new Float64Array(NJT*4*3),kT:new Float64Array(3),
     tab:new Float32Array(n*NJ),n:n,i:0,done:false,rest:0,env:null,t:0,log:[],hold:[null,null,null,null],gc:new Uint8Array(NB),gn:new Uint8Array(NB)};
 }
@@ -105,7 +105,7 @@ export function simStart(S,env){
   S.hit.fill(0); S.gc.fill(1); S.gn.fill(0); S.gp.fill(-1e9); S.lastHit.fill(-9); S.free.fill(0); S.ln.fill(0);
   env.bike(0,S.b1); S.b0.set(S.b1); S.holdOn=[true,true,true,true];
   /* what of him is inside the bike now (he sits on it, his knees on the tank) does not collide with that part of it until it has been clear of it once */
-  S.bk.set(S.b1); centres(S); for(let i=0;i<NS;i++){ bikeSee(S,i); for(let k=0;k<6;k++) S.free[i*6+k]=bikeHit(k,SRD[i]+0.05)>0?1:0; }
+  S.bk.set(S.b1); centres(S); for(let i=0;i<NS;i++){ bikeSee(S,i); for(let k=0;k<6;k++){ ZP=0; S.free[i*6+k]=bikeHit(k,SRD[i]+0.05)>0?1:0; S.fp[i*6+k]=Math.max(0,bikeHit(k,SRD[i])); } for(let k=0;k<3;k++) S.zs[i*3+k]=Math.abs(O[11])>BOX[k][5]*0.6?(O[11]<0?-1:1):0; }   /* (fp: how deep it was in the bike's shape as he rode: all it may be, and less and less) */
   write(S);
 }
 function limb(S,b,sx,sy,sz,ex,ey,ez,wx,wy,wz,sg,pq,setB){
@@ -131,10 +131,12 @@ function angFix(S,a,b,nx,ny,nzz,th,soft){ const wa=wAng(S,a,nx,ny,nzz), wb=wAng(
 
 /* ball i against the bike (S.bk = its place now): bikeSee takes its middle (S.bc) into the bike's frame (O[9..11]); bikeHit(k): how deep it is in part k (0..2 boxes, 3..4 the wheels, 5 the bars; m = a margin), > 0 inside, the way out (bike's frame) in O[12..14] */
 function bikeSee(S,i){ const B=S.bk, c=S.bc, dx=c[i*3]-B[0], dy=c[i*3+1]-B[1], dz=c[i*3+2]-B[2], a=-B[3], b=-B[4], e=-B[5], w=B[6], tx=2*(b*dz-e*dy), ty=2*(e*dx-a*dz), tz=2*(a*dy-b*dx); O[9]=dx+w*tx+b*tz-e*ty; O[10]=dy+w*ty+e*tx-a*tz; O[11]=dz+w*tz+a*ty-b*tx; }
+let ZP=0;   /* (the side of the bike a ball came in from: it goes out there again, never on through: bikeHit's boxes, set by the caller) */
 function bikeHit(k,r){
   const x=O[9], y=O[10], z=O[11]; let nx=0, ny=0, nzz=0, pen=0;
   if(k<3){ const e=BOX[k], ox=x-e[0], oy=y-e[1], oz=z-e[2], qx=Math.abs(ox)-e[3], qy=Math.abs(oy)-e[4], qz=Math.abs(oz)-e[5]; if(qx>=r||qy>=r||qz>=r) return 0;
     if(qx>0||qy>0||qz>0){ const ex=qx>0?(ox<0?-qx:qx):0, ey=qy>0?(oy<0?-qy:qy):0, ez=qz>0?(oz<0?-qz:qz):0, d=Math.sqrt(ex*ex+ey*ey+ez*ez); if(d>=r) return 0; pen=r-d; nx=ex/d; ny=ey/d; nzz=ez/d; }
+    else if(ZP!==0&&ZP*oz<0){ const dz=r+e[5]-ZP*oz; if(dz<=r-qy&&dz<=r-qx){ nzz=ZP; pen=dz; } else if(qy>=qx){ ny=oy<0?-1:1; pen=r-qy; } else { nx=ox<0?-1:1; pen=r-qx; } }   /* (past the middle from the side it came in: back out that side) */
     else if(qz>=qx&&qz>=qy){ nzz=oz<0?-1:1; pen=r-qz; } else if(qy>=qx){ ny=oy<0?-1:1; pen=r-qy; } else { nx=ox<0?-1:1; pen=r-qx; } }
   else if(k<5){ const pz=0.055+r-Math.abs(z); if(pz<=0) return 0; const e=WHL[k-3], ox=x-e[0], oy=y-e[1], d=Math.sqrt(ox*ox+oy*oy), pr=0.34+r-d; if(pr<=0) return 0; if(pz<pr){ nzz=z<0?-1:1; pen=pz; } else { nx=d>1e-6?ox/d:1; ny=d>1e-6?oy/d:0; pen=pr; } }
   else { const ox=x-BAR[0], oy=y-BAR[1], R=BAR[3]+r; if(ox>=R||ox<=-R||oy>=R||oy<=-R) return 0; const cz=clamp(z,-BAR[2],BAR[2]), oz=z-cz, d=Math.sqrt(ox*ox+oy*oy+oz*oz); if(d>=R||d<1e-7) return 0; pen=R-d; nx=ox/d; ny=oy/d; nzz=oz/d; }
@@ -215,9 +217,9 @@ function tick(S){
     for(let n=0;n<NP;n++){ const i=PI0[n], j=PI1[n], i3=i*3, j3=j*3; let dx=bc[i3]-bc[j3], dy=bc[i3+1]-bc[j3+1], dz=bc[i3+2]-bc[j3+2]; const R=PR[n], d2=dx*dx+dy*dy+dz*dz; if(d2>=R*R||d2<1e-8) continue;
       const a=SBD[i], b=SBD[j], a3=a*3, b3=b*3, d=Math.sqrt(d2), ax=bc[i3]-p[a3], ay=bc[i3+1]-p[a3+1], az=bc[i3+2]-p[a3+2], bx=bc[j3]-p[b3], by=bc[j3+1]-p[b3+1], bz=bc[j3+2]-p[b3+2]; dx/=d; dy/=d; dz/=d; const L=Math.min(R-d,0.004)/(wAt(S,a,dx,dy,dz,ax,ay,az)+wAt(S,b,dx,dy,dz,bx,by,bz)); push(S,a,dx*L,dy*L,dz*L,ax,ay,az); push(S,b,-dx*L,-dy*L,-dz*L,bx,by,bz); }
     /* the bike's body against his (soft, at most 5 m/s: he is never shot away by it) */
-    if(anyNear&&!odd){ const B=S.bk; for(let i=0;i<NS;i++){ if(!S.near[i]) continue; const b=SBD[i], b3=b*3, r=SRD[i]; bikeSee(S,i); if(O[9]>1.30||O[9]<-1.30||O[10]>1.45||O[10]<-0.2||O[11]>0.62||O[11]<-0.62) { for(let k=0;k<6;k++) S.free[i*6+k]=0; continue; }
-      for(let k=0;k<6;k++){ const fr=S.free[i*6+k], pen=bikeHit(k,fr?r+0.012:r); if(fr){ if(!(pen>0)||t>0.55||S.first>=0&&t0-S.first>0.1) S.free[i*6+k]=0; continue; } if(!(pen>0)) continue;
-        const nx0=O[12], ny0=O[13], nz0=O[14], t1=2*(B[4]*nz0-B[5]*ny0), t2=2*(B[5]*nx0-B[3]*nz0), t3=2*(B[3]*ny0-B[4]*nx0), nx=nx0+B[6]*t1+B[4]*t3-B[5]*t2, ny=ny0+B[6]*t2+B[5]*t1-B[3]*t3, nzz=nz0+B[6]*t3+B[3]*t2-B[4]*t1, rx=bc[i*3]-p[b3]-nx*r, ry=bc[i*3+1]-p[b3+1]-ny*r, rz=bc[i*3+2]-p[b3+2]-nzz*r, L=Math.min(Math.min(pen,9*H)/(wAt(S,b,nx,ny,nzz,rx,ry,rz)+1e-6/(H*H)),2600*H*H); push(S,b,nx*L,ny*L,nzz*L,rx,ry,rz); gn[SUP[i]]=1; } } }
+    if(anyNear&&!odd){ const B=S.bk; for(let i=0;i<NS;i++){ if(!S.near[i]) continue; const b=SBD[i], b3=b*3, r=SRD[i]; bikeSee(S,i); for(let k=0;k<3;k++) if(O[11]>BOX[k][5]||O[11]<-BOX[k][5]) S.zs[i*3+k]=O[11]<0?-1:1; if(O[9]>1.30||O[9]<-1.30||O[10]>1.45||O[10]<-0.2||O[11]>0.62||O[11]<-0.62) { for(let k=0;k<6;k++) S.free[i*6+k]=0; continue; }
+      for(let k=0;k<6;k++){ const fr=S.free[i*6+k]; ZP=k<3?S.zs[i*3+k]:0; let pen=bikeHit(k,fr?r+0.012:r); if(fr){ if(!(pen>0)||t>0.55||S.first>=0&&t0-S.first>0.1){ S.free[i*6+k]=0; continue; } if(i<8) pen-=0.012+S.fp[i*6+k]*(1-sst(0.10,0.45,t)); else if(t<0.15) continue; } if(!(pen>0)) continue;   /* (a part that was near or in the bike's shape as he rode is eased out of it, never shot: his seat and back may stay as deep as they were, less and less from 0.1 s, and deeper the bike pushes them (at most 2.5 m/s: a bike that kicks up into him does not go through him); a knee at the tank, a boot at the peg is eased out from 0.15 s, at most 1.2 m/s) */
+        const nx0=O[12], ny0=O[13], nz0=O[14], t1=2*(B[4]*nz0-B[5]*ny0), t2=2*(B[5]*nx0-B[3]*nz0), t3=2*(B[3]*ny0-B[4]*nx0), nx=nx0+B[6]*t1+B[4]*t3-B[5]*t2, ny=ny0+B[6]*t2+B[5]*t1-B[3]*t3, nzz=nz0+B[6]*t3+B[3]*t2-B[4]*t1, rx=bc[i*3]-p[b3]-nx*r, ry=bc[i*3+1]-p[b3+1]-ny*r, rz=bc[i*3+2]-p[b3+2]-nzz*r, L=Math.min(Math.min(pen,(fr?(i<8?2.5:1.2):9)*H)/(wAt(S,b,nx,ny,nzz,rx,ry,rz)+1e-6/(H*H)),2600*H*H); push(S,b,nx*L,ny*L,nzz*L,rx,ry,rz); gn[SUP[i]]=1; } } }
     /* other things in the way: blocks beside the track, riders and bikes that lie there (posts: x, z, radius, top, a block?, struck?, from when it is there) */
     if(E.posts&&!odd) for(let n=0;n<E.posts.length;n++){ const Q=E.posts[n], far=Q[2]+1.2; if(Q[6]>t) continue;   /* (not there yet: another one's bike that is still sliding) */ if(Math.abs(cx-Q[0])>far||Math.abs(cz-Q[1])>far) continue; for(let i=0;i<NS;i++){ const b=SBD[i], b3=b*3, dx=bc[i*3]-Q[0], dz=bc[i*3+2]-Q[1], R=Q[2]+SRD[i], d=Math.sqrt(dx*dx+dz*dz), y=bc[i*3+1]-SRD[i]; if(d>=R||d<1e-6||y>Q[3]) continue;
         const up=Q[3]-y, side=R-d; let nx=dx/d, ny=0, nzz=dz/d, pen=side; if(up<side){ nx=0; ny=1; nzz=0; pen=up; } const rx=bc[i*3]-p[b3], ry=bc[i*3+1]-p[b3+1], rz=bc[i*3+2]-p[b3+2], L=Math.min(pen,(Q[6]>0?2.5:8)*H)/wAt(S,b,nx,ny,nzz,rx,ry,rz); push(S,b,nx*L,ny*L,nzz*L,rx,ry,rz); gn[SUP[i]]=1; if(Q[4]&&!Q[5]){ Q[5]=1; S.log.push({t:t,part:"block",i:n,v:sp,x:bc[i*3],z:bc[i*3+2],vx:v[b3],vz:v[b3+2]}); } } }
