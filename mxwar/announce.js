@@ -1147,11 +1147,19 @@ function create(o){
       if(/^The leader/.test(us[i].c)&&!(nx&&RECLEADOK.test(nx.c))) return true;
       if(/^The leader/.test(us[i].c)&&us.some(function(u,k){ return k!==i&&/\b(the lead|first|leads|in front|out front)\b/i.test(u.c); })) return true; }
     return false; }
-  /* (2026-12-28) a question of the pairs (q1 ...) is asked only when its own answer can follow: recorded, its conditions met, no "he" when the home rider is in it */
-  function pairOK(ev,tp,ctx,hum){ var qm=null, h=o.recHas, t0=ctx.tags||{}, c2={tags:{}}, k; tp.tags.forEach(function(x){ if(/^q\d+$/.test(x)) qm=x; }); if(!qm) return true;
-    for(k in t0) c2.tags[k]=t0[k]; c2.tags.fol=c2.tags.ask=1;
-    return parse(ev).some(function(x){ if(x.role!=="A"||x.tags.indexOf(qm)<0||(hum&&PRONOUN.test(x.text))||!eligible(x,c2)) return false;
-      return typeof h!=="function"||x.text.split("~").every(function(u){ u=u.trim(); try{ return !u||u.indexOf("{")>=0||!!h("A",u); }catch(e){ return false; } }); }); }
+  /* (2026-12-28) a question is asked only when an answer can follow: for a question of the pairs (q1 ...) its own answer, for another question of a talk topic an answer of that topic
+     (recorded, its conditions met, true this second, not one of the last lines, words not said in the last 40 minutes, no "he" when the home rider is in it). The handovers ("Eric, ...?") are answered by another topic: not looked at */
+  function pairOK(ev,tp,ctx,hum){ var qm=null, h=o.recHas, t0=ctx.tags||{}, c2={tags:{}}, k, n, ask=/\?\s*$/.test(tp.text), P=parse(ev), rc={};
+    tp.tags.forEach(function(x){ if(/^q\d+$/.test(x)) qm=x; });
+    if(!qm&&!(ask&&EV[ev].p==="F"&&P.some(function(x){ return x.role==="A"&&x.tags.indexOf("fol")>=0; }))) return true;
+    for(k in ctx) if(k!=="tags") c2[k]=ctx[k]; for(k in t0) c2.tags[k]=t0[k]; c2.tags.fol=1; if(ask) c2.tags.ask=1;
+    n=tp.tags.indexOf("many")>=0?3:(tp.text.match(/\{(?:you|otherLast|last\d?|p\d|[abc]Last|[abc]|aheadLast|behindLast)\}/g)||[]).length; c2.tags[n>2?"trio":n===2?"duo":"solo"]=1;
+    var call={tags:tp.tags,tpl:tp.text,text:tp.text,n:n}; A.recent.forEach(function(id){ rc[id]=1; });
+    return P.some(function(x){ if(x.role!=="A"||x.tags.indexOf("fol")<0||(qm&&x.tags.indexOf(qm)<0)||rc[x.id]||(hum&&x.tags.indexOf("you")<0&&PRONOUN.test(x.text))||!eligible(x,c2)||!recFits(x,call)) return false;
+      if(x.text.indexOf("{")>=0) return true;
+      var pl=x.text.replace(/\s*~\s*/g," ").trim(), sd=A.said[fnv(pl)]; if(sd!=null&&A.now-sd<SAIDMS) return false;
+      if(TR&&!TR.ok(ev,x,c2,{c:pl,s:pl,parts:[],refs:[],units:[]},true)) return false;   /* (truth.js: "who blinks first" only of a close front, no words without names on the last lap) */
+      return typeof h!=="function"||x.text.split("~").every(function(u){ u=u.trim(); try{ return !u||!!h("A",u); }catch(e){ return false; } }); }); }
   function recAll(role,out){ var h=o.recHas; if(typeof h!=="function") return true; var us=out.units||[]; for(var i=0;i<us.length;i++){ var ok=false; try{ ok=!!h(role,us[i].key||us[i].c); }catch(e){ ok=false; }
     if(!ok&&us[i].nm&&/\.$/.test(us[i].c)){ var alt=(us[i].key||us[i].c).replace(/\.$/,","); try{ ok=!!h(role,alt); }catch(e){ ok=false; } if(ok) us[i].key=alt; }   /* a name said "closing" is recorded only for the names heard most: the level way stands in for it (the caption keeps its full stop) */
     if(!ok) return false; } return true; }
@@ -1364,7 +1372,7 @@ function create(o){
     if(it.ev==="board_sideways"&&A.race) A.race.sideways=true;
     if(it.ev==="engines"&&A.race){ A.race.enginesSaid=true; A.q=A.q.filter(function(x){ return x.ev!=="engines"||x.follow; }); }
     /* the analyst's follow-up of a call (one line, about 1.2 s after an interrupt, 0.7 s after a pass) */
-    var askQ=REC&&role==="C"&&EV[it.ev].p==="F"&&/\?\s*$/.test(String(out.text||"")); if(role==="C"&&(it.followP||askQ)&&chance(askQ?1:it.followP)){ var fcr=REC&&/^crash_(remount|out)$/.test(it.ev), fu=q(it.ev,{role:"A",pri:fcr?2:1,due:A.now+line.est+(it.pri===3?1200:700),ttl:fcr?8:5,ctx:it.ctx,follow:true,budget:false,story:it.story,showT:it.showT,key:it.pri===3&&/war/.test(it.ev)?"warf@"+lapNo():null}); if(fu){ if(it.showT) fu.showT=1; if(it.hard!=null){ fu.hard=it.hard; fu.exp=Math.min(fu.exp,it.hard); } fu.parent=line.id; if(REC){ var ct=tplText(out.tpl), cg=tplTags(out.tpl); fu.call={tags:cg,tpl:ct,text:out.text,n:cg.indexOf("many")>=0?3:(ct.match(/\{(?:you|otherLast|last\d?|p\d|[abc]Last|[abc]|aheadLast|behindLast)\}/g)||[]).length}; } } }
+    var askQ=REC&&role==="C"&&EV[it.ev].p==="F"&&/\?\s*$/.test(String(out.text||"")); if(role==="C"&&(it.followP||askQ)&&chance(askQ?1:it.followP)){ var fcr=REC&&/^crash_(remount|out)$/.test(it.ev), fu=q(it.ev,{role:"A",pri:fcr?2:1,due:A.now+line.est+(it.pri===3?1200:700),ttl:fcr?8:5,ctx:it.ctx,follow:true,budget:false,story:it.story,showT:it.showT,key:it.pri===3&&/war/.test(it.ev)?"warf@"+lapNo():null}); if(fu){ if(askQ) fu.keep=1; if(it.showT) fu.showT=1; if(it.hard!=null){ fu.hard=it.hard; fu.exp=Math.min(fu.exp,it.hard); } fu.parent=line.id; if(REC){ var ct=tplText(out.tpl), cg=tplTags(out.tpl); fu.call={tags:cg,tpl:ct,text:out.text,n:cg.indexOf("many")>=0?3:(ct.match(/\{(?:you|otherLast|last\d?|p\d|[abc]Last|[abc]|aheadLast|behindLast)\}/g)||[]).length}; } } }
     try{ say(line); }catch(e){}
     if(capt) try{ capt(line); }catch(e){}
     return true;
@@ -3212,7 +3220,7 @@ function create(o){
     if(!r.gated){ r.gated=true; r.gateAt=A.now; }
     var b=e.b;
     if(r.lap>=1&&b===r.lap+1&&r.lapAt>0){ var d=A.now-r.lapAt; if(r.lap>=2&&d>800) r.lapLens.push(d); }
-    A.q=A.q.filter(function(x){ return x.post||x.build||x.race!==r.key||x.lap>=b||((x.held||CARRY[x.ev]||x.ev==="gate_drop"||(REC&&(x.answer||/^replay_/.test(x.ev))))&&x.exp>A.now); });   /* the last lap's unsaid lines are stale now (a line held back for the cards, and the call of a crash or a new leader that came at the very end of the lap, keep their own time to live: still true a moment later) */
+    A.q=A.q.filter(function(x){ return x.post||x.build||x.race!==r.key||x.lap>=b||((x.held||CARRY[x.ev]||x.ev==="gate_drop"||(REC&&(x.answer||x.keep||/^replay_/.test(x.ev))))&&x.exp>A.now); });   /* (2026-12-28 keep: the answer to a question asked just before the line) */   /* the last lap's unsaid lines are stale now (a line held back for the cards, and the call of a crash or a new leader that came at the very end of the lap, keep their own time to live: still true a moment later) */
     r.lap=b; r.lapAt=A.now; r.cards={}; r.up={}; r.warLap=null; r.crashQ=[]; r.crashGain=0; r.leadEv=null; r.winEv=null; r.dead=null;
     checkCompressed();
     (e.cards||[]).forEach(function(x){ r.cards[x.s]=x.c; r.up[x.s]=x.c; });
