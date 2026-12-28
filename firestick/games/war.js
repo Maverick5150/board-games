@@ -415,7 +415,9 @@
       });
       $("wptCards").style.setProperty("--cw", cw2 + "px");
       var bd = $("wptBand"); bd.style.top = Math.round(bandY - band / 2 + gap / 2) + "px"; bd.style.height = Math.round(band - gap) + "px";
-      GEO = { W: Wd, H: Ht, cw: cw2, ch: ch, pw: pw, seats: seats, mid: { x: Wd / 2, y: bandY }, stack: { x: pad + cw2 * .2, y: bandY - ch / 2 }, kS: Math.min(.62, (band - gap) / ch) };   // kS: the left-over stack stays inside the band (it covered the names)
+      var kS = Math.min(.62, (band - gap) / ch), stk = { x: pad + cw2 * .2, y: bandY - ch / 2 }, fw = rt ? seats[0].x - gap - pad : 0, fh = blockH(rt);
+      if (fw >= cw2 * .9 && fh >= ch * .62 + rem * .4) { kS = .62; stk = { x: pad + (fw - cw2 * .24) / 2 - cw2 / 2, y: pad + fh / 2 - ch / 2 }; }   // a free corner left of the top row: the left-over cards stand there at their full size
+      GEO = { W: Wd, H: Ht, cw: cw2, ch: ch, pw: pw, seats: seats, mid: { x: Wd / 2, y: bandY }, stack: stk, kS: kS };   // kS: the left-over stack stays inside the band (it covered the names)
       sizeRail();
       return true;
     }
