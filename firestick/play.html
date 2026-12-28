@@ -673,7 +673,7 @@ function joinQrHTML(){ var q=""; try{ q=window.QR?QR.svg(joinLink(),{margin:2}):
     (q?'<p class="ph-join__t" style="opacity:.8">or let them scan this</p><div class="ph-qr" role="img" aria-label="QR code: join room '+esc(room)+'">'+q+'</div>':'')+'</div>'; }
 main.addEventListener("click",function(e){ var b=e.target.closest&&e.target.closest("#phShare"); if(!b) return; var u=joinLink(), ok=function(){ b.textContent="Copied"; setTimeout(function(){ if(b.isConnected) b.textContent="Copy the link"; },2500); };
   if(navigator.share) navigator.share({title:"Join the game",text:"Join room "+room,url:u}).catch(function(){}); else if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(ok,function(){ toast(u); }); else toast(u); });
-var lobH="", lobLast=null, riderEl=null, riderT=0;
+var lobH="", lobLast=null, riderEl=null, riderT=0, lobWait=null;
 function showLobby(o){
   lobLast=o; var mxr=curGame==="mxwar"; if(mxr&&!window.MXRider&&riderT++<25) setTimeout(function(){ if(joined&&!started&&lobLast) showLobby(lobLast); },500);   // Motocross War: the rider is chosen here, before Start (games/mxwar-phone.js MXRider)
   var me=(o.players||[]).filter(function(p){return p.pid===myPid;})[0];
@@ -685,8 +685,10 @@ function showLobby(o){
     '<div class="seatrow">'+list+'</div><p class="sub ph-status" role="status"><span data-icon="hourglass" aria-hidden="true"></span> Waiting for the host to start on the TV…</p>'+
     (mxr&&window.MXRider?'<div id="phRider" style="width:100%;text-align:left"></div>':'')+colPickHTML(o,me)+joinQrHTML();
   if(h===lobH&&riderEl&&main.contains(riderEl)) return;   // (nothing new: the box somebody types in stays as it is)
-  lobH=h; put(h); var at=$("phRider"); if(at){ if(!riderEl) riderEl=MXRider.make(myName); at.appendChild(riderEl); }
+  var fa=document.activeElement; if(riderEl&&fa&&fa.tagName==="INPUT"&&riderEl.contains(fa)&&main.contains(riderEl)){ lobWait=o; return; }   // (a box of the rider being typed in: the new lobby waits until it is left; it took the box, its letters and the keyboard away)
+  lobWait=null; lobH=h; put(h); var at=$("phRider"); if(at){ if(!riderEl) riderEl=MXRider.make(myName); at.appendChild(riderEl); }
 }
+document.addEventListener("focusout",function(e){ if(!lobWait||!riderEl||!riderEl.contains(e.target)) return; setTimeout(function(){ var a=document.activeElement; if(!lobWait||(a&&a.tagName==="INPUT"&&riderEl.contains(a))) return; var o=lobWait; lobWait=null; if(joined&&!started) showLobby(o); },300); });   // (the box is left: the lobby the TV sent meanwhile)
 /* step 10 colour pick (Trouble, Sorry!, Risk): the TV's lobby lists the game's colours; a colour another phone holds is greyed out */
 var CNAMES={red:"Red",blue:"Blue",green:"Green",yellow:"Yellow",black:"Black",pink:"Pink"};   // Risk (brief 58) also seats black and pink
 function colPickHTML(o,me){
