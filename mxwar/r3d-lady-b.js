@@ -1387,7 +1387,7 @@ function createPose(THREE,self,bones,hf,P,shadow){
     dt=clamp(dt||0,0,0.1); if(t<S.pt-0.25){ S.init=false; } S.pt=t; S.t+=dt; const T=S.t, first=!S.init;
     /* what is said now (smoothed) */
     const ask=clamp(+st.ask||0,0,1), talk=clamp(+st.talk||0,0,1), lv=clamp(+st.level||0,0,1);
-    S.ask+=(ask-S.ask)*Math.min(1,dt*5); S.talk+=(talk-S.talk)*Math.min(1,dt*5); S.lvl+=((ask>0.5?lv:0)-S.lvl)*Math.min(1,dt*(lv>S.lvl?24:13)); const speak=S.lvl;
+    S.ask+=(ask-S.ask)*Math.min(1,dt*5); S.talk+=(talk-S.talk)*Math.min(1,dt*5); S.lvl+=(lv-S.lvl)*Math.min(1,dt*(lv>S.lvl?24:13)); const speak=S.lvl;   /* (the level is her own voice only (the stage sends none while he talks): her lips open with its first sound, not when her asking has blended in a fifth of a second later) */
     /* the lens: which side of her it is on, where it is; she is mirrored when it stands on her right */
     root.updateMatrixWorld(); inv.copy(root.matrixWorld).invert(); const camL=tv[1]; let see=false; if(A.camOk){ camL.copy(A.cam).applyMatrix4(inv); see=camL.length()<12; }
     if(first||!S.sideOk){ if(st.lens){ S.side=st.lens<0?-1:1; S.sideOk=true; } else if(see&&Math.abs(camL.z)>0.3){ S.side=camL.z<0?-1:1; S.sideOk=true; } }

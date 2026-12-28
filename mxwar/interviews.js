@@ -345,6 +345,8 @@ function talk(G,m,voice,o,ctx){
   var cl=question(G,"close",m,o,seed+"|close","C",null,ctx); if(cl&&ms+cl.ms<=LIM+3500){ steps.push(cl); prevQ="close"; ms+=cl.ms; }
   ctx.qlast=prevQ;
   var op=question(G,"open",m,o,seed+"|open","C",null,ctx); if(op&&ms+op.ms<=LIM+5000){ steps.unshift(op); ms+=op.ms; }   /* (E3: a real show opens with the reporter: "the winner is with us, ...") */
+  /* an opening that asks him something ("How are you feeling?") is his first question: the answer about his result follows it, the question about his result is not put on top of it */
+  if(op&&steps[0]===op&&/\?\s*$/.test(op.text||"")&&!/\bCan we\b/i.test(op.text)&&hf&&kept[0]===hf&&steps.length>3&&steps[1].who.charAt(0)!=="V"&&steps[2].who.charAt(0)==="V"){ if(KEPT&&KEPT.asked) delete KEPT.asked[steps[1].text]; ms-=steps[1].ms; steps.splice(1,1); }
   return { steps:steps, head:head, beats:kept.map(function(f){ return f.key; }), ms:ms };
 }
 function captionOf(G,m,c){
