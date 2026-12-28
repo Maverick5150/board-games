@@ -1,6 +1,6 @@
 /* MOTOCROSS WAR 3D - WHAT THE FIST FIGHT LOOKS LIKE ON TOP OF THE BODIES, second version (2026-12-27; the art director on the first: "good bodies with dolls' heads"; the brief: "plain grown men, short hair,
    thick neck, mostly seen from the side and from behind, nobody's likeness"; "helmets fall and stay whole on the dirt"; "blood, dark red, at the nose, the lip or the eyebrow, on the jersey, more after each hit").
-   VIEW ONLY. ONE mesh, one draw call while a fight is on, nothing otherwise. Nothing is allocated per frame. ES module; THREE is passed in. Same face as r3d-fight-props.js: createBrawlLook(THREE, {gy}) -> {mesh, update(F, dt, R), reset(R)}.
+   VIEW ONLY. ONE mesh, one draw call while a fight is on, nothing otherwise. Nothing is allocated per frame. ES module; THREE is passed in. Its face (the first version, r3d-fight-props.js, is gone): createBrawlLook(THREE, {gy}) -> {mesh, update(F, dt, R), reset(R)}.
    - THE BARE HEADS: lofted from 25 rings round a vertical axis (the skull, the forehead, the brow ridge, the eye sockets, the cheekbones, the nose, the lips, a square jaw, the chin, the back of the skull and the nape),
      denser round the face; ears; short hair is a darker shell over the top with a real hairline (temples, sideburns, round the ears, the nape), some with stubble. Skin and hair are plain everyday tones,
      picked from the rider's slot by a hash (never a person's likeness). Shading in the vertex colours (the sockets, under the nose and the chin). Drawn from the head bone of the body's joints exactly where

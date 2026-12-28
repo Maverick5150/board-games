@@ -1,7 +1,7 @@
 /* MOTOCROSS WAR 3D - THE FIST FIGHT, second version (2026-12-27; the CEO: "Fights have to be more aggressive than that. They should be able to take off their helmets and start beating each other up, showing blood";
    "physics is the #1 important thing in this game. Physics and motion. The natural flow of things"). VIEW ONLY: which two, whether at all and where is fights.js and race3d.js; the race is never read or changed here.
    The ORDER of the fight is r3d-brawl-plan.js (seeded). This file moves the two bodies and the three security men by it; r3d-brawl-look.js draws the bare heads, the helmets that come off and the blood; r3d-brawl-cam.js
-   is the camera. Same face as r3d-fight.js (begin, frame, joints, bike, sec, ...): race3d.js draws the men from joints(i) and their bikes from bike(i).
+   is the camera. Its face (as the first version, r3d-fight.js, now gone, had it: begin, frame, joints, bike, sec, ...): race3d.js draws the men from joints(i) and their bikes from bike(i).
    HOW A MAN STANDS AND HITS: the body of the get-up (r3d-getup.js body(): two-bone arms and legs, knees and elbows bend one way). He stands side-on, the lead foot forward, the rear foot turned out, the fists up by the chin, the
    elbows in, the knees a little bent; the feet are PLANTED and step only when the hips have gone away from them (nothing slides). A punch: the arm cocks while the hips load, then the rear heel comes up and the rear foot
    pivots, the hips turn, the shoulders turn further, the weight goes forward onto the lead leg and the fist goes out to the other man's face (straight), round to his jaw (hook), over the top (overhand), up under his chin
@@ -466,3 +466,28 @@ export function createBrawl(o){
   const CAM=createBrawlCam(api); api.camRig=CAM.rig; api.camState=CAM.state;
   return api;
 }
+
+/* (moved here from the first version of the fight, r3d-fight.js, 2026-12-28: race3d.js finds the place of a fight and puts a man on his bike into the world with these) */
+/* a place for the scene off every lane: the nearest point to (x, z) that is 3.5 m outside every lane and level (ground = props.ground.exact: {y, in}; in > 0 inside a lane); ok(x, z) adds the tests of the place (floor, props, people). Returns out {x, z} or null */
+export function findSpot(ground,x,z,ok,out,rmax){
+  for(let r=0;r<=(rmax||52);r+=r<8?2:4){ const n=r===0?1:Math.max(8,Math.round(r*0.9)); for(let k=0;k<n;k++){ const a=k/n*TAU+r*0.7, px=x+Math.cos(a)*r, pz=z+Math.sin(a)*r; let g=ground(px,pz); if(g.in>-3.5) continue; const y=g.y; let bad=false;
+      for(let q=0;q<4&&!bad;q++){ g=ground(px+(q===0?1.6:q===1?-1.6:0),pz+(q===2?1.6:q===3?-1.6:0)); if(g.in>-2.4||Math.abs(g.y-y)>0.45) bad=true; }
+      if(bad||(ok&&!ok(px,pz))) continue; out.x=px; out.z=pz; return out; } }
+  return null; }
+
+/* the drawn joints of a man on his bike (jointsOf: in the bike's frame) -> the world, by the bike's matrix e (16, column-major). out may be J itself */
+const QM=new Float64Array(4);
+export function toWorld(J,e,out){
+  const t=e[0]+e[5]+e[10]; let x,y,z,w;
+  if(t>0){ const s=Math.sqrt(t+1)*2; w=s/4; x=(e[6]-e[9])/s; y=(e[8]-e[2])/s; z=(e[1]-e[4])/s; }
+  else if(e[0]>e[5]&&e[0]>e[10]){ const s=Math.sqrt(1+e[0]-e[5]-e[10])*2; w=(e[6]-e[9])/s; x=s/4; y=(e[1]+e[4])/s; z=(e[8]+e[2])/s; }
+  else if(e[5]>e[10]){ const s=Math.sqrt(1+e[5]-e[0]-e[10])*2; w=(e[8]-e[2])/s; x=(e[1]+e[4])/s; y=s/4; z=(e[6]+e[9])/s; }
+  else { const s=Math.sqrt(1+e[10]-e[0]-e[5])*2; w=(e[1]-e[4])/s; x=(e[8]+e[2])/s; y=(e[6]+e[9])/s; z=s/4; }
+  QM[0]=x; QM[1]=y; QM[2]=z; QM[3]=w;
+  const P=(k)=>{ const a=J[k], b=J[k+1], c=J[k+2]; out[k]=e[0]*a+e[4]*b+e[8]*c+e[12]; out[k+1]=e[1]*a+e[5]*b+e[9]*c+e[13]; out[k+2]=e[2]*a+e[6]*b+e[10]*c+e[14]; };
+  const D=(k)=>{ const a=J[k], b=J[k+1], c=J[k+2]; out[k]=e[0]*a+e[4]*b+e[8]*c; out[k+1]=e[1]*a+e[5]*b+e[9]*c; out[k+2]=e[2]*a+e[6]*b+e[10]*c; };
+  const Q=(k)=>{ const a=J[k], b=J[k+1], c=J[k+2], d=J[k+3]; out[k]=QM[3]*a+QM[0]*d+QM[1]*c-QM[2]*b; out[k+1]=QM[3]*b+QM[1]*d+QM[2]*a-QM[0]*c; out[k+2]=QM[3]*c+QM[2]*d+QM[0]*b-QM[1]*a; out[k+3]=QM[3]*d-QM[0]*a-QM[1]*b-QM[2]*c; };
+  P(0); Q(3); P(7); Q(10); Q(14);
+  for(let s=0;s<2;s++){ const a=18+s*9; P(a); P(a+3); D(a+6); }
+  for(let s=0;s<2;s++){ const l=36+s*10; P(l); P(l+3); Q(l+6); }
+  return out; }
