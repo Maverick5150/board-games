@@ -45,7 +45,8 @@ function envOf(B){
     if(!any) return null; var srt=Array.prototype.slice.call(env).sort(function(x,y){ return x-y; }), q=srt[Math.floor(srt.length*0.95)]||0.05; if(q<0.02) q=0.02; for(i=0;i<n;i++) env[i]=Math.min(1,env[i]/q);
     return { env:env, t0:me.t, cx:me.cx, total:tot }; }catch(e){ return null; }
 }
-function lineOf(s,p){ return {who:s.who,units:s.units,text:s.text,rate:s.who.charAt(0)==='V'&&p&&p.rate?p.rate:1}; }
+function isRider(w){ return /^(V\d|R_)/.test(String(w)); }   /* (a rider's own voice: one of the twelve, V<n>, or a regional one, R_<voice>) */
+function lineOf(s,p){ return {who:s.who,units:s.units,text:s.text,rate:isRider(s.who)&&p&&p.rate?p.rate:1}; }
 function play(G,o){
   o=o||{}; var IV=MX.Interviews; if(!IV||!doc||!o.V||!on()) return null; if(!IV.wanted(G)) return null;
   var B0=MX.BoothClips, has=o.has||(B0&&B0.on&&B0.on()&&B0.has?function(r,u){ return B0.has(r,u); }:undefined);   /* (the recorded booth: only what can be said is planned; with her own clips Victoria asks) */
@@ -67,6 +68,7 @@ function play(G,o){
   function nextPlan(){
     if(st.dead) return; if(st.pi>=plans.length){ finish(false); return; }
     var p=plans[st.pi]; st.si=0; st.shown++; st.ex=0; elN.textContent=(p.num!==""&&p.num!=null?"#"+p.num+"  ":"")+(p.name||""); elT.textContent=(p.team?p.team+"\n":"")+p.tag+", "+lowerEvent(G)+"\n"+eventSub(G); elLt.style.opacity=0; elCap.innerHTML="";
+    try{ if(B&&B.warm){ for(var wi=0;wi<p.steps.length;wi++) if(isRider(p.steps[wi].who)){ B.warm(lineOf(p.steps[wi],p)); break; } } }catch(e){}   /* (the first answer, a whole story, is loaded while the set is made) */
     var spec=specOf(G,p,st.pi); root.style.setProperty("--acc",spec.accent); try{ if(o.V.interviewWoman) o.V.interviewWoman(!!p.lady); }catch(e){} var up=o.V.interview(spec); st.t0=st.t0||Date.now();
     var go=function(){ if(st.dead) return; shot("wide"); later(function(){ elLt.style.opacity=1; },900); later(function(){ elLt.style.opacity=0; },5600);
       st.timer=setTimeout(nextStep,2300); };   /* (the camera settles on the set: a wide look, then in) */
@@ -97,7 +99,7 @@ function play(G,o){
     say(Math.max(0,Math.min(1,v)),st.rider,st.tone,st.ask,st.key); }
   function nextStep(){
     if(st.dead) return; var p=plans[st.pi], s=p.steps[st.si]; if(!s){ st.pi++; elCap.innerHTML=""; say(0,false); try{ o.V.clipStop(); }catch(e){} st.timer=setTimeout(nextPlan,700); return; }
-    st.si++; st.step=s; st.env=null; st.on=false; st.wall0=Date.now(); var rider=s.who.charAt(0)==="V"; st.rider=rider; st.ask=!rider&&(s.who==="L"||!p.lady); st.tone=toneOf(s,p); st.key=(s.ks&&s.ks[0])||s.key||""; if(!rider&&/^I'm (down |right )?here with|is with me now/.test(s.text||"")) st.key="lens";   /* (her words for the people at home: she says them into the lens) */
+    st.si++; st.step=s; st.env=null; st.on=false; st.wall0=Date.now(); var rider=isRider(s.who); st.rider=rider; st.ask=!rider&&(s.who==="L"||!p.lady); st.tone=toneOf(s,p); st.key=(s.ks&&s.ks[0])||s.key||""; if(!rider&&/^I'm (down |right )?here with|is with me now/.test(s.text||"")) st.key="lens";   /* (her words for the people at home: she says them into the lens) */
     /* the next line is loaded while this one is spoken (the sound begins at once when its turn comes) */
     try{ if(B&&B.warm){ var n1=p.steps[st.si], n2=p.steps[st.si+1]; if(n1) B.warm(lineOf(n1)); if(n2&&n2.units) B.warm(lineOf(n2)); } }catch(e){}
     var over=false, shown=false, adv=function(){ if(over||st.dead) return; over=true; clearTimeout(st.timer); st.timer=setTimeout(nextStep,rider?240:150); };
