@@ -39,7 +39,7 @@ function isTV(){
 }
 function budgetAll(){ return D.opt.memBytes||(isTV()?8*1048576:16*1048576); }
 function budget(){ return sliced()?budgetAll()*0.5:budgetAll(); }   /* the decoded sound; the other half holds the packs as they came (MP3) when clips are decoded one by one */
-function W(w){ if(typeof w==="string"&&/^V\d+$/.test(w)) return w; if(w==="L"||w==="D") return w;   /* (D: Adam and Eric together, a whole exchange in one clip, exchanges.js) */   /* (E3: the reporter, speaker L, her clips are "L|the sentence") */ return w==="b"||w==="A"?"A":"C"; }   /* (number 15: a rider's own voice, "V3|the sentence", is a clip of its own role) */
+function W(w){ if(typeof w==="string"&&/^(V\d+|R_[a-z0-9]+)$/.test(w)) return w;   /* (voices28: a rider of a region speaks as "R_<voice>", clips "R_ca1|the whole answer") */ if(w==="L"||w==="D") return w;   /* (D: Adam and Eric together, a whole exchange in one clip, exchanges.js) */   /* (E3: the reporter, speaker L, her clips are "L|the sentence") */ return w==="b"||w==="A"?"A":"C"; }   /* (number 15: a rider's own voice, "V3|the sentence", is a clip of its own role) */
 function hash(s){ var h=5381; s=String(s); for(var i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return Math.abs(h); }
 function clips(){ return D.idx&&D.idx.clips||{}; }
 
@@ -300,7 +300,7 @@ function keyIndex(){
   if(KI&&KI.idx===D.idx) return KI;
   var names={},texts=[],c=clips();
   for(var k in c){
-    var e=c[k], t=k.slice(2), bare=t.replace(/[!,.?]+$/,"").toLowerCase();
+    var e=c[k], t=k.slice(k.indexOf("|")+1), bare=t.replace(/[!,.?]+$/,"").toLowerCase();
     if(e[4]===1){ (names[bare]=names[bare]||[]).push(k); } else texts.push([" "+t.toLowerCase().replace(/[^a-z0-9' ]+/g," ")+" ",k]);
   }
   KI={idx:D.idx,names:names,texts:texts}; return KI;
@@ -501,7 +501,7 @@ function begin(me,cx){
   if(!pl){ me.started=false; letGo(me,"pack"); return; }
   var t=Math.max(cx.currentTime+0.02,D.busy||0);   /* on the AUDIO clock: never before the previous line has really ended (a slow device's clock may run behind the wall clock) */
   try{
-    var mic=/^(V\d+|L)$/.test(W(me.line.who))?handMic(cx,me.line):null, pr=mic?mic.rate:1; if(pr!==1){ pl.items.forEach(function(x){ x.pr=pr; }); pl.total/=pr; }
+    var mic=/^(V\d+|R_[a-z0-9]+|L)$/.test(W(me.line.who))?handMic(cx,me.line):null, pr=mic?mic.rate:1; if(pr!==1){ pl.items.forEach(function(x){ x.pr=pr; }); pl.total/=pr; }
     me.plan=pl; me.t=t; me.snd=schedule(cx,mic?mic.input:cx.destination,pl.items,t,level(me.line)); me.cx=cx; if(mic){ me.snd.nodes.push.apply(me.snd.nodes,mic.nodes); mic.start(t,pl.total); }
     D.st.played++; var first=now()-me.t0; D.st.firstMs.push(Math.round(first)); if(D.st.firstMs.length>200) D.st.firstMs.shift();
     D.last={units:me.line.units.slice(),plan:pl.items.map(function(x){ return {unit:x.unit,at:x.at,dur:x.dur,take:x.take}; }),t0:t,total:pl.total,who:W(me.line.who)};

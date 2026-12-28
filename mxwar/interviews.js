@@ -34,6 +34,7 @@ function keep(G,R,rdef){
     KEPT={ R:R, ri:G.ri, key:rd?rd.key:"", label:rd?rd.label:"", kind:rd?rd.kind:"", one:!!G.one, fin:!!(rd&&rd.st<0), roundDone:!!(RG&&RG.done), year:G.year, n:R.n|0, mem:{}, plans:null, err:null,
       city:String(cal.city||cal.venue||cal.name||""), venue:String(cal.venue||""), rn:(cal.n!=null?cal.n:(G.ri|0)+1), ctitle:String(cal.title||""), sname:String(G.seriesName||""), G:G, rounds:G.cal?G.cal.length:0, outdoor:!(G.series==="sx"||G.series==="smx") };   /* (E3: the place and the round are the RACE's: season.js moves G.ri on before the interview is shown) */
   }catch(e){ KEPT=null; }
+  if(KEPT){ try{ var RV0=RVm(); if(RV0&&RV0.load) RV0.load(); }catch(e){} }   /* (voices28: the regional answers and the riders' home regions are fetched now, not at page start) */
   return KEPT;
 }
 function last(){ return KEPT; }
@@ -243,7 +244,7 @@ function store(){ if(ST) return ST; var s=null; try{ var raw=g.localStorage&&g.l
   if(!s||s.v!==1||!s.s||!s.q) s={ v:1, n:0, vn:{}, s:{}, q:{}, lq:"", sec:"" }; ST=s; return s; }
 function persist(){ try{ if(g.localStorage&&ST) g.localStorage.setItem(SK,JSON.stringify(ST)); }catch(e){} }
 function resetStore(){ ST={ v:1, n:0, vn:{}, s:{}, q:{}, lq:"", sec:"" }; persist(); return ST; }
-K.fresh=14; K.freshLong=200; K.freshQ=16; K.minAns=4500; K.fillTo=30000; K.minTalk=25000; K.want=3; K.limit=56000;   /* (N5) a short filler sentence is not told again inside 14 interviews of his voice (the pool of one voice and one key holds 1 to 3 of them), a long recorded answer not inside 200; a question never twice while the pool has one not yet heard, then the one heard longest ago if that was 40 interviews back */
+K.fresh=14; K.freshLong=200; K.freshQ=16; K.minAns=4500; K.fillTo=30000; K.minTalk=25000; K.want=3; K.limit=56000; K.limitR=50000; K.minTalkR=30000; K.minTalkP=26000; K.fillToR=38000;   /* (voices28: a talk of a regional voice is at most 50 s, then her close and his goodbye are on top) */ /* (N5) a short filler sentence is not told again inside 14 interviews of his voice (the pool of one voice and one key holds 1 to 3 of them), a long recorded answer not inside 200; a question never twice while the pool has one not yet heard, then the one heard longest ago if that was 40 interviews back */
 function sid(t){ return hashS(t).toString(36); }
 function strip(t){ return String(t).replace(/^\s*\[[^\]]+\]\s*/,""); }
 function f3(t){ return strip(t).toLowerCase().replace(/[^a-z' ]/g," ").trim().split(/\s+/).slice(0,3).join(" "); }
@@ -278,8 +279,50 @@ function longAnswer(G,key,v,o,seed,ctx){ var L=longList(ctx,v,key); if(!L.length
 function hasLongRec(ctx,v,key){ var W=WD(), L=W&&W.long&&W.long[v]&&W.long[v][key]; if(!L||typeof ctx.has!=="function") return false; for(var i=0;i<L.length;i++) if(okHas(ctx.has,"V"+v,L[i])) return true; return false; }
 function anyLongRec(ctx,v){ var W=WD(), L=W&&W.long&&W.long[v]; if(!L) return false; for(var k in L) if(hasLongRec(ctx,v,k)) return true; return false; }
 function canAnswer(ctx,v,key){ if(longList(ctx,v,key).length) return true; if(hasLongRec(ctx,v,key)) return false; return hasFresh(ctx,v,key,1); }
+/* ---------------- THE REGIONAL VOICES (voices28.js, words-28.js; 2026-12-28) ----------------
+   A rider whose home region's voice is recorded ("R_<voice>|<text>" clips in the booth's index) tells whole recorded stories of THIS race: the result first, then what follows from it, and his goodbye last. A voice is used for a whole interview,
+   never mixed with another; what is not recorded does not exist for the planner. An answer is never told again while a fitting one that was not heard is left; then the one heard longest ago, never in two interviews running (the same race day). */
+function RVm(){ return MX.RiderVoices||req("./voices28.js"); }
+function isRider(w){ return /^(V\d|R_)/.test(String(w)); }
+function covOf(ctx,vid){ var c=ctx.rc||(ctx.rc={}); if(c[vid]) return c[vid]; var RV=RVm(); return (c[vid]=RV&&typeof ctx.has==="function"?RV.cover(vid,ctx.has):{keys:{},n:0}); }
+function pickR(ctx,vid,rk,m,c,seed){
+  var L=covOf(ctx,vid).keys[rk], RV=RVm(), best=null; if(!L||!RV) return null;
+  L.forEach(function(t){ if(ctx.used[t]||!RV.fits(t,rk,m,c||{})||(ctx.hurt&&FINE.test(t))) return; var age=ageS(vid,t); if(age<1&&!ctx.rep) return; var h=hashS(seed+"|"+t); if(!best||age>best.age||(age===best.age&&h<best.h)) best={t:t,age:age,h:h}; });   /* (ctx.rep: a man with a pinned voice may tell the answer of his last interview again when it is all that is left: his voice stays his) */
+  return best?best.t:null; }
+function optR(ctx,vid,m,c,key){ var RV=RVm(), O=RV?RV.opts(key,m,c):[], i; for(i=0;i<O.length;i++) if(pickR(ctx,vid,O[i][0],m,c,"")) return { rk:O[i][0], qk:O[i][1] }; return null; }
+function stepR(ctx,vid,f,m,seed){ var t=pickR(ctx,vid,f.opt.rk,m,f.c,seed); if(!t) return null; var role="R_"+vid; return { who:role, text:t, units:[t], ks:[f.key], key:f.key, rk:f.opt.rk, vid:vid, ev:null, ms:estMs(role,t), long:true }; }
+function goodbyeR(ctx,vid,m,seed){ var RV=RVm(), L=RV.goodbye(m), i; for(i=0;i<L.length;i++){ var t=pickR(ctx,vid,L[i],m,{},seed+"|bye"); if(t){ var role="R_"+vid; return { who:role, text:t, units:[t], ks:[L[i]], key:L[i], rk:L[i], vid:vid, ev:null, ms:estMs(role,t), long:true, bye:true }; } } return null; }
+function copyOf(a){ var o={}, k; for(k in a) o[k]=a[k]; return o; }
+function snap(ctx){ return { used:copyOf(ctx.used), f3:copyOf(ctx.f3), qlast:ctx.qlast, repeats:ctx.repeats, asked:KEPT&&KEPT.asked?copyOf(KEPT.asked):{} }; }
+function restore(ctx,s){ ctx.used=s.used; ctx.f3=s.f3; ctx.qlast=s.qlast; ctx.repeats=s.repeats; if(KEPT) KEPT.asked=s.asked; }
+/* the voice of a man for this interview. A man keeps ONE voice for a whole season (S.pin, set when his first regional interview is heard; a star's own voice is his from the start): with the pinned voice a talk is taken when it answers his result and is 26 s or more, and an answer
+   may be told again when it is all that is left (his voice stays his; the repeat is the lesser fault). With no voice pinned yet each voice of his region is tried in turn on a copy of the talk and the first that tells nothing he has told before (30 s or more) is taken, else the one with the fewest repeats.
+   Any exception here costs this man his regional voice for this one interview (he speaks in his old voice), never the whole show. */
+function regionalTalk(G,m,usedV,o,ctx,resv){
+  var sn0=snap(ctx);
+  try{ return regionalTalk0(G,m,usedV,o,ctx,resv); }
+  catch(e){ try{ restore(ctx,sn0); }catch(x){} ctx.rep=false; if(KEPT) KEPT.rerr=String(e&&e.message||e); return null; } }
+function regionalTalk0(G,m,usedV,o,ctx,resv){
+  var RV=RVm(); if(!RV||!RV.loaded()||!KEPT) return null; var P=G&&G.riders&&G.riders[m.id]; if(!P||!P.name) return null;
+  var rider={ id:m.id, name:P.name, kind:m.human?"human":P.kind, human:!!m.human }, S=store(), sid=String(G.sid||""), pn=S.pin&&S.pin[sid], pinned=pn&&pn[P.name]||null, cand=RV.candidates(rider), own=!m.human&&P.kind==="pro"?RV.star(P.name):null, hadPin=!!(pinned&&cand.indexOf(pinned)>=0);
+  if(!hadPin){ pinned=null; if(own&&cand.indexOf(own)>=0) pinned=own; }   /* (a star's own voice is his from the first interview) */
+  var taken=copyOf(usedV), vk; for(vk in resv) if(resv[vk]!==m.s) taken[vk]=1;   /* (a star's voice is kept for the star, who may sit later in the show) */
+  if(m.human){ try{ KEPT.R.r.forEach(function(r){ var q=G.riders[r.id], sv=q&&q.kind==="pro"?RV.star(q.name):null; if(sv) taken[sv]=1; }); }catch(e){} }   /* (the person at home never takes a voice that is some rider's own in this field) */
+  var list=RV.pick(rider,{ has:o.has, taken:taken, pinned:pinned }), i, best=null, sn, t;
+  if(pinned){
+    if(list.indexOf(pinned)<0) return null;   /* (his voice is not ready or sits in this show already: the old voice this once; the pin stays) */
+    sn=snap(ctx); ctx.rep=true; t=talk(G,m,pinned,o,ctx); ctx.rep=false;
+    if(t.steps.length&&t.res&&t.ms>=K.minTalkP) return { v:pinned, t:t, pin:hadPin?null:{ sid:sid, name:P.name, vid:pinned } };
+    restore(ctx,sn); return null; }
+  for(i=0;i<list.length&&i<8;i++){ var vid=list[i]; sn=snap(ctx); t=talk(G,m,vid,o,ctx);
+    if(t.steps.length&&t.res&&t.ms>=K.minTalkR){ var reps=0; t.steps.forEach(function(s){ if(isRider(s.who)&&ageS(vid,s.text)<1e9) reps++; });
+      if(reps===0) return { v:vid, t:t, pin:{ sid:sid, name:P.name, vid:vid } };
+      if(!best||reps<best.reps) best={ v:vid, reps:reps }; }
+    restore(ctx,sn); }
+  if(best){ t=talk(G,m,best.v,o,ctx); return { v:best.v, t:t, pin:{ sid:sid, name:P.name, vid:best.v } }; }
+  return null; }
 function newCtx(o){ return { used:{}, f3:{}, has:o&&o.has, qlast:store().lq||"", repeats:0, lady:ladyOn(o) }; }
-function estMs(role,text){ var P=role.charAt(0)==="V"?K.rider:K.host; return Math.round(String(text).length/P.cps*1000+P.pause); }
+function estMs(role,text){ var P=isRider(role)?K.rider:K.host; return Math.round(String(text).length/P.cps*1000+P.pause); }
 /* an OPEN question: the last thing asked invites a story ("Talk about that pass." "Take us through it." "What happened out there?"), so any answer that tells what happened to him fits.
    "Where did you find that gap?" or "Did you know how close it was?" ask for one special thing that a recorded story does not give: such a question is not asked (N5, the CEO: "the riders have to answer like legit answers"). */
 var OPEN_RE=/^(and )?(talk about|talk (me|us) through|tell (me|us)|take (me|us) through|walk (me|us) through|what happened|what was the key|what decided it|what was your race like|what was the plan|what was the story|what were you thinking|what did you see( right there)?|what was going (on|through)|what went wrong|what was it like|what got into you|what turned it around|what won you this race|what did you have today|what was different on|what did you do right|how was your race|how was that (last lap|first turn)|how did you (do it|get (this one|there|going again|off the line)|end up|come through|find a way|hold him off)|how much did the points matter|where was it won|where did it (turn|get away)|where did that come from|and the (start|fall|points|moment)|that was some fight|how hard did he make it|how did you do that|what's that like|how was that fight|how hard was that fight|how tough is it)/;
@@ -316,42 +359,45 @@ var AFTER={ win_close:["l_held","l_pass","battle","l_push","x_fast"], win_wire:[
   "fall_*":["s_bad","passed","l_lost","climb","l_push"], l_pass:["s_bad","s_mid","s_top3","x_fast","battle"], l_held:["s_hole","s_top3","s_bad","x_fast"], l_lost:["s_bad","s_mid","passed"], l_push:["s_bad","s_mid","s_top3","climb"], l_out:["s_bad","s_mid","passed"], x_fast:["s_hole","s_top3","l_push","alone"], x_points:["x_fast","l_push"] };
 function afterRank(prev,key){ var L=AFTER[prev]||AFTER[String(prev).replace(/^(fall)_.*$/,"$1_*")]||[], i; for(i=0;i<L.length;i++){ var x=L[i]; if(x===key||(/\*$/.test(x)&&key.indexOf(x.slice(0,-1))===0)) return i; } return 99; }
 function talk(G,m,voice,o,ctx){
-  ctx=ctx||newCtx(o); ctx.hurt=hurtOf(m); ctx.open=true; ctx.m=m; var seed=(KEPT?KEPT.key:"")+"|"+m.id+"|"+(store().n|0), head=headline(m), Cs=candidates(m), tries=m.tries, win=!m.dnf&&m.place===1;
+  var RG=typeof voice==="string"; ctx=ctx||newCtx(o); ctx.hurt=hurtOf(m); ctx.open=true; ctx.m=m; var seed=(KEPT?KEPT.key:"")+"|"+m.id+"|"+(store().n|0), head=headline(m), Cs=candidates(m), tries=m.tries, win=!m.dnf&&m.place===1;
   if(m.red&&!m.dnf) Cs.push({key:"x_points",t:m.tEnd,score:32,clip:null,grp:"pts"});
   /* the facts of his race that his voice can answer (a long recorded answer, or whole sentences not heard lately) */
-  var facts=[]; Cs.forEach(function(c){ var cl=c.clip; if(cl&&MX.Show&&MX.Show.wasShown&&MX.Show.wasShown(cl)){ if(cl.gen||PART) cl=null; else return; }   /* (the post-race show has played this moment: not told twice; a footage-only clip just goes)  (2026-12-28: in the long post-game, PART, he still tells it in his own words, without the clip again: the highlights showed most of a winner's race)*/ if(canAnswer(ctx,voice,c.key)) facts.push({key:c.key,t:c.t,score:c.score,clip:cl,grp:c.grp,c:c,qk:FOLLOW[c.key]||(c.key==="x_points"?"f_points":"f_more"),other:otherOf(m,c.key,c)}); });
-  var hf=null; if(canAnswer(ctx,voice,head)) hf={key:head,t:0.5,score:SCORE[head]||20,clip:Cs.fin||null,grp:"res",c:{},qk:null,other:null,res:true};
+  var facts=[]; Cs.forEach(function(c){ var cl=c.clip; if(cl&&MX.Show&&MX.Show.wasShown&&MX.Show.wasShown(cl)){ if(cl.gen||PART) cl=null; else return; }   /* (the post-race show has played this moment: not told twice; a footage-only clip just goes)  (2026-12-28: in the long post-game, PART, he still tells it in his own words, without the clip again: the highlights showed most of a winner's race)*/ var op=RG?optR(ctx,voice,m,c,c.key):null; if(RG?op:canAnswer(ctx,voice,c.key)) facts.push({key:c.key,t:c.t,score:c.score,clip:cl,grp:c.grp,c:c,qk:FOLLOW[c.key]||(c.key==="x_points"?"f_points":"f_more"),other:otherOf(m,c.key,c),opt:op}); });
+  var hf=null, hop=RG?optR(ctx,voice,m,{},head):null; if(RG?hop:canAnswer(ctx,voice,head)) hf={key:head,t:0.5,score:SCORE[head]||20,clip:Cs.fin||null,grp:"res",c:{},qk:null,other:null,res:true,opt:hop};
   facts.sort(function(a,b){ return b.score-a.score; });
-  var steps=[], ms=0, prevQ=ctx.qlast, kept=[], used={}, LIM=o&&o.limit||K.limit, want=K.want, prevKey=null, tries2=0, dbg={ voice:voice, facts:facts.map(function(f){ return f.key; }), head:head, hf:!!hf, why:[] }; if(KEPT) KEPT.dbg=dbg;
+  var steps=[], ms=0, prevQ=ctx.qlast, kept=[], used={}, LIM=o&&o.limit||K.limit, want=K.want, fillTo=K.fillTo, prevKey=null, tries2=0, dbg={ voice:voice, facts:facts.map(function(f){ return f.key; }), head:head, hf:!!hf, why:[] }; if(KEPT) KEPT.dbg=dbg;
   if(LIM>K.limit) LIM=K.limit;
+  var RES=0, gb=null; if(RG){ want=2; fillTo=K.fillToR; if(LIM>K.limitR) LIM=K.limitR; gb=goodbyeR(ctx,voice,m,seed); RES=gb?gb.ms:0; }   /* (a regional voice: two stories, a third only under 30 s, and his goodbye last: 30 to 60 s with the questions) */
   function exchange(f){
-    var qk=f.res?(QWIN[head]||"q_win"):f.qk; if(f.key==="climb") qk="q_climb"; if(qk===prevQ){ dbg.why.push('sameQ:'+qk); return false; }   /* (N5: after the question about the close finish, the last lap is not asked again in other words) */ if(qk==='f_last'&&prevQ==='q_win_close'){ dbg.why.push('nearQ:'+qk); return false; }   /* the same kind of question twice in a row: not told */
+    var qk=f.opt?f.opt.qk:f.res?(QWIN[head]||"q_win"):f.qk; if(!f.opt&&f.key==="climb") qk="q_climb"; if(qk===prevQ){ dbg.why.push('sameQ:'+qk); return false; }   /* (N5: after the question about the close finish, the last lap is not asked again in other words) */ if(qk==='f_last'&&prevQ==='q_win_close'){ dbg.why.push('nearQ:'+qk); return false; }   /* the same kind of question twice in a row: not told */
     var wr=((hashS(seed+"|who"+kept.length)&3)===0)?"A":"C", q=question(G,qk,m,o,seed+"|q"+kept.length,wr,f.other,ctx)||(wr==="A"?question(G,qk,m,o,seed+"|q"+kept.length,"C",f.other,ctx):null)||(f.other!=null?question(G,qk,m,o,seed+"|q"+kept.length+"x","C",null,ctx):null);
     if(!q){ dbg.why.push('noQ:'+qk); return false; }   /* no open question for this fact: it is not asked (an answer that does not answer is worse than none) */
-    var ans=longAnswer(G,f.key,voice,o,seed+"|a"+f.key,ctx);
-    if(!ans&&!hasLongRec(ctx,voice,f.key)){ ans=answer(G,f.key,voice,o,seed+"|a"+f.key,ctx,{two:true,add:addOns(m,f.key,tries)}); if(ans&&ans.ms<K.minAns&&ans.units.length<2) ans=null; }
+    var ans=f.opt?stepR(ctx,voice,f,m,seed+"|a"+f.key):longAnswer(G,f.key,voice,o,seed+"|a"+f.key,ctx);
+    if(!ans&&!f.opt&&!hasLongRec(ctx,voice,f.key)){ ans=answer(G,f.key,voice,o,seed+"|a"+f.key,ctx,{two:true,add:addOns(m,f.key,tries)}); if(ans&&ans.ms<K.minAns&&ans.units.length<2) ans=null; }
     if(!ans){ dbg.why.push('noAns:'+f.key); if(KEPT&&KEPT.asked) delete KEPT.asked[q.text]; return false; }
-    if(ms+ans.ms+q.ms>LIM&&kept.length) return false;
+    if(ms+ans.ms+q.ms+RES>LIM&&kept.length){ if(RG&&KEPT&&KEPT.asked) delete KEPT.asked[q.text]; return false; }
+    if(f.opt) ctx.used[ans.text]=1;
     steps.push(q); ms+=q.ms; prevQ=qk; if(f.clip){ ans.ev=f.clip; ans.cap=captionOf(G,m,f.c); } ans.beat=f.key; steps.push(ans); ms+=ans.ms; kept.push(f); used[f.grp]=1; prevKey=f.key; return true; }
   /* the first question is about the result; the next ones follow from what he has just said */
   if(hf) exchange(hf);
-  while((kept.length<want||ms<K.fillTo)&&kept.length<4&&tries2++<12){   /* (N5: under 30 s a third or fourth question is asked) */
+  while((kept.length<want||ms+RES<fillTo)&&kept.length<4&&tries2++<12){   /* (N5: under 30 s a third or fourth question is asked) */
     var cand=facts.filter(function(f){ return !used[f.grp]&&kept.indexOf(f)<0&&!f.tried; }); if(!cand.length) break;
     cand.sort(function(a,b){ var ra=afterRank(prevKey||head,a.key), rb=afterRank(prevKey||head,b.key); return (ra!==rb)?ra-rb:(b.score-a.score); });
     var f2=cand[0]; f2.tried=true; exchange(f2); }
-  if(!steps.length) return { steps:[], head:head, beats:[], ms:0, empty:true };
+  if(!steps.length) return { steps:[], head:head, beats:[], ms:0, empty:true, res:false };
   /* she listens too: once in a talk, before her next question, a word or two that fits what he just said (only words that are recorded; a sad story never gets a glad one) */
-  if(ctx.lady){ for(var ri=1;ri<steps.length;ri++){ var sa=steps[ri-1], sq=steps[ri]; if(sa.who.charAt(0)!=="V"||sq.who.charAt(0)==="V"||sa.ms<4500||(hashS(seed+"|rx"+ri)&1)) continue;
+  if(ctx.lady){ for(var ri=1;ri<steps.length;ri++){ var sa=steps[ri-1], sq=steps[ri]; if(!isRider(sa.who)||isRider(sq.who)||sa.ms<4500||(hashS(seed+"|rx"+ri)&1)) continue;
     var k0=String((sa.ks&&sa.ks[0])||sa.beat||""), md=/^(fall|dnf|s_bad|back|passed|l_lost|l_held)/.test(k0)?2:/^(win|took_lead|c_win|p2|pass$|l_pass|climb|s_hole)/.test(k0)?1:0;
     var set=LADYR.filter(function(t){ var sad=/tough|sorry|blame/i.test(t), glad=/great|earned|incredible|Wow/i.test(t); return md===2?!glad:md===1?!sad:!sad&&!glad; });
     var rb=null; set.forEach(function(t){ if(!okHas(o&&o.has,"L",t)) return; var h=hashS(seed+"|"+t), age=ageQ(t); if(!rb||age>rb.age||(age===rb.age&&h<rb.h)) rb={t:t,h:h,age:age}; });
     if(rb){ var rs={ who:"L", text:rb.t, units:[rb.t], key:"react", ev:null, ms:estMs("L",rb.t) }; if(KEPT){ (KEPT.asked||(KEPT.asked={}))[rb.t]=1; } steps.splice(ri,0,rs); ms+=rs.ms; } break; } }
   var cl=question(G,"close",m,o,seed+"|close","C",null,ctx); if(cl&&ms+cl.ms<=LIM+3500){ steps.push(cl); prevQ="close"; ms+=cl.ms; }
+  if(gb&&ms+gb.ms<=LIM+6000){ steps.push(gb); ms+=gb.ms; ctx.used[gb.text]=1; kept.bye=gb.key; }   /* (his own goodbye, last: the thanks of the reporter come before it) */
   ctx.qlast=prevQ;
-  var op=question(G,"open",m,o,seed+"|open","C",null,ctx); if(op&&ms+op.ms<=LIM+5000){ steps.unshift(op); ms+=op.ms; }   /* (E3: a real show opens with the reporter: "the winner is with us, ...") */
+  var op=question(G,"open",m,o,seed+"|open","C",null,ctx); if(op&&ms+op.ms<=LIM+(RG?8000:5000)){ steps.unshift(op); ms+=op.ms; }   /* (E3: a real show opens with the reporter: "the winner is with us, ...") */
   /* an opening that asks him something ("How are you feeling?") is his first question: the answer about his result follows it, the question about his result is not put on top of it */
-  if(op&&steps[0]===op&&/\?\s*$/.test(op.text||"")&&!/\bCan we\b/i.test(op.text)&&hf&&kept[0]===hf&&steps.length>3&&steps[1].who.charAt(0)!=="V"&&steps[2].who.charAt(0)==="V"){ if(KEPT&&KEPT.asked) delete KEPT.asked[steps[1].text]; ms-=steps[1].ms; steps.splice(1,1); }
-  return { steps:steps, head:head, beats:kept.map(function(f){ return f.key; }), ms:ms };
+  if(op&&steps[0]===op&&/\?\s*$/.test(op.text||"")&&!/\bCan we\b/i.test(op.text)&&hf&&kept[0]===hf&&steps.length>3&&!isRider(steps[1].who)&&isRider(steps[2].who)){ if(KEPT&&KEPT.asked) delete KEPT.asked[steps[1].text]; ms-=steps[1].ms; steps.splice(1,1); }
+  return { steps:steps, head:head, beats:kept.map(function(f){ return f.key; }), ms:ms, res:!!(hf&&kept[0]===hf), rg:RG, bye:gb&&kept.bye?kept.bye:null };
 }
 function captionOf(G,m,c){
   var cl=c.clip; if(!cl) return ""; var o=cl.d>=0&&KEPT&&KEPT.R.r[cl.d]?nm(G,KEPT.R.r[cl.d].id):"", lap=KEPT?Math.floor(TM().progressAt(KEPT.R,m.s,cl.tm))+1:0;
@@ -385,14 +431,17 @@ function plan(G,o){
     if(!o.two&&!LG&&seats.length>1&&!(G.humans||[]).length&&(hashS((Kp.key||"")+"|two"+(S.n|0))&3)!==0) seats.pop();   /* the second interview is not every time: three races in four */
     if(third>=0&&seats.length>1&&seats.indexOf(third)<0) seats.push(third);
     if(!isBig()){ var hs=humanSeat(G); seats=[hs>=0?hs:winner]; }   /* a heat or an early moto: only the person at home is asked (N5: the pools of words last a season only so) */
-    var usedV={};
+    var usedV={}, resv={};   /* (the regional voices that belong to stars of this show) */
+    try{ var RVp=RVm(); if(typeof o.has==="function"&&RVp&&RVp.loaded()) seats.forEach(function(s){ var mp=memory(G,s), Pp=mp&&G.riders[mp.id]; if(Pp&&Pp.kind==="pro"){ var sv=RVp.star(Pp.name); if(sv&&RVp.ready(sv,o.has)) resv[sv]=s; } }); }catch(e){}
     seats.forEach(function(s,si){
-      var m=memory(G,s); if(!m) return; var v=voiceOf(m.id,G), W=WD(), VL=voicesFor(m.id,G), vq=0; if(m.human) v=freshVoice(m,VL,v,ctx);   /* (the person at home: the American voice with the most unheard words for his race) */ while(usedV[v]&&++vq<VL.length) v=VL[(VL.indexOf(v)+1)%VL.length]; usedV[v]=1;   /* (two men in one show: two voices, each inside his own accent) */
-      var t=talk(G,m,v,o,ctx); if(!t.steps.length) return; if(!m.human&&t.ms<K.minTalk&&anyLongRec(ctx,v)) return;   /* (N5: a talk that cannot reach 25 s is not held once long recorded answers exist for his voice; the person at home always gets his) */
+      var m=memory(G,s); if(!m) return; var W=WD(), rg=typeof o.has==="function"?regionalTalk(G,m,usedV,o,ctx,resv):null, v, t;   /* (voices28: with a recorded booth a man whose region's voice is recorded speaks in it; else the old twelve voices, exactly as before) */
+      if(rg){ v=rg.v; t=rg.t; usedV[v]=1; } else { var VL=voicesFor(m.id,G), vq=0; v=voiceOf(m.id,G); if(m.human) v=freshVoice(m,VL,v,ctx);   /* (the person at home: the American voice with the most unheard words for his race) */ while(usedV[v]&&++vq<VL.length) v=VL[(VL.indexOf(v)+1)%VL.length]; usedV[v]=1;   /* (two men in one show: two voices, each inside his own accent) */
+        t=talk(G,m,v,o,ctx); }
+      if(!t.steps.length) return; if(!rg&&!m.human&&t.ms<K.minTalk&&anyLongRec(ctx,v)) return;   /* (N5: a talk that cannot reach 25 s is not held once long recorded answers exist for his voice; the person at home always gets his) */
       var tag=m.dnf?"Out of the race":m.place===1?(Kp.kind==="main"||Kp.fin?"Race winner":"Winner"):ord(m.place)+" place";
       if(m.falls.length&&!m.dnf&&m.place!==1) tag+=", fell and got back up";
       var rr=R.r[s], P=G.riders[rr.id];
-      out.push({ seat:s, id:rr.id, name:P?P.name:rr.name, num:P&&P.plate!=null?P.plate:"", team:teamOf(G,rr.id), voice:v, rate:rateOf(m.id), voiceName:W&&W.voices?W.voices[v].n:"", why:t.head, beats:t.beats, tag:tag, human:!!m.human,
+      out.push({ seat:s, id:rr.id, name:P?P.name:rr.name, num:P&&P.plate!=null?P.plate:"", team:teamOf(G,rr.id), voice:v, rate:rateOf(m.id), voiceName:rg?RVm().name(v):(W&&W.voices?W.voices[v].n:""), pin:rg?rg.pin:null, why:t.head, beats:t.beats, tag:tag, human:!!m.human,
         lt:{ name:P?P.name:rr.name, num:P&&P.plate!=null?P.plate:"", team:teamOf(G,rr.id), tag:tag }, steps:t.steps, ms:t.ms, second:si>0, repeats:0 }); });
     var lp=out[out.length-1]; if(lp){ var lm=memory(G,lp.seat), so=lm?question(G,"out",lm,o,(Kp.key||"")+"|out",null,null,ctx):null; if(so){ lp.steps.push(so); lp.ms+=so.ms; } }
     if(ctx.lady&&out.length){ var hv=ladyHand("handover",o,(Kp.key||"")+"|hv"), tb=ladyHand("takeback",o,(Kp.key||"")+"|tb"); if(hv){ out[0].steps.unshift(hv); out[0].ms+=hv.ms; } if(tb){ lp.steps.push(tb); lp.ms+=tb.ms; } out.forEach(function(p){ p.lady=true; });   /* (E3: and signs off to the booth) */
@@ -407,13 +456,14 @@ function cut(out){ if(!PART||!out||!out.length) return out; var o=PART.i===0?out
 function heard(plans){
   if(!plans||plans.heard) return; plans.heard=true; var S=store();
   plans.forEach(function(p){ var v=p.voice; S.vn[v]=(S.vn[v]|0)+1; var a=S.s[v]||(S.s[v]={}); S.n++;
-    p.steps.forEach(function(st){ if(st.who.charAt(0)==="V") st.units.forEach(function(u){ a[sid(u)]=S.vn[v]; }); else S.q[sid(st.text)]=S.n; });
-    if(p.second) S.sec=p.id; });
+    p.steps.forEach(function(st){ if(isRider(st.who)) st.units.forEach(function(u){ a[sid(u)]=S.vn[v]; }); else S.q[sid(st.text)]=S.n; });
+    if(p.second) S.sec=p.id;
+    if(p.pin){ var pn=S.pin||(S.pin={}); (pn[p.pin.sid]||(pn[p.pin.sid]={}))[p.pin.name]=p.pin.vid; var pk=Object.keys(pn); while(pk.length>3) delete pn[pk.shift()]; } });   /* (his regional voice of this season stays his) */
   var last=plans.length&&plans[plans.length-1].steps; if(last){ for(var i=last.length-1;i>=0;i--) if(last[i].key){ S.lq=last[i].key; break; } }
   /* the store stays small: the sentences and questions older than 400 interviews are forgotten */
   Object.keys(S.s).forEach(function(v){ var a=S.s[v], lim=(S.vn[v]|0)-400; Object.keys(a).forEach(function(k){ if(a[k]<lim) delete a[k]; }); }); Object.keys(S.q).forEach(function(k){ if(S.q[k]<S.n-100000) delete S.q[k]; });
   persist(); }
 
-MX.Interviews={ voicesFor:voicesFor, ladyName:function(){ return LADY_NAME; }, rateOf:rateOf, ladyOn:ladyOn, ladyReact:function(o,seed){ var A=LADYR, b=null; A.forEach(function(t){ if(!okHas(o&&o.has,"L",t)) return; var h=hashS(seed+"|"+t); if(!b||h<b.h) b={t:t,h:h}; }); return b?b.t:null; }, heard:heard, part:part, resetStore:resetStore, store:store, prepare:prepare, keep:keep, last:last, forget:forget, wanted:wanted, plan:plan, memory:memory, talk:talk, voiceOf:voiceOf, headline:headline, candidates:candidates, question:question, answer:answer, K:K, hashS:hashS };
+MX.Interviews={ isRider:isRider, voicesFor:voicesFor, ladyName:function(){ return LADY_NAME; }, rateOf:rateOf, ladyOn:ladyOn, ladyReact:function(o,seed){ var A=LADYR, b=null; A.forEach(function(t){ if(!okHas(o&&o.has,"L",t)) return; var h=hashS(seed+"|"+t); if(!b||h<b.h) b={t:t,h:h}; }); return b?b.t:null; }, heard:heard, part:part, resetStore:resetStore, store:store, prepare:prepare, keep:keep, last:last, forget:forget, wanted:wanted, plan:plan, memory:memory, talk:talk, voiceOf:voiceOf, headline:headline, candidates:candidates, question:question, answer:answer, K:K, hashS:hashS };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Interviews;
 })(typeof window!=="undefined"?window:globalThis);
