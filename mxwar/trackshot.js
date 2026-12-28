@@ -409,7 +409,8 @@ function shadeOf(sc,A){
 }
 function air(V,A,P){
   var sc=V&&V.scene, undo=[]; if(!sc||!A) return function(){};
-  var F=sc.fog, k=1, hz=hazeOf(F,P,A.eye), W=typeof window!=="undefined"?window:null, open=!!(A.stad&&!A.closed&&!A.inside);
+  var F=sc.fog, k=1, hz=hazeOf(F,P,A.eye), W=typeof window!=="undefined"?window:null, open=!!(A.stad&&!A.closed&&!A.inside), RX=V.renderer, ex0=RX?RX.toneMappingExposure:1;
+  if(RX) undo.push(function(){ RX.toneMappingExposure=ex0; });   /* (the frame's own exposure, whatever expose or calm made of it) */
   if(open){ try{ var un=landOf(sc,A); if(un) undo.push(un); }catch(e){} }
   /* a lens inside a stadium (2026-12-28): the stands lit for the photograph. In the race they are a calm dark mass (r3d-crowd.js: the light on the people x 0.45) behind the track, and the
      night's blue air (FogExp2) swallows the far stands; for this one frame the people get INK times their light, the air a third of its thickness, and the frame its exposure (draw: expose) */
@@ -459,6 +460,14 @@ function expose(V,cv,A){
     f=clamp(Math.pow((A.mid||0.31)/Math.max(0.02,s.mid),1.3),0.6,2.4); if(s.hi>0.04&&s.hi*Math.pow(f,0.7)>0.9) f=Math.min(f,Math.pow(0.9/s.hi,1/0.7));
     var more=s.top<0.14&&kc<2.2&&A.crowd&&!A.speed; if(Math.abs(f-1)<0.05&&!more) break;   /* (the speedway's upper third is its sky: its stand is not measured there) */
     if(more){ kc*=1.45; A.crowd(A.ink*kc); } R.toneMappingExposure=e*f; if(A.sky) A.sky(); V.advance(0); }
+  return s;
+}
+/* a photograph by day from the air (2026-12-28, the owner: mx-1986 round 5 "less haze, trees not white"): a pale land under a low sun came out milky, its silver-leaved trees white;
+   never brighter than 0.40 in the middle (the owner's measure): the frame is drawn again a little darker where it is (the exposure is put back with the air) -> the last numbers */
+function calm(V,cv){
+  var R=V.renderer, s=null, it; if(!R||!cv) return null;
+  for(it=0;it<3;it++){ try{ s=lumOf(cv); }catch(err){ return null; } if(s.mid<=0.405||it===2) break;
+    R.toneMappingExposure*=clamp(Math.pow(0.38/s.mid,1.5),0.6,1); V.advance(0); }
   return s;
 }
 function loadScript(src){ return new Promise(function(res,rej){ var s=doc.createElement("script"); s.src=src; s.async=true; s.onload=function(){ res(); }; s.onerror=function(){ if(s.parentNode) s.parentNode.removeChild(s); rej(new Error("load "+src)); }; doc.head.appendChild(s); }); }
@@ -532,7 +541,7 @@ function draw(sid,i,o){
         lap("aim"); return quiet(o.quiet||900,o.maxWait||7000); }).then(function(){
         lap("wait"); skip(V); var cv=V.renderer&&V.renderer.domElement; if(!cv) throw new Error("no canvas");
         var back=air(V,V.__tsA,(coursePts(V)||{}).P), du=null, bp=null;   /* (the frame, its pixels and the air put back: one task) */
-        try{ V.advance(0.02); if(V.__tsA.inside||V.__tsA.speed){ var ex=expose(V,cv,V.__tsA); if(ex){ tm.mid=+ex.mid.toFixed(3); tm.top=+ex.top.toFixed(3); } } lap("draw");
+        try{ V.advance(0.02); var ex=V.__tsA.inside||V.__tsA.speed?expose(V,cv,V.__tsA):calm(V,cv); if(ex){ tm.mid=+ex.mid.toFixed(3); tm.top=+ex.top.toFixed(3); } lap("draw");
           if(o.url){ du=cv.toDataURL(o.type||"image/png",o.q); lap("encode"); }
           else bp=new Promise(function(res,rej){ cv.toBlob(function(b){ if(b) res(b); else rej(new Error("no picture")); },o.type||"image/webp",o.q||0.86); });
         } finally { back(); }
