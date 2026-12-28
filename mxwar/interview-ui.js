@@ -23,7 +23,7 @@ var CSS=".mxiv{position:absolute;left:0;right:0;bottom:0;top:0;pointer-events:no
 ".mxiv-dof{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;-webkit-backdrop-filter:blur(2.5px);backdrop-filter:blur(2.5px);-webkit-mask-image:radial-gradient(ellipse var(--fw,30%) var(--fh,50%) at var(--fx,66%) var(--fy,48%),transparent 62%,#000 100%);mask-image:radial-gradient(ellipse var(--fw,30%) var(--fh,50%) at var(--fx,66%) var(--fy,48%),transparent 62%,#000 100%)}.mxiv-dof.off{display:none}";
 function css(){ if(!doc||doc.getElementById("mxivCss")) return; var s=doc.createElement("style"); s.id="mxivCss"; s.textContent=CSS; doc.head.appendChild(s); }
 var CAPS=["Adam","Eric"];
-function who(role,p){ return role==="C"?"Adam":role==="A"?"Eric":role==="L"?(MX.Interviews&&MX.Interviews.ladyName?MX.Interviews.ladyName():"SARAH"):(p&&p.name||""); }
+function who(role,p){ return role==="C"?"Adam":role==="A"?"Eric":role==="L"?(MX.Interviews&&MX.Interviews.ladyName?MX.Interviews.ladyName():"VICTORIA MYERS"):(p&&p.name||""); }
 function kept(){ try{ return MX.Interviews&&MX.Interviews.last&&MX.Interviews.last(); }catch(e){ return null; } }
 function eventTitle(G){ var kd=kept(), nm=kd&&kd.city||"", kind=kd&&kd.kind==="main"?"Main Event":kd&&kd.kind==="moto"?"Moto":"", lab=kd&&kd.label||""; return (nm||"")+(kind?" - "+kind:(lab&&nm?" - "+lab:""))||lab||"The race"; }
 function eventSub(G){ var kd=kept(); if(kd&&kd.one) return (kd.year||G.year||"")+" "+(kd.sname||G.seriesName||"")+" - single race"; return (kd&&kd.year||G.year||"")+" "+(kd&&kd.sname||G.seriesName||"")+(kd&&kd.rn!=null&&kd.rounds?" - Round "+kd.rn:""); }
@@ -35,7 +35,7 @@ function specOf(G,p,k){
   var h=hash(p.id), cl=null, kd=kept(); try{ cl=kd&&kd.R&&kd.R.r[p.seat]&&kd.R.r[p.seat].color; }catch(e){}
   var col=cl&&/^#/.test(cl)?parseInt(cl.slice(1),16):0xd8ff3d, n=0; try{ n=MX.Interviews.store().n|0; }catch(e){}
   var su=(hash(p.id+"|"+(kd&&kd.key||""))+n*3)%8; if(su===lastSetup) su=(su+1)%8; lastSetup=su;
-  return { seat:p.seat, title:eventTitle(G), sub:eventSub(G), accent:"#d8ff3d", cap:col, skin:h%6, seed:hash(p.id+"|"+(kd&&kd.key||"")+"|"+n), id:String(p.id), voice:p.voice, len:Math.max(14,Math.round(p.ms/1000)), shot:"wide", setup:su };
+  return { seat:p.seat, title:eventTitle(G), sub:eventSub(G), accent:"#d8ff3d", cap:col, skin:h%6, seed:hash(p.id+"|"+(kd&&kd.key||"")+"|"+n), id:String(p.id), voice:p.voice, len:Math.max(14,Math.round(p.ms/1000)), shot:"wide", setup:su, lady:!!p.lady };
 }
 /* the loudness of a recorded line (the clip's own samples: BoothClips._D.packs), 20 values a second, 0..1 */
 function envOf(B){
@@ -49,6 +49,7 @@ function lineOf(s,p){ return {who:s.who,units:s.units,text:s.text,rate:s.who.cha
 function play(G,o){
   o=o||{}; var IV=MX.Interviews; if(!IV||!doc||!o.V||!on()) return null; if(!IV.wanted(G)) return null;
   var plans=IV.plan(G,{has:o.has,limit:o.limit}); if(!plans||!plans.length) return null; IV.heard(plans);
+  try{ if(o.V&&o.V.interviewWoman&&plans.some(function(p){ return !!p.lady; })) o.V.interviewWoman(true); }catch(e){}   /* (her figure is made while the show begins) */
   css(); var host=o.host||doc.body, root=doc.createElement("div"); root.className="mxiv"; root.setAttribute("aria-live","polite");
   var soft=false;   /* (the tester: no soft layer over the stage: the owner wants the picture clear everywhere, and the blur behind a page costs the TV) */
   root.innerHTML='<div class="mxiv-dof'+(soft?'':' off')+'"></div><div class="mxiv-bug">Interview</div><div class="mxiv-lt"><b></b><i></i></div><div class="mxiv-clip"></div><div class="mxiv-cap"></div><div class="mxiv-sk">OK: skip</div>';
@@ -65,7 +66,7 @@ function play(G,o){
   function nextPlan(){
     if(st.dead) return; if(st.pi>=plans.length){ finish(false); return; }
     var p=plans[st.pi]; st.si=0; st.shown++; st.ex=0; elN.textContent=(p.num!==""&&p.num!=null?"#"+p.num+"  ":"")+(p.name||""); elT.textContent=(p.team?p.team+"\n":"")+p.tag+", "+lowerEvent(G)+"\n"+eventSub(G); elLt.style.opacity=0; elCap.innerHTML="";
-    var spec=specOf(G,p,st.pi); root.style.setProperty("--acc",spec.accent); o.V.interview(spec); st.t0=st.t0||Date.now(); shot("wide");
+    var spec=specOf(G,p,st.pi); root.style.setProperty("--acc",spec.accent); try{ if(o.V.interviewWoman) o.V.interviewWoman(!!p.lady); }catch(e){} o.V.interview(spec); st.t0=st.t0||Date.now(); shot("wide");
     later(function(){ elLt.style.opacity=1; },900); later(function(){ elLt.style.opacity=0; },5600);
     st.timer=setTimeout(nextStep,2300);   /* (the camera settles on the set: a wide look, then in) */
   }

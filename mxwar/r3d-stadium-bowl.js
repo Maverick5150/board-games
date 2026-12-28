@@ -14,8 +14,9 @@ import {lin,mixc,clamp,sstep,canvas,tex,rngf,merge,paint,xf,clear,softMap} from 
 import {SOIL,dirtMaps,floorMaterial} from "./r3d-track.js";
 import {floorBake} from "./r3d-floor.js";
 import {crowdState,crowdRows,seatCards,SEATS} from "./r3d-crowd.js";
-import {boardsTex,boardsTall,ribbonTex,suitesTex,suiteTex,glowBake,drawBoard,glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
-import {WALL,SUITES} from "./r3d-stadium-bake.js";   /* package 11: the baked wall, suites and lamp sprites */
+import {boardsTex,boardsTall,ribbonTex,fasciaTex,suitesTex,suiteTex,glowBake,drawBoard,glowSheet,BRAND,PROPS,propsUV,propsTex} from "./r3d-stadium-art.js";
+import {crispMap,crispNet,crispMark} from "./r3d-crisp.js";   /* (crystal clear surfaces: the wall's lettering sharp where it is magnified, the catch net without crawling dashes) */
+import {WALL,SUITES,wallSeed} from "./r3d-stadium-bake.js";   /* package 11: the baked wall, suites and lamp sprites */
 import {culture} from "./r3d-culture.js";   /* number 29: what makes a real stadium itself */
 import {exitPlan,cutMouth,tunnelParts,darkMesh,MOUTH} from "./r3d-exitgate.js";   /* number 13: the tunnel the riders leave by */
 import {kindOf,windowOf} from "./r3d-stadium-kinds.js";   /* which building it is: its roof, its shape, its tiers, its seats (the stadiums' kinds) */
@@ -117,7 +118,7 @@ export function stadium(C,look,q,root,ctx){
   /* the dirt floor: the dirt specialist's floor material (milestone 2 merge, the dirt's request: r3d-track.js floorMaterial: the same calm floor maps plus a second, rotated sample and
      damp / dry patches 15-30 m across, so the floor no longer repeats every 7 m when seen from the stands; 2 texture samples and 1 program more) */
   const Sx=SOIL[look.soil]||SOIL["stadium-dirt"], fc=mixc(lin(Sx[0]),lin(Sx[2]),0.6);
-  const floorMat=floorMaterial(look,lo,[fc[0]*1.12,fc[1]*1.10,fc[2]*1.06],W,D); floorBake(floorMat,C,look,q,{x0:cx-(W+4)/2,z0:cz-(D+4)/2,w:W+4,d:D+4});   /* (r3d-floor.js: the baked floor: patches, loader arcs, the lanes' contact shade) */
+  const floorMat=floorMaterial(look,lo,[fc[0]*1.51,fc[1]*1.485,fc[2]*1.43],W,D); floorBake(floorMat,C,look,q,{x0:cx-(W+4)/2,z0:cz-(D+4)/2,w:W+4,d:D+4});   /* (r3d-floor.js: the baked floor: patches, loader arcs, the lanes' contact shade) */
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(W+4,D+4),floorMat);
   floor.rotation.x=-Math.PI/2; floor.position.set(cx,-0.16,cz); floor.receiveShadow=true; root.add(groundLast(floor));   /* under the deepest rut of the track, so it never shows through the dirt */
   /* the footprint and the profile of the bowl: [distance out, height, distance out, height] */
@@ -142,7 +143,7 @@ export function stadium(C,look,q,root,ctx){
   function lightAt(band,t,rf,len){ const p=poolAt(rf,len), w=0.92+0.08*Math.sin(rf*Math.PI*2*7+0.7)+0.05*Math.sin(rf*Math.PI*2*17); let base,pw;
     if(band===0){ base=0.95+0.22*(1-t); pw=0.5; } else if(band===1){ base=0.86; pw=0.62; } else { base=0.66+0.12*t; pw=0.5+0.7*t; }
     /* (number 30 E: the far stands were flat: the back rows of a tier sit in the shade of the tier above, the light lies in pools under the banks and is dim between them, and every block of seats between two aisles is a little brighter or darker than its neighbour: the same numbers feed the near people and the far picture, so no seam shows) */
-    const ov=band===0?1:band===1?1-0.40*sstepJ(0.50,1.0,t):1-0.28*sstepJ(0.82,1.0,t), sec=Math.floor(rf*SEATS.aisles+0.5), hh=Math.sin(sec*12.9898+band*78.233)*43758.5453, hs=hh-Math.floor(hh), blk=0.80+0.36*hs, pl=0.72+0.28*Math.min(1,p);
+    const ov=band===0?1:band===1?1-0.40*sstepJ(0.50,1.0,t):1-0.28*sstepJ(0.82,1.0,t), sec=Math.floor(rf*SEATS.aisles+0.5), hh=Math.sin(sec*12.9898+band*78.233)*43758.5453, hs=hh-Math.floor(hh), blk=0.91+0.16*hs, pl=0.72+0.28*Math.min(1,p);   /* (the crowd's package: 0.80-1.16 painted every section as a lighter or darker block of people; the variety is now in the people themselves, r3d-crowd.js) */
     const k=lightK*w*ov*blk*(lo?(band===2?0.55:1):(band===2?0.8:band===1?1.1:1.0))*(band>0?DIM*SKY:1); return [k*base*pl,k*pw*p*(0.8+0.4*hs)]; }   /* (package 11: per tier: on high the far tiers sink in the dark air of the post chain; on the Fire TV the halos of the banks lie on the top tier) */
   function sstepJ(a,b,x){ const q=clamp((x-a)/(b-a),0,1); return q*q*(3-2*q); }
   /* ---- the crowd (r3d-crowd.js): the lower tier one upright card a seat (ULTRA: the second tier too), every slope the rows of people as one picture; still with Reduce effects or reduced motion ---- */
@@ -178,8 +179,8 @@ export function stadium(C,look,q,root,ctx){
   { const nT=MS.tris(); if(EX){ let rf=0, bd=1e9; for(let i=0;i<segs;i++){ const p=ring.pts[i], d=(p.x-EX.gate.x)*(p.x-EX.gate.x)+(p.z-EX.gate.z)*(p.z-EX.gate.z); if(d<bd){ bd=d; rf=i/segs; } } tunnelParts(MS,EX,{pool:poolAt(rf,LV(0).len),dirt:fc}); const dk=darkMesh(EX); root.add(dk); ctx.exitDark=dk; }
     const sm=new THREE.MeshBasicMaterial({map:propsTex(),vertexColors:true,side:THREE.DoubleSide}); sm.userData.keepMaps=true; { const sg=open(MS.geo(),nT); if(gone) cutGeo(sg,gone,cutY); root.add(backLast(new THREE.Mesh(sg,sm),root)); } }   /* (the Fire TV budget, r3d-cull.js: the back of the stands drawn after the seats) */
   /* ---- the LED ribbons (the lower on the concourse, the upper on the rim), the suites' windows, the ad boards round the floor (1.1 m, 0.55 m inside the footprint) ---- */
-  const rt=ribbonTex(lo), MR=Mesher();
-  const OLDY=!place(look.year).wall, RK=OLDY?0.30:1.5;   /* (the old seasons: no LED ribbons, a dim fascia; few lit suites) */
+  const OLDY=!place(look.year).wall, RK=OLDY?0.62:1.5;   /* (the old seasons: no LED ribbons, a dim fascia; few lit suites) */
+  const rt=OLDY?fasciaTex(lo,kind.seat[1]):ribbonTex(lo,look.year), MR=Mesher();   /* (the crowd's package: the old seasons' fascia is painted steel in the colour of the house, not the LED ribbon turned down) */
   (MID?[PR.rib1,PR.rim]:[PR.rim]).forEach(pr=>{ const rep16=(pr[3]-pr[1])*16, nr=Math.max(1,Math.round(LV(pr[0]).len/rep16)); const kr=RK*(DIM<1?(pr===PR.rim?0.6:0.8):1); loft(MR,LV,segs,pr,1,(t,r,Uu,o)=>{ o.u=Uu/(LV(pr[0]).len/nr); o.v=t; o.r=kr; o.g=kr; o.b=kr; }); });
   { const rg=MR.geo(); if(gone) cutGeo(rg,gone,cutY); { const me=new THREE.Mesh(rg,softMap(new THREE.MeshBasicMaterial({map:rt,vertexColors:true,side:THREE.DoubleSide}))); me.name="mx-ribbons"; root.add(me); } }
   const st=suiteTex(lo), MW=Mesher(), sk=[]; { const Rs=rngf(77); let k=0.6; for(let i=0;i<=segs;i++){ if(Rs()<0.45) k=0.18+Rs()*Rs()*0.95; sk.push(k); } }   /* (number 30 C: some boxes are full of light, many are dim: they were one row of piano keys) */ st.wrapS=THREE.RepeatWrapping; st.wrapT=THREE.ClampToEdgeWrapping;
@@ -198,34 +199,53 @@ export function stadium(C,look,q,root,ctx){
   if(MID){ const wg=MW.geo(); if(gone) cutGeo(wg,gone,cutY); const sm2=softMap(new THREE.MeshBasicMaterial({map:st,vertexColors:true,side:THREE.DoubleSide})), sb=sm2.onBeforeCompile;
     sm2.onBeforeCompile=sh=>{ sb(sh); sh.fragmentShader=sh.fragmentShader.replace("#include <fog_fragment>",THREE.ShaderChunk.fog_fragment.replace("mix( gl_FragColor.rgb, fogColor, fogFactor )","mix( gl_FragColor.rgb, fogColor, fogFactor*0.9 )")); }; sm2.customProgramCacheKey=()=>"mx-soft-fog90";   /* (package 11: the glass shines through the haze: less of it on the suites, so the dark glass stays dark and the lit boxes stand out) */
     const me=new THREE.Mesh(wg,sm2); me.name="mx-suites"; root.add(me); }
-  /* the ad boards round the floor: warm light under every bank (milestone 2: the wall was one flat level) */
-  const bt=boardsTall(lo,look.year), MB=Mesher(), wallL=LV(-0.55).len, VB=WALL.m[0]/WALL.top;   /* (VB: the boards are the bottom third of the strip) */
-  /* package 11: the wall is laid panel by panel (2.9 m each) in a seeded order, never two alike side by side, the opening about every 25 m: it repeated every 23.5 m, two or three times in a picture */
-  { const NP=WALL.panels, sw=WALL.rep/NP, nS=Math.max(NP,Math.round(wallL/sw)), oEv=Math.round(25/sw), R5=rngf(2203+(look.round|0)), L0=LV(-0.55);
-    let wi=0; const pt=f=>{ const d=f*L0.U[segs]; while(wi>0&&L0.U[wi]>d) wi--; while(wi<segs-1&&L0.U[wi+1]<=d) wi++; const t=Math.min(1,(d-L0.U[wi])/Math.max(1e-6,L0.U[wi+1]-L0.U[wi])); return [L0.X[wi]+(L0.X[wi+1]-L0.X[wi])*t,L0.Z[wi]+(L0.Z[wi+1]-L0.Z[wi])*t,(wi+t)/segs]; };   /* (by length along the wall: the ring's segments are not all as long) */
-    const col=(r,t)=>{ const p=poolAt(r,wallL), k=1.3*(0.78+0.1*Math.min(1,t/VB))*(1+0.75*sstepJ(VB-0.02,VB+0.02,t)); return [k*(0.86+0.5*p),k*(0.88+0.4*p),k*(0.95+0.26*p)]; };
-    let prev=-1, prev2=-1;
-    for(let sI=0;sI<nS;sI++){ const f0=sI/nS, f1=(sI+1)/nS, a0=pt(f0), a1=pt(f1); let pn;
-      if(sI%oEv===2) pn=WALL.open; else { let g=0; do{ pn=(R5()*NP)|0; g++; }while(g<20&&(pn===prev||pn===prev2||pn===WALL.open)); }
-      prev2=prev; prev=pn; const u0=pn/NP, u1=(pn+1)/NP, r0=a0[2], r1=a1[2], cb0=col(r0,0), ct0=col(r0,1), cb1=col(r1,0), ct1=col(r1,1);
-      const v0=MB.vert(a0[0],0,a0[1],u0,0,cb0[0],cb0[1],cb0[2],r0), v1=MB.vert(a1[0],0,a1[1],u1,0,cb1[0],cb1[1],cb1[2],r1), v2=MB.vert(a0[0],WALL.top,a0[1],u0,1,ct0[0],ct0[1],ct0[2],r0), v3=MB.vert(a1[0],WALL.top,a1[1],u1,1,ct1[0],ct1[1],ct1[2],r1);
-      MB.quad(v0,v1,v2,v3); } }
+  /* the wall round the floor (package 13, the art director's verdicts 3 and 5; r3d-stadium-bake.js): four rows, each on its own quads in its own seeded order, never two alike side by side: the boards
+     (1.1 m), the cloths and the parapet (2.1 m; the opening about every 25 m) and the people on the rail, 10 cm behind the face (the wall hides them below the rail), now and then mirrored, none over an
+     opening or the riders' tunnel. Their light: the warm pools under the banks; the boards and the rows above at 0.4 of what they had (they glowed and could not be read), the people as the first rows */
+  const bt=boardsTall(lo,look.year,look), MB=Mesher(), wallL=LV(-0.55).len, WV=WALL.v, VB=WV[1];
+  /* the wall (package 13): laid in chords from ring corner to ring corner (the corners a chord skips stay within 6 cm of it, inside the curve, toward the floor), at most 15 m (the lamps' pools are 18 m
+     wide: the light is set at the chords' ends). The boards, the tarps and the parapet are one quad a chord (one scale in the texture, the upper rows' light baked in), the people one more, 10 cm behind
+     the face, mirrored now and then, never over the tunnel's mouth. The chords are laid in stretches: a stretch shows whole panels (stretched or squeezed by at most 12 % to end on a chord's end),
+     the next starts, by lot, where none of its panels was seen in the last four (boards, 11.8 m) or five (people, 14.7 m): the order is not one cycle all round. Each venue its own order (wallSeed). It was a quad per panel in three rows: 910 triangles, three times the old strip */
+  const kT=lo?[1,1,1]:[0.37,0.8,0.5];   /* (the tiers with the film's exposure at 1.42 and its grade (r3d-look.js: medium, high, ultra) lift the bright things that have no lamps of their own: the boards' white showed at 0.9 there,
+     0.65 on the TV. The face's light at its foot and its cap there: the boards at about half (a little more at their top, as under lamps above), the dark parapet at 0.8 (the grade darkens what is dark); the hero signs at half.
+     The people on the rail keep theirs) */
+  { const NP=WALL.panels, PL=WALL.rep/NP, WS=wallSeed(look), R5=rngf(2203+WS%9973), R6=rngf(2251+WS%9967), L0=LV(-0.55), L1=LV(-0.55+WALL.inset), KB=WALL.lightB, KP=WALL.light;
+    const col=(r,k)=>{ const p=poolAt(r,wallL); return [k*(0.86+0.5*p),k*(0.88+0.4*p),k*(0.95+0.26*p)]; }, kAt=y=>KB[0]+(KB[1]-KB[0])*y/WALL.m[0];
+    const C=[0]; for(let i=0;i<segs;){ let j=i+1; for(;j<segs;j++){ const k=j+1; if(L0.U[k]-L0.U[i]>15) break; const dx=L0.X[k]-L0.X[i], dz=L0.Z[k]-L0.Z[i], l=Math.hypot(dx,dz)||1; let ok=true; for(let m=i+1;m<k&&ok;m++) ok=Math.abs((L0.X[m]-L0.X[i])*dz-(L0.Z[m]-L0.Z[i])*dx)/l<0.06; if(!ok) break; } C.push(j); i=j; }
+    const pts=(L,cut)=>{ const P=[], G=[]; for(let k=0;k+1<C.length;k++){ const i=C[k], j=C[k+1], ax=L.X[i], az=L.Z[i], bx=L.X[j], bz=L.Z[j], ns=Math.max(1,Math.ceil(Math.hypot(bx-ax,bz-az)/0.25)); let m=cut(ax,az); P.push({x:ax,z:az,r:i/segs}); G.push(m);
+        for(let s=1;s<ns;s++){ const t=s/ns, x=ax+(bx-ax)*t, z=az+(bz-az)*t, mm=cut(x,z); if(mm!==m){ P.push({x:x,z:z,r:(i+(j-i)*t)/segs}); G.push(mm); m=mm; } } }
+      P.push({x:L.X[segs],z:L.Z[segs],r:1}); return [P,G]; };
+    const lay=(PG,y0,y1,v0,v1,k0,k1,R,mir)=>{ const P=PG[0], G=PG[1], n=G.length, len=[], seen=[]; for(let k=0;k<n;k++) len.push(Math.hypot(P[k+1].x-P[k].x,P[k+1].z-P[k].z)); for(let c=0;c<NP;c++) seen.push(-1e9);
+      let s0=0; for(let k=0;k<n;k++) if(G[k]){ s0=k; while(s0<n&&G[s0]) s0++; break; }
+      const seq=[]; for(let q=0;q<n;q++) seq.push((s0+q)%n);
+      for(let q=0,pos=0;q<n;){ if(G[seq[q]]){ pos+=len[seq[q]]; q++; continue; }
+        let S=0, e=q; while(e<n&&!G[seq[e]]){ S+=len[seq[e]]; e++; let rem=0; for(let t=e;t<n&&!G[seq[t]];t++) rem+=len[seq[t]]; if(rem===0) break; const kk=Math.round(S/PL); if(S>=10.3&&rem>=10.3&&Math.abs(S/(kk*PL)-1)<=0.12) break; }
+        const np=Math.max(1,Math.round(S/PL)), sc=S/(np*PL), mi=mir&&R()<0.5, ok=[]; let best=0, bs=-1e18;   /* (a start whose panels were all seen five panels ago or more, by lot; else the freshest) */
+        for(let c=0;c<NP;c++){ let m=1e18; for(let j=0;j<Math.min(np,NP);j++){ const pj=(c+(mi?np-1-j:j))%NP; m=Math.min(m,pos+j*sc*PL-seen[pj]); } if(m>=(mir?5:4)*PL-0.01) ok.push(c); if(m>bs){ bs=m; best=c; } }
+        if(ok.length) best=ok[(R()*ok.length)|0]; for(let j=0;j<np;j++) seen[(best+(mi?np-1-j:j))%NP]=pos+(j+1)*sc*PL;
+        for(let t=q,d=0;t<e;t++){ const kq=seq[t], a=P[kq], b=P[kq+1], ua=d/(sc*PL), ub=(d+len[kq])/(sc*PL), u0=(best+(mi?np-ua:ua))/NP, u1=(best+(mi?np-ub:ub))/NP, b0=col(a.r,k0), b1=col(b.r,k0), t0=col(a.r,k1), t1=col(b.r,k1);
+          MB.quad(MB.vert(a.x,y0,a.z,u0,v0,b0[0],b0[1],b0[2],a.r),MB.vert(b.x,y0,b.z,u1,v0,b1[0],b1[1],b1[2],b.r),MB.vert(a.x,y1,a.z,u0,v1,t0[0],t0[1],t0[2],a.r),MB.vert(b.x,y1,b.z,u1,v1,t1[0],t1[1],t1[2],b.r)); d+=len[kq]; }
+        pos+=S; q=e; } };
+    const fv=-WALL.foot/WALL.top*WV[3];
+    lay(pts(L0,()=>false),-WALL.foot,WALL.top,fv,WV[3],kAt(-WALL.foot)*kT[0],kAt(WALL.top)*kT[1],R5,false);
+    lay(pts(L1,(x,z)=>atMouth(x,z,5.5,MOUTH.b+1.5)),WALL.peo[0],WALL.peo[1],WV[3],WV[4],KP,KP,R6,true); }
   /* hero signs (milestone 2): big upright panels of the boards' art (6 x 2.25 m on two legs) on the floor's edge wherever the track leaves room, lit like the wall */
   let netOn=false; const heroLegs=[], signs=[], heroN=lo?0:(q.heroSigns!=null?q.heroSigns:22);
   for(let k=0;k<heroN;k++){ const f=(k+0.5)/heroN, p=ring.pts[Math.floor(f*segs)%segs], dd=-2.4, qx=p.x+p.nx*dd, qz=p.z+p.nz*dd, tx=-p.nz, tz=p.nx, hw=3.0;
     if(EX&&EX.near(qx,qz)<hw+3.4) continue;   /* (nothing stands in the way out) */
     if(!clear(C,qx,qz,3.4)||!clear(C,qx-tx*hw,qz-tz*hw,2.6)||!clear(C,qx+tx*hw,qz+tz*hw,2.6)) continue;
     signs.push({x:qx,z:qz,hw:hw,tx:tx,tz:tz,h:2.7});   /* (published as world.ctx.signs: a camera spot must not stand right behind one) */
-    const pk=(k*3)%8, u0=pk/8, u1=(pk+1)/8, y0=0.45, y1=2.7, pl=poolAt(f,wallL), kr=1.25*(0.86+0.5*pl), kg=1.25*(0.88+0.4*pl), kb=1.25*(0.95+0.26*pl);
-    const v0=MB.vert(qx-tx*hw,y0,qz-tz*hw,u0,0,kr,kg,kb), v1=MB.vert(qx+tx*hw,y0,qz+tz*hw,u1,0,kr,kg,kb), v2=MB.vert(qx-tx*hw,y1,qz-tz*hw,u0,VB,kr,kg,kb), v3=MB.vert(qx+tx*hw,y1,qz+tz*hw,u1,VB,kr,kg,kb); MB.quad(v0,v1,v2,v3);
-    for(const sd of [-0.8,0.8]) heroLegs.push(xf(paint(new THREE.BoxGeometry(0.12,y0+0.05,0.12),lin("#14151b")),qx+tx*hw*sd+p.nx*0.08,(y0+0.05)/2,qz+tz*hw*sd+p.nz*0.08));
-    heroLegs.push(xf(paint(new THREE.BoxGeometry(0.1,y1-y0+0.1,0.1),lin("#14151b")),qx+tx*hw+p.nx*0.06,(y0+y1)/2,qz+tz*hw+p.nz*0.06), xf(paint(new THREE.BoxGeometry(0.1,y1-y0+0.1,0.1),lin("#14151b")),qx-tx*hw+p.nx*0.06,(y0+y1)/2,qz-tz*hw+p.nz*0.06));
-    { const bg=lin("#686a74"), bk=paint(new THREE.PlaneGeometry(hw*2+0.08,y1-y0+0.08),[bg[0]*kr,bg[1]*kg,bg[2]*kb]);   /* a grey back lit like the wall (a near-black back read as a black slab from the stands) */ bk.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(tx,0,tz),new THREE.Vector3(0,1,0),new THREE.Vector3(p.nx,0,p.nz)).setPosition(qx+p.nx*0.035,(y0+y1)/2,qz+p.nz*0.035)); heroLegs.push(bk); } }   /* a plain dark back: seen from the stands the art read mirrored (the first try) */
-  { const me=new THREE.Mesh(open(MB.geo()),softMap(new THREE.MeshBasicMaterial({map:bt,vertexColors:true,side:THREE.DoubleSide}))); me.name="mx-wall"; root.add(me); }
+    const pk=(k*3)%8, u0=pk/8, u1=(pk+1)/8, y0=0.45, y1=2.7, pl=poolAt(f,wallL), hk=WALL.lightB[1]*kT[2], kr=hk*(0.86+0.5*pl), kg=hk*(0.88+0.4*pl), kb=hk*(0.95+0.26*pl);   /* (package 13: as the wall's boards) */
+    const vf=10/(WALL.px[0]+WALL.px[1]+WALL.px[2]+WALL.px[3]), v0=MB.vert(qx-tx*hw,y0,qz-tz*hw,u0,vf,kr,kg,kb), v1=MB.vert(qx+tx*hw,y0,qz+tz*hw,u1,vf,kr,kg,kb), v2=MB.vert(qx-tx*hw,y1,qz-tz*hw,u0,VB,kr,kg,kb), v3=MB.vert(qx+tx*hw,y1,qz+tz*hw,u1,VB,kr,kg,kb); MB.quad(v0,v1,v2,v3);
+    for(const sd of [-1,1]){ const ex=qx+tx*hw*sd, ez=qz+tz*hw*sd;   /* (two posts at its ends down to the floor, each on a block of ballast: two legs in its middle read as one stick under a floating board) */
+      heroLegs.push(xf(paint(new THREE.BoxGeometry(0.1,y1+0.05,0.1),lin("#14151b")),ex+p.nx*0.06,(y1+0.05)/2,ez+p.nz*0.06), xf(paint(new THREE.BoxGeometry(0.34,0.2,0.62),lin("#25262b")),ex+p.nx*0.1,0.1,ez+p.nz*0.1)); }
+    { const bg=lin("#686a74"), bq=0.5*kT[2]/hk, bk=paint(new THREE.PlaneGeometry(hw*2+0.08,y1-y0+0.08),[bg[0]*kr*bq,bg[1]*kg*bq,bg[2]*kb*bq]);   /* (the back keeps its old light: it is no board) */   /* a grey back lit like the wall (a near-black back read as a black slab from the stands) */ bk.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(tx,0,tz),new THREE.Vector3(0,1,0),new THREE.Vector3(p.nx,0,p.nz)).setPosition(qx+p.nx*0.035,(y0+y1)/2,qz+p.nz*0.035)); heroLegs.push(bk); } }   /* a plain dark back: seen from the stands the art read mirrored (the first try) */
+  { const me=new THREE.Mesh(open(MB.geo()),crispMap(softMap(new THREE.MeshBasicMaterial({map:bt,vertexColors:true,side:THREE.DoubleSide,alphaTest:0.45,alphaToCoverage:true})),0.6)); me.name="mx-wall"; root.add(me); }   /* (the people are cut out: alpha) */
   /* the catch net over the wall (milestone 2): posts every 2.6 m, a top cable and a fine dark net (alpha-tested: it fades away with distance instead of shimmering) */
-  if(!lo){ const nc=canvas(64,64), nx2=nc.getContext("2d"); nx2.clearRect(0,0,64,64); nx2.strokeStyle="rgba(70,72,80,1)"; nx2.lineWidth=1.6; nx2.beginPath(); for(let i=-64;i<=64;i+=16){ nx2.moveTo(i,0); nx2.lineTo(i+64,64); nx2.moveTo(i+64,0); nx2.lineTo(i,64); } nx2.stroke();
-    const nt=tex(nc,true), MN=Mesher(), netL=LV(-0.45).len; loft(MN,LV,segs,[-0.5,3.2,-0.5,4.3],1,(t,r,Uu,o)=>{ o.u=Uu/1.6; o.v=t*0.75; o.r=o.g=o.b=1; });
-    const nm=new THREE.MeshBasicMaterial({map:nt,vertexColors:true,side:THREE.DoubleSide,alphaTest:0.5,transparent:false}); root.add(new THREE.Mesh(open(MN.geo()),nm));
+  if(!lo){ const nc=canvas(64,64), nx2=nc.getContext("2d"); nx2.clearRect(0,0,64,64); nx2.strokeStyle="rgba(70,72,80,1)"; nx2.lineWidth=1.25; nx2.beginPath(); for(let i=-64;i<=64;i+=16){ nx2.moveTo(i,0); nx2.lineTo(i+64,64); nx2.moveTo(i+64,0); nx2.lineTo(i,64); } nx2.stroke();
+    const nt=tex(nc,true), MN=Mesher(), netL=LV(-0.45).len; loft(MN,LV,segs,[-0.5,3.2,-0.5,4.3],1,(t,r,Uu,o)=>{ o.u=Uu/1.6; o.v=t*0.75; o.r=o.g=o.b=0.42; });   /* (0.42: at 1 the net read as a lit trellis over the people on the rail) */
+    const nm=crispNet(new THREE.MeshBasicMaterial({map:nt,vertexColors:true,side:THREE.DoubleSide,alphaTest:0.5,transparent:false})); root.add(new THREE.Mesh(open(MN.geo()),nm));
     const npost=Math.round(netL/2.6); for(let k=0;k<npost;k++){ const p=ring.pts[Math.floor(k/npost*segs)%segs]; if(atMouth(p.x,p.z,3,2.8)) continue; heroLegs.push(xf(paint(new THREE.CylinderGeometry(0.035,0.04,1.5,5),lin("#202128")),p.x-p.nx*0.52,3.95,p.z-p.nz*0.52)); }
     netOn=true; }
   /* ---- the lights: LED strips, light towers on the rim (a mast, a bank of floodlights facing the floor, a catwalk), the bulbs as emissive discs (brighter than white), a ring of
@@ -307,7 +327,7 @@ export function stadium(C,look,q,root,ctx){
     bands.forEach((bd,bi)=>{ const pr=bd.pr, A=LV(pr[0]), B=LV(pr[2]);
       for(let k=0;k<nA;k++){ const rfA=k/nA, at=Q=>{ const f=(rfA+0.5*SEATS.aisle/Q.len)*segs, i=Math.floor(f)%segs, t=f-Math.floor(f), j=i+1; return [Q.X[i]+(Q.X[j]-Q.X[i])*t,Q.Z[i]+(Q.Z[j]-Q.Z[i])*t]; };
         const pa=at(A), pb=at(B); if(gone&&gone(rfA)&&bi>=cutBand) continue; if(EX&&atMouth(pa[0],pa[1],5,4)) continue;
-        const cl=R3()<0.25?CM:WM; if(R3()>(BLM?0.62:0.45)){ const aS=(0.16+0.14*R3())*kO; if(!BLM&&DIM>=1) glows.push({x:pa[0],y:pr[1]+0.1,z:pa[1],s:0.34,ax:pb[0]-pa[0],ay:pr[3]-pr[1],az:pb[1]-pa[1],r:cl[0],g:cl[1],b:cl[2],k:5,a:aS}); }   /* (review 6: on PC, with bloom, the lines of dots read as stitching across the crowd, and in Glendale the hall is dark above its boards: there none) */   /* (package 11, review 4: fewer aisles lit and each its own brightness; on PC, bloomed, they were a comb of white lines through both tiers) */
+        const cl=R3()<0.25?CM:WM; if(R3()>(BLM?0.80:0.72)){ const aS=(0.022+0.022*R3())*kO; if(!BLM&&DIM>=1) glows.push({x:pa[0],y:pr[1]+0.1,z:pa[1],s:0.22,ax:pb[0]-pa[0],ay:pr[3]-pr[1],az:pb[1]-pa[1],r:WM[0],g:WM[1]*0.92,b:WM[2]*0.8,k:5,a:aS}); }   /* (review 6: on PC, with bloom, the lines of dots read as stitching across the crowd, and in Glendale the hall is dark above its boards: there none. The crowd's package: on the TV still a dashed white runway up every third aisle: a quarter of the aisles, warm, a seventh of the light: small dim step lights you see only near) */
         /* the phones' flashes: one sprite for every section of seats (between this aisle and the next); now and then it flashes at a new place in the section (the sprites' shader: aAmp below 0) */
         if(q.twinkle!==false&&(!lo||k%2===0)){ const pn=at2(A,k+1), RW=[pn[0]-pa[0],0,pn[1]-pa[1]]; glows.push({x:pa[0],y:pr[1]+1.15,z:pa[1],rx:RW[0],ry:0,rz:RW[2],ax:pb[0]-pa[0],ay:pr[3]-pr[1],az:pb[1]-pa[1],s:lo?2.4:2.0,r:FL[0],g:FL[1],b:FL[2],k:1,a:-(0.55+0.2*R3()),p:R3()}); } } }); }
   /* package 11: the smoke of the opening show and the dust of the race hanging under the roof (over an open bowl: at the rim): thin, bluish, lighter near a lamp bank; every puff turns and breathes slowly (the sprite shader) */
@@ -349,9 +369,10 @@ export function stadium(C,look,q,root,ctx){
   }
   /* ---- the big video boards: the east and west ends and the far side, original graphics, plain text; the screens and their steel frames are ONE mesh on one texture (the canvas's last rows are white for the steel) ---- */
   const BH=272, V0=1-256/BH, bc=canvas(512,BH), bx=bc.getContext("2d"); bx.fillStyle="#ffffff"; bx.fillRect(0,256,512,BH-256);
-  const bt2=tex(bc,false), board={lap:0,len:0,num:null,T:null,sec:-1,dirty:true};
-  const BDK={small:[11,5.2,[1.9,1.38,0.62]],mid:[18,8,[1.75,1.7,1.55]],big:[26,11.2,[1.7,1.7,1.7]],hung:[22,10,[1.7,1.7,1.7]],halo:[26,11.2,[1.7,1.7,1.7]]}[kind.board]||[26,11.2,[1.7,1.7,1.7]], bw2=BDK[0], bh2=BDK[1], BT=BDK[2], tb=bands[bands.length-1].pr, MBd=Mesher(), parts2=[], solid=g=>{ const uv=g.attributes.uv; for(let i=0;i<uv.count;i++) uv.setXY(i,0.5,0.015); return g; };
-  (place(look.year).wall?[0,Math.floor(segs/2),Math.floor(segs*0.75)]:[]).forEach((i,bi)=>{ const p=ring.pts[i]; let dd=tb[0]+(tb[2]-tb[0])*0.36, yc=tb[1]+(tb[3]-tb[1])*0.36+bh2/2+2.6, bwS=bw2;
+  const bt2=tex(bc,false), board={lap:0,len:0,num:null,T:null,sec:-1,dirty:true,title:String(look.city||"").toUpperCase()||null,old:OLDY}; bt2.userData.live=1; crispMark(bt2);   /* (redrawn while racing: r3d-quality.js fitTextures leaves it; on LITE its copy was never redrawn: the clock stood still) */   /* (the crowd's package: the round's city on top; the old seasons an amber bulb board) */
+  const BDK={small:[11,5.2,[1.9,1.38,0.62]],mid:[18,8,[1.75,1.7,1.55]],big:[26,11.2,[1.7,1.7,1.7]],hung:[22,10,[1.7,1.7,1.7]],halo:[26,11.2,[1.7,1.7,1.7]]}[OLDY&&kind.board!=="small"?"big":kind.board]||[26,11.2,[1.7,1.7,1.7]], bw2=BDK[0], bh2=BDK[1], BT=BDK[2], tb=bands[bands.length-1].pr, MBd=Mesher(), parts2=[], solid=g=>{ const uv=g.attributes.uv; for(let i=0;i<uv.count;i++) uv.setXY(i,0.5,0.015); return g; };
+  const HUNG=!OLDY&&(kind.board==="hung"||kind.board==="halo")||kind.board==="gondola";   /* (the crowd's package: a board over the floor; the ends keep theirs only under a hung cube) */
+  (OLDY&&kind.board!=="gondola"?[Math.floor(segs/2)]:kind.board==="corner"?[0.125,0.375,0.625,0.875].map(f=>Math.floor(segs*f)):kind.board==="hung"&&!OLDY?[0,Math.floor(segs/2)]:HUNG?[]:[0,Math.floor(segs/2),Math.floor(segs*0.75)]).forEach((i,bi)=>{   /* (the old seasons: one scoreboard of bulbs over the far side; MetLife: one in every corner) */ const p=ring.pts[i]; let dd=tb[0]+(tb[2]-tb[0])*0.36, yc=tb[1]+(tb[3]-tb[1])*0.36+bh2/2+2.6, bwS=bw2;
     if(gone&&gone(i/segs)){ if(kind.keep) return; dd=PR.low1[2]+4; yc=PR.low1[3]+bh2/2+3.5; bwS=bw2*1.15; }   /* (a ballpark's scoreboard stands over the outfield seats) */
     const qx=p.x+p.nx*dd, qz=p.z+p.nz*dd, tx=-p.nz, tz=p.nx; if(bi<3){ U.uBd.value[bi].set(qx,yc,qz,bwS/2+0.7); U.uBn.value[bi].set(p.nx,p.nz,bh2/2+0.7,1); }   /* (review 6: for the glows' shader) */
     const a=[qx-tx*bwS/2,yc-bh2/2,qz-tz*bwS/2], b=[qx+tx*bwS/2,yc-bh2/2,qz+tz*bwS/2], c=[qx-tx*bwS/2,yc+bh2/2,qz-tz*bwS/2], d2=[qx+tx*bwS/2,yc+bh2/2,qz+tz*bwS/2];
@@ -359,6 +380,20 @@ export function stadium(C,look,q,root,ctx){
     const fr=xf(solid(paint(new THREE.BoxGeometry(bwS+1.4,bh2+1.4,0.9),steel)),0,0,0); const Mf=new THREE.Matrix4().makeBasis(new THREE.Vector3(tx,0,tz),new THREE.Vector3(0,1,0),new THREE.Vector3(-p.nx,0,-p.nz)); Mf.setPosition(qx+p.nx*0.65,yc,qz+p.nz*0.65); fr.applyMatrix4(Mf); parts2.push(fr);
     for(const s2 of [-1,1]){ const post=xf(solid(paint(new THREE.BoxGeometry(0.8,8,0.8),steel)),qx+tx*s2*(bwS/2-1.2)+p.nx*0.6,yc-bh2/2-3.2,qz+tz*s2*(bwS/2-1.2)+p.nz*0.6); parts2.push(post); }
   });
+  /* the crowd's package: the boards over the floor, on the same picture and in the same mesh (no draw more): a cube of four screens hung from the roof (Arlington, Indianapolis), the Superdome's
+     gondola (to 2005), Atlanta's halo (one ring of screen round the eye of the roof, seen from every seat). They hang well over the highest camera of the game (the stands' rail, 4.6 m over the seats) */
+  if(HUNG){ const rh=kind.rh||14, yb=Math.max(24,PR.roof[3]*0.62), yTop=PR.roof[3]+rh*0.85, k=BT[0]*1.05;
+    const face=(px,pz,fx,fz,w,h,yc,u0,u1)=>{ const tx=fz, tz=-fx, a=MBd.vert(px-tx*w/2,yc-h/2,pz-tz*w/2,u0,V0,k,k,k), b=MBd.vert(px+tx*w/2,yc-h/2,pz+tz*w/2,u1,V0,k,k,k), c=MBd.vert(px-tx*w/2,yc+h/2,pz-tz*w/2,u0,1,k,k,k), d=MBd.vert(px+tx*w/2,yc+h/2,pz+tz*w/2,u1,1,k,k,k); MBd.quad(a,b,c,d); };
+    const cable=(x,y0,z,y1)=>parts2.push(xf(solid(paint(new THREE.BoxGeometry(0.18,y1-y0,0.18),plate)),x,(y0+y1)/2,z));
+    if(kind.board==="halo"){ bt2.wrapS=THREE.RepeatWrapping; const rx=W*0.30, rz=D*0.38, h=11, yc=yb+h/2, N=lo?32:48, per=Math.PI*(rx+rz), reps=Math.max(4,Math.round(per/(h*2)));
+      for(let j=0;j<N;j++){ const a0=j/N*Math.PI*2, a1=(j+1)/N*Math.PI*2, p0=[cx+Math.cos(a0)*rx,cz+Math.sin(a0)*rz], p1=[cx+Math.cos(a1)*rx,cz+Math.sin(a1)*rz], u0=j/N*reps, u1=(j+1)/N*reps;   /* (the screen faces in: a fan sees the far side of the ring across the floor) */
+        const v0=MBd.vert(p0[0],yb,p0[1],u0,V0,k,k,k), v1=MBd.vert(p1[0],yb,p1[1],u1,V0,k,k,k), v2=MBd.vert(p0[0],yb+h,p0[1],u0,1,k,k,k), v3=MBd.vert(p1[0],yb+h,p1[1],u1,1,k,k,k); MBd.quad(v0,v1,v2,v3);
+        const q0=[cx+Math.cos(a0)*(rx+1.2),cz+Math.sin(a0)*(rz+1.2)], q1=[cx+Math.cos(a1)*(rx+1.2),cz+Math.sin(a1)*(rz+1.2)], s0=MBd.vert(q0[0],yb-0.6,q0[1],0.5,0.015,steel[0],steel[1],steel[2]), s1=MBd.vert(q1[0],yb-0.6,q1[1],0.5,0.015,steel[0],steel[1],steel[2]), s2=MBd.vert(q0[0],yb+h+0.6,q0[1],0.5,0.015,steel[0],steel[1],steel[2]), s3=MBd.vert(q1[0],yb+h+0.6,q1[1],0.5,0.015,steel[0],steel[1],steel[2]); MBd.quad(s0,s1,s2,s3);   /* (its back: steel) */
+        if(j%(N/8)===0) cable(p0[0],yb+h,p0[1],yTop); } }
+    else { const gon=kind.board==="gondola", w=gon?Math.min(15,Math.max(10,W*0.10)):Math.min(48,Math.max(26,W*0.34)), h=gon?w*0.62:w*0.40, w2=gon?w*0.86:h*1.05, yc=yb+h/2;
+      face(cx,cz+w2/2,0,1,w,h,yc,0,1); face(cx,cz-w2/2,0,-1,w,h,yc,0,1); face(cx+w/2,cz,1,0,w2,h,yc,0,1); face(cx-w/2,cz,-1,0,w2,h,yc,0,1);
+      parts2.push(xf(solid(paint(new THREE.BoxGeometry(w-0.2,h+(gon?3.2:1.2),w2-0.2),plate)),cx,yc+(gon?0.6:0),cz));   /* (the body: a dark rim round the screens; the gondola's deep, with its catwalk) */
+      for(const sx of [-1,1]) for(const sz of [-1,1]) cable(cx+sx*(w/2-1.5),yc+h/2,cz+sz*(w2/2-1.2),yTop); } }
   root.add(new THREE.Mesh(merge([MBd.geo(),solid(lamps)].concat(parts2)),new THREE.MeshBasicMaterial({map:bt2,vertexColors:true,side:THREE.DoubleSide,fog:false})));
   if(WIN&&kind.view==="window"){ const MG=Mesher(), gT=glassTex(THREE,{canvas:canvas,hi:BLM}), gy1=PR.roof[3]+(roofInfo?3:0); loft(MG,LV,segs,[PR.rim[0]-1.0,0.0,PR.rim[0]-1.0,gy1],1,(t,r,Uu,o)=>{ o.u=Uu/16; o.v=t*gy1/16; o.r=o.g=o.b=1; });
     const gg=cutGeo(MG.geo(),rf=>!gone(rf),-1e9), gmM=new THREE.MeshBasicMaterial({map:gT,color:lo?0xa6a6a6:0x9a9ca4,transparent:true,depthWrite:BLM,side:THREE.DoubleSide,fog:false}), SH=lin("#3a4256"), gN=(U.uGl.value.z||U.uGl.value.w)?[U.uGl.value.z,U.uGl.value.w]:[0,1];
@@ -379,13 +414,13 @@ export function stadium(C,look,q,root,ctx){
   else { ctx.sky(0x04060e,0x101838,0x26253f); ctx.fog(0x141a2e,140,600); }
   /* per frame: the clock of the shaders, the ribbon's scroll, the board's clock */
   function frame(dt,tw,cam,T,lap,len,num,RST,Li,done){
-    CR.frame(dt,tw,T,lap,len,RST,Li,done); U.uTime.value=tw%3600; rt.offset.x=(tw*0.011)%1;
+    CR.frame(dt,tw,T,lap,len,RST,Li,done); U.uTime.value=tw%3600; if(!OLDY) rt.offset.x=(tw*0.011)%1;
     if(ctx.exitDark){ const p=cam&&cam.position, dx=p?p.x-EX.gate.x:0, dz=p?p.z-EX.gate.z:0; ctx.exitDark.visible=!!done&&dx*dx+dz*dz<4900; }   /* (only when somebody can ride in, after the flag; from further off nobody sees into the tunnel) */
     if(shafts){ const lp=q.live&&q.live.post; shafts.visible=!lp||lp.shafts!==false; }
     if(len!=null){ let ch=false; if(len!==board.len){ board.len=len|0; ch=true; } if(lap!=null&&lap!==board.lap){ board.lap=lap|0; ch=true; } if(num!=null&&num!==board.num){ board.num=num; ch=true; }
       if(T!=null&&lap>0){ const s=Math.floor(T); if(s!==board.sec){ board.sec=s; board.T=T; ch=true; } } else if(board.T!=null&&!(lap>0)){ board.T=null; ch=true; }
       if(ch) redraw(); }
   }
-  culture(THREE,root,{look:look,ring:ring,cx:cx,cz:cz,segs:segs,lo:lo,crowd:crowdObjs,PR:PR});   /* (number 29) */
+  culture(THREE,root,{look:look,ring:ring,cx:cx,cz:cz,segs:segs,lo:lo,crowd:crowdObjs,PR:PR,C:C,gone:gone,EX:EX,LV:LV,light:lightAt});   /* (number 29) */
   return {cx:cx,cz:cz,frame:frame,board:board,bowlY:bowlY,signs:signs};
 }

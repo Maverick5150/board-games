@@ -342,6 +342,7 @@ export function fitTextures(root,max){
   let n=0; const seen=new Set();
   root.traverse(o=>{ const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[]; ms.forEach(m=>{ for(const k in m){ const t=m[k];
     if(!t||!t.isTexture||seen.has(t.uuid)) continue; seen.add(t.uuid); const im=t.image; if(!im||!(im instanceof GL.HTMLCanvasElement)) continue;
+    if(t.userData&&(t.userData.crisp||t.userData.fullSize||t.userData.live)) continue;   /* (r3d-crisp.js: a lettering picture drawn at its tier's size on purpose; the stadium's wall strip: its people and letters keep their size on every tier, r3d-stadium-bake.js; a canvas redrawn while racing, the video boards: a copy would freeze them) */
     const big=Math.max(im.width,im.height); if(big<=max) continue; const f=max/big, c=document.createElement("canvas"); c.width=Math.max(1,Math.round(im.width*f)); c.height=Math.max(1,Math.round(im.height*f));
     const x=c.getContext("2d"); x.imageSmoothingQuality="high"; x.drawImage(im,0,0,c.width,c.height); t.image=c; t.needsUpdate=true; n++; } }); });
   return n;

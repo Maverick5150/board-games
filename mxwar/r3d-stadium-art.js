@@ -3,10 +3,11 @@
    (the brand palette and plain words of the sport; never the word "war" on a board: rule 2), the LED ribbon, the suites' windows, the big video board, the starburst
    flares and the soft glow. ES module (three.js r160 vendored at ui/vendor). Used by r3d-stadium-bowl.js and r3d-world.js. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
-import {boards as oldBoards} from "./r3d-olddays.js";
+import {sendWord,banNow} from "./r3d-era-looks.js";   /* (the slang of the time on the boards and banners) */
 const THREE=THREE_NS;
 import {clamp,canvas,tex,rngf,getAniso} from "./r3d-util.js";
-import {wallTex,suiteTex,glowBake} from "./r3d-stadium-bake.js";
+import {wallTex,suiteTex,glowBake,paintBoards} from "./r3d-stadium-bake.js";
+import {crispMark} from "./r3d-crisp.js";   /* (crystal clear surfaces: the props picture keeps its size on every tier but LITE) */
 export {suiteTex,glowBake};
 
 /* the brand palette (11_SKIN_DESIGN_TOKENS.json) */
@@ -20,39 +21,32 @@ function words(x,txt,cx,cy,size,fill,stroke,skew,font,maxW){
 }
 function worn(x,w,h,R,n,col){ x.fillStyle=col; for(let i=0;i<n;i++){ x.globalAlpha=0.25+R()*0.5; const s=0.6+R()*R()*2.6; x.fillRect(R()*w,R()*h,s*(1+R()*2),s); } x.globalAlpha=1; }
 function chevrons(x,x0,y0,w,h,n,col){ x.fillStyle=col; for(let i=0;i<n;i++){ const o=i*w/n; x.beginPath(); x.moveTo(x0+o,y0); x.lineTo(x0+o+w/n*0.5,y0); x.lineTo(x0+o+w/n*0.5+h*0.35,y0+h/2); x.lineTo(x0+o+w/n*0.5,y0+h); x.lineTo(x0+o,y0+h); x.lineTo(x0+o+h*0.35,y0+h/2); x.closePath(); x.fill(); } }
-/* the ad boards round the floor: 8 panels of 4 m (a strip that tiles every 32 m), a padded cap on top */
-export function boardsTex(lo,year){
-  const PW=lo?128:256, PH=lo?48:96, W=PW*8, c=canvas(W,PH), x=c.getContext("2d"), R=rngf(515);
-  drawBoards(x,PW,PH,W,R,year,lo);
+/* the ad boards round the floor (package 13: r3d-stadium-bake.js paintBoards, the round's own words in real board layouts; the speedway's strip of 8 panels, look: the round) */
+export function boardsTex(lo,year,look){
+  const PW=lo?128:256, PH=lo?48:96, W=PW*8, c=canvas(W,PH), x=c.getContext("2d");
+  paintBoards(x,PW,PH,year,look);
   const t=tex(c,true); t.anisotropy=getAniso(); return t;
 }
-/* the wall strip of package 11 (r3d-stadium-bake.js): the same boards at the bottom, the cloths, the concrete with its railing above (3.2 m in all) */
-export function boardsTall(lo,year){ return wallTex(lo,(x,PH)=>{ const PW=PH*256/96; drawBoards(x,PW,PH,PW*8,rngf(515),year,lo); }); }
-function drawBoards(x,PW,PH,W,R,year,lo){
-  const B=BRAND;
-  const panel=(k,fn)=>{ x.save(); x.beginPath(); x.rect(k*PW,0,PW,PH); x.clip(); x.translate(k*PW,0); x.scale(PW/256,PH/96); fn(); x.restore(); };
-  const bg=(a,b)=>{ const g=x.createLinearGradient(0,0,0,96); g.addColorStop(0,a); g.addColorStop(1,b); x.fillStyle=g; x.fillRect(0,0,256,96); };
-  panel(0,()=>{ bg("#ff4a3c","#a80f18"); x.fillStyle=B.night; x.beginPath(); x.moveTo(-5,0); x.lineTo(60,0); x.lineTo(22,96); x.lineTo(-5,96); x.fill(); words(x,"MOTOCROSS",150,32,30,B.white,"#3a0509"); words(x,"RACING",160,70,46,B.night,B.white,null,null,180); });
-  panel(1,()=>{ bg("#15182a",B.night); chevrons(x,6,34,64,28,4,B.red); chevrons(x,186,34,64,28,4,B.red); words(x,"MX",128,50,64,B.gold,"#3a1a05"); });
-  panel(2,()=>{ bg("#fafafc","#cfd0d8"); x.fillStyle=B.red; for(let i=-2;i<10;i++){ x.beginPath(); x.moveTo(i*34,96); x.lineTo(i*34+20,96); x.lineTo(i*34+60,0); x.lineTo(i*34+40,0); x.fill(); } words(x,"FULL SEND",128,48,36,B.night,B.white,0.2); });
-  panel(3,()=>{ bg("#ffd98a","#c4902c"); x.strokeStyle=B.night; x.lineWidth=5; x.strokeRect(10,10,236,76); words(x,"MAIN",128,34,34,B.night,null); words(x,"EVENT",128,70,34,B.night,null); });
-  panel(4,()=>{ bg("#2d6cff","#0a2a8a"); x.strokeStyle="rgba(255,255,255,0.6)"; x.lineWidth=3; x.beginPath(); for(let i=0;i<=256;i+=8) x.lineTo(i,80+Math.sin(i*0.06)*6); x.stroke(); words(x,"HOLESHOT",128,38,40,B.white,"#06164a"); });
-  panel(5,()=>{ bg(B.night,"#14161e"); for(let i=0;i<16;i++) for(let j=0;j<2;j++){ x.fillStyle=(i+j)%2?B.white:B.night; x.fillRect(i*16,j*8,16,8); x.fillRect(i*16,88-j*8,16,8); } words(x,"HOLESHOT",128,48,38,B.red,B.white); });
-  panel(6,()=>{ bg("#ff3b2e","#9c0f16"); words(x,"BIG AIR",128,34,34,B.white,"#3a0509"); words(x,"WHOOPS",128,72,28,B.gold,"#3a0509"); });
-  panel(7,()=>{ bg("#171b30","#0b0d18"); x.strokeStyle=B.gold; x.lineWidth=2; x.strokeRect(6,6,244,84); for(let i=0;i<4;i++) words(x,i%2?"LIVE":"MX",36+i*62,48,20,i%2?B.gold:B.white,null); });
-  if(year&&year<1998){ const c2=canvas(Math.ceil(PW*8),Math.ceil(PH)), x2=c2.getContext("2d"); oldBoards(x2,PW,PH,year,R); x2.globalCompositeOperation="multiply"; x2.fillStyle="#a39c8c"; x2.fillRect(0,0,c2.width,c2.height); x.drawImage(c2,0,0); }   /* (the old seasons: plain painted boards, r3d-olddays.js. That painter starts from the corner of the canvas it gets; in the tall wall strip the boards are the bottom band, so it gets a canvas of its own: drawn straight into the strip they landed under the cloths and the seasons before 1998 showed today's boards. Dimmed: the bare planks were the brightest thing in the hall, 0.92 of white) */
-  for(let k=0;k<8;k++){ x.fillStyle="rgba(0,0,0,0.5)"; x.fillRect(k*PW,0,Math.max(1,PW/128),PH); }   /* the joints between the boards */
-  worn(x,W,PH,R,lo?60:220,"#1c120c");
-}
+/* the wall strip of packages 11 and 13 (r3d-stadium-bake.js): the boards, the cloths, the parapet, the people on the rail */
+export function boardsTall(lo,year,look){ return wallTex(lo,look,year); }
 /* the LED ribbon that runs round the bowl: dot-matrix words, scrolled by the view */
-export function ribbonTex(lo){
+export function ribbonTex(lo,year){
   const W=lo?512:1024, H=lo?32:64, c=canvas(W,H), x=c.getContext("2d"), B=BRAND;
   const g=x.createLinearGradient(0,0,0,H); g.addColorStop(0,"#0a1a4a"); g.addColorStop(0.5,"#0f2a78"); g.addColorStop(1,"#081238"); x.fillStyle=g; x.fillRect(0,0,W,H);
-  const items=[["MOTOCROSS",B.white],["FULL SEND",B.gold],["BIG AIR",B.white],["HOLESHOT",B.gold]];
+  const items=[["SUPERCROSS",B.white],[sendWord(year),B.gold],[year>0&&year<1990?"MOTOCROSS":"BIG AIR",B.white],["HOLESHOT",B.gold]];   /* (the crowd's package: no "war" word on any screen; the era looks: the slang of the time, "full send" is a company's name) */
   const sl=W/items.length;
   items.forEach((it,i)=>{ words(x,it[0],sl*(i+0.5),H*0.52,H*0.6,it[1],null,0.2,null,sl*0.78); x.fillStyle=B.red; x.fillRect(sl*i-3,H*0.2,6,H*0.6); });
   const gl=x.createLinearGradient(0,0,0,H); gl.addColorStop(0,"rgba(255,255,255,0.25)"); gl.addColorStop(0.5,"rgba(255,255,255,0)"); x.fillStyle=gl; x.fillRect(0,0,W,H*0.5);
   if(!lo){ x.fillStyle="rgba(0,0,0,0.32)"; for(let y=0;y<H;y+=3) x.fillRect(0,y,W,1); for(let xx=0;xx<W;xx+=3) x.fillRect(xx,0,1,H); }
+  const t=tex(c,true); t.anisotropy=getAniso(); return crispMark(t);   /* (r3d-crisp.js: anisotropic filtering on the Fire TV too: the ribbons are seen along the ring) */
+}
+/* the crowd's package: the fascia of an old building (before the LED ribbons): painted steel in the colour of the house, a pale pinstripe, the joints of the panels, worn; it does not move */
+export function fasciaTex(lo,hex){
+  const W=lo?512:1024, H=lo?32:64, c=canvas(W,H), x=c.getContext("2d"), R=rngf(611), n=parseInt(String(hex||"#3a4a70").slice(1),16), r=(n>>16)&255, g=(n>>8)&255, b=n&255, sh=(k)=>"rgb("+(r*k|0)+","+(g*k|0)+","+(b*k|0)+")";
+  const gr=x.createLinearGradient(0,0,0,H); gr.addColorStop(0,sh(0.95)); gr.addColorStop(0.6,sh(0.80)); gr.addColorStop(1,sh(0.55)); x.fillStyle=gr; x.fillRect(0,0,W,H);
+  x.fillStyle="rgba(235,232,222,0.55)"; x.fillRect(0,H*0.70,W,Math.max(1,H*0.05)); x.fillStyle="rgba(0,0,0,0.45)"; x.fillRect(0,0,W,Math.max(1,H*0.06)); x.fillRect(0,H*0.94,W,H*0.06);
+  for(let k=0;k<8;k++){ x.fillStyle="rgba(0,0,0,0.35)"; x.fillRect(k*W/8,0,Math.max(1,W/512),H); }   /* the joints of the panels */
+  worn(x,W,H,R,lo?40:120,"rgba(20,18,16,0.6)");
   const t=tex(c,true); t.anisotropy=getAniso(); return t;
 }
 /* the suites: a band of lit boxes (warm light, a few TVs, people in the glass), a counter rail along the bottom */
@@ -88,12 +82,13 @@ export function suitesTex(lo){
 }
 /* the big video board: original graphics, plain text: the lap, the leader's number, the race clock */
 export function drawBoard(x,W,H,st){
+  if(st.old){ oldBoard(x,W,H,st); return; }
   const B=BRAND; x.save();
   let g=x.createLinearGradient(0,0,0,H); g.addColorStop(0,"#101a3a"); g.addColorStop(1,"#070a16"); x.fillStyle=g; x.fillRect(0,0,W,H);
   x.scale(W/512,H/256);
   g=x.createLinearGradient(0,0,512,0); g.addColorStop(0,"#ff3a30"); g.addColorStop(1,"#b01018"); x.fillStyle=g; x.fillRect(0,0,512,50);
   x.fillStyle=B.night; x.beginPath(); x.moveTo(300,0); x.lineTo(330,0); x.lineTo(300,50); x.lineTo(270,50); x.fill();
-  words(x,"MOTOCROSS",150,26,30,B.white,"#4a0508"); x.textAlign="right"; x.font="900 22px "+FONT; x.fillStyle=B.gold; x.fillText("LIVE",492,28);
+  words(x,st.title||"SUPERCROSS",150,26,30,B.white,"#4a0508",null,null,250); x.textAlign="right";   /* (the crowd's package: the city of the round, as the real boards show it; no "war" word) */ x.font="900 22px "+FONT; x.fillStyle=B.gold; x.fillText("LIVE",492,28);
   const lap=st.lap|0, len=st.len|0, tm=st.tm||null;   /* (tm: a race on the clock: its minutes before the drop, its laps only once its clock has run out, beat.js tm.Lf) */
   x.textAlign="left"; x.textBaseline="alphabetic"; x.font="800 22px "+FONT; x.fillStyle=B.gold; x.fillText(lap>0?"LAP":"RACE",24,96);
   x.font="900 108px "+FONT; x.fillStyle=B.white; const big=lap>0?String(lap):tm?String(tm.fmt.min):String(len); x.fillText(big,24,196); const bw=x.measureText(big).width;
@@ -102,6 +97,18 @@ export function drawBoard(x,W,H,st){
   if(st.T!=null){ const s=Math.floor(Math.max(0,st.T)), m=Math.floor(s/60), r=s%60; x.fillStyle="rgba(255,255,255,0.1)"; x.fillRect(0,214,512,42); x.font="800 30px "+FONT; x.fillStyle=B.white; x.textAlign="center"; x.fillText("TIME  "+m+":"+(r<10?"0":"")+r,256,246); }
   x.restore();
   x.fillStyle="rgba(0,0,0,0.18)"; for(let y=0;y<H;y+=3) x.fillRect(0,y,W,1);   /* the LED rows */
+}
+/* the crowd's package: a board of the eighties and nineties: amber bulbs on black, no video, blocky letters (the 1990 domes had no HD screens) */
+function oldBoard(x,W,H,st){
+  x.save(); x.fillStyle="#050404"; x.fillRect(0,0,W,H); x.scale(W/512,H/256);
+  const lap=st.lap|0, len=st.len|0, s=st.T!=null?Math.floor(Math.max(0,st.T)):-1, A="#ffb347", D="#3a2208";
+  x.textBaseline="alphabetic"; x.font="700 40px 'Courier New', monospace"; x.textAlign="center"; x.fillStyle=A; x.fillText((st.title||"SUPERCROSS").slice(0,18),256,44,480);
+  x.fillStyle=D; x.fillRect(16,58,480,4);
+  x.textAlign="left"; x.font="700 78px 'Courier New', monospace"; x.fillStyle=A; x.fillText(lap>0?"LAP "+lap+"/"+len:"LAPS "+len,20,138,472);
+  if(st.num!=null){ x.font="700 64px 'Courier New', monospace"; x.fillText("LEAD #"+st.num,20,200,472); }
+  if(s>=0){ const m=Math.floor(s/60), r=s%60; x.font="700 44px 'Courier New', monospace"; x.fillStyle="#ffd27a"; x.fillText(m+":"+(r<10?"0":"")+r,20,248); }
+  x.restore();
+  x.fillStyle="rgba(0,0,0,0.55)"; const st2=Math.max(2,Math.round(W/170)); for(let y=0;y<H;y+=st2) x.fillRect(0,y,W,1); for(let xx=0;xx<W;xx+=st2) x.fillRect(xx,0,1,H);   /* (the bulbs: a coarse grid) */
 }
 /* a starburst: a bright core, four long rays and four short ones (the flare of a stadium light) */
 export function starTex(){
@@ -131,7 +138,7 @@ export function propsUV(r){ return [r[0]/PROPS.w,1-(r[1]+r[3])/PROPS.h,(r[0]+r[2
 function loMode(){ try{ const d=document.documentElement; return d.getAttribute("data-effects")==="reduced"||d.getAttribute("data-motion")==="reduce"; }catch(e){ return false; } }
 const PTEX=[null,null];
 export function propsTex(){
-  const lo=loMode()?1:0; if(PTEX[lo]) return PTEX[lo];
+  const lo=loMode()?1:0, BW=banNow(); if(PTEX[lo]&&PTEX[lo].userData.bset===BW.set) return crispMark(PTEX[lo]);   /* (r3d-crisp.js: kept at 1024 x 512 on the Fire TV too: the gate's and the arch's words are read up close; the banners' words are of the season: another season repaints the same texture) */
   const sc=lo?0.5:1, c=canvas(PROPS.w*sc,PROPS.h*sc), x=c.getContext("2d"), B=BRAND, R=rngf(88); x.scale(sc,sc);
   x.fillStyle="#ffffff"; x.fillRect(0,0,PROPS.w,PROPS.h);   /* white everywhere but the art: the plain steel samples it (uv 0,0 is its bottom-left corner) */
   /* the gate banner: deep red with the black slash, MOTOCROSS, the gold START */
@@ -154,10 +161,11 @@ export function propsTex(){
     (g)=>{ g.addColorStop(0,"#f0f1f3"); g.addColorStop(1,"#c0c2cc"); }];
   PROPS.ban.forEach((r,k)=>{ x.save(); x.beginPath(); x.rect(r[0],r[1],r[2],r[3]); x.clip(); x.translate(r[0],r[1]); x.scale(2,1);
     const g=x.createLinearGradient(0,0,0,230); ban[k](g); x.fillStyle=g; x.fillRect(0,0,120,230);
-    if(k===0){ x.fillStyle=B.night; x.beginPath(); x.moveTo(0,0); x.lineTo(46,0); x.lineTo(0,120); x.fill(); words(x,"MOTOCROSS",60,26,19,B.white,"#3a0509",0.2,null,112); words(x,"450",60,124,56,B.white,"#3a0509",0.18,null,112); words(x,"MAIN EVENT",60,214,15,B.gold,"#3a0509",0.2,null,112); }
-    else if(k===1){ chevrons(x,0,18,120,34,3,B.red); words(x,"FULL",60,86,46,B.white,B.red,0.18,null,112); words(x,"SEND",60,138,46,B.gold,"#3a1a05",0.18,null,112); chevrons(x,0,176,120,34,3,B.red); }
+    if(k===0){ x.fillStyle=B.night; x.beginPath(); x.moveTo(0,0); x.lineTo(46,0); x.lineTo(0,120); x.fill(); words(x,"MOTOCROSS",60,26,19,B.white,"#3a0509",0.2,null,112); words(x,BW.cls,60,124,56,B.white,"#3a0509",0.18,null,112); words(x,"MAIN EVENT",60,214,15,B.gold,"#3a0509",0.2,null,112); }
+    else if(k===1){ chevrons(x,0,18,120,34,3,B.red); words(x,BW.a,60,86,46,B.white,B.red,0.18,null,112); words(x,BW.b,60,138,46,B.gold,"#3a1a05",0.18,null,112); chevrons(x,0,176,120,34,3,B.red); }
     else if(k===2){ words(x,"FLAT",60,64,48,B.night,null,0.18,null,112); words(x,"OUT",60,122,52,B.red,B.white,0.18,null,112); x.fillStyle=B.night; x.fillRect(10,160,100,4); words(x,"MOTOCROSS",60,192,13,B.night,null,0.2,null,110); }
     else { for(let i=0;i<8;i++) for(let j=0;j<4;j++){ x.fillStyle=(i+j)%2?B.night:B.white; x.fillRect(i*15,j*15,15,15); x.fillRect(i*15,170+j*15,15,15); } words(x,"RACE",60,86,44,B.red,B.night,0.18,null,112); words(x,"DAY",60,134,48,B.night,B.red,0.18,null,112); }
     worn(x,120,230,R,26,"#1c120c"); x.restore(); });
-  const t=tex(c,false); t.anisotropy=getAniso(); PTEX[lo]=t; return t;
+  if(PTEX[lo]){ const t0=PTEX[lo], im=t0.image; let c2=c; if(im&&im.width&&im.width!==c.width){ c2=canvas(im.width,im.height); c2.getContext("2d").drawImage(c,0,0,im.width,im.height); } t0.image=c2; t0.needsUpdate=true; t0.userData.bset=BW.set; return crispMark(t0); }   /* (at the size the quality tier fitted it to) */
+  const t=tex(c,false); t.anisotropy=getAniso(); t.userData.bset=BW.set; PTEX[lo]=t; return crispMark(t);
 }
