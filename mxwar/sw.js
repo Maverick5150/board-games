@@ -76,6 +76,7 @@ ASSETS.push("./r3d-people.js", "./r3d-people-near.js", "./r3d-near-sets.js", "./
 ASSETS.push("./trackpick.js");   // the track chooser (its pictures, art/tracks/, are fetched when a chooser opens and kept by the worker as they come: not listed here)
 ASSETS.push("./beat.js");   // mxbeat: the beat model (MXWar.Beat; a line of its own: the ASSETS line is shared by several sprints)
 ASSETS.push("./r3d-crew-body.js", "./r3d-crew-shape.js", "./r3d-crew-acts.js", "./r3d-crew-cards.js", "./art/crew-hi.webp", "./art/crew-lo.webp", "./art/crew-cards.webp");   // package 9: the crew's body, cloth and skin (r3d-crew.js)
+ASSETS.push("./r3d-crewstep.js");   // the crew steps out of the line of a bike that comes at them
 ASSETS.push("./r3d-crowd-cells.js");   // the people in the stands: where each of the 64 is on the sheet (the pictures, art/stand2-*.webp, are fetched when a stadium is built)
 ASSETS.push("./r3d-era.js", "./r3d-era-looks.js", "./r3d-era-bike.js", "./r3d-era-livery.js");   // the older seasons (1974 to 2019): periods and makers' colours, the bikes of their time, their printed graphics
 ASSETS3D.push("./voices28.js", "./homes.js", "./words-28.js");   // voices28: the riders' regional voices (rules, home regions, answer texts; a line of its own, the synced ASSETS3D line is rewritten by sync-view.sh)
