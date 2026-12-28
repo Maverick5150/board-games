@@ -95,7 +95,7 @@ function play(G,o){
     say(Math.max(0,Math.min(1,v)),st.rider,st.tone,!st.rider,st.key); }
   function nextStep(){
     if(st.dead) return; var p=plans[st.pi], s=p.steps[st.si]; if(!s){ st.pi++; elCap.innerHTML=""; say(0,false); try{ o.V.clipStop(); }catch(e){} st.timer=setTimeout(nextPlan,700); return; }
-    st.si++; st.step=s; st.env=null; st.on=false; st.wall0=Date.now(); var rider=s.who.charAt(0)==="V"; st.rider=rider; st.tone=toneOf(s,p); st.key=(s.ks&&s.ks[0])||s.key||"";
+    st.si++; st.step=s; st.env=null; st.on=false; st.wall0=Date.now(); var rider=s.who.charAt(0)==="V"; st.rider=rider; st.tone=toneOf(s,p); st.key=rider?(s.ks&&s.ks[0])||s.key||"":p.lady&&s.who!=="L"?"booth":/^I'm here with|is with me now/.test(s.text)?"on air":s.key||"";   /* (the booth speaks to her: she listens; her first words are for the people at home) */
     /* the next line is loaded while this one is spoken (the sound begins at once when its turn comes) */
     try{ if(B&&B.warm){ var n1=p.steps[st.si], n2=p.steps[st.si+1]; if(n1) B.warm(lineOf(n1)); if(n2&&n2.units) B.warm(lineOf(n2)); } }catch(e){}
     mic(s); var over=false, shown=false, adv=function(){ if(over||st.dead) return; over=true; mic(p.steps[st.si]); clearTimeout(st.timer); st.timer=setTimeout(nextStep,rider?240:150); };

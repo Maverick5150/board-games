@@ -31,7 +31,7 @@ export function createInterview(env){
   const gyF=(x,z)=>gy0(x,z);
   function mat16(o,x,y,z,h,roll){ const c=Math.cos(h), s=Math.sin(h), cr=Math.cos(roll), sr=Math.sin(roll); o[0]=c; o[1]=0; o[2]=s; o[3]=0; o[4]=-s*sr; o[5]=cr; o[6]=c*sr; o[7]=0; o[8]=-s*cr; o[9]=-sr; o[10]=c*cr; o[11]=0; o[12]=x; o[13]=y; o[14]=z; o[15]=1; }
   /* his mechanic and the team's manager (r3d-iv-people.js, given by race3d.js as I.peopleObj): behind him, left and right, watching, in his team's colour. Until they are made one of the game's own men stands there; they step in at a cut (I.people()) */
-  let PEO=null; const LST={ask:0,level:0,talk:0,go:0,mouth:[0,0,0],nod:0,lens:0,shade:false}, PST={rider:[0,0,0],lady:[0,0,0],talk:0,ask:0}, PSH={mesh:{visible:true,geometry:{instanceCount:2,attributes:{iP:{array:new Float32Array(8),count:2}}}}};
+  let PEO=null; const LST={ask:0,level:0,talk:0,air:0,go:0,mouth:[0,0,0],nod:0,lens:0,shade:false}, PST={rider:[0,0,0],lady:[0,0,0],talk:0,ask:0}, PSH={mesh:{visible:true,geometry:{instanceCount:2,attributes:{iP:{array:new Float32Array(8),count:2}}}}};
   I.people=function(){ const P=I.peopleObj; if(!P||!P.root||!spec||PEO===P) return; PEO=P; if(MECH) MECH.on=false; const A=PSH.mesh.geometry.attributes.iP.array, c=lin(spec.cap!=null?spec.cap:0x3366aa);
     for(let k=0;k<2;k++){ const q=k?wp(-2.3,1.25):wp(-2.0,-1.15), y=gyF(q[0],q[1]), h=Math.atan2(anchor.z-q[1],anchor.x-q[0]); P.set(k,q[0],y,q[1],h); A[k*4]=q[0]; A[k*4+1]=y; A[k*4+2]=q[1]; A[k*4+3]=h; }
     P.team(c[0],c[1],c[2]); scene.add(P.root); P.root.visible=true; if(I.guests) I.guests.push(PSH); };
@@ -140,7 +140,7 @@ export function createInterview(env){
   I.pose=function(){};
   /* the whole step: his body, the reporter, the others, the shadows */
   I.step=function(dt,T,level,talking,toneIn,ask,keyIn){ if(!I.on||!M) return; dt=Math.min(Math.max(dt,0),0.1); t+=dt;
-    const l0=clamp(level||0,0,1), lv=talking?l0:0; I.askLv=(I.askLv||0)+((ask&&!talking?l0:0)-(I.askLv||0))*Math.min(1,dt*18);   /* (his voice moves him, hers moves her) */ kick=Math.max(0,kick-dt*5); if(lv-lastLevel>0.28&&talking) kick=1; lastLevel=lv;
+    const l0=clamp(level||0,0,1), lv=talking?l0:0, booth=(keyIn!=null?keyIn:key)==="booth"&&!!I.reporterObj; I.askLv=(I.askLv||0)+((ask&&!talking&&!booth?l0:0)-(I.askLv||0))*Math.min(1,dt*18);   /* (his voice moves him, hers moves her, the booth's moves nobody here) */ kick=Math.max(0,kick-dt*5); if(lv-lastLevel>0.28&&talking) kick=1; lastLevel=lv;
     I.level+=(lv-I.level)*Math.min(1,dt*18); I.talk+=((talking?1:0)-I.talk)*Math.min(1,dt*6); I.ask+=((ask?1:0)-I.ask)*Math.min(1,dt*(ask?3.2:2.6)); if(toneIn!=null) tone=toneIn|0; if(keyIn!=null&&keyIn!==key){ key=keyIn; }
     /* the gesture: a new one on a pause or an accent while he speaks, none while he listens */
     if(I.ask>0.3&&gesture){ gesture=null; gNext=t+1.0; }
@@ -160,7 +160,7 @@ export function createInterview(env){
         m.goal(1,lerp(0.26,hx,go),lerp(0.02,hz,go),lerp(-0.12,hy-SHY,go)+0.006*Math.sin(t*1.7)); m.goal(0,0.05,-0.30,-0.45); m.step(dt,t); RP.J=m.J; }
       /* HER: a figure loaded from a file by the lead (I.reporterObj = {root, update(dt,t,st)?, hand?}); root faces +x; she stands at repS, turned to him */
       const LD=I.reporterObj; if(LD&&LD.root){ if(!LD.root.parent) scene.add(LD.root); LD.root.position.set(repS.x,ry,repS.z); LD.root.rotation.y=-hd; LD.root.visible=true;
-        if(LD.update) try{ { const q=LST; q.ask=I.ask; q.level=I.askLv; q.talk=I.talk; q.go=I.lastGo; q.mouth[0]=mxw; q.mouth[1]=myw; q.mouth[2]=mzw; q.nod=0.5+0.5*Math.sin(t*0.9); q.lens=-E1[0]*sh+E1[1]*ch; q.shade=I.shared; LD.update(dt,t,q); } }catch(e){} HER.on=!!(LD.joints&&LD.joints(HER.P)); }
+        if(LD.update) try{ { const q=LST; q.ask=I.ask; q.level=I.askLv; q.talk=I.talk; q.air=key==="booth"?1:key==="on air"?2:0; q.go=I.lastGo; q.mouth[0]=mxw; q.mouth[1]=myw; q.mouth[2]=mzw; q.nod=0.5+0.5*Math.sin(t*0.9); q.lens=-E1[0]*sh+E1[1]*ch; q.shade=I.shared; LD.update(dt,t,q); } }catch(e){} HER.on=!!(LD.joints&&LD.joints(HER.P)); }
       /* the microphone: on the hand of the forearm that is drawn */
       if(mic){ let hxw=0, hyw=0, hzw=0, dX=0, dY=0, dZ=0, on=true;
         if(rc){ RP.m.handAt(1,_h); hxw=_h[0]; hyw=_h[1]; hzw=_h[2]; dX=mxw-hxw; dY=myw-hyw; dZ=mzw-hzw; const dl=Math.hypot(dX,dY,dZ)||1; dX/=dl; dY/=dl; dZ/=dl; }
