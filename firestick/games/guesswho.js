@@ -195,7 +195,7 @@
     Q + ".gw-turn{flex:none;display:flex;align-items:center;gap:14px;min-height:56px;max-width:47%;font:400 32px/1.1 var(--font-display);color:var(--text-1);white-space:nowrap}",
     Q + ".gw-turn span#gwTurnT{overflow:hidden;text-overflow:ellipsis}",
     Q + ".gw-call{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:18px;min-height:64px;margin:0;padding:4px 28px;box-sizing:border-box;border-radius:14px;background:rgba(29,23,14,.82);box-shadow:inset 0 0 0 2px var(--gw-line);text-align:center;max-width:100%}",
-    Q + ".gw-call b{font:700 46px/1.05 var(--font-ui);letter-spacing:.02em;color:var(--accent-bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    Q + ".gw-call b{font:700 46px/1.05 var(--font-ui);letter-spacing:.02em;color:var(--accent-bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.06em 0 .2em;margin:-.06em 0 -.2em}",   /* the padding keeps the tails of g p y inside the clip ("flips", "game" lost them); the margin keeps the layout */
     Q + ".gw-call span{font:600 30px/1.2 var(--font-ui);color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     Q + ".gw-call span:empty{display:none}",
     Q + ".gw-call.is-yes{box-shadow:inset 0 0 0 3px var(--gw-yes);background:rgba(12,52,28,.86)}",
@@ -208,14 +208,14 @@
     Q + ".gw-main[hidden],.gw-pickp[hidden],.gw-end[hidden],.gw-foot[hidden]{display:none}",
     Q + ".gw-side{display:flex;flex-direction:column;gap:8px;min-width:0}",
     Q + ".gw-hd{display:flex;align-items:center;gap:12px;min-height:44px;font:700 38px/1.1 var(--font-ui);color:var(--text-1);white-space:nowrap}",
-    Q + ".gw-hd h2{margin:0;font:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis}",
+    Q + ".gw-hd h2{margin:0;font:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-bottom:.15em;margin-bottom:-.15em}",
     Q + ".gw-side.is-turn .gw-hd h2{text-decoration:underline;text-decoration-color:var(--seat);text-decoration-thickness:4px;text-underline-offset:6px}",
     Q + ".gw-side.is-turn .gw-hd::after{content:'';flex:none;border-left:20px solid var(--seat);border-top:12px solid transparent;border-bottom:12px solid transparent}",
     Q + ".gw-cnt{margin:0;font:700 38px/1.1 var(--font-ui);color:var(--accent-bright);white-space:nowrap;min-height:42px}",
     Q + ".gw-gal{display:grid;grid-template-columns:repeat(var(--cols,6),var(--fw,88px));gap:8px var(--gg,8px);justify-content:start;padding:8px calc(8px + var(--gx,0px));border-radius:12px;background:rgba(29,23,14,.7);box-shadow:inset 0 0 0 3px var(--seat,#bda180)}",
     Q + ".gw-f{position:relative;display:flex;flex-direction:column;align-items:center;width:var(--fw,88px);transition:opacity .45s,filter .45s}",
     Q + ".gw-f svg{display:block;width:var(--fw,88px);height:calc(var(--fw,88px) * 1.2)}",
-    Q + ".gw-f .gw-n{font:700 37px/1.02 var(--font-ui);margin-top:2px;letter-spacing:-.03em;color:var(--text-1);white-space:nowrap;max-width:calc(100% + var(--gg,8px) - 4px);margin-inline:calc(2px - var(--gg,8px) / 2);overflow:hidden;text-overflow:clip}",   /* Dec 2026: 26 px or more in the TV picture; the columns are spread so two names never touch */
+    Q + ".gw-f .gw-n{font:700 37px/1.02 var(--font-ui);margin-top:2px;letter-spacing:-.03em;color:var(--text-1);white-space:nowrap;max-width:calc(100% + var(--gg,8px) - 4px);margin-inline:calc(2px - var(--gg,8px) / 2);overflow:hidden;text-overflow:clip;padding-bottom:.2em;margin-bottom:-.2em}",   /* Dec 2026: 26 px or more in the TV picture; the columns are spread so two names never touch; the padding keeps the tail of the g in "Hugo" */
     Q + ".gw-f.is-out{opacity:.3;filter:grayscale(.85)}",
     Q + ".gw-f.is-out::after{content:'';position:absolute;left:6%;top:3%;width:88%;height:calc(var(--fw,88px) * 1.2 * .94);pointer-events:none;background:linear-gradient(45deg,transparent 46%,#f6efdc 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,#f6efdc 46% 54%,transparent 54%)}",
     Q + ".gw-f.is-out .gw-n{text-decoration:line-through;text-decoration-thickness:3px}",
