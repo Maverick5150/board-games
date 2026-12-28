@@ -324,6 +324,9 @@ function view(w,h){
     hs.style.cssText="position:fixed;left:-40000px;top:0;width:"+w+"px;height:"+h+"px;overflow:hidden;pointer-events:none;opacity:0";
     doc.body.appendChild(hs); VW.host=hs; VW.w=w; VW.h=h;
     var V=m.create(hs,{onLap:nop,onFinish:nop,fight:nop,lost:function(){ release(); },shown:nop,slow:nop,finShot:nop});
+    /* the TV's sharp upscale (r3d-upscale.js) stays off in this hidden view: its self-test belongs to a race at its gate (it would freeze the chooser and keep its verdict for this
+       device, measured on a picture from the air), and the picture is drawn at its own size, as the pictures that come with the game */
+    try{ var up=V.renderer&&V.renderer.__mxUp; if(up&&up.ok&&up.setLevel){ up.tested=up.tested||{ran:false,level:"off",why:"the photo view"}; up.setLevel("off","the photo view"); } }catch(e){}
     VW.v=V; return V;
   },function(e){ VW.p=null; throw e; });
   return VW.p;
