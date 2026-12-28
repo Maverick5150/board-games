@@ -3250,7 +3250,7 @@ function openWin(){
   if(NW.note) $("winSub").textContent+=" "+NW.note;
   var dcl=dayChampLine(); if(dcl) $("winSub").textContent+=" "+dcl; else if(DAY&&DAY.syncing){ var gW=G; DAY.syncing.then(function(){ var t=dayChampLine(); if(t&&G===gW&&gW.over&&!ui.home) $("winSub").textContent+=" "+t; }); }   /* the smaller class's champions, one line */
   if(G.one){ var w1=G.riders[oneWinner()], on1=oneName();   /* number 36: one race: the winner, then the same race again or another one */
-    $("winEyebrow").textContent="One race · "+G.year+" "+LONG[G.series]; $("winTitle").textContent=me.indexOf(w1.id)>=0?"You win "+on1+"!":w1.name+" wins"; $("winSub").textContent=on1+", "+G.year+": "+w1.name+" (#"+w1.plate+(w1.bike?", "+w1.bike:"")+")"+(isYou(w1.name)?" win.":" wins.")+(mine.length?" "+mine.join(" · ")+".":"")+(fw?" Fantasy top five: "+fw.name+" with "+plural(fw.pts,"point")+".":"");
+    $("winEyebrow").textContent="One race · "+G.year+" "+LONG[G.series]; $("winTitle").textContent=me.indexOf(w1.id)>=0?"You win "+on1+"!":w1.name+" wins"; $("winSub").textContent=on1+", "+G.year+": "+w1.name+" (#"+w1.plate+(w1.bike?", "+w1.bike:"")+")"+(isYou(w1.name)?" win.":" wins.")+(mine.length?" "+mine.join(" · ")+".":"")+(fw?" Fantasy top five: "+fw.name+" with "+plural(fw.pts,"point")+".":"")+(dcl?" "+dcl:"");   /* (the smaller class's race of that day: "250 West winner: ...") */
     bN.hidden=false; setBtn(bN,"Race again","play"); bO.hidden=false; bO.textContent="Pick another race"; $("winAgain").hidden=true; } else $("winAgain").hidden=false;
   closeSheets();
   B.win.open($("winBox"),{focus:ch.next||G.one?"#winNext":"#winAgain"});
