@@ -101,7 +101,7 @@ function personOf(kind,seed){
   return { kind:kind||"reporter", seed:seed|0, r:r,
     skin:[0.820,0.640,0.545], cheek:[0.875,0.505,0.465], shade:[0.60,0.40,0.32], lite:[0.95,0.82,0.72],
     lip:[0.862,0.482,0.482], brow:[0.425,0.332,0.243],
-    iris:[0.215,0.420,0.665], irisIn:[0.520,0.735,0.900],
+    iris:[0.205,0.385,0.600], irisIn:[0.470,0.660,0.820],
 
     hairC:[0.838,0.732,0.585], hairHi:[0.980,0.930,0.830], hairLo:[0.590,0.462,0.335],
 
@@ -126,7 +126,7 @@ const B={}; BONES.forEach((b,i)=>{ B[b[0]]=i; });
 /* ---------------- the head (design frame round H0: x = her right, y up, z forward) ---------------- */
 /* the opening of the eye between the lid margins, in the eye's front view: mm on a sphere of ERS mm round the eye's centre (X outward, Y up). s 0 = the inner corner, 1 = the outer one, which sits 3 to 4 mm higher;
    the upper lid covers the top of the iris by a good millimetre, the lower lid just touches its bottom */
-const ERS=17.6, EM={ x0:-16.0, x1:16.5, y0:-2.2, y1:1.7, up:6.1, dn:6.3 };
+const ERS=17.6, EM={ x0:-16.0, x1:16.5, y0:-2.2, y1:1.7, up:5.6, dn:5.9 };   /* (about 11 mm open in the middle, 28 mm wide: a real eye, not a doll's) */
 function bumpOf(s,ex,pw){ if(s<=0) return 3*s; if(s>=1) return 3*(1-s); return Math.pow(Math.sin(PI*Math.pow(s,ex)),pw); }
 function lidY(s,up){ const y0=lerp(EM.y0,EM.y1,s); return up?y0+EM.up*bumpOf(s,0.86,0.72):y0-EM.dn*bumpOf(s,1.16,0.94); }
 /* where a point (eye-local metres: x outward, y up, z forward) lies along the opening (s) and how high (mm of the front view) */
@@ -177,18 +177,18 @@ function headSDF(plain){
 
 /* ---------------- the trunk (frame: x across, y up from the ground, z forward) ---------------- */
 const HEMY=0.983, YBAND=1.004, SLV=0.104;   /* the hem of the shirt; the top of the pants under it (their waistband ends 4 cm below the hem); the length of the sleeve */
-const TRUNK=[ [0.80,0.1580,0.0820,-0.0920,2.20,-0.006], [0.84,0.1670,0.0890,-0.1000,2.25,-0.006], [0.88,0.1668,0.0940,-0.1020,2.30,-0.006], [0.92,0.1625,0.0960,-0.1000,2.30,-0.005], [0.96,0.1495,0.0955,-0.0955,2.30,-0.003], [1.00,0.1365,0.0940,-0.0910,2.30,0.000],
-  [1.04,0.1326,0.0948,-0.0906,2.30,0.000], [1.08,0.1312,0.0935,-0.0930,2.30,-0.002], [1.12,0.1360,0.0950,-0.1000,2.20,-0.004], [1.16,0.1405,0.0945,-0.1065,2.10,-0.008], [1.20,0.1430,0.0905,-0.1105,2.05,-0.012], [1.24,0.1435,0.0815,-0.1110,2.05,-0.016],
+const TRUNK=[ [0.80,0.1550,0.0810,-0.0900,2.20,-0.006], [0.84,0.1625,0.0870,-0.0965,2.25,-0.006], [0.88,0.1625,0.0915,-0.0985,2.30,-0.006], [0.92,0.1585,0.0935,-0.0970,2.30,-0.005], [0.96,0.1465,0.0930,-0.0930,2.30,-0.003], [1.00,0.1335,0.0915,-0.0890,2.30,0.000],
+  [1.04,0.1290,0.0920,-0.0884,2.30,0.000], [1.08,0.1290,0.0920,-0.0915,2.30,-0.002], [1.12,0.1360,0.0950,-0.1000,2.20,-0.004], [1.16,0.1405,0.0945,-0.1065,2.10,-0.008], [1.20,0.1430,0.0905,-0.1105,2.05,-0.012], [1.24,0.1435,0.0815,-0.1110,2.05,-0.016],
   [1.28,0.1410,0.0650,-0.1055,2.05,-0.020], [1.31,0.1330,0.0490,-0.0965,2.05,-0.022], [1.335,0.1130,0.0320,-0.0850,2.05,-0.026] ];
 const TL=loft(TRUNK);
 /* a leg as a loft (height, half width, front, back, roundness, the depth where it is widest) round a line that comes in a little toward the foot */
 const LEG=[ [0.060,0.0335,0.0285,-0.0435,2.05,-0.008], [0.100,0.0342,0.0290,-0.0448,2.05,-0.008], [0.135,0.0346,0.0298,-0.0462,2.05,-0.009], [0.170,0.0362,0.0312,-0.0492,2.05,-0.010], [0.210,0.0402,0.0334,-0.0552,2.05,-0.011], [0.250,0.0452,0.0360,-0.0618,2.05,-0.012], [0.300,0.0510,0.0402,-0.0688,2.05,-0.013],
   [0.345,0.0534,0.0446,-0.0708,2.05,-0.012], [0.385,0.0526,0.0492,-0.0662,2.05,-0.008], [0.420,0.0518,0.0546,-0.0590,2.10,-0.002], [0.450,0.0530,0.0612,-0.0535,2.15,0.004], [0.475,0.0546,0.0650,-0.0510,2.20,0.007], [0.500,0.0558,0.0668,-0.0518,2.15,0.008], [0.530,0.0584,0.0692,-0.0548,2.10,0.008], [0.580,0.0650,0.0745,-0.0610,2.10,0.006],
-  [0.640,0.0726,0.0802,-0.0690,2.10,0.004], [0.700,0.0788,0.0846,-0.0762,2.10,0.002], [0.760,0.0836,0.0862,-0.0832,2.10,0.000], [0.800,0.0852,0.0850,-0.0876,2.10,-0.002], [0.840,0.0850,0.0800,-0.0880,2.10,-0.004], [0.880,0.0800,0.0700,-0.0800,2.10,-0.005], [0.910,0.0700,0.0550,-0.0650,2.10,-0.005] ];
-const LEGX=curve([[0.060,0.0690],[0.170,0.0697],[0.345,0.0712],[0.470,0.0716],[0.600,0.0762],[0.700,0.0800],[0.800,0.0866],[0.880,0.0880],[0.910,0.0880]],1), LGL=loft(LEG);
+  [0.640,0.0726,0.0802,-0.0690,2.10,0.004], [0.700,0.0780,0.0840,-0.0752,2.10,0.002], [0.760,0.0818,0.0852,-0.0812,2.10,0.000], [0.800,0.0830,0.0840,-0.0850,2.10,-0.002], [0.840,0.0826,0.0790,-0.0855,2.10,-0.004], [0.880,0.0780,0.0690,-0.0780,2.10,-0.005], [0.910,0.0685,0.0545,-0.0635,2.10,-0.005] ];
+const LEGX=curve([[0.060,0.0690],[0.170,0.0697],[0.345,0.0712],[0.470,0.0716],[0.600,0.0762],[0.700,0.0795],[0.800,0.0852],[0.880,0.0862],[0.910,0.0862]],1), LGL=loft(LEG);
 /* the leg and the seat of one side (x may be negative: the inner side) */
-const sideD=(x,y,f)=>{ let d=smax(LGL(Math.abs(x-LEGX(y)),y,f), y-0.905, 0.030); if(y>0.70) d=smin(d, sdE(x,y,f, 0.0690,0.862,-0.0610, 0.0745,0.0800,0.0790), 0.030); return d; };
-const hipD=(x,y,f)=>{ let d=smax(TL(x,y,f), 0.850-y, 0.040); d=smin(d, sdE(x,y,f, 0,0.872,-0.006, 0.145,0.090,0.094), 0.026); d=smin(d, sideD(x,y,f), 0.026); d=smin(d, sdE(x,y,f, 0.0570,0.930,-0.0450, 0.0690,0.0600,0.0500), 0.026);
+const sideD=(x,y,f)=>{ let d=smax(LGL(Math.abs(x-LEGX(y)),y,f), y-0.905, 0.030); if(y>0.70) d=smin(d, sdE(x,y,f, 0.0680,0.866,-0.0560, 0.0725,0.0790,0.0730), 0.030); return d; };   /* (the seat of a slim, sporty woman: hips about 91 cm round; they were 96) */
+const hipD=(x,y,f)=>{ let d=smax(TL(x,y,f), 0.850-y, 0.040); d=smin(d, sdE(x,y,f, 0,0.872,-0.006, 0.141,0.090,0.090), 0.026); d=smin(d, sideD(x,y,f), 0.026); d=smin(d, sdE(x,y,f, 0.0570,0.930,-0.0450, 0.0690,0.0600,0.0500), 0.026);
   d=smin(d, sdE(x,y,f, 0,0.880,-0.0560, 0.0420,0.0660,0.0500), 0.030); d=smin(d, sdE(x,y,f, 0,0.842,0.0200, 0.066,0.070,0.066), 0.034); return d; };   // (between the two sides the cloth spans)
 /* the pants: the seat above, the two legs below, one skin */
 const pantsD=(a,y,f)=>{ const x=a<0?-a:a; if(y>=0.868) return hipD(x,y,f)-0.0010; const s=smin(sideD(x,y,f),sideD(-x,y,f),0.022); if(y<=0.790) return s-0.0010; return lerp(s,hipD(x,y,f),sst(0.790,0.868,y))-0.0010; };
@@ -201,9 +201,10 @@ function trunkSDF(cloth){ return (a,y,f)=>{ const x=a<0?-a:a; let d=y<1.03?hipD(
       d=smin(d, sdE(x,y,f, 0.0600,1.272,0.0200, 0.0600,0.0520,0.0440), 0.040);                      // the chest above the bust
       d=smin(d, sdC(x,y,f, 0.0140,1.3430,0.0235, 0.1330,1.3490,-0.0085, 0.0085,0.0080), 0.024);    // the collar bone
       d=smax(d, -sdE(x,y,f, 0,1.3540,0.0350, 0.0105,0.0120,0.0110), 0.020);                         // the pit of the neck
-      const I=sdE(x,y,f, 0.0400,1.2180,0.0760, 0.0402,0.0500,0.0480);                               // the inner side of the bust
-      if(cloth){ d=smin(d, I, 0.030); d=smin(d, sdE(x,y,f, 0.0700,1.1785,0.0920, 0.0645,0.0660,0.0690), 0.034); d=smin(d, sdE(x,y,f, 0.0620,1.226,0.0640, 0.0560,0.0590,0.0450), 0.034); d=smin(d, sdE(x,y,f, 0,1.190,0.0880, 0.0660,0.0460,0.0560), 0.040); d=smin(d, sdE(x,y,f, 0.0450,1.134,0.0740, 0.0780,0.0460,0.0450), 0.040); }
-      else { d=smin(d, I, 0.012); d=smin(d, sdE(x,y,f, 0.0690,1.1785,0.0920, 0.0655,0.0660,0.0690), 0.020); d=smin(d, sdE(x,y,f, 0.0610,1.226,0.0640, 0.0570,0.0590,0.0450), 0.018); } }
+      const I=sdE(x,y,f, 0.0420,1.2160,0.0640, 0.0390,0.0460,0.0430);                               // the inner side of the bust
+      /* (2026-12-28: the bust of a slim, sporty woman of 1.65 m and 52 kg, about 85 cm round over 71 under it; it was 94 over 72, a full cup, and one branch had doubled even that) */
+      if(cloth){ d=smin(d, I, 0.030); d=smin(d, sdE(x,y,f, 0.0700,1.1830,0.0690, 0.0600,0.0590,0.0570), 0.034); d=smin(d, sdE(x,y,f, 0.0620,1.228,0.0560, 0.0550,0.0560,0.0420), 0.034); d=smin(d, sdE(x,y,f, 0,1.192,0.0680, 0.0640,0.0440,0.0500), 0.040); d=smin(d, sdE(x,y,f, 0.0450,1.140,0.0640, 0.0760,0.0440,0.0420), 0.040); }
+      else { d=smin(d, I, 0.014); d=smin(d, sdE(x,y,f, 0.0690,1.1830,0.0690, 0.0610,0.0590,0.0570), 0.022); d=smin(d, sdE(x,y,f, 0.0610,1.228,0.0560, 0.0560,0.0560,0.0420), 0.020); } }
     /* the bare collar bones inside the neckline: a round knob on each side of the pit, from it the bone runs out and up in a soft S; below it the skin slopes evenly down to the chest */
     if(!cloth&&y>1.27&&y<1.40&&x<0.12){ const h=1.340-y, w=sst(0.066,0.044,x); if(w>0) d=smin(d,smax((f-(lerp(0.035,0.031,x/0.05)+h*(0.62+7*x)-2.2*h*Math.abs(h)))*0.80+0.006*(1-w),y-1.342,0.008),0.008);
       d=smin(d,Math.min(sdC(x,y,f, 0.0145,1.3445,0.0300, 0.0400,1.3505,0.0262, 0.0064,0.0053),sdC(x,y,f, 0.0400,1.3505,0.0262, 0.0800,1.3600,0.0085, 0.0053,0.0050)),0.010); d=smax(smin(d,sdS(x,y,f, 0.0150,1.3445,0.0300, 0.0085),0.010),-sdE(x,y,f, 0,1.3535,0.0470, 0.0125,0.0130,0.0120),0.010); }
@@ -319,8 +320,9 @@ async function buildLady(o){
 
   /* ---- BEHIND THE EARS, THE NECK AND THE CHEST: rings round the neck, from the edge of the face's skin (behind: from the hairline) down over the collar bones to the neckline of the shirt (its edge lies under the neck band) ---- */
   const SKN=(a,y,f)=>{ const h=y-Y0, d=SK0(a,y,f); if(y<1.29) return d; return smin(h<-0.112?neckD(a<0?-a:a,h,f):HP(a,h,f), d, 0.0002+0.030*sst(1.412,1.372,y)); };
-  /* the neckline: the hole of the shirt seen from above, a radius for each azimuth round the neck's axis (0, -0.030): in front it follows a straight V (seen from the front) from the breast bone up to the slope of the shoulder, behind it runs round the neck */
-  const SHN=(a,y,f)=>Math.min(SH0(a,y,f),SKN(a,y,f)-0.0022), topY=(F,a,f)=>1.185+hitOut(F,a,1.185,f,0,1,0,0.240), VB=1.214, VW=0.0800, YS=topY(SHN,VW,-0.030), NKT=[];
+  /* the neckline: the hole of the shirt seen from above, a radius for each azimuth round the neck's axis (0, -0.030): in front it follows a straight V (seen from the front) from the breast bone up to the slope of the shoulder, behind it runs round the neck
+     (2026-12-28, the owner: a modest neckline that ends at the collar bones: the V's point lies 3 cm under the pit of the neck (it lay 14 cm under it, between the breasts), its sides end 7 cm from the middle) */
+  const SHN=(a,y,f)=>Math.min(SH0(a,y,f),SKN(a,y,f)-0.0022), topY=(F,a,f)=>1.185+hitOut(F,a,1.185,f,0,1,0,0.240), VB=1.326, VW=0.0700, YS=topY(SHN,VW,-0.030), NKT=[];
   for(let k=0;k<=20;k++){ const a=VW*k/20, y=VB+(YS-VB)*Math.pow(k/20,1.12); let lo=-0.030, hi=0.160; for(let i=0;i<16;i++){ const m=(lo+hi)/2; if(topY(SHN,a,m)>y) lo=m; else hi=m; } const f=k===20?-0.030:(lo+hi)/2; NKT.push([Math.atan2(a,f+0.030),Math.hypot(a,f+0.030)]); }
   const neckR=th=>{ const t=Math.abs(th), e=NKT[20]; if(t>=e[0]) return lerp(e[1],0.0620,sst(e[0],165*D2R,t))-0.0085*sst(132*D2R,181*D2R,t); let k=0; while(k<19&&NKT[k+1][0]<t) k++; return lerp(NKT[k][1],NKT[k+1][1],clamp((t-NKT[k][0])/((NKT[k+1][0]-NKT[k][0])||1e-6),0,1)); };
   const bandAt=(C,eR,eY)=>{ const n=C.length, S=[0]; for(let k=1;k<n;k++) S.push(S[k-1]+Math.hypot(C[k][0]-C[k-1][0],C[k][1]-C[k-1][1])); let bd=9, sE=S[n-1]; for(let k=0;k+1<n;k++){ const dx=C[k+1][0]-C[k][0], dy=C[k+1][1]-C[k][1], l2=dx*dx+dy*dy||1e-12, u=clamp(((eR-C[k][0])*dx+(eY-C[k][1])*dy)/l2,0,1), d=Math.hypot(C[k][0]+dx*u-eR,C[k][1]+dy*u-eY); if(d<bd){ bd=d; sE=S[k]+u*(S[k+1]-S[k]); } } const pos=s=>{ let k=0; while(k<n-2&&S[k+1]<s) k++; return k+clamp((s-S[k])/((S[k+1]-S[k])||1e-9),0,1); }; return [pos(sE-0.0080),S.map(s=>0.0036*sst(sE-0.0070,sE+0.0010,s)),pos(sE+0.0165)]; };
@@ -361,7 +363,7 @@ async function buildLady(o){
   await step("skull");
 
   /* ===== THE EYES: the front of the eyeball; the iris is a low dome across it (the pupil is painted a hair toward the lens, so that from the side it stays inside the blue), the lids are the face's own; the pink of the inner corner, the lashes ===== */
-  for(const side of [-1,1]){ const c=HM(side*EYE.a,EYE.y,EYE.f), bone=side<0?B.eyeL:B.eyeR, Re=EYE.R, NU=LITE?12:16, i0=G.I.length, ids=[], TI=0.43, TH=LITE?[0,0.22,TI,0.66,1.0,1.40,1.75]:[0,0.11,0.22,0.33,TI,0.52,0.66,0.86,1.10,1.40,1.75], NV=TH.length-1;
+  for(const side of [-1,1]){ const c=HM(side*EYE.a,EYE.y,EYE.f), bone=side<0?B.eyeL:B.eyeR, Re=EYE.R, NU=LITE?12:16, i0=G.I.length, ids=[], TI=0.405, TH=LITE?[0,0.22,TI,0.66,1.0,1.40,1.75]:[0,0.11,0.22,0.33,TI,0.52,0.66,0.86,1.10,1.40,1.75], NV=TH.length-1;
     /* forward is +x (model) */
     for(let j=0;j<=NV;j++){ const th=TH[j], id=[]; for(let i=0;i<=NU;i++){ const ph=i/NU*TAU, dx=Math.cos(th), sy=Math.sin(th)*Math.cos(ph), sz=Math.sin(th)*Math.sin(ph), q=Math.sin(th)/Math.sin(TI);
         const p=[c[0]+(th<TI?Re*Math.cos(TI)+0.0021*(1-q*q):dx*Re),c[1]+sy*Re,c[2]+sz*Re], uv=dx>0?UV(RC.eye,0.5+sz*0.49,0.5-sy*0.49):UV(RC.eye,0.02,0.5); id.push(G.v(p,[dx,sy,sz],uv,ONE,W1(bone),th<0.40?SK.cornea:SK.sclera,null,2)); } ids.push(id); }
@@ -575,9 +577,9 @@ async function buildLady(o){
 
   /* ===== THE PASS on its cord: over the shoulders under the hair, down to a card that hangs free in front ===== */
   const strapPts=[];
-  { const TS=(a,y,f)=>Math.min(SH0(a,y,f),SKN(a,y,f)), i0=G.I.length, PB=1.128, PF=0.1655;
+  { const TS=(a,y,f)=>Math.min(SH0(a,y,f),SKN(a,y,f)), i0=G.I.length, PB=1.128, PF=0.1310;   /* (the card hangs plumb a little in front of the bust: 12.9 cm in front of her middle since the bust is a slim woman's) */
     for(const side of [-1,1]){ /* its way: round the neck on the shirt, a finger's breadth outside the neckline, then down over the bust to the clip; even steps */
-      const nk=[180,157,134,111,90,71,53].map(g=>{ const th=g*D2R, R=neckR(th)+0.0105-0.0042*gs(g,180,13); return [Math.sin(th)*R,topY(SH0,Math.sin(th)*R,-0.030+Math.cos(th)*R),-0.030+Math.cos(th)*R]; }), way=nk.concat([[0.0575,1.300,0.060],[0.0420,1.255,0.110],[0.0240,1.205,0.150],[0.0090,1.165,PF],[0.0020,PB+0.006,PF]]).map(p=>[p[0]*side,p[1],p[2]]), N=LITE?26:36, fine=[], ps=[], ids=[], cum=[0];
+      const nk=[180,157,134,111,90,71,53].map(g=>{ const th=g*D2R, R=neckR(th)+0.0105-0.0042*gs(g,180,13); return [Math.sin(th)*R,topY(SH0,Math.sin(th)*R,-0.030+Math.cos(th)*R),-0.030+Math.cos(th)*R]; }), way=nk.concat([[0.0575,1.300,0.060],[0.0420,1.255,0.096],[0.0240,1.205,0.125],[0.0090,1.165,PF],[0.0020,PB+0.006,PF]]).map(p=>[p[0]*side,p[1],p[2]]), N=LITE?26:36, fine=[], ps=[], ids=[], cum=[0];
       for(let i=0;i+1<way.length;i++) for(let q=0;q<6;q++){ const u=q/6, a=i?way[i-1]:[-way[1][0],way[1][1],way[1][2]], b=way[i], c=way[i+1], d=way[Math.min(way.length-1,i+2)], p=[0,1,2].map(z=>0.5*(2*b[z]+(c[z]-a[z])*u+(2*a[z]-5*b[z]+4*c[z]-d[z])*u*u+(3*b[z]-a[z]-3*c[z]+d[z])*u*u*u)), free=p[1]<1.200;
         for(let z=0;z<4;z++){ const g=TS(p[0],p[1],p[2])-0.0024; if(g<0||(!free&&g>0.0002)){ grad(TS,p[0],p[1],p[2],g3); p[0]-=g3[0]*g; p[1]-=g3[1]*g; p[2]-=g3[2]*g; } } fine.push(p); } fine.push(way[way.length-1]);
       for(let i=1;i<fine.length;i++) cum.push(cum[i-1]+dist3(fine[i],fine[i-1])); { let j=0; for(let k=0;k<=2*N;k++){ const tg=cum[cum.length-1]*k/(2*N); while(j<cum.length-2&&cum[j+1]<tg) j++; const u=clamp((tg-cum[j])/((cum[j+1]-cum[j])||1e-9),0,1); ps.push([0,1,2].map(z=>lerp(fine[j][z],fine[j+1][z],u))); } }
@@ -1083,12 +1085,12 @@ function paintAtlas(X,P,o){
   clip(R.eye,()=>{ const e=R.eye, cx=e[0]+64, cy=e[1]+64; X.fillStyle="#cdc0b4"; X.fillRect(e[0],e[1],e[2],e[3]);
     let g=X.createRadialGradient(cx,cy,28,cx,cy,60); g.addColorStop(0,"rgba(132,92,80,0)"); g.addColorStop(0.36,"rgba(146,104,90,0.26)"); g.addColorStop(0.72,"rgba(140,88,76,0.62)"); g.addColorStop(1,"rgba(120,66,60,0.85)"); X.fillStyle=g; X.fillRect(e[0],e[1],e[2],e[3]);
     for(let i=0;i<8;i++){ const side=i&1?-1:1, an=(side<0?PI:0)+(rf()-0.5)*0.8, r0=40+rf()*9; X.strokeStyle="rgba(176,80,78,"+(0.05+0.07*rf())+")"; X.lineWidth=0.6; X.beginPath(); X.moveTo(cx+Math.cos(an)*62,cy+Math.sin(an)*62); X.quadraticCurveTo(cx+Math.cos(an+0.15)*(r0+10),cy+Math.sin(an+0.15)*(r0+10),cx+Math.cos(an+0.08)*r0,cy+Math.sin(an+0.08)*r0); X.stroke(); }
-    /* the iris: 12.6 mm across; a dark soft rim, a clear blue ring, a middling pupil: from two metres away these are one or two points of the picture each, so each is drawn plainly */
-    const ir=23.6; g=X.createRadialGradient(cx,cy,ir-3.4,cx,cy,ir+2.0); g.addColorStop(0,"rgba(18,30,52,0.95)"); g.addColorStop(0.55,"rgba(24,38,62,0.62)"); g.addColorStop(1,"rgba(70,80,98,0)"); X.fillStyle=g; X.beginPath(); X.arc(cx,cy,ir+2.0,0,TAU); X.fill();
+    /* the iris: 11.8 mm across, as a real one; a dark soft rim, a clear blue ring, a middling pupil: from two metres away these are one or two points of the picture each, so each is drawn plainly */
+    const ir=22.2; g=X.createRadialGradient(cx,cy,ir-3.4,cx,cy,ir+2.0); g.addColorStop(0,"rgba(18,30,52,0.95)"); g.addColorStop(0.55,"rgba(24,38,62,0.62)"); g.addColorStop(1,"rgba(70,80,98,0)"); X.fillStyle=g; X.beginPath(); X.arc(cx,cy,ir+2.0,0,TAU); X.fill();
     g=X.createRadialGradient(cx,cy,7,cx,cy,ir); g.addColorStop(0,rgb(P.irisIn,0.78)); g.addColorStop(0.36,rgb(P.irisIn,1.0)); g.addColorStop(0.66,rgb(mix3(P.iris,P.irisIn,0.62),1.0)); g.addColorStop(0.86,rgb(P.iris,0.86)); g.addColorStop(1,rgb(P.iris,0.42)); X.fillStyle=g; X.beginPath(); X.arc(cx,cy,ir-0.8,0,TAU); X.fill();
     for(let i=0;i<230;i++){ const an=rf()*TAU, a0=9+rf()*3, a1=Math.min(ir-2.2,a0+4+rf()*11); X.strokeStyle=rf()<0.5?rgba(P.iris,0.24,0.74):rgba(P.irisIn,0.34,1.10); X.lineWidth=0.5+rf()*0.6; X.beginPath(); X.moveTo(cx+Math.cos(an)*a0,cy+Math.sin(an)*a0); X.lineTo(cx+Math.cos(an+0.05)*a1,cy+Math.sin(an+0.05)*a1); X.stroke(); }
     X.save(); X.beginPath(); X.arc(cx,cy,ir-2.4,0,TAU); X.clip(); blot(cx+1,cy+14,17,9,[0.70,0.88,1.0],0.45); X.restore();
-    const px=cx-1.8; g=X.createRadialGradient(px,cy,6.6,px,cy,9.4); g.addColorStop(0,"rgba(9,10,14,1)"); g.addColorStop(0.55,"rgba(9,10,14,0.90)"); g.addColorStop(1,"rgba(9,10,14,0)"); X.fillStyle=g; X.beginPath(); X.arc(px,cy,9.4,0,TAU); X.fill();
+    const px=cx-1.8; g=X.createRadialGradient(px,cy,6.0,px,cy,8.6); g.addColorStop(0,"rgba(9,10,14,1)"); g.addColorStop(0.55,"rgba(9,10,14,0.90)"); g.addColorStop(1,"rgba(9,10,14,0)"); X.fillStyle=g; X.beginPath(); X.arc(px,cy,8.6,0,TAU); X.fill();
     /* the shade of the upper lid and its lashes over the top of the ball, a little of the lower lid's below */
     g=X.createLinearGradient(0,cy-30,0,cy-1); g.addColorStop(0,"rgba(46,27,25,0.80)"); g.addColorStop(0.36,"rgba(46,27,25,0.42)"); g.addColorStop(0.70,"rgba(46,27,25,0.12)"); g.addColorStop(1,"rgba(46,27,25,0)"); X.fillStyle=g; X.fillRect(e[0],e[1],e[2],63); g=X.createLinearGradient(0,cy+18,0,cy+31); g.addColorStop(0,"rgba(120,70,62,0)"); g.addColorStop(1,"rgba(120,70,62,0.36)"); X.fillStyle=g; X.fillRect(e[0],cy+18,e[2],46);
     /* the light: the lens stands on her left */
@@ -1107,17 +1109,16 @@ function paintAtlas(X,P,o){
     sp(-0.0040,-0.0030,0.0062,0.0082,[0.44,0.215,0.175],0.42); sp(-0.0066,-0.0058,0.0030,0.0042,[0.20,0.080,0.065],0.62);
     noise(c,0.016,1.0,null,rf); });
   clip(R.chest,()=>{ const c=R.chest; skinBase(c,40); blot(c[0]+c[2]*0.5,c[1]+c[3]*0.50,c[2]*0.22,c[3]*0.30,[0.90,0.60,0.52],0.10);
-    /* the shade the neck band lays on the skin (where it lies: worked out for every column), darker under the cloth; in the middle of the V the soft line where the two sides of the bust meet, a little light on each */
+    /* the shade the neck band lays on the skin (where it lies: worked out for every column), darker under the cloth */
     const E=o.chestE||[1,1], Y=o.chestY||[[0,1.4],[1,1.2]], n=E.length-1, px=u=>c[0]+3+u*(c[2]-6), py=v=>c[1]+3+v*(c[3]-6), vOf=y=>{ let k=0; while(k<Y.length-2&&Y[k+1][1]>y) k++; return lerp(Y[k][0],Y[k+1][0],clamp((Y[k][1]-y)/((Y[k][1]-Y[k+1][1])||1e-6),0,1)); };
     X.lineJoin="round"; X.fillStyle=rgba(P.shade,0.55); X.beginPath(); X.moveTo(px(0),py(1.1)); for(let i=0;i<=n;i++) X.lineTo(px(i/n),py(E[i])+3); X.lineTo(px(1),py(1.1)); X.fill(); for(const [w,a] of [[26,0.07],[17,0.09],[10,0.12],[5,0.14]]){ X.strokeStyle=rgba(P.shade,a); X.lineWidth=w; X.beginPath(); for(let i=0;i<=n;i++) X.lineTo(px(i/n),py(E[i])+2); X.stroke(); }
     /* (the collar bones: light along their crest, a soft shade in the hollow above and right below them and in the pit between; a fine crease round the neck; over the breast bone the skin is a little warmer) */
     const glow=(L,w,c,al)=>{ const S=[0]; for(let k=1;k<L.length;k++) S.push(S[k-1]+Math.hypot(L[k][0]-L[k-1][0],L[k][1]-L[k-1][1])); const T=S[S.length-1]||0, n=Math.max(3,Math.ceil(T/(w*0.24))); if(L.length>1) for(let k=0,j=0;k<=n;k++){ const s=k/n*T; while(j<L.length-2&&S[j+1]<s) j++; const u=clamp((s-S[j])/((S[j+1]-S[j])||1e-6),0,1); blot(lerp(L[j][0],L[j+1][0],u),lerp(L[j][1],L[j+1][1],u),w*0.72,w*0.72,c,al*0.36*Math.sqrt(Math.sin(PI*(0.03+0.94*k/n)))); } }, bone=a=>1.3470+0.225*clamp(a-0.0145,0,0.0655), run=(o,a0,a1,sd,h0)=>{ const L=[]; (E.pos||[]).forEach((Q,i)=>{ for(let k=0;k+1<Q.length;k++){ const p=Q[k], q=Q[k+1], h=a=>(h0||bone)(sd*a)+o, d=p[2]-h(p[1]), e=q[2]-h(q[1]); if(d>0&&e<=0){ const w=d/(d-e), a=sd*lerp(p[1],q[1],w); if(a>=a0&&a<=a1) L.push([px(i/n),py(lerp(p[0],q[0],w))]); break; } } }); return L; };
-    blot(px(0.5),py(vOf(1.284)),28,34,[0.87,0.55,0.46],0.12); for(const [rx,ry,al] of [[13,17,0.13],[8,11,0.15]]) blot(px(0.5),py(vOf(1.3540)),rx,ry,P.shade,al);
+    blot(px(0.5),py(vOf(1.334)),24,20,[0.87,0.55,0.46],0.10); for(const [rx,ry,al] of [[13,17,0.13],[8,11,0.15]]) blot(px(0.5),py(vOf(1.3540)),rx,ry,P.shade,al);
     for(const [w,al,a0,a1] of [[9,0.06,-0.034,0.036],[4,0.06,-0.026,0.030]]) glow(run(0,a0,a1,1,a=>1.3895+1.2*a*a),w,P.shade,al);
     for(const sd of [-1,1]){ glow(run(0.0180,0.020,0.076,sd),25,P.shade,0.20); glow(run(-0.0100,0.014,0.068,sd),15,P.shade,0.12);
       glow(run(0.0012,0.008,0.076,sd),13,P.lite,0.23); }
-    for(const sd of [-1,1]) blot(px(0.5+sd*0.062),py(vOf(1.262)),13,16,P.lite,0.20);
-    for(let y=1.272;y>1.205;y-=0.004){ const k=sst(1.274,1.242,y); for(const [w,a] of [[15,0.05],[9,0.09],[4.5,0.17],[2,0.26]]) line([[px(0.5),py(vOf(y))],[px(0.5),py(vOf(y-0.0042))]],w,[0.56,0.32,0.26],a*k); } });
+    /* (no line between the breasts and no light on them: the neckline ends at the collar bones) */ });
   clip(R.arm,()=>{ const a=R.arm, q=rng(hash("arms|"+P.seed)), sv=s=>(s-SLV+0.03)/(0.5150-SLV+0.03), E=sv(0.2735), C=sv(0.2801), at=(u,v,rx,ry,c,al,rot)=>{ for(const w of [-1,0,1]) if(Math.abs((u+w-0.5)*a[2])<a[2]/2+Math.max(rx,ry)) blot(a[0]+a[2]*(u+w),a[1]+a[3]*v,rx,ry,c,al,rot); }, ln=(L,w,c,al)=>{ for(const e of [-1,0,1]) for(const [k,m] of [[2.2,0.40],[1,0.60]]) line(L.map(p=>[a[0]+a[2]*(p[0]+e),a[1]+a[3]*p[1]]),w*k,c,al*m); }, dab=(u,v,rx,ry,c,al,rot)=>{ X.fillStyle=rgba(c,al); for(const w of [-1,0,1]) if(Math.abs((u+w-0.5)*a[2])<a[2]/2+Math.max(rx,ry)){ X.beginPath(); X.ellipse(a[0]+a[2]*(u+w),a[1]+a[3]*v,rx,ry,rot||0,0,TAU); X.fill(); } }; skinBase(a,44);
     /* (u 0 = its front, a quarter = the inner side, half = its back, three quarters = the outer side; v down the arm) the outer side has seen the sun, the inner one is pale and cooler, the under side rosy */
     at(0.27,0.70,30,92,[0.895,0.715,0.630],0.36); at(0.26,0.20,28,60,[0.885,0.700,0.610],0.28); at(0.78,0.62,30,100,[0.765,0.570,0.465],0.34); at(0.74,0.16,26,52,[0.780,0.590,0.485],0.26); at(0.52,0.66,22,70,[0.835,0.595,0.515],0.18);
@@ -1230,13 +1231,14 @@ function paintAtlas(X,P,o){
 
   /* ---- THE YOGA PANTS: black with the soft shine of tight jersey: lighter along the front of the thigh, over the knee and the calf, a flat seam outside, small folds at the hip, the knee and the ankle ---- */
   clip(R.pants,()=>{ const p=R.pants, c=P.pants, hi=[0.340,0.345,0.385], dk=[0.085,0.085,0.10]; rect(p,rgb(c)); noise(p,0.030,1,[0.35,0.36,0.40]);
-    /* the seat (degrees round the hips: 0 in front, 180 behind; the height): a high waistband whose seam dips a little behind, a seam down the back, one that runs from the hip in a curve round under each side, one down the outside; light on what is round, shade in the hollows */
+    /* the seat (degrees round the hips: 0 in front, 180 behind; the height): a high waistband whose seam dips a little behind, a seam down the back, one down the outside; a soft light on what is round */
     X.save(); X.beginPath(); X.rect(p[0],p[1],p[2]*0.5,p[3]); X.clip(); { const SX=g=>p[0]+3+(g+180)/360*0.5*(p[2]-6), SY=y=>p[1]+3+(YBAND-y)/(YBAND-0.786)*(p[3]-6), yB=g=>0.944-0.016*gs(Math.abs(g),180,30), seam=(pts,a)=>{ const L=[]; for(let k=0;k<=24;k++){ const x=k/24*(pts.length-1), i=Math.min(pts.length-2,x|0), u=x-i, p0=pts[Math.max(0,i-1)], p1=pts[i], p2=pts[i+1], p3=pts[Math.min(pts.length-1,i+2)], cr=z=>0.5*(2*p1[z]+(p2[z]-p0[z])*u+(2*p0[z]-5*p1[z]+4*p2[z]-p3[z])*u*u+(3*p1[z]-p0[z]-3*p2[z]+p3[z])*u*u*u); L.push([SX(cr(0)),SY(cr(1))]); } line(L,3.4,dk,a*0.35); line(L.map(q=>[q[0],q[1]+1.8]),1.1,hi,a*0.60); line(L,1.3,[0.02,0.02,0.03],a); };
-      for(const sd of [-1,1]){ blot(SX(sd*150),SY(0.884),19,60,hi,0.75); blot(SX(sd*146),SY(0.898),11,30,[0.46,0.47,0.52],0.42); blot(SX(sd*100),SY(0.880),14,60,hi,0.26); blot(SX(sd*38),SY(0.886),16,56,hi,0.40);
-        for(const [w,a] of [[24,0.16],[15,0.20],[8,0.22]]){ line([[SX(sd*180),SY(0.922)],[SX(sd*180),SY(0.790)]],w*0.62,dk,a); line([[SX(sd*176),SY(0.808)],[SX(sd*152),SY(0.806)],[SX(sd*126),SY(0.813)]],w*0.62,dk,a); } }
+      /* (2026-12-28: plain black leggings: the seat no longer carries a shine of its own, a deep cleft and a curved seam under each side; only the soft light of the jersey) */
+      for(const sd of [-1,1]){ blot(SX(sd*150),SY(0.884),19,60,hi,0.26); blot(SX(sd*100),SY(0.880),14,60,hi,0.24); blot(SX(sd*38),SY(0.886),16,56,hi,0.40);
+        for(const [w,a] of [[24,0.07],[15,0.08],[8,0.08]]){ line([[SX(sd*180),SY(0.922)],[SX(sd*180),SY(0.800)]],w*0.50,dk,a); line([[SX(sd*176),SY(0.808)],[SX(sd*152),SY(0.806)],[SX(sd*126),SY(0.813)]],w*0.62,dk,a*0.6); } }
       X.fillStyle=rgba([0.30,0.305,0.335],0.40); X.beginPath(); X.moveTo(SX(-180),SY(YBAND+0.01)); for(let g=-180;g<=180;g+=6) X.lineTo(SX(g),SY(yB(g))); X.lineTo(SX(180),SY(YBAND+0.01)); X.fill();
       { const L=[]; for(let g=-184;g<=184;g+=8) L.push([SX(g),SY(yB(g))]); line(L.map(q=>[q[0],q[1]+3]),5,dk,0.30); line(L.map(q=>[q[0],q[1]+1.8]),1.1,hi,0.65); line(L,1.5,[0.02,0.02,0.03],0.95); }
-      for(const sd of [-1,1]){ seam([[sd*180,0.926],[sd*180,0.870],[sd*180,0.795]],0.75); seam([[sd*103,0.940],[sd*107,0.905],[sd*114,0.866],[sd*127,0.832],[sd*147,0.810],[sd*184,0.803]],0.85); seam([[sd*90,0.944],[sd*89,0.870],[sd*86,0.780]],0.80); } } X.restore();
+      for(const sd of [-1,1]){ seam([[sd*180,0.926],[sd*180,0.870],[sd*180,0.795]],0.55); seam([[sd*90,0.944],[sd*89,0.870],[sd*86,0.780]],0.80); } } X.restore();
     for(const lx of [0.5,0.75]){ const x0=p[0]+p[2]*lx, w=p[2]*0.25, fx=v=>x0+w*(((v%1)+1)%1), at=(v,y,rx,ry,a)=>{ for(const q of [-1,0,1]) blot(x0+w*(v+q),p[1]+p[3]*y,w*rx,p[3]*ry,hi,a); };
       X.save(); X.beginPath(); X.rect(x0,p[1],w,p[3]); X.clip(); at(0.0,0.30,0.17,0.20,0.46); at(0.0,0.505,0.13,0.060,0.45); at(0.0,0.72,0.10,0.20,0.24); at(0.5,0.68,0.17,0.13,0.34); at(0.25,0.30,0.10,0.20,0.22); at(0.75,0.30,0.10,0.20,0.22);
       { const u=v=>p[0]+3+(lx+0.25*(lx===0.5?0.752-0.006*Math.exp(-v*9):0.248+0.006*Math.exp(-v*9)))*(p[2]-6), L=[]; for(let k=0;k<=20;k++) L.push([u(k/20),p[1]+p[3]*k/20]); line(L,3.0,dk,0.35); for(let k=0;k<20;k++) line([L[k],L[k+1]].map(q=>[q[0]+(lx===0.5?1.7:-1.7),q[1]]),1.0,hi,0.55*sst(0.02,0.22,(k+0.5)/20)); line(L,1.2,[0.02,0.02,0.03],0.80); } X.restore(); void fx; } });
