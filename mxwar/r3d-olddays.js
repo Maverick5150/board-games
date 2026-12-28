@@ -12,6 +12,7 @@
      linkages that made 10 to 12 inches of travel (Honda Pro-Link, Suzuki Full Floater, Kawasaki Uni-Trak, Yamaha Monocross) arrived in 1981-82; water cooling spread through 1983 to 1986; rear disc brakes 1984-86; open-face helmets with a peak
      and a mouth guard were the rule until about 1980 (full-face chin bars after); supercross: 1974 the Los Angeles Coliseum, 1975-76 the Astrodome and Daytona, the Kingdome from 1976, the first triples in the late eighties; video boards in the stadiums in the middle nineties.
    Pure data and small functions: no THREE import here (the geometry builders get THREE from their caller). */
+import {bikeTag} from "./r3d-era-bike.js";   /* the whole bike of its time (1974 to 2009): its shape's name for the geometry caches */
 const clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t;
 const TAB={};
 /* the facts of a year: the table walks in steps so that two neighbouring years never look the same, and nothing is a switch on one day of the year */
@@ -30,7 +31,7 @@ export function era(year){
   /* the bike */
   o.twin=y<=1980; o.travel=y<=1974?0.12:y<=1977?0.16:y<=1980?0.19:y<=1981?0.24:y<=1984?0.27:y<=1989?0.29:0.30; o.sag=o.travel*0.33;
   o.air=y<=1981; o.drumF=y<=1981; o.drumR=y<=1984; o.roundPlate=y<=1984; o.roundTank=y<=1981; o.longSeat=y<=1986; o.pipe=y<=2003;
-  o.open=y<=1980; o.mouth=y<=1980;                              /* open-face helmet, peak and mouth guard */
+  o.open=y<=1977; o.mouth=y<=1977;                              /* open-face helmet, peak and mouth guard (by 1978-79 the full-face helmet had taken over at the front of the field) */
   /* the style (r3d-style.js carries the man; this is the time): how much he stands, how rarely he scrubs, when a whip is ridden at all */
   o.stand=y<=1979?0.45:y<=1985?0.62:y<=1991?0.8:0.95; o.scrub=y<=1989?0:y<=1994?0.35:y<=1997?0.7:1; o.whip=y<=1989?0:y<=1993?0.3:y<=1996?0.6:1; o.feet=y<=1985?1:y<=1992?0.7:0.5;
   /* the finish line tricks: heel-clickers in the seventies, no-footers in the early nineties (ridden over the last jump, only the winner, only in a stadium or on a straight) */
@@ -46,7 +47,7 @@ let CUR=NOW;
 export const OLD={
   set(year){ CUR=era(year); return OLD.tag(); },
   cur(){ return CUR; },
-  tag(){ return CUR.old?"o"+(CUR.twin?"t":"m")+(CUR.air?"a":"w")+(CUR.drumF?"f":"d")+(CUR.drumR?"r":"d")+(CUR.open?"h":"f")+(CUR.roundTank?"k":"p")+(CUR.longSeat?"s":"n"):""; },
+  tag(){ return CUR.old?"o"+(CUR.twin?"t":"m")+(CUR.air?"a":"w")+(CUR.drumF?"f":"d")+(CUR.drumR?"r":"d")+(CUR.open?"h":"f")+(CUR.roundTank?"k":"p")+(CUR.longSeat?"s":"n")+bikeTag(CUR.year):bikeTag(CUR.year); },
   era:era
 };
 
@@ -125,8 +126,8 @@ export function place(year){ const E=era(year); return {wall:E.wall,bales:E.bale
 /* the ad boards of the old seasons, drawn over the modern strip (8 panels of PW x PH): painted plywood in dull flat colours with one plain word each, a rope-and-stake look in the first years; fewer words the earlier the year (era().banner) */
 export function boards(x,PW,PH,year,R){
   const E=era(year), W=PW*8, cols=[["#d9d2bd","#2a2a26"],["#7d1f1c","#e8e0cc"],["#1d2c4a","#e6dcc0"],["#4b5b3a","#ece6d2"],["#c9b27a","#2b2418"],["#2b2b2b","#d8d0b8"],["#a8452a","#efe6cf"],["#cfc8b4","#7a1d1d"]],
-    wd=["MX WAR","SUPERCROSS","MOTOCROSS","RACE DAY","PITS","MX WAR","FULL SEND","SUPERCROSS"], blank=Math.round((1-E.banner)*8*0.9);
-  x.save(); x.setTransform(1,0,0,1,0,0);
+    wd=["MOTOR OIL","SUPERCROSS","MOTOCROSS","RACE DAY","TIRES","SPARK PLUGS","PITS","CHAINS"], blank=Math.round((1-E.banner)*8*0.9);   /* (plain words of the trade: no company names, no slang of later years) */
+  x.save();   /* (in the caller's frame: it was reset here, which painted the boards into the top row of a tall wall strip) */
   for(let k=0;k<8;k++){ const c=cols[(k*3+year)%8], x0=k*PW, plain=((k*5+year)%8)<blank;
     x.fillStyle=plain?"#b9ae93":c[0]; x.fillRect(x0,0,PW,PH);
     x.globalAlpha=0.22; x.fillStyle="#3a2e1c"; for(let i=0;i<14;i++) x.fillRect(x0,R()*PH,PW,0.8+R()*1.4); x.globalAlpha=1;   /* the plank joints and the grain */
