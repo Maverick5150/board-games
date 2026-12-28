@@ -2184,7 +2184,7 @@ $("skipBtn").addEventListener("click",function(){ if(!G||!ui.rc||ui.rc.over) ret
 /* what is left of the race, in the words of the clock on the screen (not a lap count that disagrees with it) */
 function skipWords(rc,left){
   if(rc.phase==="gate") return "The whole race: "+lenWords()+".";
-  if(beatRace()){ var h=""; try{ h=MX.Beat.clockHead(rc,bClock()); }catch(e){ h=""; } if(h) return /^Last lap/.test(h)?"The last lap to go.":/^Time's up/.test(h)?h+".":h+" to go."; }
+  if(beatRace()){ var h=""; try{ h=MX.Beat.clockHead(rc,bClock()); }catch(e){ h=""; } if(h) return /^Last lap/.test(h)?"The last lap to go.":/^Time's up/.test(h)?h+".":/^Lap \d+ of \d+$/.test(h)?h+": "+plural(left,"lap")+" to go.":h+" to go."; }   /* ("Lap 2 of 8 to go." is no sentence: "Lap 2 of 8: 7 laps to go.") */
   return plural(left,"lap")+" to go.";
 }
 function confirmSkip(){
