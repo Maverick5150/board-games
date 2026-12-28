@@ -174,9 +174,10 @@ if(mxPud>0.01||mxPrim>0.01){
   vec2 wt=(mxC.gb-0.5)*0.01*smoothstep(0.03,0.012,mxPm)+vec2(0.004,-0.003)*wr+wxRing(vWxz,mxPm);   /* (the water is never quite still; the crumbs under it tilt it a fifth of what they did) */
   if(uWxK.z>0.5){ vec2 wsd=normalize(wG.xz+vec2(1e-5)), wsp=vec2(dot(vWxz,vec2(-wsd.y,wsd.x))*16.0,dot(vWxz,wsd)*3.5); wt+=wsd*(wxN(wsp)-0.5)*0.045+vec2(-wsd.y,wsd.x)*(wxN(wsp+vec2(5.2,1.3))-0.5)*0.015; }   /* (a stadium: the rain on the pools draws the lamps out in streaks toward the eye, broken; still water held them as white or grey plates) */
   float wq=-dot(mxPn,normalize(wG.xz+vec2(1e-5)));
-  vec3 ww=wxWater(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,wV,wN,wt,smoothstep(0.0,0.08,mxPd),1e3);   /* (no far bank: reckoned from the edge's own field it tore a pool into brown stripes and drew a dark rim round
+  vec3 ww=wxWater(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse+reflectedLight.directSpecular*(0.5*max(uWxK.y,uWxK.z)),wV,wN,wt,smoothstep(0.0,0.08,mxPd),1e3);   /* (no far bank: reckoned from the edge's own field it tore a pool into brown stripes and drew a dark rim round
      every one: art director, verdict 6. Shallow within 8 cm of its edge: over 15 the edge was a soft blur, a halo from the riders' cameras, review 4. Under it the mud's own light, not its gloss: on the phone's
-     tiers the dirt's mirror under the water was the sky a second time, white pools with a white ring) */
+     tiers the dirt's gloss under the water was the sky a second time, snow-white pools from the tower; under the lamps half the lamps' gloss, their blur in the murky water (without it the
+     pools were black blots on the floodlit clay, with all of it pale sand)) */
   ww+=uWxSc*uWxK.w*(1.0-uWxK.y)*wGb*smoothstep(0.15,1.05,wr+(mxC.r-0.5)*0.32)*(0.55+0.9*(1.0-wc))*0.5;
   outgoingLight=mix(outgoingLight,ww,clamp(mxPud+mxPrim*0.04*(1.0-wc),0.0,1.0)); }
 `;
