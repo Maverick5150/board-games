@@ -4256,15 +4256,15 @@ function create(o){
     var S=showSubs(), prev=null, n=0, ttl=Math.max(20,Math.round((+seg.ms||8000)/1000)+40);
     if(A.race) A.race.wrapN=0, A.race.wrapW=9;
     function probe(f,tu,d){ var c=null; try{ c=f(); }catch(e){ c=null; } if(!c) return null; var nk=nightKeyOf(tu.sub,c); if(nk&&A.night.set[nk]) return null; if(tu.np) return c; if(tu.fol&&c.tags) c.tags.fol=1;
-      var rl=tu.role||d.role, rs=rl==="any"?["C","A"]:[rl], ok=false, i; for(i=0;i<rs.length&&!ok;i++){ try{ ok=!!render(d.ev,rs[i],c,false); }catch(e){ ok=true; } } return ok?c:null; }   /* (a line must be free to say now: a card whose lines were all heard tonight is not shown) */
-    var plan=[], miss=false;
+      var rl=tu.role||d.role, rs=rl==="any"?["C","A"]:[rl], ok=false, i, rx=A.tk.relax; A.tk.relax=false; for(i=0;i<rs.length&&!ok;i++){ try{ ok=!!render(d.ev,rs[i],c,false); }catch(e){ ok=true; } } A.tk.relax=rx; return ok?c:null; }   /* (asked as it will be when it is said: the quiet booth's last resort does not count) */   /* (a line must be free to say now: a card whose lines were all heard tonight is not shown) */
+    var plan=[], miss=false, anyT=false, anyOk=false;
     seg.talk.forEach(function(tu){
-      var key=!!tu.key, d=S[String(tu.sub).replace(/#\d+$/,"")]; if(!d){ if(key) miss=true; return; }
+      var key=!!tu.key, tu0=tu, d=S[String(tu.sub).replace(/#\d+$/,"")]; if(tu.any) anyT=true; if(!d){ if(key) miss=true; return; }
       var dctx=d.mk?d.mk(tu):d.ctx;
       if(seg.rs&&!probe(dctx,tu,d)){ var al=tu.alt, d2=al&&S[String(al.sub).replace(/#\d+$/,"")]; if(!d2){ if(key) miss=true; return; } tu=al; d=d2; dctx=d.mk?d.mk(tu):d.ctx; if(!probe(dctx,tu,d)){ if(key) miss=true; return; } }   /* (2026-12-28, the long shows: a turn with nothing true to say now is not queued, so a card with nothing to say is never shown; tu.alt stands in for it; a card whose key turn has nothing is not shown at all) */
-      plan.push({ tu:tu, d:d, dctx:dctx });
+      if(tu0.any&&tu===tu0) anyOk=true; plan.push({ tu:tu, d:d, dctx:dctx });
     });
-    if(miss) return false;
+    if(miss||(anyT&&!anyOk)) return false;   /* (tu.any: one of these turns at least, in its own words, or the card is not shown) */
     if(seg.rs&&plan.length===1&&seg.min>5000) seg.min=5000;   /* (one sentence left for this picture: it carries the card, never a long quiet after it) */
     plan.forEach(function(pl){ var tu=pl.tu, d=pl.d, dctx=pl.dctx;
       var role=tu.role||d.role, fol=!!tu.fol, sub=tu.sub, ctxf=function(){ var c=dctx(); if(!c) return c; var nk=nightKeyOf(sub,c); if(nk){ if(A.night.set[nk]) return null; A.night.cur[nk]=1; } c.showT=1; if(fol&&c.tags) c.tags.fol=1; return c; };   /* (N5: a fact told earlier this night is not told again) */
