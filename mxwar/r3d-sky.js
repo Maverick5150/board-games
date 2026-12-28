@@ -21,7 +21,7 @@ const ANTI={eve:[0.30,0.38,0.56,0.70,1.32,1.06,0.82,0.75,0.65,1.0],dusk:[0.20,0.
    A mood names its picture in .deck (r3d-mood.js); its .pano stays the old picture's name, which the puddles and the meadow still read. The picture carries its own gain: the mood's tint and cov are for the old ones.
    Per picture: [fine tearing of the edges at the screen's scale, the horizon's veil, the sun's glow in the clear air (0 under a shut sky), the deck's height in km, the wind in m/s (the drift), the gain r, g, b, a veil over all] */
 export const DECK={cumulus:[0.22,0.55,1.00,2.6,4, 0.93,0.93,0.945,0], towers:[0.20,0.55,1.00,3.2,5, 1.02,1.02,1.03,0], golden:[0.20,0.50,0.75,2.8,4, 1,1,1,0], humid:[0.15,0.80,0.90,1.9,3, 1,1,1,0.12],
-  deck:[0.15,0.60,0.15,1.4,6, 0.92,0.92,0.93,0], nimbus:[0.12,0.70,0.00,1.6,9, 0.88,0.88,0.90,0], break:[0.20,0.50,0.80,3.0,7, 1,1,1,0], afterglow:[0.18,0.45,0.60,3.5,3, 1,1,1,0], citynight:[0.14,0.60,0.00,1.6,3, 0.076,0.077,0.088,0]};
+  deck:[0.15,0.60,0.15,1.4,6, 0.92,0.92,0.93,0], nimbus:[0.12,0.70,0.00,1.6,9, 0.88,0.88,0.90,0], break:[0.20,0.50,0.80,3.0,7, 1,1,1,0], afterglow:[0.18,0.45,0.60,3.5,3, 1,1,1,0], citynight:[0.14,0.60,0.00,1.6,3, 0.038,0.039,0.046,0]};   /* (the join, the fresh eyes: citynight at 0.076 came out as bright as the lit floor, a grey lid over the bowl; a camera set for the floor sees the night over it near black, the town's glow in its clouds: half) */
 ANTI.golden=ANTI.break=ANTI.eve; ANTI.afterglow=ANTI.dusk;   /* (the evening's sky away from the sun, as for the old pictures) */
 export function panoTex(kind,hi,onLoad){
   const f="art/sky-"+kind+(hi?"-hi":"-lo")+".webp"; let t=PANOS[f];
@@ -121,6 +121,7 @@ export function moodSky(ctx,M,hi){
       if(y>Y1) cB.copy(midB).lerp(top,t); else cB.copy(horB).lerp(midB,Math.min(1,Math.max(0,y/Y1+0.15))); col.lerp(cB,0.85*ws); }
     C.setXYZ(i,col.r,col.g,col.b); }
   C.needsUpdate=true;
+  if(NT){ const v=sky.parent&&sky.parent.getObjectByName("mx-view"), n=v&&v.geometry.userData.night; if(n) v.geometry.setDrawRange(n,Infinity); }   /* (the join, the fresh eyes: the night band behind the city, 330 m tall, stood over the stands as a black wall with a hard curved top against this night sky: the sky itself is there now) */
   if(NT){ if(M.deck) skyShade(sky,{sun:[Math.cos(1.4)*sx,Math.sin(1.4),Math.cos(1.4)*sz],cloud:0,haze:M.haze,hor:hl,seed:7,pano:{kind:M.deck,hi:!!hi}}); return; }   /* (sky team, second round: a night over an open stadium has its clouds, lit from below by the town: no plain gradient) */
   { const v=sky.parent&&sky.parent.getObjectByName("mx-view"), n=v&&v.geometry.userData.night; if(n) v.geometry.setDrawRange(n,Infinity); }   /* (under a sky that still glows the night band behind the city stood as a black panel with upright ends) */
   skyShade(sky,{sun:[Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)],cloud:0,haze:M.haze,hor:hl,seed:7,pano:{kind:M.deck||M.pano,hi:!!hi,cov:M.cov,tint:M.tint}});

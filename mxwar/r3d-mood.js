@@ -48,7 +48,7 @@ export function moodOf(look){
   let M, name;
   if(look.night||/^stadium|^beach/.test(around)){
     const dome=/beach/.test(around)?false:isClosed(kindOf(look));
-    name=dome?"dome":(u<(grp==="se"||grp==="dry"?0.55:0.42)?"dusk":"night");
+    name=dome?"dome":(month>=4&&month<=9&&u<(grp==="se"||grp==="dry"?0.55:0.42)?"dusk":"night");   /* (the join, the fresh eyes: a January main event under a sunset's pink clouds; from October to March the sun has set hours before the main event: full dark then) */
     { const F=typeof globalThis!=="undefined"&&globalThis.__mxMoodForce; if(F&&STAD[F]) name=F; }   /* (the test bench forces a night) */
     const base=STAD[name]; M=Object.assign({name:name,night:name!=="dusk",dusk:name==="dusk",stadium:true},base);
     /* the weather over an open stadium: now and then it rains in the north-west and the south-east (a dome keeps it out) */
