@@ -8,13 +8,14 @@
       is left of the budget goes to the riders and bikes inside the frame: each starts as the far bike and the thin rider, and as many as fit get the detailed bike and the
       full rider, the biggest in the picture first (the order r3d-bike.js and r3d-riders.js already use). A picture under the budget is drawn as before; the three biggest
       are never thinned (the TV never shows its biggest rider thin). Down at once, up again only with half a pair to spare (no popping at the edge); on a camera cut the
-      heaviest world of the last seconds stands in for the new picture's (its own is known one picture later).
+      heaviest world of the last seconds stands in for the new picture's (its own is known one picture later), outdoors never less than a long lens that sees the whole lap
+      (145k to 154k measured: the course, the land, the lumps, the fences, the crowd).
    Nothing is allocated per frame; nothing of the race changes (pictures only). */
-const AIM_OUT=268000, AIM_IN=212000, MIN_K=3;   /* (a margin under 282k / 226k: the world's own count moves a little from one picture to the next) */
+const AIM_OUT=268000, AIM_IN=212000, MIN_K=3, CUT_OUT=150000;   /* (a margin under 282k / 226k: the world's own count moves a little from one picture to the next) */
 function tri(m){ const g=m&&m.geometry; if(!g) return 0; const n=g.index?g.index.count:(g.attributes.position?g.attributes.position.count:0); return n/3; }
 function setUp(R){
   const K=R.M.bk, S=R.S, mid=K.sets[0], far=K.sets[K.sets.length-1], T={r:null,last:0,rb:0,restMax:0,k:99,
-    nm0:K.nearMax, hm0:Math.max(R.nHi,R.nHiMax|0), aim:R.n>24?AIM_OUT:AIM_IN,
+    nm0:K.nearMax, hm0:Math.max(R.nHi,R.nHiMax|0), aim:R.n>24?AIM_OUT:AIM_IN, floor:R.n>24?CUT_OUT:0,
     cHi:tri(S.hiBody)+tri(S.hiHelmet), cLo:tri(S.loBody), cMid:0, cFar:far&&far.far?tri(far.far):0};
   if(mid&&!mid.far){ for(const m of mid.meshes) if(m.layers.mask&1) T.cMid+=tri(m); if(mid.blur) T.cMid+=2*tri(mid.blur); }
   T.cP=Math.max(1,T.cHi-T.cLo+T.cMid-T.cFar);   /* (one rider and his bike from the cheap models to the detailed ones) */
@@ -36,7 +37,7 @@ export function trimFrame(R,cam,CF,cpad,sphereOut,cut){
     if(!(CF&&R.force!==i&&sphereOut(CF,x,y,z,1.5+cpad))) nIn++;
   }
   if(!T.r) return;
-  const last=T.r.info.render.triangles; let rest=Math.max(0,last-T.rb); T.restMax=Math.max(rest,T.restMax*0.995); if(cut) rest=T.restMax;
+  const last=T.r.info.render.triangles; let rest=Math.max(0,last-T.rb); T.restMax=Math.max(rest,T.restMax*0.995); if(cut) rest=Math.max(T.restMax,T.floor);
   const f=(T.aim-rest-nIn*(T.cLo+T.cFar))/T.cP;   /* (how many pairs fit) */
   let k=T.k; if(f<k) k=Math.floor(f); else if(f>=k+1.5) k=Math.floor(f-0.5);
   k=Math.max(MIN_K,Math.min(T.hm0,k)); T.k=k;
