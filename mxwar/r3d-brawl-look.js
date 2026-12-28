@@ -31,8 +31,8 @@ function tab(T,y,k){ if(y>=T[0][0]) return T[0][k]; for(let i=1;i<T.length;i++) 
 function sup(c,s,xf,xb,w,nf,nb,o){ const n=c>=0?nf:nb, e=2/n; o[0]=(c>=0?xf:xb)*Math.sign(c)*Math.pow(Math.abs(c),e); o[1]=w*Math.sign(s)*Math.pow(Math.abs(s),e); return o; }
 const SO=[0,0];
 /* a geometry being built: positions, colours, the way round of each vertex and its height (for the blood), triangles */
-function geo(){ return {p:[],c:[],th:[],y:[],ix:[]}; }
-function vtx(g,x,y,z,c,th,yy){ g.p.push(x,y,z); g.c.push(c[0],c[1],c[2]); g.th.push(th==null?99:th); g.y.push(yy==null?99:yy); return g.p.length/3-1; }
+function geo(){ return {p:[],c:[],th:[],y:[],ix:[],r:[]}; }
+function vtx(g,x,y,z,c,th,yy){ g.p.push(x,y,z); g.c.push(c[0],c[1],c[2]); g.r.push(c[3]!=null?c[3]:0.55); g.th.push(th==null?99:th); g.y.push(yy==null?99:yy); return g.p.length/3-1; }   /* (a colour's 4th number: how rough it is; cloth is matte, skin and leather less) */
 /* rings of NS (closed round), a pole on top and one under: i0 = the first ring's first vertex */
 function stitch(g,i0,nr,top,bot,ns){ ns=ns||NS; for(let j=0;j<nr-1;j++) for(let i=0;i<ns;i++){ const a=i0+j*ns+i, b=i0+j*ns+(i+1)%ns, c=a+ns, d=b+ns; g.ix.push(a,c,b, b,c,d); }
   if(top!=null) for(let i=0;i<ns;i++) g.ix.push(top,i0+i,i0+(i+1)%ns);
@@ -119,15 +119,38 @@ function gearHelm(I,hel,A,B,C){ return (x,y,z,part)=>{ let q;
     else if(part===1) q=gearTap(I,hel,RCH,x*5.0,(-0.063-y)*10.8); else q=gearTap(I,hel,RVI,0.5+z*4.1,(0.275-x)/0.20);
     const o=[]; for(let k=0;k<3;k++) o.push((A[k]*q[0]+B[k]*q[1]+C[k]*q[2])*0.84+[0.70,0.71,0.73][k]*q[3]+0.0085); return o; }; }
 
-/* A SECURITY MAN'S BODY (his head and his neck are a head's parts): a black long-sleeved top under a bright vest with two light bands, dark trousers, black boots, bare hands. Every vertex is a RECIPE
-   (10 numbers) posed each frame from his joints (r3d-getup.js body(), the riders' chain): the trunk between the frames of the pelvis and the chest, arms and legs as round tubes from joint to joint, the hands, the boots */
+/* A SECURITY MAN'S BODY (his head and his neck are a head's parts): a black long-sleeved top under a bright vest with two light bands, dark work trousers, black work boots, bare hands. Every vertex is a RECIPE
+   (10 numbers) posed each frame from his joints (r3d-getup.js body(), the riders' chain): kind 0 the trunk, between the frames of the pelvis and the chest; kind 1 a point of a FRAME posed each frame (its middle
+   and three axes: P = C + ou U + ov V + oa A, and so the normal). The frames: each arm and each leg is ONE skin from the shoulder (the hip) to the wrist (the ankle), its rings bent round the elbow (the knee) the
+   way a limb bends, closed up on the inside and opened on the outside; the shape is a man's (the round of the shoulder, the upper arm, the point of the elbow, the forearm thinning to the wrist out of a cuff; the
+   seat, the thigh, the knee, the calf, the trouser leg hanging to a hem over the boot), the forearm turned with the hand. The hands: a palm with its ball, four fingers of three bones and a thumb that close round
+   what he holds (r3d-brawl.js secHand: the way each palm faces, how far it is closed). The boots: a heel, a thick sole, a toe box, the shaft under the trousers */
 const TOR=[[0,-0.135,0.088,0.094,0.146,0],[0,-0.055,0.104,0.114,0.168,0],[0,0.012,0.108,0.112,0.166,0],[0,0.017,0.110,0.114,0.168,1],[0,0.072,0.108,0.110,0.164,1],[0,0.077,0.108,0.110,0.164,2],[0.5,0.122,0.103,0.105,0.156,2],[0.5,0.127,0.103,0.105,0.156,1],
   [1,0.000,0.112,0.108,0.164,1],[1,0.072,0.122,0.113,0.180,1],[1,0.077,0.122,0.113,0.181,2],[1,0.122,0.124,0.112,0.188,2],[1,0.127,0.124,0.112,0.189,1],[1,0.180,0.118,0.108,0.198,1],[1,0.232,0.100,0.098,0.202,1],[1,0.262,0.090,0.098,0.160,1],[1,0.286,0.080,0.096,0.110,3,0.012],[1,0.314,0.074,0.090,0.088,3,0.030]];   /* (3: the dark top's collar, round the neck, higher at the back) */   /* (which frame 0 .. 1, height, front, back, half width, 0 trousers 1 vest 2 band; a pair of rings at every edge: the bands are sharp) */
-const NTS=16, SEGR=[[[-0.03,0.044],[0.10,0.060],[0.35,0.059],[0.70,0.055],[1.10,0.050]],[[-0.10,0.053],[0.4,0.049],[1.0,0.038]],[[-0.10,0.104],[0.45,0.090],[1.07,0.074]],[[-0.08,0.074],[0.35,0.072],[0.75,0.068],[1.02,0.066]]];   /* (upper arm, forearm, thigh, shin: along, radius; sleeves and trouser legs hang loose, each runs into the next joint) */
-const BOOT=[[-0.080,0.038,0.040],[-0.035,0.047,0.075],[0.04,0.050,0.040],[0.12,0.047,0.002],[0.190,0.034,-0.040]], RK=10;   /* (along, half width, top; the sole at -0.088) */
+const NTS=16, RK=10;
+/* an arm, from the elbow (metres: - up to the shoulder, + down to the wrist): the radius on the inside of the bend (the biceps; the palm's side), on the outside (the triceps; the point of the elbow), to his body,
+   away from it; 0 the sleeve, 1 its cuff, 2 the dark under the cuff, 3 skin */
+const ARM=[[-0.345,0.024,0.026,0.022,0.028,0],[-0.326,0.044,0.047,0.038,0.050,0],[-0.300,0.053,0.057,0.045,0.060,0],[-0.262,0.056,0.058,0.046,0.064,0],[-0.215,0.054,0.055,0.046,0.060,0],
+  [-0.115,0.050,0.051,0.045,0.050,0],[-0.070,0.046,0.048,0.044,0.046,0],[-0.032,0.042,0.046,0.042,0.043,0],[0,0.040,0.048,0.041,0.042,0],[0.032,0.043,0.044,0.042,0.046,0],[0.072,0.042,0.040,0.043,0.047,0],
+  [0.120,0.038,0.036,0.040,0.042,0],[0.168,0.033,0.031,0.036,0.037,0],[0.212,0.030,0.028,0.033,0.034,0],[0.236,0.031,0.029,0.034,0.035,1],[0.250,0.030,0.028,0.033,0.034,1],[0.253,0.023,0.022,0.028,0.029,2],
+  [0.262,0.021,0.020,0.028,0.029,3],[0.278,0.020,0.019,0.029,0.030,3]];
+/* a leg, from the knee (- up to the hip, + down to the ankle): the back (the inside of the bend), the front, to the other leg, the outside; 0 the trousers, 1 the hem, 2 inside it */
+const LEG=[[-0.505,0.050,0.048,0.045,0.050,0],[-0.470,0.085,0.080,0.080,0.082,0],[-0.430,0.095,0.088,0.086,0.090,0],[-0.375,0.092,0.086,0.082,0.086,0],[-0.230,0.076,0.077,0.069,0.074,0],
+  [-0.085,0.063,0.066,0.060,0.062,0],[-0.035,0.060,0.064,0.058,0.060,0],[0,0.058,0.066,0.058,0.060,0],[0.040,0.061,0.063,0.058,0.060,0],[0.100,0.066,0.060,0.060,0.061,0],
+  [0.170,0.067,0.059,0.060,0.061,0],[0.330,0.062,0.058,0.058,0.059,0],[0.395,0.062,0.059,0.058,0.060,0],[0.418,0.063,0.060,0.059,0.061,1],[0.424,0.060,0.057,0.056,0.058,1],
+  [0.427,0.050,0.048,0.048,0.049,2],[0.433,0.047,0.045,0.045,0.046,2]];
+const LIMB=[[0.29,0.27,0.055],[0.43,0.45,0.075]];   /* (the bones as r3d-getup.js has them; how long the bend at the elbow, the knee is) */
+/* the right hand (the left one is its mirror), from the wrist: x along it, y out of the palm, z to the thumb. The palm: along, half width, the back, the palm */
+const PALM=[[-0.012,0.027,0.018,0.018],[0.004,0.033,0.016,0.018],[0.026,0.039,0.014,0.019],[0.050,0.042,0.013,0.017],[0.072,0.044,0.013,0.014],[0.090,0.043,0.012,0.011]];
+/* the fingers (the first .. the little one): the knuckle (along, across), how they spread, the three bones, the radius at the knuckle, at the middle joint, at the last one, at the tip */
+const FING=[[0.092,0.027,0.10,0.043,0.025,0.020,0.0094,0.0088,0.0078,0.0068],[0.096,0.008,0.02,0.047,0.029,0.021,0.0097,0.0090,0.0080,0.0070],[0.093,-0.011,-0.06,0.044,0.027,0.020,0.0090,0.0084,0.0074,0.0065],[0.085,-0.028,-0.15,0.034,0.020,0.018,0.0080,0.0074,0.0066,0.0058]];
+/* the thumb: its root in the ball of the hand, its three bones and their radii; the way each bone points, open and closed (round over the fingers) */
+const THB=[0.014,0.004,0.018], THL=[0.046,0.033,0.028], THR=[0.0135,0.0122,0.0108,0.0098], THO=[[0.66,0.22,0.72],[0.86,0.20,0.47],[0.94,0.15,0.30]], THC=[[0.70,0.50,0.50],[0.60,0.72,0.15],[0.25,0.40,-0.88]];
+/* the boot, from the ankle: along the foot, half width, the top (the sole is at -0.088) */
+const BOOT=[[-0.080,0.034,0.050],[-0.062,0.040,0.074],[-0.032,0.044,0.082],[0.000,0.045,0.080],[0.035,0.046,0.040],[0.075,0.050,0.002],[0.115,0.053,-0.022],[0.150,0.051,-0.036],[0.180,0.045,-0.045],[0.200,0.034,-0.054]];
 function stitchN(g,i0,nr,n){ for(let j=0;j<nr-1;j++) for(let i=0;i<n;i++){ const a=i0+j*n+i, b=i0+j*n+(i+1)%n, c=a+n, d=b+n; g.ix.push(a,c,b, b,c,d); } }
 function secGeo(o){
-  const g=geo(); g.rk=[]; const R=(a,b,c,d,e,f,h,i,j,k)=>{ g.rk.push(a,b||0,c||0,d||0,e||0,f||0,h||0,i||0,j||0,k||0); }, ao=(c,k)=>[c[0]*k,c[1]*k,c[2]*k];
+  const g=geo(); g.rk=[]; g.rd=[]; const R=(a,b,c,d,e,f,h,i,j,k)=>{ g.rk.push(a,b||0,c||0,d||0,e||0,f||0,h||0,i||0,j||0,k||0); }, ao=(c,k)=>[c[0]*k,c[1]*k,c[2]*k,c[3]];
   /* the trunk */
   const t0=g.p.length/3;
   for(let r=0;r<TOR.length;r++){ const T=TOR[r], w=T[0], y0=T[1];
@@ -137,18 +160,38 @@ function secGeo(o){
   stitchN(g,t0,TOR.length,NTS);
   { const b=vtx(g,0,-0.15,0,ao(o.trou,0.4)); R(0,0,0,-0.15,-0.41,0,0,-1,0); for(let i=0;i<NTS;i++) g.ix.push(b,t0+(i+1)%NTS,t0+i);
     const t=vtx(g,-0.008,0.320,0,o.top), l=t0+(TOR.length-1)*NTS; R(0,1,-0.008,0.580,0.320,0,0,1,0); for(let i=0;i<NTS;i++) g.ix.push(t,l+i,l+(i+1)%NTS); }
-  /* arms and legs: four tubes a side (sleeves black, trousers dark), the hands, the boots */
-  for(let sd=0;sd<2;sd++){
-    for(let q=0;q<4;q++){ const rings=SEGR[q], n=q<2?10:12, i0=g.p.length/3, seg=(q<2?q:q+2)+sd*2, cl=q<2?o.top:o.trou;
-      for(let r=0;r<rings.length;r++){ for(let i=0;i<n;i++){ const a=i/n*TAU; vtx(g,0,0,0,ao(cl,q===3&&r===rings.length-1?0.8:1)); R(1,seg,rings[r][0],rings[r][1],Math.cos(a),Math.sin(a)); } }
-      stitchN(g,i0,rings.length,n); }
-    { const i0=g.p.length/3, nl=6, nt=5; for(let j=0;j<=nt;j++){ const v=j/nt*PI, sv=Math.sin(v), cv=Math.cos(v); for(let i=0;i<nl;i++){ const u=i/nl*TAU, x=0.066*cv, y=0.021*sv*Math.cos(u), z=0.043*sv*Math.sin(u);   /* (an open hand: palm and fingers) */
-          const nx=x/0.004356, ny=y/0.000441, nz=z/0.00185, l=Math.hypot(nx,ny,nz)||1; vtx(g,x,y,z,o.skin); R(2,sd,x,y,z,nx/l,ny/l,nz/l); } }
-      for(let j=0;j<nt;j++) for(let i=0;i<nl;i++){ const a=i0+j*nl+i, b=i0+j*nl+(i+1)%nl, c=a+nl, d=b+nl; g.ix.push(a,b,c, b,d,c); } }
-    { const i0=g.p.length/3, n=8; for(const B of BOOT){ const yc=(B[2]-0.088)/2, hy=(B[2]+0.088)/2; for(let i=0;i<n;i++){ const a=i/n*TAU, c=Math.cos(a), s=Math.sin(a); sup(c,s,hy,hy,B[1],3,3,SO); const y=yc+SO[0], z=SO[1], ny=(y-yc)/(hy*hy), nz=z/(B[1]*B[1]), l=Math.hypot(ny,nz)||1;
-          vtx(g,B[0],y,z,y<-0.072?[0.06,0.055,0.05]:o.boot); R(3,sd,B[0],y,z,0,ny/l,nz/l); } }
-      stitchN(g,i0,BOOT.length,n); const h=vtx(g,-0.088,-0.02,0,o.boot); R(3,sd,-0.088,-0.02,0,-1,0,0); const t=vtx(g,0.205,-0.065,0,o.boot); R(3,sd,0.205,-0.065,0,1,0,0); const l=i0+(BOOT.length-1)*n;
-      for(let i=0;i<n;i++){ g.ix.push(h,i0+(i+1)%n,i0+i); g.ix.push(t,l+i,l+(i+1)%n); } } }
+  /* the frames, posed each frame: 0 a ring of a limb (which, along, how much it turns with the hand), 1 a palm, 2 a ring of a finger (side, finger, which), 3 of a thumb (side, which), 4 a boot */
+  const FR=(t,a,b,c)=>{ g.rd.push(t,a,b||0,c||0); return g.rd.length/4-1; };
+  /* a skin through rows (a frame; how far along; the cross-section round the frame's U and V), n round, closed at both ends; on his left side it is a mirror, so the winding is turned */
+  function loft(rows,n,flip,e0,e1){ const i0=g.p.length/3, N=rows.length, Q=rows.map(w=>{ const q=[]; for(let i=0;i<n;i++){ const a=i/n*TAU; q.push(w.sec(Math.cos(a),Math.sin(a))); } return q; });
+    for(let r=0;r<N;r++){ const w=rows[r], qa=Q[Math.max(0,r-1)], qb=Q[Math.min(N-1,r+1)], ds=rows[Math.min(N-1,r+1)].s-rows[Math.max(0,r-1)].s;
+      for(let i=0;i<n;i++){ const p=Q[r][i], pm=Q[r][(i+n-1)%n], pp=Q[r][(i+1)%n], tx=pp[0]-pm[0], ty=pp[1]-pm[1], sx=qb[i][0]-qa[i][0], sy=qb[i][1]-qa[i][1];
+        const nx=ty*ds, ny=-tx*ds, nz=tx*sy-ty*sx, l=Math.hypot(nx,ny,nz)||1; vtx(g,0,0,0,p[2]); R(1,w.f,p[0],p[1],w.oa||0,nx/l,ny/l,nz/l); } }
+    const w0=rows[0], w1=rows[N-1], p0=vtx(g,0,0,0,Q[0][0][2]), p1=vtx(g,0,0,0,Q[N-1][0][2]), l=i0+(N-1)*n; R(1,w0.f,w0.pu||0,0,(w0.oa||0)-e0,0,0,-1); R(1,w1.f,w1.pu||0,0,(w1.oa||0)+e1,0,0,1);
+    for(let r=0;r<N-1;r++) for(let i=0;i<n;i++){ const a=i0+r*n+i, b=i0+r*n+(i+1)%n, c=a+n, d=b+n; if(flip) g.ix.push(a,c,b, b,c,d); else g.ix.push(a,b,c, b,d,c); }
+    for(let i=0;i<n;i++){ const a=i0+i, b=i0+(i+1)%n, c=l+i, d=l+(i+1)%n; if(flip) g.ix.push(p0,a,b, p1,d,c); else g.ix.push(p0,b,a, p1,c,d); } }
+  /* the arms and the legs (shaded where a crease is: in the elbow, behind the knee, the armpit, between the legs, where the trousers break over the boot) */
+  for(let L=0;L<4;L++){ const arm=L<2, sg=L&1?1:-1, rows=[];
+    for(const r of arm?ARM:LEG){ const l=r[0], c0=r[5];
+      rows.push({f:FR(0,L,l,arm&&l>0?sst(0.02,0.26,l):0), s:l, sec:(c,s)=>{ const u=(c>=0?r[1]:r[2])*c, v=(s>=0?r[4]:r[3])*s;
+        const k=(arm?(c0===1?0.82:c0===2?0.30:1)*(1-0.30*Math.max(0,c)*G(l,0.035))*(1-0.30*Math.max(0,-s)*G(l+0.30,0.05))
+          :(c0===1?0.85:c0===2?0.28:1)*(1-0.26*Math.max(0,c)*G(l,0.045))*(1-0.40*Math.max(0,-s)*G(l+0.45,0.06))*(1-0.12*Math.max(0,-c)*G(l-0.37,0.012)))*(1-0.06*Math.max(0,-s));
+        return [u,v,ao(arm?(c0===3?o.skin:o.top):o.trou,k)]; }}); }
+    loft(rows,12,(arm?sg:-sg)<0,arm?0.010:0.012,arm?0.008:0.002); }
+  for(let sd=0;sd<2;sd++){ const fl=sd===0;
+    /* the palm (its ball under the thumb, the heel of the hand on the other side; lighter on the inside) */
+    { const f=FR(1,sd); loft(PALM.map(r=>({f,s:r[0],oa:r[0],sec:(c,s)=>{ sup(c,s,r[3],r[2],r[1],2.2,2.6,SO); let u=SO[0]; const v=SO[1]; if(c>0) u+=(0.0065*G(r[0]-0.030,0.022)*Math.max(0,s)+0.003*G(r[0]-0.045,0.03)*Math.max(0,-s))*c*1.6;
+        return [u,v,ao(o.skin,1+0.07*Math.max(0,c))]; }})),8,fl,0.006,0.008); }
+    /* the fingers (dark between them at the knuckles) */
+    for(let fi=0;fi<4;fi++){ const F=FING[fi], S=[-0.012,0,F[3],F[3]+F[4],F[3]+F[4]+F[5]-0.005], RR=[F[6]*1.03,F[6],F[7],F[8],F[9]], rows=[];
+      for(let s=0;s<5;s++) rows.push({f:FR(2,sd,fi,s),s:S[s],sec:(c,sn)=>[RR[s]*(c>0?1.04:0.94)*c,RR[s]*sn,ao(o.skin,(s===0?0.78:s===1&&c<0?0.92:1)*(c>0?1.05:1))]});
+      loft(rows,6,fl,0.004,F[9]*0.95); }
+    /* the thumb */
+    { const S=[0.010,THL[0],THL[0]+THL[1],THL[0]+THL[1]+0.020], rows=[]; for(let s=0;s<4;s++) rows.push({f:FR(3,sd,s),s:S[s],sec:(c,sn)=>[THR[s]*c,THR[s]*1.06*sn,ao(o.skin,s===0?0.9:1)]}); loft(rows,6,fl,0.006,0.010); }
+    /* the boot: flat under, a sole a little wider than the leather, the toe cap and the laces worn lighter */
+    { const f=FR(4,sd), rows=BOOT.map(r=>({f,s:r[0],oa:r[0],sec:(c,s)=>{ const hy=(r[2]+0.088)/2, yc=r[2]-hy; sup(c,s,hy,hy,r[1],2.6,5,SO); const u=yc+SO[0], sole=u<-0.066;
+        return [u,SO[1]*(sole?1.04:1),sole?[0.05,0.045,0.04,0.85]:ao(o.boot,1+(r[0]>0.11&&c>0.3?0.8:0)+(r[0]>0.02&&r[0]<0.1&&c>0.5?0.35:0))]; }}));
+      rows[0].pu=-0.02; rows[rows.length-1].pu=-0.068; loft(rows,8,false,0.008,0.012); } }
   return g; }
 
 /* smooth normals of a built geometry */
@@ -162,20 +205,24 @@ export function createBrawlLook(THREE,o){
   const lin=(hex,k)=>{ col.setHex(hex); return [col.r*(k||1),col.g*(k||1),col.b*(k||1)]; };
   /* the sizes: built once with a neutral man, rebuilt (same counts) for each fight */
   const neutral={skin:lin(SKIN[1]),hair:lin(HAIR[1]),lip:lin(0x8a4a3e),ws:1,ls:1,js:1,ns:1,hT:0.005,hO:1,hf:0.068,ht:0.052,nape:-0.055,stub:0};
-  const SECL=(o,v)=>({skin:o.skin,top:lin(0x3b4049),vest:lin(v||0xd6e63c),band:lin(0xb4b6b4),trou:lin(0x343a45),boot:lin(0x161616)});   /* (the security: bright vests over black) */
+  const RG=(c,r)=>{ c.push(r); return c; }, SECL=(o,v)=>({skin:o.skin,top:RG(lin(0x474c56),0.92),vest:RG(lin(v||0xd6e63c),0.82),band:RG(lin(0xb4b6b4),0.42),trou:RG(lin(0x3e4451),0.90),boot:RG(lin(0x161616),0.45)});   /* (the security: bright vests over black; cotton and twill matte, the light bands and the boots' leather with a sheen) */
   const h0=headGeo(neutral), h2=headGeo(neutral,true), n0=neckGeo(neutral), m0=helmGeo([0.5,0.1,0.1],[0.9,0.9,0.9],[0.02,0.02,0.02]), b0=secGeo(SECL(neutral));
   const HV=h0.p.length/3, HV2=h2.p.length/3, NV0=n0.p.length/3, MV=m0.p.length/3, BV=b0.p.length/3, DV=7, NV=2*HV+3*HV2+5*NV0+2*MV+3*BV+NSP*DV;
-  const pos=new Float32Array(NV*3), nor=new Float32Array(NV*3), colr=new Float32Array(NV*3);
+  const pos=new Float32Array(NV*3), nor=new Float32Array(NV*3), colr=new Float32Array(NV*3), rgh=new Float32Array(NV).fill(0.55);
   const idx=[]; let at=0;
   function part(g,n){ const P={s:at,n:n,bp:null,bn:null,on:false,c0:null}; if(g){ for(const i of g.ix) idx.push(i+at); } at+=n; return P; }
   const HD=[part(h0,HV),part(h0,HV)], NK=[part(n0,NV0),part(n0,NV0)], HM=[part(m0,MV),part(m0,MV)], SP=[];
   for(let i=0;i<NSP;i++){ const P=part(null,DV); for(let k=0;k<6;k++) idx.push(P.s,P.s+1+k,P.s+1+(k+1)%6); SP.push(P); }
-  const I_SEC=idx.length; for(let j=0;j<3;j++){ HD.push(part(h2,HV2)); NK.push(part(n0,NV0)); } const SB=[0,1,2].map(()=>part(b0,BV));   /* (the security's parts come last: drawn only once one of them is there) */
+  const I_SEC=idx.length, SB=[]; for(let j=0;j<3;j++){ HD.push(part(h2,HV2)); NK.push(part(n0,NV0)); SB.push(part(b0,BV)); } const I_MAN=(idx.length-I_SEC)/3;   /* (the security's parts come last, each man's together: drawn only up to the last one who is there) */
   const dgeo=new THREE.BufferGeometry(), aP=new THREE.BufferAttribute(pos,3), aN=new THREE.BufferAttribute(nor,3), aC=new THREE.BufferAttribute(colr,3); aP.setUsage(THREE.DynamicDrawUsage); aN.setUsage(THREE.DynamicDrawUsage); aC.setUsage(THREE.DynamicDrawUsage);
-  dgeo.setAttribute("position",aP); dgeo.setAttribute("normal",aN); dgeo.setAttribute("color",aC); dgeo.setIndex(new THREE.BufferAttribute(NV<65535?new Uint16Array(idx):new Uint32Array(idx),1)); dgeo.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e5);
-  const mesh=new THREE.Mesh(dgeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.55,metalness:0.0,side:THREE.DoubleSide})); mesh.name="mx-brawl-look"; mesh.frustumCulled=false; mesh.castShadow=false; mesh.receiveShadow=false; mesh.visible=false;
+  dgeo.setAttribute("position",aP); dgeo.setAttribute("normal",aN); dgeo.setAttribute("color",aC); const aR=new THREE.BufferAttribute(rgh,1); dgeo.setAttribute("rgh",aR); dgeo.setIndex(new THREE.BufferAttribute(NV<65535?new Uint16Array(idx):new Uint32Array(idx),1)); dgeo.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e5);
+  const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.55,metalness:0.0,side:THREE.DoubleSide});
+  mat.onBeforeCompile=sh=>{ /* (each vertex says how rough it is: the same one draw) */
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float rgh;\nvarying float vRgh;").replace("#include <begin_vertex>","#include <begin_vertex>\n\tvRgh=rgh;");
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying float vRgh;").replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n\troughnessFactor=vRgh;"); };
+  const mesh=new THREE.Mesh(dgeo,mat); mesh.name="mx-brawl-look"; mesh.frustumCulled=false; mesh.castShadow=false; mesh.receiveShadow=false; mesh.visible=false;
   /* a part's base shape (local) and colours from a built geometry */
-  function setBase(P,g){ P.bp=Float32Array.from(g.p); P.bn=normals(g); P.c0=Float32Array.from(g.c); P.th=Float32Array.from(g.th); P.y=Float32Array.from(g.y); colr.set(P.c0,P.s*3); aC.needsUpdate=true; }
+  function setBase(P,g){ P.bp=Float32Array.from(g.p); P.bn=normals(g); P.c0=Float32Array.from(g.c); P.th=Float32Array.from(g.th); P.y=Float32Array.from(g.y); colr.set(P.c0,P.s*3); aC.needsUpdate=true; if(g.r&&g.r.length===P.n){ rgh.set(g.r,P.s); aR.needsUpdate=true; } }
   function hide(P){ if(!P.on) return; for(let i=P.s*3;i<(P.s+P.n)*3;i+=3){ pos[i]=0; pos[i+1]=-1e4; pos[i+2]=0; } P.on=false; aP.needsUpdate=true; }
   function put(P,e,tx,ty,tz){ const bp=P.bp, bn=P.bn; let j=P.s*3; for(let i=0;i<P.n*3;i+=3,j+=3){ const x=bp[i], y=bp[i+1], z=bp[i+2], nx=bn[i], ny=bn[i+1], nz=bn[i+2];
       pos[j]=e[0]*x+e[3]*y+e[6]*z+tx; pos[j+1]=e[1]*x+e[4]*y+e[7]*z+ty; pos[j+2]=e[2]*x+e[5]*y+e[8]*z+tz; nor[j]=e[0]*nx+e[3]*ny+e[6]*nz; nor[j+1]=e[1]*nx+e[4]*ny+e[7]*nz; nor[j+2]=e[2]*nx+e[5]*ny+e[8]*nz; }
@@ -199,30 +246,81 @@ export function createBrawlLook(THREE,o){
       nor[j]=nx; nor[j+1]=ny; nor[j+2]=nz; } P.on=true; aP.needsUpdate=true; aN.needsUpdate=true; }
   const NG=[n0,n0,n0,n0,n0];
   /* ---------------- the security men: posed from their joints ---------------- */
-  const SG=new Float64Array(8*13), EP=new Float64Array(9), EB=[new Float64Array(9),new Float64Array(9)], HF=new Float64Array(24);
-  function segSet(n,ax,ay,az,bx,by,bz,rx,ry,rz){ let dx=bx-ax, dy=by-ay, dz=bz-az; const L=Math.hypot(dx,dy,dz)||1e-6; dx/=L; dy/=L; dz/=L; let k=rx*dx+ry*dy+rz*dz; if(Math.abs(k)>0.95){ rx=0; ry=1; rz=0; k=dy; }
-    let ux=rx-k*dx, uy=ry-k*dy, uz=rz-k*dz; const ul=Math.hypot(ux,uy,uz)||1; ux/=ul; uy/=ul; uz/=ul; const o=n*13; SG[o]=ax; SG[o+1]=ay; SG[o+2]=az; SG[o+3]=dx; SG[o+4]=dy; SG[o+5]=dz; SG[o+6]=L; SG[o+7]=ux; SG[o+8]=uy; SG[o+9]=uz; SG[o+10]=dy*uz-dz*uy; SG[o+11]=dz*ux-dx*uz; SG[o+12]=dx*uy-dy*ux; }
-  function poseSec(P,J,k){ const rk=P.rk, EC=RC[k]; basisQ(J,3,EP);
-    for(let sd=0;sd<2;sd++){ const sg=sd?1:-1, e=18+sd*9, kk=36+sd*10;
-      mv(EC,0,0.23,0.215*sg,V); segSet(sd*2,J[7]+V[0],J[8]+V[1],J[9]+V[2],J[e],J[e+1],J[e+2],EC[0],EC[1],EC[2]); segSet(sd*2+1,J[e],J[e+1],J[e+2],J[e+3],J[e+4],J[e+5],EC[0],EC[1],EC[2]);
-      mv(EP,0,-0.03,0.095*sg,V); segSet(4+sd*2,J[0]+V[0],J[1]+V[1],J[2]+V[2],J[kk],J[kk+1],J[kk+2],EP[0],EP[1],EP[2]); segSet(5+sd*2,J[kk],J[kk+1],J[kk+2],J[kk+3],J[kk+4],J[kk+5],EP[0],EP[1],EP[2]);
-      /* the hand: along the way it points, its back square to the forearm */
-      let hx=J[e+6], hy=J[e+7], hz=J[e+8]; const hl=Math.hypot(hx,hy,hz)||1; hx/=hl; hy/=hl; hz/=hl; const fo=(sd*2+1)*13, fx=SG[fo+3], fy=SG[fo+4], fz=SG[fo+5];
-      let zx=hy*fz-hz*fy, zy=hz*fx-hx*fz, zz=hx*fy-hy*fx, zl=Math.hypot(zx,zy,zz); if(zl<0.2){ zx=hy*EC[5]-hz*EC[4]; zy=hz*EC[3]-hx*EC[5]; zz=hx*EC[4]-hy*EC[3]; zl=Math.hypot(zx,zy,zz)||1; } zx/=zl; zy/=zl; zz/=zl;
-      const o=sd*12; HF[o]=J[e+3]+hx*0.058; HF[o+1]=J[e+4]+hy*0.058; HF[o+2]=J[e+5]+hz*0.058; HF[o+3]=hx; HF[o+4]=hy; HF[o+5]=hz; HF[o+6]=zy*hz-zz*hy; HF[o+7]=zz*hx-zx*hz; HF[o+8]=zx*hy-zy*hx; HF[o+9]=zx*sg; HF[o+10]=zy*sg; HF[o+11]=zz*sg;
-      basisQ(J,kk+6,EB[sd]); }
-    let j=P.s*3; for(let i=0;i<P.n;i++,j+=3){ const o=i*RK, kd=rk[o];
-      if(kd===0){ const w=rk[o+1], x=rk[o+2], yp=rk[o+3], yc=rk[o+4], z=rk[o+5], nx=rk[o+6], ny=rk[o+7], nz=rk[o+8];
+  const NRF=b0.rd.length/4, RD=Float32Array.from(b0.rd), RF=new Float64Array(NRF*12), EP=new Float64Array(9), EB=[new Float64Array(9),new Float64Array(9)];
+  const GM=new Float64Array(36), TW=new Float64Array(6), GOK=[false,false,false], LB=new Float64Array(80), HX=new Float64Array(32), FG=new Float64Array(144), TB=new Float64Array(48), OR=new Float64Array(3);
+  const wrapA=a=>a-TAU*Math.round(a/TAU);
+  /* the part of (x, y, z) square to the unit (ax, ay, az), as a unit, into OR (false when there is too little of it) */
+  function orth(x,y,z,ax,ay,az){ const n=Math.hypot(x,y,z)||1; x/=n; y/=n; z/=n; const d=x*ax+y*ay+z*az; x-=d*ax; y-=d*ay; z-=d*az; const l=Math.hypot(x,y,z); if(l<0.2) return false; OR[0]=x/l; OR[1]=y/l; OR[2]=z/l; return true; }
+  function setF(i,cx,cy,cz,ux,uy,uz,vx,vy,vz,ax,ay,az){ const f=i*12; RF[f]=cx; RF[f+1]=cy; RF[f+2]=cz; RF[f+3]=ux; RF[f+4]=uy; RF[f+5]=uz; RF[f+6]=vx; RF[f+7]=vy; RF[f+8]=vz; RF[f+9]=ax; RF[f+10]=ay; RF[f+11]=az; }
+  /* a frame given in a hand's own (the right hand's: on the left the thumb's side is turned over) */
+  function setH(i,sd,cx,cy,cz,ux,uy,uz,vx,vy,vz,ax,ay,az){ const o=sd*16, ms=HX[o+13], X0=HX[o], X1=HX[o+1], X2=HX[o+2], Y0=HX[o+3], Y1=HX[o+4], Y2=HX[o+5], Z0=HX[o+6]*ms, Z1=HX[o+7]*ms, Z2=HX[o+8]*ms;
+    setF(i,HX[o+9]+X0*cx+Y0*cy+Z0*cz,HX[o+10]+X1*cx+Y1*cy+Z1*cz,HX[o+11]+X2*cx+Y2*cy+Z2*cz, X0*ux+Y0*uy+Z0*uz,X1*ux+Y1*uy+Z1*uz,X2*ux+Y2*uy+Z2*uz, X0*vx+Y0*vy+Z0*vz,X1*vx+Y1*vy+Z1*vz,X2*vx+Y2*vy+Z2*vz, X0*ax+Y0*ay+Z0*az,X1*ax+Y1*ay+Z1*az,X2*ax+Y2*ay+Z2*az); }
+  /* the hands: X along each (the wrist bends 70 degrees at most), Y out of its palm (r3d-brawl.js secHand; else to his leg), Z = X x Y, the wrist, how far it is closed; then its fingers and its thumb in its own frame:
+     every bone of a finger turns towards the palm (at the knuckle, the middle joint, the last one), and they spread less as they close; the thumb comes round over them */
+  function hands(J,EC,HP){ for(let sd=0;sd<2;sd++){ const e=18+sd*9, o=sd*16, sg=sd?1:-1;
+      let fx=J[e+3]-J[e], fy=J[e+4]-J[e+1], fz=J[e+5]-J[e+2]; const fl=Math.hypot(fx,fy,fz)||1; fx/=fl; fy/=fl; fz/=fl;
+      let x=J[e+6], y=J[e+7], z=J[e+8]; const hl=Math.hypot(x,y,z)||1; x/=hl; y/=hl; z/=hl;
+      if(x*fx+y*fy+z*fz<0.34&&orth(x,y,z,fx,fy,fz)){ x=fx*0.34+OR[0]*0.94; y=fy*0.34+OR[1]*0.94; z=fz*0.34+OR[2]*0.94; }
+      if(!(HP&&orth(HP[sd*4],HP[sd*4+1],HP[sd*4+2],x,y,z))&&!orth(-sg*EC[6],-sg*EC[7],-sg*EC[8],x,y,z)&&!orth(-EC[0],-EC[1],-EC[2],x,y,z)) orth(EC[3],EC[4],EC[5],x,y,z);
+      const a=OR[0], b=OR[1], c=OR[2], gr=clamp(HP?HP[sd*4+3]:0.35,0,1);
+      HX[o]=x; HX[o+1]=y; HX[o+2]=z; HX[o+3]=a; HX[o+4]=b; HX[o+5]=c; HX[o+6]=y*c-z*b; HX[o+7]=z*a-x*c; HX[o+8]=x*b-y*a; HX[o+9]=J[e+3]; HX[o+10]=J[e+4]; HX[o+11]=J[e+5]; HX[o+12]=gr; HX[o+13]=sg;
+      for(let fi=0;fi<4;fi++){ const F=FING[fi], cu=clamp(gr*(1+0.06*fi),0,1), sp=F[2]*(1-0.7*gr), cb=Math.cos(sp), sb=Math.sin(sp), q=(sd*4+fi)*18, t1=1.35*cu, t2=t1+1.70*cu, t3=t2+1.0*cu;
+        FG[q]=cb; FG[q+1]=sb; FG[q+2]=t1; FG[q+3]=t2; FG[q+4]=t3; let px=F[0], py=-0.002, pz=F[1]; FG[q+5]=px; FG[q+6]=py; FG[q+7]=pz;
+        for(let k=0;k<3;k++){ const t=k===0?t1:k===1?t2:t3, l=F[3+k], ct=Math.cos(t); px+=l*ct*cb; py+=l*Math.sin(t); pz+=l*ct*sb; FG[q+8+k*3]=px; FG[q+9+k*3]=py; FG[q+10+k*3]=pz; } }
+      let bx=THB[0], by=THB[1], bz=THB[2]; const tq=sd*24;
+      for(let s=0;s<3;s++){ let dx=lerp(THO[s][0],THC[s][0],gr), dy=lerp(THO[s][1],THC[s][1],gr), dz=lerp(THO[s][2],THC[s][2],gr); const l=Math.hypot(dx,dy,dz)||1; dx/=l; dy/=l; dz/=l;
+        TB[tq+s*6]=bx; TB[tq+s*6+1]=by; TB[tq+s*6+2]=bz; TB[tq+s*6+3]=dx; TB[tq+s*6+4]=dy; TB[tq+s*6+5]=dz; bx+=dx*THL[s]; by+=dy*THL[s]; bz+=dz*THL[s]; } } }
+  /* the limbs: the middle joint, the ways of the two bones, the bend, the way it bends (kept from picture to picture: square to the upper bone, turned to this picture's as soon as the limb is bent enough to tell),
+     how long the bones are; the turn of the forearm (the palm's side of the wrist to the way the palm faces, within what a forearm turns) */
+  function limbs(J,EC,jj){ for(let L=0;L<4;L++){ const arm=L<2, sd=L&1, sg=sd?1:-1, o=L*20, m=arm?18+sd*9:36+sd*10, q=(jj*4+L)*3, e=arm?EC:EP, es=arm?1:-1;
+      if(arm) mv(EC,0,0.23,0.215*sg,V); else mv(EP,0,-0.03,0.095*sg,V); const rx=(arm?J[7]:J[0])+V[0], ry=(arm?J[8]:J[1])+V[1], rz=(arm?J[9]:J[2])+V[2];
+      const bx=J[m], by=J[m+1], bz=J[m+2]; let ux=bx-rx, uy=by-ry, uz=bz-rz; const LU=Math.hypot(ux,uy,uz)||1e-6; ux/=LU; uy/=LU; uz/=LU;
+      let lx=J[m+3]-bx, ly=J[m+4]-by, lz=J[m+5]-bz; const LL=Math.hypot(lx,ly,lz)||1e-6; lx/=LL; ly/=LL; lz/=LL;
+      const gx=uy*lz-uz*ly, gy=uz*lx-ux*lz, gz=ux*ly-uy*lx, sn=Math.hypot(gx,gy,gz), th=Math.atan2(sn,ux*lx+uy*ly+uz*lz);
+      if(!GOK[jj]){ GM[q]=e[6]*es; GM[q+1]=e[7]*es; GM[q+2]=e[8]*es; }
+      if(!orth(GM[q],GM[q+1],GM[q+2],ux,uy,uz)&&!orth(e[6]*es,e[7]*es,e[8]*es,ux,uy,uz)) orth(EC[0],EC[1],EC[2],ux,uy,uz);
+      let mx=OR[0], my=OR[1], mz=OR[2];
+      if(sn>1e-5){ const k=sst(0.03,0.20,sn); mx+=(gx/sn-mx)*k; my+=(gy/sn-my)*k; mz+=(gz/sn-mz)*k; const l=Math.hypot(mx,my,mz)||1; mx/=l; my/=l; mz/=l; }
+      GM[q]=mx; GM[q+1]=my; GM[q+2]=mz;
+      LB[o]=bx; LB[o+1]=by; LB[o+2]=bz; LB[o+3]=ux; LB[o+4]=uy; LB[o+5]=uz; LB[o+6]=lx; LB[o+7]=ly; LB[o+8]=lz; LB[o+9]=th; LB[o+11]=mx; LB[o+12]=my; LB[o+13]=mz;
+      LB[o+14]=LU/LIMB[arm?0:1][0]; LB[o+15]=LL/LIMB[arm?0:1][1]; LB[o+16]=0; LB[o+17]=arm?sg:-sg;
+      if(arm){ const h=sd*16, w=jj*2+sd; let tau=TW[w];
+        if(orth(mx,my,mz,lx,ly,lz)){ const g0=OR[0], g1=OR[1], g2=OR[2], f0=g1*lz-g2*ly, f1=g2*lx-g0*lz, f2=g0*ly-g1*lx;
+          if(orth(HX[h+3],HX[h+4],HX[h+5],lx,ly,lz)) tau=Math.atan2((OR[0]*g0+OR[1]*g1+OR[2]*g2)*sg,OR[0]*f0+OR[1]*f1+OR[2]*f2); }
+        if(GOK[jj]) tau=TW[w]+wrapA(tau-TW[w]); TW[w]=clamp(tau,-3.0,0.8); LB[o+16]=TW[w]; } }
+    GOK[jj]=true; }
+  /* a ring of a limb: its way between the two bones' (all of the upper one's above the bend, all of the lower one's below it), on the curve through the joint, turned with the hand on the forearm */
+  function limbRing(i,L,l,tw){ const o=L*20, dl=LIMB[L<2?0:1][2], w=sst(-dl,dl,l), th=LB[o+9];
+    let a=1-w, b=w; if(th>1e-3){ const s=Math.sin(th); a=Math.sin((1-w)*th)/s; b=Math.sin(w*th)/s; }
+    let dx=LB[o+3]*a+LB[o+6]*b, dy=LB[o+4]*a+LB[o+7]*b, dz=LB[o+5]*a+LB[o+8]*b; const dn=Math.hypot(dx,dy,dz)||1; dx/=dn; dy/=dn; dz/=dn;
+    const le=l*(l<0?LB[o+14]:LB[o+15]), sl=LB[o+17]; orth(LB[o+11],LB[o+12],LB[o+13],dx,dy,dz); const gx=OR[0], gy=OR[1], gz=OR[2];
+    let ux=gy*dz-gz*dy, uy=gz*dx-gx*dz, uz=gx*dy-gy*dx, vx=gx*sl, vy=gy*sl, vz=gz*sl; const t=LB[o+16]*tw;
+    if(t!==0){ const c=Math.cos(t), s=Math.sin(t), px=ux, py=uy, pz=uz; ux=c*px+s*vx; uy=c*py+s*vy; uz=c*pz+s*vz; vx=c*vx-s*px; vy=c*vy-s*py; vz=c*vz-s*pz; }
+    setF(i,LB[o]+dx*le,LB[o+1]+dy*le,LB[o+2]+dz*le,ux,uy,uz,vx,vy,vz,dx,dy,dz); }
+  /* a ring of a finger: inside the palm, at the knuckle, the middle joint, the last joint (each half way between its two bones), by the tip */
+  function fingRing(i,sd,fi,s){ const q=(sd*4+fi)*18, cb=FG[q], sb=FG[q+1]; let th, cx, cy, cz;
+    if(s===0){ th=0; cx=FG[q+5]-0.012*cb; cy=FG[q+6]; cz=FG[q+7]-0.012*sb; }
+    else if(s<4){ const k=q+5+(s-1)*3; th=s===1?FG[q+2]*0.5:(FG[q+s]+FG[q+s+1])*0.5; cx=FG[k]; cy=FG[k+1]; cz=FG[k+2]; }
+    else { th=FG[q+4]; const ct=Math.cos(th); cx=FG[q+14]-0.005*ct*cb; cy=FG[q+15]-0.005*Math.sin(th); cz=FG[q+16]-0.005*ct*sb; }
+    const ct=Math.cos(th), st=Math.sin(th); setH(i,sd,cx,cy,cz,-st*cb,ct,-st*sb,-sb,0,cb,ct*cb,st,ct*sb); }
+  /* a ring of a thumb: in the ball of the hand, at its two joints (half way), towards the tip */
+  function thumbRing(i,sd,s){ const t=sd*24; let cx, cy, cz, ax, ay, az;
+    if(s===0){ ax=TB[t+3]; ay=TB[t+4]; az=TB[t+5]; cx=TB[t]+ax*0.010; cy=TB[t+1]+ay*0.010; cz=TB[t+2]+az*0.010; }
+    else if(s<3){ const k=t+s*6; ax=TB[k-3]+TB[k+3]; ay=TB[k-2]+TB[k+4]; az=TB[k-1]+TB[k+5]; const l=Math.hypot(ax,ay,az)||1; ax/=l; ay/=l; az/=l; cx=TB[k]; cy=TB[k+1]; cz=TB[k+2]; }
+    else { const k=t+12; ax=TB[k+3]; ay=TB[k+4]; az=TB[k+5]; cx=TB[k]+ax*0.020; cy=TB[k+1]+ay*0.020; cz=TB[k+2]+az*0.020; }
+    orth(-0.3,-0.9,0.3,ax,ay,az); const vx=OR[0], vy=OR[1], vz=OR[2]; setH(i,sd,cx,cy,cz,vy*az-vz*ay,vz*ax-vx*az,vx*ay-vy*ax,vx,vy,vz,ax,ay,az); }
+  function poseSec(P,J,k,HP){ const rk=P.rk, EC=RC[k], jj=k-2; basisQ(J,3,EP); basisQ(J,42,EB[0]); basisQ(J,52,EB[1]); hands(J,EC,HP); limbs(J,EC,jj);
+    for(let i=0;i<NRF;i++){ const r=i*4, t=RD[r], a=RD[r+1];
+      if(t===0) limbRing(i,a,RD[r+2],RD[r+3]); else if(t===1) setH(i,a,0,0,0,0,1,0,0,0,1,1,0,0); else if(t===2) fingRing(i,a,RD[r+2],RD[r+3]); else if(t===3) thumbRing(i,a,RD[r+2]);
+      else { const e=EB[a], b=39+a*10; setF(i,J[b],J[b+1],J[b+2],e[3],e[4],e[5],e[6],e[7],e[8],e[0],e[1],e[2]); } }
+    let j=P.s*3; for(let i=0;i<P.n;i++,j+=3){ const o=i*RK;
+      if(rk[o]===0){ const w=rk[o+1], x=rk[o+2], yp=rk[o+3], yc=rk[o+4], z=rk[o+5], nx=rk[o+6], ny=rk[o+7], nz=rk[o+8];
         const ax=J[0]+EP[0]*x+EP[3]*yp+EP[6]*z, ay=J[1]+EP[1]*x+EP[4]*yp+EP[7]*z, az=J[2]+EP[2]*x+EP[5]*yp+EP[8]*z, bx=J[7]+EC[0]*x+EC[3]*yc+EC[6]*z, by=J[8]+EC[1]*x+EC[4]*yc+EC[7]*z, bz=J[9]+EC[2]*x+EC[5]*yc+EC[8]*z;
         pos[j]=lerp(ax,bx,w); pos[j+1]=lerp(ay,by,w); pos[j+2]=lerp(az,bz,w);
         nor[j]=lerp(EP[0]*nx+EP[3]*ny+EP[6]*nz,EC[0]*nx+EC[3]*ny+EC[6]*nz,w); nor[j+1]=lerp(EP[1]*nx+EP[4]*ny+EP[7]*nz,EC[1]*nx+EC[4]*ny+EC[7]*nz,w); nor[j+2]=lerp(EP[2]*nx+EP[5]*ny+EP[8]*nz,EC[2]*nx+EC[5]*ny+EC[8]*nz,w); }
-      else if(kd===1){ const g=rk[o+1]*13, t=rk[o+2]*SG[g+6], r=rk[o+3], c=rk[o+4], sn=rk[o+5], nx=SG[g+7]*c+SG[g+10]*sn, ny=SG[g+8]*c+SG[g+11]*sn, nz=SG[g+9]*c+SG[g+12]*sn;
-        pos[j]=SG[g]+SG[g+3]*t+nx*r; pos[j+1]=SG[g+1]+SG[g+4]*t+ny*r; pos[j+2]=SG[g+2]+SG[g+5]*t+nz*r; nor[j]=nx; nor[j+1]=ny; nor[j+2]=nz; }
-      else if(kd===2){ const h=rk[o+1]*12, x=rk[o+2], y=rk[o+3], z=rk[o+4], nx=rk[o+5], ny=rk[o+6], nz=rk[o+7];
-        pos[j]=HF[h]+HF[h+3]*x+HF[h+6]*y+HF[h+9]*z; pos[j+1]=HF[h+1]+HF[h+4]*x+HF[h+7]*y+HF[h+10]*z; pos[j+2]=HF[h+2]+HF[h+5]*x+HF[h+8]*y+HF[h+11]*z;
-        nor[j]=HF[h+3]*nx+HF[h+6]*ny+HF[h+9]*nz; nor[j+1]=HF[h+4]*nx+HF[h+7]*ny+HF[h+10]*nz; nor[j+2]=HF[h+5]*nx+HF[h+8]*ny+HF[h+11]*nz; }
-      else { const sd=rk[o+1], e=EB[sd], a=39+sd*10, x=rk[o+2], y=rk[o+3], z=rk[o+4], nx=rk[o+5], ny=rk[o+6], nz=rk[o+7];
-        pos[j]=J[a]+e[0]*x+e[3]*y+e[6]*z; pos[j+1]=J[a+1]+e[1]*x+e[4]*y+e[7]*z; pos[j+2]=J[a+2]+e[2]*x+e[5]*y+e[8]*z; nor[j]=e[0]*nx+e[3]*ny+e[6]*nz; nor[j+1]=e[1]*nx+e[4]*ny+e[7]*nz; nor[j+2]=e[2]*nx+e[5]*ny+e[8]*nz; } }
+      else { const f=rk[o+1]*12, ou=rk[o+2], ov=rk[o+3], oa=rk[o+4], nu=rk[o+5], nv=rk[o+6], na=rk[o+7];
+        pos[j]=RF[f]+RF[f+3]*ou+RF[f+6]*ov+RF[f+9]*oa; pos[j+1]=RF[f+1]+RF[f+4]*ou+RF[f+7]*ov+RF[f+10]*oa; pos[j+2]=RF[f+2]+RF[f+5]*ou+RF[f+8]*ov+RF[f+11]*oa;
+        nor[j]=RF[f+3]*nu+RF[f+6]*nv+RF[f+9]*na; nor[j+1]=RF[f+4]*nu+RF[f+7]*nv+RF[f+10]*na; nor[j+2]=RF[f+5]*nu+RF[f+8]*nv+RF[f+11]*na; } }
     P.on=true; aP.needsUpdate=true; aN.needsUpdate=true; }
   /* ---------------- the blood ---------------- */
   const BLD=lin(BLOODHEX), BLD2=lin(0x5a0709);
@@ -310,6 +408,7 @@ export function createBrawlLook(THREE,o){
     for(let j=0;j<3;j++){ const r=rng(PL.seed*5.77+j*1.913+0.31), si=Math.floor(r()*5)%5, sk=lin(SKIN[si],0.92), hr=lin(si>=3?HAIR[3]:HAIR[Math.floor(r()*6)%6],0.80);
       const man={skin:sk,hair:hr,lip:[sk[0]*0.78,sk[1]*0.52,sk[2]*0.50],ws:0.98+0.08*r(),ls:0.98+0.05*r(),js:1.0+0.10*r(),ns:0.95+0.25*r(),hT:0.003+0.003*r(),hO:0.84+0.14*r(),hf:0.062+0.014*r(),ht:0.046+0.012*r(),nape:-0.060+0.014*r(),stub:r()<0.5?0.25:0,nb:0.86};
       setBase(HD[2+j],headGeo(man,true)); const ng=neckGeo(man); NG[2+j]=ng; setBase(NK[2+j],ng); const bg=secGeo(SECL(man,j===2?0xe2cf3a:0xd6e63c)); setBase(SB[j],bg); SB[j].rk=Float32Array.from(bg.rk); hide(HD[2+j]); hide(NK[2+j]); hide(SB[j]); }
+    GOK[0]=GOK[1]=GOK[2]=false; TW.fill(0);   /* (the ways their elbows and knees bend, the turn of their forearms: found again) */
     F.secOwn=true; F.look=API;   /* (r3d-brawl.js: the crew's figures are not wanted now; F.look: for the tests) */
     makeSpots(F);
     for(let n=0;n<2;n++){ const H=HL[n], h=PL.helm[n]||null; H.h=h; H.stage=0; H.rest=false; H.n=n; if(!h){ H.tL=H.tS=H.tR=9e9; hide(HM[n]); continue; }
@@ -334,8 +433,8 @@ export function createBrawlLook(THREE,o){
       if(off){ put(HD[k],RH[k],HO[k][0],HO[k][1],HO[k][2]); neck(k); } else { hide(HD[k]); hide(NK[k]); } void r; }
     paintT-=dt; if(paintT<=0){ paintT=0.1; for(let k=0;k<2;k++) if(HD[k].on) paint(k,T,PL); }
     /* the security men */
-    for(let j=0;j<3;j++){ const J=F.secJ?F.secJ(j):null, k=2+j; if(!J){ hide(HD[k]); hide(NK[k]); hide(SB[j]); continue; } frames(k,J); put(HD[k],RH[k],HO[k][0],HO[k][1],HO[k][2]); neck(k); poseSec(SB[j],J,k); }
-    dgeo.setDrawRange(0,SB[0].on||SB[1].on||SB[2].on?idx.length:I_SEC);
+    for(let j=0;j<3;j++){ const J=F.secJ?F.secJ(j):null, k=2+j; if(!J){ hide(HD[k]); hide(NK[k]); hide(SB[j]); continue; } frames(k,J); put(HD[k],RH[k],HO[k][0],HO[k][1],HO[k][2]); neck(k); poseSec(SB[j],J,k,F.secHand?F.secHand(j):null); }
+    let nOn=0; for(let j=0;j<3;j++) if(SB[j].on||HD[2+j].on) nOn=j+1; dgeo.setDrawRange(0,I_SEC+nOn*I_MAN);
     for(const H of HL) if(H.h) helmStep(H,F,men,T,dt);
     /* the drops */
     for(let i=0;i<nSp;i++){ const s=SPOTS[i], P=SP[i]; if(T<s.t||!HD[s.man].on&&s.kind!==3){ hide(P); continue; }

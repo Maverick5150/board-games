@@ -41,7 +41,8 @@ export function createBrawl(o){
   const gyOf=o.gy, dirtOf=o.dirt||null, M=[newMan(0),newMan(1)], SEC=[];
   for(let k=0;k<3;k++) SEC.push({x:0,z:0,h:0,v:0,g:0,act:"stand",on:false,col:"s",ph:k*1.7+0.4,since:0,sx:0,sz:0,hide:true,t:0,who:-1,k:"wrap",px:0,pz:0,side:1,
     P:{world:{gy:o.gy},mem:null,mev:null,memT:null,G:null,Jw:null}, J:new Float64Array(NJ), posed:false, ph2:0, lx:0, lz:0,
-    W:[new Float64Array(3),new Float64Array(3)], E:[new Float64Array(3),new Float64Array(3)], H:[new Float64Array(3),new Float64Array(3)]});
+    W:[new Float64Array(3),new Float64Array(3)], E:[new Float64Array(3),new Float64Array(3)], H:[new Float64Array(3),new Float64Array(3)],
+    HP:new Float64Array(8), PN:new Float64Array(6), PG:new Float64Array(2), PW:new Float64Array(2)});   /* (HP: per hand the way the palm faces and how far it is closed, for the look) */
   let S=null, T=0, on=false;
   M.forEach(m=>{ m.P.world.gy=gyOf; });
   const role=k=>S.st===1?1-k:k, manOf=r=>S.st===1?1-r:r;
@@ -332,7 +333,10 @@ export function createBrawl(o){
   /* ---------------- the security: three men, one after the other, from behind ---------------- */
   const AT=new Float64Array(2);
   function grabAt(j,out){ const q=SEC[j]; if(q.who<0){ const a=M[0], b=M[1], mx=(a.x+b.x)/2, mz=(a.z+b.z)/2, ux=b.x-a.x, uz=b.z-a.z, ul=Math.hypot(ux,uz)||1; out[0]=mx-uz/ul*0.50*q.side; out[1]=mz+ux/ul*0.50*q.side; return out; }
-    const m=M[manOf(q.who)], c=Math.cos(m.f), s=Math.sin(m.f); out[0]=m.x-c*0.42; out[1]=m.z-s*0.42; return out; }
+    const m=M[manOf(q.who)], c=Math.cos(m.f), s=Math.sin(m.f), J=m.Js; if(m.gnd&&!m.risen){ out[0]=m.x-c*0.42; out[1]=m.z-s*0.42; return out; }
+    /* pressed to his back, so that the arms round him bend at the elbows (a man who drags leans back: closer), never into his seat */
+    const D=q.act==="pull"?0.22:q.act==="hold"?0.40:q.act==="lead"?0.42:0.36, bx=J[7]-m.x, bz=J[9]-m.z, la=-bx*s+bz*c, b=Math.min(bx*c+bz*s-D,-0.22);
+    out[0]=m.x+c*b-s*la; out[1]=m.z+s*b+c*la; return out; }
   function stepSec(dt){
     const PL=S.plan;
     for(let j=0;j<SEC.length;j++){ const q=SEC[j]; if(!q.on) continue;
@@ -376,8 +380,8 @@ export function createBrawl(o){
       C[42+f*2]=hd; C[43+f*2]=toe*mv; C[36+f*3]=Math.cos(hd); C[37+f*3]=0.05; C[38+f*3]=Math.sin(hd); }
     /* the hips and the chest: forward at a run (the hips turn with the legs, the shoulders against them), braced and leaning back when he drags */
     let lean=0.05+0.15*runK*mv, crouch=0.02*mv+0.05*runK; const twist=0.16*mv*Math.sin(q.ph2*TAU), bob=(0.012+0.025*runK)*mv*Math.cos(q.ph2*2*TAU);
-    if(act==="ready"){ lean=0.16; crouch=0.06; } else if(act==="wrap"){ lean=0.26; crouch=0.07; } else if(act==="pull"){ lean=-0.12+0.06*Math.sin(T*5.3+j); crouch=0.09; } else if(act==="hold"){ lean=0.02; crouch=0.05; } else if(act==="block"){ lean=0.10; crouch=0.05; }
-    let y=gyOf(q.x,q.z)+HIP-crouch+bob;
+    if(act==="ready"){ lean=0.16; crouch=0.06; } else if(act==="wrap"){ lean=0.26; crouch=0.07; } else if(act==="pull"){ lean=-0.08+0.05*Math.sin(T*5.3+j); crouch=0.09; } else if(act==="hold"){ lean=0.02; crouch=0.05; } else if(act==="block"){ lean=0.10; crouch=0.05; }
+    let y=gyOf(q.x,q.z)+HIP+0.025-crouch+bob;   /* (a little taller than a rider in his boots: he stands, he does not squat) */
     for(let f=0;f<2;f++){ const sg=f?1:-1, hx=q.x-s*0.095*sg, hz=q.z+c*0.095*sg, dx=C[30+f*3]-hx, dz=C[32+f*3]-hz, top=C[31+f*3]+0.03+Math.sqrt(Math.max(0.05,0.868*0.868-dx*dx-dz*dz)), q2=(top-y)/0.012; y=q2>30?y:q2<-30?top:y-0.012*Math.log(1+Math.exp(-q2)); }
     C[0]=q.x; C[1]=y; C[2]=q.z; tilt(C,3,h+twist,lean*0.5,0); tilt(C,6,h-twist*0.8,lean,0);
     /* the head: at the man he is after (the one between them: at one, then the other) */
@@ -387,20 +391,29 @@ export function createBrawl(o){
     /* the arms: elbows bent and swinging against the legs at a run, hanging when he stands; then on the man */
     shoulders();
     for(let a=0;a<2;a++){ const hs=a?1:-1, sw=Math.sin(q.ph2*TAU+(a?0:PI))*mv;
-      cPt(0.05+(0.16+0.12*runK)*sw,lerp(-0.34,-0.08+0.08*runK,Math.max(mv*0.6,runK))+0.06*Math.abs(sw)*runK,hs*0.23,TG); cDir(-0.5,-1,hs*0.3,A3); cDir(0.3,lerp(-1,0.3,runK),-hs*0.2,GD);
+      cPt(0.08+(0.16+0.12*runK)*sw,lerp(-0.31,-0.08+0.08*runK,Math.max(mv*0.6,runK))+0.06*Math.abs(sw)*runK,hs*0.235,TG);   /* (standing: the hand by his thigh, the elbow a little bent, never locked) */ cDir(-0.5,-1,hs*0.3,A3); cDir(0.3,lerp(-1,0.3,runK),-hs*0.2,GD);
       setArm(q,a,TG[0],TG[1],TG[2],A3[0],A3[1],A3[2],GD[0],GD[1],GD[2]); }
+    const PN=q.PN, PG=q.PG, PW=q.PW; PW[0]=PW[1]=0;   /* (per hand: what the palm is on, how far the hand closes round it, how much) */
     if(tgt&&(act==="ready"||grip)){ const J=tgt.Js, w=sst(q.t-0.35,q.t+0.05,T)*(act==="ready"?0.5:1);
-      for(let a=0;a<2;a++){ const hs=a?1:-1;
-        if(act==="lead"&&a===1) chestPt(J,-0.15,0.12,0.06,TG);   /* (a hand on his back) */
-        else if(act==="hold"&&a===1||act==="lead"&&a===0){ const e=a?27:18; chestPt(J,0,0.23,0.215*hs,SP); TG[0]=(SP[0]+J[e])/2; TG[1]=(SP[1]+J[e+1])/2; TG[2]=(SP[2]+J[e+2])/2; }   /* (his upper arm, from behind) */
-        else chestPt(J,0.13,act==="pull"?0.12:0.08,0.06*hs,TG);   /* (both arms round his chest, the hands locked in front of it) */
-        cDir(-0.1,-0.4,hs,A3); cDir(0.2,0,-hs,GD); mixArm(q,a,w,TG[0],TG[1],TG[2],A3[0],A3[1],A3[2],GD[0],GD[1],GD[2]); } }
-    if(act==="block"){ for(let a=0;a<2;a++){ const hs=a?1:-1; let best=0, bd=-9; for(let k=0;k<2;k++){ const m=M[k], d=((m.x-q.x)*(-s)+(m.z-q.z)*c)*hs; if(d>bd){ bd=d; best=k; } }
+      for(let a=0;a<2;a++){ const hs=a?1:-1, p=a*3; let g=0.8; cDir(0.2,0,-hs,GD);
+        if(act==="lead"&&a===1){ chestPt(J,-0.13,0.12,0.06,TG); rot(J,10,1,0,0,VV,0); PN[p]=VV[0]; PN[p+1]=VV[1]; PN[p+2]=VV[2]; g=0.12; }   /* (a flat hand on his back) */
+        else if(act==="hold"&&a===1||act==="lead"&&a===0){ /* (his upper arm, from behind: the palm on the back of it, the fingers round the outside) */
+          const e=a?27:18; chestPt(J,0,0.23,0.215*hs,SP); const ax=(SP[0]+J[e])/2, ay=(SP[1]+J[e+1])/2, az=(SP[2]+J[e+2])/2; rot(J,10,-0.065,-0.01,0.02*hs,VV,0);
+          TG[0]=ax+VV[0]; TG[1]=ay+VV[1]; TG[2]=az+VV[2]; PN[p]=-VV[0]; PN[p+1]=-VV[1]; PN[p+2]=-VV[2]; rot(J,10,0.75,-0.1,0.65*hs,GD,0); g=0.85; }
+        else if(act==="hold"){ chestPt(J,-0.085,0.295,0.17*hs,TG); rot(J,10,0.94,-0.34,0,GD,0); rot(J,10,0.25,-0.97,0,VV,0); PN[p]=VV[0]; PN[p+1]=VV[1]; PN[p+2]=VV[2]; g=0.7; }   /* (his other shoulder, the hand over the top of it) */
+        else { chestPt(J,0.13,act==="pull"?0.12:0.08,0.06*hs,TG); PN[p]=J[7]-TG[0]; PN[p+1]=J[8]-TG[1]; PN[p+2]=J[9]-TG[2]; }   /* (both arms round his chest, the hands locked in front of it, the palms on it) */
+        cDir(-0.1,-0.4,hs,A3); mixArm(q,a,w,TG[0],TG[1],TG[2],A3[0],A3[1],A3[2],GD[0],GD[1],GD[2]); PW[a]=w; PG[a]=g; } }
+    if(act==="block"){ const bw=sst(q.t-0.2,q.t+0.3,T); for(let a=0;a<2;a++){ const hs=a?1:-1; let best=0, bd=-9; for(let k=0;k<2;k++){ const m=M[k], d=((m.x-q.x)*(-s)+(m.z-q.z)*c)*hs; if(d>bd){ bd=d; best=k; } }
         /* a flat hand on the chest of the man on that side while he is in reach; when they are dragged apart: palms out to him, elbows bent ("easy, easy") */
-        chestPt(M[best].Js,0.14,0.10,0,TG); const rw=sst(0.95,0.72,Math.hypot(TG[0]-SH[a][0],TG[1]-SH[a][1],TG[2]-SH[a][2])); cPt(0.24,0.12,hs*0.30,SP); TG[0]=lerp(SP[0],TG[0],rw); TG[1]=lerp(SP[1],TG[1],rw); TG[2]=lerp(SP[2],TG[2],rw);
-        cDir(-0.2,-0.6,hs,A3); cDir(0.15,lerp(0.9,0.3,rw),hs*0.5,GD); mixArm(q,a,sst(q.t-0.2,q.t+0.3,T),TG[0],TG[1],TG[2],A3[0],A3[1],A3[2],GD[0],GD[1],GD[2]); } }
+        const BJ=M[best].Js; chestPt(BJ,0.14,0.10,0,TG); const rw=sst(0.95,0.72,Math.hypot(TG[0]-SH[a][0],TG[1]-SH[a][1],TG[2]-SH[a][2])); cPt(0.24,0.12,hs*0.30,SP); TG[0]=lerp(SP[0],TG[0],rw); TG[1]=lerp(SP[1],TG[1],rw); TG[2]=lerp(SP[2],TG[2],rw);
+        cDir(-0.2,-0.6,hs,A3); cDir(0.15,lerp(0.9,0.3,rw),hs*0.5,GD); mixArm(q,a,bw,TG[0],TG[1],TG[2],A3[0],A3[1],A3[2],GD[0],GD[1],GD[2]);
+        const p=a*3; PN[p]=BJ[7]-TG[0]; PN[p+1]=BJ[8]-TG[1]; PN[p+2]=BJ[9]-TG[2]; PW[a]=bw; PG[a]=0.10; } }
     for(let a=0;a<2;a++){ const o=12+a*3; C[o]=q.W[a][0]; C[o+1]=q.W[a][1]; C[o+2]=q.W[a][2]; C[18+a*3]=q.E[a][0]; C[19+a*3]=q.E[a][1]; C[20+a*3]=q.E[a][2]; C[24+a*3]=q.H[a][0]; C[25+a*3]=q.H[a][1]; C[26+a*3]=q.H[a][2]; }
-    body(q.P,q.J,T); }
+    body(q.P,q.J,T);
+    /* the hands, for the look (r3d-brawl-look.js): the way each palm faces (to his leg; to what it is on) and how far each hand is closed (loose fists at a run) */
+    for(let a=0;a<2;a++){ const hs=a?1:-1, o=a*4, w=PW[a], p=a*3; cDir(0,0,-hs,SP); let x=SP[0], y=SP[1], z=SP[2];
+      if(w>0){ const l=Math.hypot(PN[p],PN[p+1],PN[p+2])||1; x=lerp(x,PN[p]/l,w); y=lerp(y,PN[p+1]/l,w); z=lerp(z,PN[p+2]/l,w); }
+      q.HP[o]=x; q.HP[o+1]=y; q.HP[o+2]=z; q.HP[o+3]=lerp(lerp(0.30,0.58,runK*mv),PG[a],w); } }
 
   /* ---------------- the bikes: down on their sides (or on their stands in the pits) ---------------- */
   function bikeMat(B){ const e=B.m, h=B.h, c=Math.cos(h), s=Math.sin(h), cr=Math.cos(B.roll), sr=Math.sin(B.roll);
@@ -425,7 +438,7 @@ export function createBrawl(o){
     get on(){ return on; }, get T(){ return T; }, set T(v){ T=v; }, get scene(){ return S; }, has:i=>on&&S&&(M[0].has&&S.a===i||M[1].has&&S.b===i), who:i=>S?(S.a===i?0:S.b===i?1:-1):-1,
     joints:i=>S?(S.a===i?M[0].Js:S.b===i?M[1].Js:null):null, bike:i=>S?(S.a===i?M[0].bike.m:S.b===i?M[1].bike.m:null):null,
     plan:()=>S?S.plan:null, role:k=>S?role(k):k, tEnd:()=>S?S.tEnd:0, men:()=>M, mid:()=>S?{x:S.ox,z:S.oz,ux:S.ux,uz:S.uz,gate:S.gate||null}:null, secs:()=>SEC,
-    headOf:(k,out)=>headOf(M[k].Js,out), secN:SEC.length, secJ:j=>{ const q=SEC[j]; return S&&q&&q.on&&!q.hide&&q.posed&&T<=S.tEnd?q.J:null; }, secOwn:false };
+    headOf:(k,out)=>headOf(M[k].Js,out), secN:SEC.length, secJ:j=>{ const q=SEC[j]; return S&&q&&q.on&&!q.hide&&q.posed&&T<=S.tEnd?q.J:null; }, secHand:j=>{ const q=SEC[j]; return S&&q&&q.on&&!q.hide&&q.posed&&T<=S.tEnd?q.HP:null; }, secOwn:false };
   /* the camera of the fight (r3d-brawl-cam.js; r3d-cams.js rigFight hands it the frame) */
   const CAM=createBrawlCam(api); api.camRig=CAM.rig; api.camState=CAM.state;
   return api;
