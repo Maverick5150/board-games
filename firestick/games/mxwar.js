@@ -2022,12 +2022,13 @@
       if (!MX.ShowUI || !MX.Show || !H.live() || SHW.on) return "none";
       try { var w3 = Date.now(); while (rv.state3D && rv.state3D() === "loading" && H.live() && Date.now() - w3 < 20000) await raw(150); } catch (e) { }   /* (the 3D picture is still loading: the show waits for it, it is never played on dark cards) */
       var V = null; try { V = rv.view ? rv.view() : null; } catch (e) { V = null; }
-      SHW.on = true; SHW.kind = kind; SHW.cap = ""; SHW.i = 0; SHW.n = 0;
+      SHW.on = true; SHW.kind = kind; SHW.cap = ""; SHW.i = 0; SHW.n = 0; if (kind === "post") ui.showOwnsInterviews = false;
       var why = "none";
       try {
-        why = await MX.ShowUI.run(kind, G, { V: V, ready: function () { try { return !(rv.holding && rv.holding()); } catch (e) { return true; } }, fast: !!(H.speed && H.speed() === "fast"), tv: true, race: G.race || ui.rc, flown: !!flown,
+        why = await MX.ShowUI.run(kind, G, { V: V, ready: function () { try { if (rv.holding && rv.holding()) return false; return kind !== "pre" || !V || !(V.mode !== "gate" || !(V.rs && V.rs.length)); } catch (e) { return true; } }, fast: !!(H.speed && H.speed() === "fast"), tv: true, race: G.race || ui.rc, flown: !!flown,
           seg: function (seg, i, n) { SHW.cap = showCap(seg); SHW.i = i; SHW.n = n; pushNow(); if (booth && booth.showSeg) try { return booth.showSeg(seg, i, n, kind); } catch (e) { } return true; },
-          end: function (w) { if (booth && booth.showEnd) try { booth.showEnd(w, kind); } catch (e) { } } });
+          end: function (w) { if (booth && booth.showEnd) try { booth.showEnd(w, kind); } catch (e) { } },
+          slot: function (seg, done) { try { if (kind !== "post" || !rv.interview || !MX.InterviewUI || !MX.Interviews || !MX.Interviews.wanted || !MX.Interviews.wanted(G)) return false; ui.showOwnsInterviews = true; rv.interview(G, function () { try { pushSoon(); } catch (e7) { } }).then(function () { done(); }); return true; } catch (e) { return false; } } });   /* N5: the interview slot of the long post-game show (the same call the room makes after the show, number 15) */
       } catch (e) { stats.errors.push("show: " + (e && e.message || e)); }
       SHW.on = false; pushNow(); return why;
     }
