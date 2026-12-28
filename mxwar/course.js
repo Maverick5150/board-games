@@ -370,17 +370,18 @@ function airAt(C,s){
 /* the dirt's height at (s, lateral offset): base + feature + the berm on the outside of a turn (lat + = right) */
 function ground(C,s,lat){
   var q=idx(C,s), i=q.i, j=q.j, f=q.f;
-  var y=C.y[i]+(C.y[j]-C.y[i])*f, F=C.F[i]+(C.F[j]-C.F[i])*f, k=C.k[i], hw=C.hw[i], b=C.bank[i]+(C.bank[j]-C.bank[i])*f;
+  var y=C.y[i]+(C.y[j]-C.y[i])*f, F=C.F[i]+(C.F[j]-C.F[i])*f, k=C.k[i], hw=C.hw[i]+(C.hw[j]-C.hw[i])*f, b=C.bank[i]+(C.bank[j]-C.bank[i])*f;
   var out=k>0?-lat:lat;   /* a right turn (k > 0) raises the left side (the outside) */
   var bm=b>0?b*Math.pow(sstep(-0.1*hw,1.15*hw,out),1.6):0;
   /* the features fade toward the edges a little (rounded shoulders), so a jump isn't a box */
   var edge=1-0.25*sstep(0.75*hw,1.25*hw,Math.abs(lat)); if(C.level&&F>0.05){ if(F>1.2) edge=1-(1-edge)*1.2/F; var fs=wrap(C,s); fs=Math.min(fs,C.L-fs); if(fs<2.6) edge+=(1-edge)*(1-sstep(1.2,2.6,fs)); }   /* (brief 119: a bridge's high ramp keeps its width; the finish line lies on a jump's top that is level from edge to edge) */
-  return y+F*edge+bm+(C.tilt?C.tilt[i]*Math.max(-1.15*hw,Math.min(1.15*hw,lat)):0);   /* (tilt: a real lane that lies across a hillside, brief 117) */
+  return y+F*edge+bm+(C.tilt?(C.tilt[i]+(C.tilt[j]-C.tilt[i])*f)*Math.max(-1.15*hw,Math.min(1.15*hw,lat)):0);   /* (tilt: a real lane that lies across a hillside, brief 117) */
 }
 function frame(C,s,o){
   var q=idx(C,s), i=q.i, j=q.j, f=q.f; o=o||{};
   o.x=C.x[i]+(C.x[j]-C.x[i])*f; o.z=C.z[i]+(C.z[j]-C.z[i])*f;
   var a=C.th[i], b=C.th[j], d=b-a; while(d>PI) d-=TAU; while(d<-PI) d+=TAU; o.th=a+d*f;
+  if(C.e4){ var g=d*f*(1-f)/2; o.x+=g*(C.z[j]-C.z[i]); o.z-=g*(C.x[j]-C.x[i]); }   /* (N1, the picture's course only: between two points of the middle line lies an arc, not a straight piece: in a hairpin every rider turned 5 degrees at each point, fifteen times a second, and rode straight between them) */
   o.k=C.k[i]+(C.k[j]-C.k[i])*f; o.hw=C.hw[i]; o.sand=C.sand[i]; o.tag=C.tag[i]||""; o.y=C.y[i]+(C.y[j]-C.y[i])*f;
   return o;
 }
@@ -576,17 +577,20 @@ function evenStart(St){
    -> {T: ms from the drop to turn 1, q: the share (of 10000) of the road's time to turn 1 that is ridden after every T / (q.length - 1) ms}. It is the SHAPE of the front rider's start in the race model (beat.js lcF);
    the view turns the share back into metres with dOfT, so what is drawn, timed and called is this one ride. The road's profile (v1, t1) is not touched: races saved before ride and look as they did */
 var LA0=7.6, LA1=0.17;
-function launch(C,rate,th,ek){
+/* THE LAUNCH, version 2 (the gate team, 2026-12-27: "0 to 50 km/h in about 1.5 s", a race made from now on: nv = 2, the result carries v = 2 and beat.js lcF reads it): the clutch is let out over LR2 s, then LA2 m/s^2 less LB2 for every
+   m/s (0 to 50 km/h in 1.55 s, about 10.5 m from the gate at 1.5 s, 80 km/h at 3 s where the road allows it). A race made before keeps the launch it was made with (its tm.lc), and the view's lanes read the old one (race3d.js slInit) */
+var LA2=11.5, LB2=0.32, LR2=0.05;
+function launch(C,rate,th,ek,nv){
   var was=C.t1; road(C,true); if(C.ridden) th=Math.max(0.05*C.T1,Math.min(0.6*C.T1,tOfD(C,C.hsD)));   /* (the share of the road that is ridden: race3d.js draws a race with the gate start by it) */
-  try{ return launch1(C,rate,th,ek>0?ek:1); } finally { road(C,was!==C.traced.t); }
+  try{ var L=launch1(C,rate,th,ek>0?ek:1,nv>=2); if(L&&nv>=2) L.v=2; return L; } finally { road(C,was!==C.traced.t); }
 }
-function launch1(C,rate,th,ek){   /* (ek: the bike of the year, 1 = today's: a bike of 1985 leaves the gate at 0.84 of the push; layouts.js eraK, a race made from now on) */
-  var ds=C.ds, t1=C.t1, kh=1, k, q=rate>0?rate:1, h=0.005; while(kh<t1.length-1&&t1[kh]<th) kh++;
+function launch1(C,rate,th,ek,v2){   /* (ek: the bike of the year, 1 = today's: a bike of 1985 leaves the gate at 0.84 of the push; layouts.js eraK, a race made from now on) */
+  var ds=C.ds, t1=C.t1, kh=1, k, q=rate>0?rate:1, h=0.005, A0=v2?LA2:LA0, A1=v2?LB2:LA1; while(kh<t1.length-1&&t1[kh]<th) kh++;
   var cap=new Float64Array(kh+1); cap[kh]=C.v1[kh]; for(k=kh-1;k>=0;k--) cap[k]=Math.min(C.vm1[k],Math.sqrt(cap[k+1]*cap[k+1]+2*BRAKE*ds));
   function capAt(D){ var f=D/ds, i=Math.floor(f); return i>=kh?cap[kh]:cap[i]+(cap[i+1]-cap[i])*(f-i); }
   var v, D, tau, off, n, T, vm, e, cor=1e9;   /* (cor: the first real corner: a bend that takes more than a fifth of his speed) */
   function ride(first){ v=0; D=0; tau=[0]; off=false; n=0; T=0; vm=0; e=0;
-    while(n<12000){ var a=off?q*q*accel(v/q,0,C.acc1)*1.15:Math.max(1.5*ek,ek*(LA0-LA1*v)), w=v+a*h, c=q*capAt(D+v*h); if(w>c){ if(c<v-1e-9) off=true; w=c; }   /* (off: he is on the brakes for turn 1: from there the lap's own drive) */
+    while(n<12000){ var a=off?q*q*accel(v/q,0,C.acc1)*1.15:Math.max(1.5*ek,ek*(A0-A1*v))*(v2?Math.min(1,(n+0.5)*h/LR2):1), w=v+a*h, c=q*capAt(D+v*h); if(w>c){ if(c<v-1e-9) off=true; w=c; }   /* (off: he is on the brakes for turn 1: from there the lap's own drive) */
       D+=(v+w)/2*h; v=w; n++; if(D<cor){ if(v>vm) vm=v; if(v>=0.985*vm) e=D; else if(first&&v<0.8*vm) cor=D; } var x=tOfD(C,D); tau.push(x); if(x>=th){ T=(n-1+(th-tau[n-1])/Math.max(1e-9,x-tau[n-1]))*h; break; } } }
   ride(true);
   /* THE SPEED ONLY CLIMBS up to the brakes for turn 1, or for a real corner before it (e): a mild bend in the start road before them (Ironman: one long right-hander, 20 m/s allowed at its start, 17.7 in its middle, 21 behind it) is ridden at the speed of its
@@ -637,7 +641,7 @@ function dInLap(C,n,s){
 function startFrame(C,d,o){
   var S=C.S; o=o||{}; var f=clamp(d/S.ds,0,S.n-1), i=Math.floor(f), j=Math.min(S.n-1,i+1); f-=i;
   o.x=S.x[i]+(S.x[j]-S.x[i])*f; o.z=S.z[i]+(S.z[j]-S.z[i])*f; o.y=S.y[i]+(S.y[j]-S.y[i])*f;
-  var a=S.th[i], b=S.th[j], dd=b-a; while(dd>PI) dd-=TAU; while(dd<-PI) dd+=TAU; o.th=a+dd*f; o.k=S.k[i]; o.hw=S.hw[i]; o.sand=0; o.tag="start";
+  var a=S.th[i], b=S.th[j], dd=b-a; while(dd>PI) dd-=TAU; while(dd<-PI) dd+=TAU; o.th=a+dd*f; if(C.e4){ var g=dd*f*(1-f)/2; o.x+=g*(S.z[j]-S.z[i]); o.z-=g*(S.x[j]-S.x[i]); } o.k=S.k[i]; o.hw=S.hw[i]; o.sand=0; o.tag="start";
   return o;
 }
 

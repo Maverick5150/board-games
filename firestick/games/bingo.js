@@ -317,35 +317,40 @@
 §.bgt-li{display:grid;justify-items:center;gap:.12rem;width:2.8rem}
 §.bgt-li .bgp-ball{font-size:2.8rem}
 §.bgt-li .bgp-ball__l{display:none}
-§.bgt-li .bgp-ball__n{font-size:.42em}
+§.bgt-li .bgp-ball__n{font-size:.48em}
 §.bgt-lt{font:800 1.3334rem/1 var(--font-ui);color:var(--text-1);min-height:1.3334rem}
 §.bgt-count{margin:0;font:var(--fw-ui-strong,700) 1.3334rem/1.15 var(--font-ui);text-align:center;color:var(--text-1)}
-§.bgt-count small{display:block;font:var(--fw-ui,500) .9375rem/1.2 var(--font-ui);color:var(--text-2)}
+§.bgt-count small{display:block;font:var(--fw-ui,500) 1.3334rem/1.2 var(--font-ui);color:var(--text-2)}
 §.bgt-board{display:grid;align-content:center;padding:.7rem .8rem}
 §.bgt-board .bgp-tote{--tc:3.3rem;--tf:1.5rem;color:#fff}
 §.bgt-board .bgp-tote.is-90{--tc:2.45rem;--tf:1.35rem}
 §.bgt-board .bgp-t{border-radius:.4rem}
 §.bgt-board .bgp-tl{font-size:1.5rem;border-radius:.5rem}
 §.bgt-info{display:flex;flex-direction:column;gap:.55rem;padding:.7rem .8rem}
-§.bgt-game{margin:0;font:var(--fw-ui-strong,700) 1.3rem/1.1 var(--font-display);color:var(--bg-gold)}
+§.bgt-game{margin:0;font:var(--fw-ui-strong,700) 1.4rem/1.1 var(--font-display);color:var(--bg-gold)}
 §.bgt-prize{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.7rem;align-items:center}
-§.bgt-pname{margin:0;font:var(--fw-ui-strong,700) 1.3rem/1.1 var(--font-ui);color:var(--text-1)}
-§.bgt-pname small{display:block;margin-top:.15rem;font:var(--fw-ui,500) .9375rem/1.15 var(--font-ui);color:var(--text-2)}
+§.bgt-pname{margin:0;font:var(--fw-ui-strong,700) 1.4rem/1.1 var(--font-ui);color:var(--text-1)}
+§.bgt-pname small{display:block;margin-top:.15rem;font:var(--fw-ui,500) 1.3334rem/1.15 var(--font-ui);color:var(--text-2)}
 §.bgt-pat .bgp-pat{--px:.8rem}
 §.bgt-ladder{list-style:none;margin:0;padding:0;display:grid;gap:.3rem}
-§.bgt-rung{display:flex;justify-content:space-between;gap:.5rem;padding:.25rem .55rem;border-radius:.55rem;background:rgba(255,255,255,.07);font:600 1rem/1.2 var(--font-ui);color:var(--text-2)}
+§.bgt-pname.is-lad small{display:none}
+§.bgt-rung{display:flex;justify-content:space-between;gap:.5rem;padding:.12rem .55rem;border-radius:.55rem;background:rgba(255,255,255,.07);font:600 1.3334rem/1.2 var(--font-ui);color:var(--text-2)}
 §.bgt-rung b{font-weight:800}
 §.bgt-rung.is-now{background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 .14rem var(--accent-bright)}
 §.bgt-rung.is-done{opacity:.8;text-decoration:line-through;text-decoration-thickness:1px}
 §.bgt-rule{margin:0;font:var(--fw-ui,500) 1.3334rem/1.25 var(--font-ui);color:var(--text-2)}
 §.bgt-ctl{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:.45rem}
-§.bgt-ctl .bg-btn{min-height:3rem;padding-left:.4rem;padding-right:.4rem;font-size:1rem;white-space:nowrap}
+§.bgt-ctl .bg-btn{min-height:3rem;padding-left:.4rem;padding-right:.4rem;font-size:1.3334rem;white-space:nowrap}
 §.bgt-ctl .bgt-spd{grid-column:1 / -1}
 §.bgt-ctl .bg-btn[hidden]{display:none}
 §.bgt-seats{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.55rem}
 §.bgt-seat{position:relative;min-width:0;display:grid;align-content:start;gap:.18rem;padding:.55rem .6rem .5rem;border-radius:.9rem;background:var(--seat-tint,#1d2240);box-shadow:inset 0 0 0 2px var(--seat-ring,#34396a)}
 §.bgt-sh{display:flex;align-items:center;gap:.45rem;min-width:0}
-§.bgt-seat .bg-token{width:2.3rem;height:2.3rem;font-size:1rem}
+§.bgt-seats.is-many{gap:.35rem}
+§.bgt-seats.is-many .bgt-seat{padding-left:.35rem;padding-right:.35rem}
+§.bgt-seats.is-many .bgt-sh{gap:.25rem}
+§.bgt-seats.is-many .bgt-seat .bg-token{width:2rem;height:2rem}
+§.bgt-seat .bg-token{width:2.3rem;height:2.3rem;font-size:1.3334rem}
 §.bgt-sn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui-strong,700) 1.3334rem/1.1 var(--font-ui);color:var(--text-1)}
 §.bgt-sl{margin:0;min-width:0;font:var(--fw-ui,600) 1.3334rem/1.2 var(--font-ui);color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 §.bgt-sl b{color:var(--text-1);font-weight:800}
@@ -370,18 +375,18 @@
 §.bgt-rcards{display:flex;flex-direction:column;gap:.7rem;align-items:center}
 §.bgt-rcards.is-row{flex-direction:row;align-items:flex-start;gap:1.1rem}
 §.bgt-rcards .bgp-card{padding:.4rem;border-radius:.8rem}
-§.bgt-rwho{margin:.2rem 0 0;font:700 1rem/1.1 var(--font-ui);color:var(--text-1);text-align:center}
+§.bgt-rwho{margin:.2rem 0 0;font:700 1.3334rem/1.1 var(--font-ui);color:var(--text-1);text-align:center}
 §.bgt-rt{display:grid;gap:.55rem;min-width:0;align-content:center}
 §.bgt-rt h2{margin:0;font:var(--fw-display,800) 2.6rem/1.05 var(--font-display);color:var(--bg-gold)}
 §.bgt-rt p{margin:0;font:var(--fw-ui-strong,700) 1.4rem/1.25 var(--font-ui);color:var(--text-1)}
 §.bgt-rl{list-style:none;margin:.2rem 0 0;padding:0;display:grid;gap:.3rem}
-§.bgt-rr{display:grid;grid-template-columns:2rem 2.2rem minmax(0,1fr) auto;gap:.6rem;align-items:center;padding:.3rem .7rem;border-radius:.7rem;background:rgba(255,255,255,.07);font:700 1.2rem/1.1 var(--font-ui)}
-§.bgt-rr .bg-token{width:2rem;height:2rem;font-size:.9375rem}
+§.bgt-rr{display:grid;grid-template-columns:2rem 2.2rem minmax(0,1fr) auto;gap:.6rem;align-items:center;padding:.3rem .7rem;border-radius:.7rem;background:rgba(255,255,255,.07);font:700 1.3334rem/1.1 var(--font-ui)}
+§.bgt-rr .bg-token{width:2rem;height:2rem;font-size:1.3334rem}
 §.bgt-rr i{font-style:normal;color:var(--bg-gold);font-weight:800}
 §.bgt-rr.is-win{background:var(--accent);color:var(--accent-ink)}
 §.bgt-rr.is-win i{color:var(--accent-ink)}
 §.bgt-rn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-§.bgt-rd{display:flex;gap:.7rem;align-items:center;margin-top:.3rem;font:600 1.0625rem/1.2 var(--font-ui);color:var(--text-2)}
+§.bgt-rd{display:flex;gap:.7rem;align-items:center;margin-top:.3rem;font:600 1.3334rem/1.2 var(--font-ui);color:var(--text-2)}
 §.bgt-rd .bg-btn{min-height:3rem}
 §.bgt-seat .bgt-say{display:block}
 @media (prefers-reduced-motion:reduce){§.bgt-seat.is-claim,§.bgt-banner.is-shake{animation:none}}
@@ -391,7 +396,7 @@ html[data-effects="reduced"] §.bgt *{animation:none !important}
 §.bgp-warn{margin:.5rem 0 0;font:var(--fw-body) var(--fs-sm)/1.3 var(--font-ui);color:var(--gold-100)}
 html[data-pgame="bingo"][data-tv] body.ps-ingame .bg-toast{left:calc(98vw - 10.5rem);max-width:20rem}
 `.replace(/§/g, Q);
-  (function addCSS() { if (document.getElementById("bgt-css")) return; var st = document.createElement("style"); st.id = "bgt-css"; st.textContent = CSS; document.head.appendChild(st); })();
+  (function addCSS() { if (document.getElementById("bgt-bingo-css")) return; var st = document.createElement("style"); st.id = "bgt-bingo-css"; st.textContent = CSS; document.head.appendChild(st); })();   // its own id: ui/tokens.js installs a "bgt-css" of its own (12-27), and that one kept this page bare
 
   /* ---------- the lobby settings: {version, over: {house rules}, speed, skills: [per computer]} ---------- */
   function defaults() { return { version: "us75", over: {}, speed: "normal", skills: [] }; }
@@ -530,12 +535,14 @@ html[data-pgame="bingo"][data-tv] body.ps-ingame .bg-toast{left:calc(98vw - 10.5
       var lad = $("bgtLadder"); lad.innerHTML = "";
       if (uk && D.stages.length > 1) D.stages.forEach(function (st, k) { var li = document.createElement("li"); li.className = "bgt-rung" + (k === D.sg && D.ph === "play" ? " is-now" : k < D.sg || D.ph !== "play" ? " is-done" : ""); li.innerHTML = "<span>" + esc(patName(st)) + "</span><b>" + E.pointsOf(O, st) + "</b>"; lad.appendChild(li); });
       lad.hidden = !(uk && D.stages.length > 1);
+      $("bgtPName").classList.toggle("is-lad", !lad.hidden);   // the ladder already says "prize 1 of 3, 1 point": the right column keeps its room for Pause and the speed
       $("bgtRule").textContent = E.describe(O, n) + ".";
       var sp0 = speedOf(cfg.speed); $("bgtSpd").textContent = "Calling speed: " + sp0[1];
       var pb = $("bgtPause"); pb.textContent = T.paused ? "Resume" : "Pause"; $("bgtNow").hidden = !T.paused || D.ph !== "play";
     }
     function drawSeats() {
-      var G2 = T.G, host = $("bgtSeats"), h = "", top = rankRows(D, null)[0], locked = seatsLocked(D);
+      var G2 = T.G, host = $("bgtSeats"), h = "", top = rankRows(D, null)[0], locked = seatsLocked(D), many = n > 5;
+      host.classList.toggle("is-many", many);   // 6 to 8 seats in one row: narrower boxes, "0 won" (CSS below)
       for (var s = 0; s < n; s++) {
         var p = G2.players[s], isAbs = absent(s), st = "", cls = "bgt-seat";
         if (isAbs) { st = esc(nameOf(s)) + "’s phone is away"; cls += " is-away"; }
@@ -546,7 +553,7 @@ html[data-pgame="bingo"][data-tv] body.ps-ingame .bg-toast{left:calc(98vw - 10.5
         if (D.cw.indexOf(s) >= 0 && !isAbs) cls += " is-claim";
         var lead = top && top.pts > 0 && D.pts[s] === top.pts && D.round >= 1 && (uk || O.rounds > 1);
         h += '<li class="' + cls + (lead ? " is-lead" : "") + '" style="' + H.seatStyle(hexOf(s)) + '" data-s="' + s + '"><div class="bgt-sh"><span class="bg-token" aria-hidden="true">' + esc(nameOf(s).charAt(0).toUpperCase()) + '</span><span class="bgt-sn">' + esc(nameOf(s)) + '</span></div>' +
-          '<p class="bgt-sl">' + plural(O.per, NOUN) + (O.auto === "on" && SEATS[s].phone ? " · auto-daub" : "") + '</p><p class="bgt-sl">' + (uk ? "<b>" + D.pts[s] + "</b> " + (D.pts[s] === 1 ? "point" : "points") : "<b>" + D.wins[s] + "</b> " + (D.wins[s] === 1 ? "game won" : "games won")) + '</p><p class="bgt-ss">' + st + "</p></li>";
+          '<p class="bgt-sl">' + plural(O.per, NOUN) + (O.auto === "on" && SEATS[s].phone ? " · auto-daub" : "") + (many ? '</p><p class="bgt-sl">' : " · ") + (uk ? "<b>" + D.pts[s] + "</b> " + (D.pts[s] === 1 ? "point" : "points") : "<b>" + D.wins[s] + "</b> " + (many ? "won" : D.wins[s] === 1 ? "game won" : "games won")) + '</p><p class="bgt-ss">' + st + "</p></li>";
       }
       host.innerHTML = h;
     }

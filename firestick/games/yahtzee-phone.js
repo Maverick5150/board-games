@@ -102,7 +102,7 @@
 
   var PG = g.PartyGames;
   if (!PG || typeof document === "undefined") return;
-  var ID = "yahtzee", curApi = null, sentStep = "", S = { step: "", holds: [false, false, false, false, false], pick: null, col: 0 }, fitT = 0, vseq = 0, lastView = "", sheetH = null, sheetEl = null, sheetSig = "", sheetP = null, pending = null;
+  var ID = "yahtzee", curApi = null, sentStep = "", S = { step: "", holds: [false, false, false, false, false], pick: null, col: 0 }, fitT = 0, vseq = 0, lastView = "", sheetH = null, sheetEl = null, sheetSig = "", sheetP = null, pending = null, lastScroll = 0;
   var hooks = g.__yzph = { shows: 0, last: null, sent: [], views: [], taps: 0 };
   var live = { asking: false, why: "" };
   var PIPS = { 0: [], 1: [[50, 50]], 2: [[29, 29], [71, 71]], 3: [[27, 27], [50, 50], [73, 73]], 4: [[29, 29], [71, 29], [29, 71], [71, 71]], 5: [[27, 27], [73, 27], [50, 50], [27, 73], [73, 73]], 6: [[29, 25], [71, 25], [29, 50], [71, 50], [29, 75], [71, 75]] };
@@ -148,7 +148,7 @@
       "@keyframes yzph-tumble{0%{transform:translateY(0) rotate(0)}40%{transform:translateY(-.9rem) rotate(150deg)}100%{transform:translateY(0) rotate(360deg)}}",
       ".yzph-dl{height:1.1rem;font:700 var(--fs-micro)/1.1 var(--font-ui);letter-spacing:.08em;color:var(--yz-gold);visibility:hidden}",
       ".yzph-die.is-held + .yzph-dl{visibility:visible}",
-      ".yzph-hint{margin:0;min-height:2.3em;font:var(--fw-ui) var(--fs-sm)/1.25 var(--font-ui);color:var(--text-1);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
+      ".yzph-hint{margin:0;min-height:2.5em;font:var(--fw-ui) var(--fs-sm)/1.25 var(--font-ui);color:var(--text-1);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
       ".yzph-hint.is-warn{color:#ffd2c6}",
       ".yzph-ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem}",
       ".yzph-ctl.is-solo{grid-template-columns:minmax(0,1fr)}",
@@ -158,12 +158,17 @@
       ".yzph-go.is-zero{box-shadow:inset 0 0 0 3px #ff8a78}",
       ".yzph-sec{min-height:3.5rem;min-width:5.5rem;padding:0 1rem;border:0;border-radius:var(--r-md);background:var(--ink-3);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--text-1);font:var(--fw-ui-strong) var(--fs-md)/1 var(--font-ui);cursor:pointer}",
       ".yzph-sec[hidden]{display:none}",
-      /* the score sheet: the solo page's paper pad; its heading sticks under the controls block (--yzst is that block's height) */
+      /* the score sheet: the solo page's paper pad. Its heading scrolls away (the controls block above says whose turn it is, the bands number Triple's columns), and the page
+         stops scrolling with a row right under the controls block, never half of one (html.yzph-snap: scroll snapping; fit() keeps the page's end on a row too) */
       ".yzph-sheet{min-width:0;text-align:left}",
+      "html.yzph-snap{scroll-snap-type:y proximity}",
+      ".yzph-sheet .ys-head,.yzph-sheet .ys-sec,.yzph-sheet .ys-sec .ys-r:not(:first-child){scroll-snap-align:start}",
       ".yzph-sheet .ys-sheet{border-radius:var(--r-md);box-shadow:0 0 0 2px rgba(255,226,138,.45),0 .4rem 1rem rgba(0,0,0,.35)}",
-      ".yzph-sheet .ys-head{top:calc(var(--yzbar,0px) + var(--yzst,0px))}",
-      /* nothing on the phone is printed under 14 px (the sheet module keeps a 12 px floor of its own): lift its small words and the column numbers */
-      ".yzph-sheet .ys-sheet.ys-sheet .ys-how,.yzph-sheet .ys-sheet.ys-sheet .ys-sub,.yzph-sheet .ys-sheet.ys-sheet .ys-w,.yzph-sheet .ys-sheet.ys-sheet .ys-of,.yzph-sheet .ys-sheet.ys-sheet .ys-amt,.yzph-sheet .ys-sheet.ys-sheet .ys-more,.yzph-sheet .ys-sheet.ys-sheet .ys-l{font-size:max(.76em,.875rem)}",
+      ".yzph-sheet .ys-head{position:static}",
+      /* Triple: the names take the room the three narrow columns leave */
+      ".yzph-sheet .ys-sheet.is-c3 .ys-r{grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,4.2em))}",
+      /* nothing on the phone is printed under 14 px (the sheet module keeps a 12 px floor of its own): lift its small words, the bands and the column numbers */
+      ".yzph-sheet .ys-sheet.ys-sheet .ys-how,.yzph-sheet .ys-sheet.ys-sheet .ys-sub,.yzph-sheet .ys-sheet.ys-sheet .ys-w,.yzph-sheet .ys-sheet.ys-sheet .ys-of,.yzph-sheet .ys-sheet.ys-sheet .ys-amt,.yzph-sheet .ys-sheet.ys-sheet .ys-more,.yzph-sheet .ys-sheet.ys-sheet .ys-r--band .ys-l,.yzph-sheet .ys-sheet.ys-sheet .ys-r--cols .ys-l,.yzph-sheet .ys-sheet.ys-sheet .ys-bc{font-size:max(.76em,.875rem)}",
       ".yzph-sheet .ys-sheet.ys-sheet .ys-ln{font-size:max(.86em,.875rem)}.yzph-sheet .ys-sheet.ys-sheet .ys-hc{font-size:max(.9em,.875rem)}",
       ".yzph-joker{margin:0;padding:.45rem .7rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:inset 0 0 0 1.5px rgba(255,226,138,.55);font:var(--fw-ui) var(--fs-sm)/1.3 var(--font-ui);color:var(--text-1);text-align:left}",
       ".yzph-joker[hidden]{display:none}",
@@ -264,7 +269,8 @@
     if (sheetH && sheetEl === el && sheetSig === sig && el.firstChild) { sheetH.spec.players[0].name = p.n || "You"; return sheetH; }
     var spec = { version: st.vid, cats: st.cs.map(function (c) { return { id: c[0], name: c[1], sec: c[2] ? "upper" : "lower", face: c[3], how: c[4] || "" }; }), nCols: tri ? 3 : 1,
       players: [{ name: p.n || "You", seat: 1 }], ubAt: st.uba, ubVal: st.ubv, ybVal: 100, showYb: !!st.ybx };
-    el.style.setProperty("--ys-f", tri ? "14px" : "14.5px"); el.style.setProperty("--ys-cw", tri ? "0px" : "5.5rem"); if (tri) el.style.setProperty("--ys-lw", "6.4rem"); else el.style.removeProperty("--ys-lw");
+    /* big enough to read at arm's length: the box names 16 px (14 px in Triple's narrow label column), the points 22 px (18 px) */
+    el.style.setProperty("--ys-f", tri ? "16px" : "19px"); el.style.setProperty("--ys-cw", tri ? "0px" : "5.5rem"); el.style.setProperty("--ys-cmax", "6.5rem"); el.style.setProperty("--ys-lw", tri ? "0px" : "9.5rem");
     sheetH = SH.render(el, spec, { onPick: function (seat, c, col) { tapBox(c, col); } }); sheetEl = el; sheetSig = sig;
     return sheetH;
   }
@@ -277,7 +283,7 @@
       cells = {};
       (st.bx || []).forEach(function (b) { var col = tri ? b.col : 0; cells[b.c + "|" + col] = { pts: b.p, ok: !!b.ok, joker: !!b.j, why: b.w || "", pick: !!(S.pick === b.c && b.ok && (!tri || (S.col || 0) === col)) }; });
     }
-    return { cur: st.myturn && !st.over ? 0 : -1, view: -1, how: tri ? "short" : "full", fit: false, players: [{ tot: p.t || 0, cols: cols }], prev: cells ? { seat: 0, on: !!live.asking, cells: cells } : null, newCell: null };
+    return { cur: st.myturn && !st.over ? 0 : -1, view: 0, how: tri ? "short" : "full", fit: false, players: [{ tot: p.t || 0, cols: cols }], prev: cells ? { seat: 0, on: !!live.asking, cells: cells } : null, newCell: null };
   }
   function paintCard(st) {
     var h = sheetFor(st); if (!h) return;
@@ -305,16 +311,37 @@
     paintCard(st);
   }
   function fit() {
-    var root = document.getElementById("yzRoot"), go = document.getElementById("yzGo"); if (!root || !go || !root.offsetParent) return;
-    var bar = document.querySelector(".bg-topbar"); if (bar) { var bh = Math.round(bar.getBoundingClientRect().height) + "px"; if (root.style.getPropertyValue("--yzbar") !== bh) root.style.setProperty("--yzbar", bh); }
+    var root = document.getElementById("yzRoot"), go = document.getElementById("yzGo"); if (!root || !go || !root.offsetParent) { unsnap(); return; }
+    var bar = document.querySelector(".bg-topbar"), bh = bar ? Math.round(bar.getBoundingClientRect().height) : 0; if (bar && root.style.getPropertyValue("--yzbar") !== bh + "px") root.style.setProperty("--yzbar", bh + "px");
     root.classList.remove("is-tight"); var over = go.getBoundingClientRect().bottom + 8 - window.innerHeight;
     if (over > 0) root.classList.add("is-tight");
-    var stk = document.getElementById("yzSticky"), side = window.matchMedia && window.matchMedia("(orientation: landscape) and (max-height: 31.25em)").matches;
-    if (stk) { var sh = side ? "0px" : Math.round(stk.getBoundingClientRect().height) + "px"; if (root.style.getPropertyValue("--yzst") !== sh) root.style.setProperty("--yzst", sh); }
+    var stk = document.getElementById("yzSticky"), side = window.matchMedia && window.matchMedia("(orientation: landscape) and (max-height: 31.25em)").matches, sh = stk && !side ? Math.round(stk.getBoundingClientRect().height) : 0;
+    if (stk && root.style.getPropertyValue("--yzst") !== sh + "px") root.style.setProperty("--yzst", sh + "px");
+    snapTo(root, bh + sh);
   }
+  /* the page stops with a row of the sheet right under the controls block (top: the height it covers); at the page's end too: the root gets the few pixels of foot room that put a row there */
+  function snapTo(root, top) {
+    var de = document.documentElement, rows = root.querySelectorAll("#yzSheet .ys-head,#yzSheet .ys-sec,#yzSheet .ys-sec .ys-r:not(:first-child)"), sy = window.pageYOffset || de.scrollTop || 0, vh = window.innerHeight, cur = parseFloat(root.style.paddingBottom) || 0, base, maxTop, pad = 0, i, t;
+    if (!de.classList.contains("yzph-snap")) de.classList.add("yzph-snap");
+    if (de.style.scrollPaddingTop !== top + "px") de.style.scrollPaddingTop = top + "px";
+    base = de.scrollHeight - cur;
+    if (rows.length && base > vh + 1) {
+      maxTop = base - vh + top;
+      for (i = 0; i < rows.length; i++) { if (rows[i].offsetParent === null) continue; t = rows[i].getBoundingClientRect().top + sy; if (t >= maxTop - 1) { pad = Math.max(0, Math.ceil(t - maxTop)); break; } }
+    }
+    if (Math.abs(pad - cur) > 1) root.style.paddingBottom = pad ? pad + "px" : "";
+    /* the page stood still for a moment, yet a row is cut by the controls' lower edge (something above it changed height): the page moves up so that row shows whole */
+    if (Date.now() - lastScroll > 700 && sy > 1) {
+      var above = null, j, tt;
+      for (j = 0; j < rows.length; j++) { if (rows[j].offsetParent === null) continue; tt = rows[j].getBoundingClientRect().top - top; if (tt > -.5) break; above = tt; }
+      if (above !== null && above < -1 && j < rows.length && rows[j].getBoundingClientRect().top - top > 1) window.scrollBy(0, Math.floor(above));
+    }
+  }
+  function unsnap() { var de = document.documentElement; if (!de.classList.contains("yzph-snap")) return; de.classList.remove("yzph-snap"); de.style.removeProperty("scroll-padding-top"); }
   function bind(api) {
     var m = api.main; if (!m || m.__yzBound) return; m.__yzBound = true;
     window.addEventListener("resize", fit); window.addEventListener("orientationchange", fit);
+    window.addEventListener("scroll", function () { lastScroll = Date.now(); }, { passive: true });
     if (!fitT) fitT = setInterval(fit, 900);
     m.addEventListener("click", function (e) {
       var t = e.target && e.target.closest ? e.target : null; if (!t) return;
@@ -383,7 +410,7 @@
       setText("yzFoot", st.ver + " · round " + st.rn + " of " + st.R + (st.rl !== 3 ? " · " + st.rl + " rolls a turn" : ""));
       fit();
     },
-    reset: function () { if (g.BGPhoto && g.BGPhoto.cur === "yahtzee") g.BGPhoto.page(null); S = { step: "", holds: [false, false, false, false, false], pick: null, col: 0 }; sentStep = ""; live = { asking: false, why: "" }; lastView = ""; sheetH = null; sheetEl = null; sheetSig = ""; pending = null; }
+    reset: function () { unsnap(); if (g.BGPhoto && g.BGPhoto.cur === "yahtzee") g.BGPhoto.page(null); S = { step: "", holds: [false, false, false, false, false], pick: null, col: 0 }; sentStep = ""; live = { asking: false, why: "" }; lastView = ""; sheetH = null; sheetEl = null; sheetSig = ""; pending = null; }
   };
   PG.definePhone(ID, PLUGIN);
 })(typeof window !== "undefined" ? window : globalThis);

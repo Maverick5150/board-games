@@ -14,15 +14,18 @@ const THREE=THREE_NS;
 import {LENS,RIM_FS,canvas,MAT,getKitTier,MX_KEEP,MX_MASK,KEEP_VS_DECL,KEEP_VS_SET,KEEP_FS_DECL} from "./r3d-util.js";
 import {rimFS as KEY_RIM} from "./r3d-key.js";
 import {BIKE,createBike,colorBike,poseBike,hideBike,cullBike,plateGeo,drawPlate,steerAngle,workCode,DMG} from "./r3d-bike.js";
-import {cullOff,viewFrustum,sphereOut} from "./r3d-cull.js";   /* (the Fire TV budget: a bike or a rider wholly outside the picture is not drawn) */
+import {cullOff,viewFrustum,sphereOut,cullEach,instancesIn} from "./r3d-cull.js";   /* (the Fire TV budget: a bike or a rider wholly outside the picture is not drawn) */
 import {SEAT_BD} from "./r3d-rider-seat.js";
 import {buildRider,NB} from "./r3d-rider-model.js";
+import {helmWords} from "./r3d-helmet.js";   /* the helmet team: the words on the helmets */
 export {NB};   /* (brief 72: the cams' lite replay ring copies NB*12 floats a rider from R.bones) */
 import {newRig,poseRide,poseBody,poseKick,poseJoints,jointsOf,workStep,blendStart,blendStep} from "./r3d-rider-pose.js";
 export {jointsOf};   /* (number 8: how he is drawn now, for the fall that starts from it: race3d.js) */
 import {applyApparel,AP_VERT_DECL,AP_VERT_SET} from "./r3d-rider-apparel.js";   /* the outfit painted in the fragment shader (polish step) */
 import {clothSheet} from "./r3d-rider-cloth.js";   /* the cloth package: the folds baked from a cloth simulation */
-import {gearTexture,gearSet,packRGB} from "./r3d-gear.js";   /* number 30: the race gear: the atlas of printed layouts, who wears what */
+import {dressList} from "./r3d-era.js";   /* the periods: a maker's colours by year */
+import {gearTexture,gearCell,gearSet,packRGB} from "./r3d-gear.js";   /* number 30: the race gear: the atlas of printed layouts, who wears what */
+import {printNew,printStep,printKeep,printBack} from "./r3d-crisp.js";   /* crystal clear surfaces: the three biggest riders' back and chest print at twice the atlas' fineness */
 export {BIKE} from "./r3d-bike.js";   /* (the old import path) */
 export {emit,stepParticles} from "./r3d-fx.js";   /* (the old import path: the particles moved to r3d-fx.js; the first argument is now the particle system FX.part, no longer the rider set) */
 
@@ -53,11 +56,18 @@ function atlas(riders,scale,wear){
     x.fillStyle=R.me?"#ffd76a":R.red?"#ff6b6b":"#ffffff"; fit(t,cell-26,64); x.fillText(t,gx+cell/2,gy+cell/2+3);
     cells[R.s]={plate:p,decal:d,tag:g};
   });
-  const blank=k; x.fillStyle="#ffffff"; x.fillRect((blank%cols)*cell,Math.floor(blank/cols)*cell,cell,cell);   /* (number 8: one plain white cell: the film off the goggles and a broken fender take their colour from their slot) */
+  const blank=k++; x.fillStyle="#ffffff"; x.fillRect((blank%cols)*cell,Math.floor(blank/cols)*cell,cell,cell);
+  /* E5 (the CEO, 2026-12-27: "I still haven't seen a rider rip their tear strip off"): THE TEAR-OFF FILM'S OWN CELL: a clear sheet (the middle is a hole in the cut-out) with a thick bright edge, a tab at one corner and the dirt of the lens in brown flecks and a smear, so that it reads in the air against the dirt and the sky */
+  const filmC=k++; { const fx=(filmC%cols)*cell, fy=Math.floor(filmC/cols)*cell, cw=cell-8, ch=cell*0.42, cx0=fx+4, cy0=fy+cell*0.29; x.save(); x.beginPath(); x.rect(fx,fy,cell,cell); x.clip(); x.clearRect(fx,fy,cell,cell);
+    /* E5 round 2: a strip, 24 x 10 cm (the plane is scaled 0.30 x 0.24 m: this strip is 0.92 x 0.42 of it), clear, a bright rim, a tab, a few brown flecks and one strong glint across it */
+    rr(cx0,cy0,cw,ch,ch*0.22); x.fillStyle="rgba(235,245,255,0.16)"; x.fill(); x.lineWidth=Math.max(5,cell*0.052); x.strokeStyle="#f6fbff"; x.stroke();
+    x.fillStyle="#f6fbff"; x.fillRect(cx0,cy0-cell*0.05,cell*0.16,cell*0.12);
+    x.fillStyle="#3b2a19"; for(let q=0;q<14;q++){ const sx=cx0+cw*(0.2+((q*53)%71)/100), sy=cy0+ch*(0.2+((q*37)%60)/100), sr=cell*(0.012+((q*11)%9)*0.004); x.beginPath(); x.arc(sx,sy,sr,0,6.2832); x.fill(); }
+    x.save(); x.beginPath(); x.rect(cx0,cy0,cw,ch); x.clip(); x.fillStyle="rgba(255,255,255,0.95)"; x.beginPath(); x.moveTo(cx0+cw*0.50,cy0); x.lineTo(cx0+cw*0.64,cy0); x.lineTo(cx0+cw*0.50,cy0+ch); x.lineTo(cx0+cw*0.36,cy0+ch); x.closePath(); x.fill(); x.restore(); x.restore(); }   /* (number 8: one plain white cell: the film off the goggles and a broken fender take their colour from their slot) */
   /* the FIRE TV tier (q.texMax 512): the atlas is drawn at 2048 px and kept at half size (the cells keep their place: the UVs are fractions of the grid): 1.7 MB with mipmaps instead of 7 MB, the biggest texture of that tier */
   let img=c; if(scale&&scale<1){ img=canvas(Math.round(c.width*scale),Math.round(c.height*scale)); const g=img.getContext("2d"); g.imageSmoothingQuality="high"; g.drawImage(c,0,0,img.width,img.height); }
   const T=new THREE.CanvasTexture(img); T.colorSpace=THREE.SRGBColorSpace; T.anisotropy=4; T.generateMipmaps=true; T.minFilter=THREE.LinearMipmapLinearFilter;
-  return {tex:T,cells:cells,cols:cols,rows:Math.max(1,rows),canvas:img,blank:blank,PS:PS};
+  return {tex:T,cells:cells,cols:cols,rows:Math.max(1,rows),canvas:img,blank:blank,film:filmC,PS:PS};
 }
 /* a Lambert material whose map is one atlas cell per instance (attribute aCell = column, row) */
 function atlasMat(T,cols,rows,opts){
@@ -170,7 +180,7 @@ function instAttrs(n){ const mk=()=>{ const a=new THREE.InstancedBufferAttribute
 
 /* ---------------- the rider set ---------------- */
 export function createRiders(list,opts){
-  opts=opts||{};
+  opts=opts||{}; list=dressList(list,opts.year);   /* (an older season: every maker's colours of that year, r3d-era.js) */
   const n=list.length, lo=!!opts.lo, grp=new THREE.Group();
   const mk=(geo,count,mat)=>{ const m=new THREE.InstancedMesh(geo,mat,count); m.frustumCulled=false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); grp.add(m); return m; };
   const aScale=(opts.texMax||2048)<=512?0.5:1;
@@ -180,6 +190,8 @@ export function createRiders(list,opts){
   const boneData=new Float32Array(n*NB*12), boneTex=new THREE.DataTexture(boneData,NB*3,n,THREE.RGBAFormat,THREE.FloatType);
   boneTex.minFilter=boneTex.magFilter=THREE.NearestFilter; boneTex.generateMipmaps=false; boneTex.needsUpdate=true;
   const U={uBones:{value:boneTex},uTime:{value:0}}, G={gear:{value:GT},gearL:{value:Math.log2(GT.image.width/1024)},num:{value:A.tex},numG:{value:new THREE.Vector3(1/A.cols,1/A.rows,128*aScale*(A.PS||1))}};
+  G.words={value:helmWords(THREE,opts.year)}; G.helmY={value:+opts.year||0};   /* the helmets' words: eight of the game's own sponsor names (r3d-helmet.js) */
+  G.gearH={value:fineNone()}; G.gearHR={value:new THREE.Vector3(-1,-1,-1)};   /* (the faces package, 19e: the close riders' finer outfit, see fineStep) */
   clothSheet(G,lo||(opts.texMax||2048)<=512);   /* (G.cloth, G.clothG: the sheet arrives a moment later; the FIRE TV tier keeps half of it) */
   const hiModel=buildRider(1,lo), loModel=buildRider(0);   /* (milestone 2: the near rider is 5,500 triangles on the physically based tiers; the FIRE TV tier / Reduce effects build the lite one, 4,100, about the old cost) */
   const hiInst=instAttrs(n), loInst=instAttrs(n);
@@ -205,14 +217,14 @@ export function createRiders(list,opts){
   /* number 8: THE LOOSE THINGS, one mesh for all that is not on a bike any more (it took the place of the film's own mesh and of the old plates' that was never drawn: no draw call more than before, and none at all while nothing is loose). Slot i: what flies off rider i now: the film he tears off his
      goggles (brief 82), his number plate or the end of his rear fender (the replays record this slot); slot n + i: his number plate lying on the dirt; slot 2 n + i: his fender's end lying there. The colour of a slot is its instance colour, its face an atlas cell */
   const pgA=plateGeo(), cellA=new Float32Array(n*3*2);
-  { const put=(s,c)=>{ cellA[s*2]=c%A.cols; cellA[s*2+1]=Math.floor(c/A.cols); }; list.forEach((R,i)=>{ put(i,A.blank); put(n+i,A.cells[R.s].plate); put(2*n+i,A.blank); }); }
+  { const put=(s,c)=>{ cellA[s*2]=c%A.cols; cellA[s*2+1]=Math.floor(c/A.cols); }; list.forEach((R,i)=>{ put(i,A.film);   /* (the lead: the slot starts as the film; it started as the plain white cell and the first film of every rider was a sheet of paper) */ put(n+i,A.cells[R.s].plate); put(2*n+i,A.blank); }); }
   pgA.setAttribute("aCell",new THREE.InstancedBufferAttribute(cellA,2)); pgA.attributes.aCell.setUsage(THREE.DynamicDrawUsage);
   M.plate=mk(pgA,n*3,atlasMat(A.tex,A.cols,A.rows,{side:THREE.DoubleSide,alphaTest:0.5})); M.plate.instanceMatrix.array.fill(0);
   /* team colours: the bike's plastics and trim (r3d-bike.js), the riders' tints (linear rgb) */
   const col=new THREE.Color(), team=new Float32Array(n*3), acc=new Float32Array(n*3), cell=new Float32Array(n*2), style=new Uint16Array(n), third=new Float32Array(n);
   list.forEach((R,i)=>{
     colorBike(M,i,R);
-    M.plate.setColorAt(i,col.set(FILM_COL)); M.plate.setColorAt(n+i,col.set("#ffffff")); M.plate.setColorAt(2*n+i,col.set(R.color||"#888"));
+    M.plate.setColorAt(i,col.set("#ffffff")); M.plate.setColorAt(n+i,col.set("#ffffff")); M.plate.setColorAt(2*n+i,col.set(R.color||"#888"));
     const w=wear[i]; for(let k=0;k<3;k++){ team[i*3+k]=w.c[0][k]; acc[i*3+k]=w.c[1][k]; } third[i]=packRGB(w.c[2]);   /* (number 30: the gear's three colours; the bike keeps its make's) */
     const c=A.cells[R.s]; cell[i*2]=c.decal%A.cols; cell[i*2+1]=Math.floor(c.decal/A.cols); style[i]=w.sty;   /* which layout, helmet, boots (r3d-gear.js gearSet) */
   });
@@ -239,6 +251,7 @@ export function createRiders(list,opts){
     vertexShader:"attribute vec2 aCell; uniform vec2 uGrid; varying vec2 vUv; void main(){ vUv=vec2((aCell.x+uv.x)*uGrid.x,1.0-(aCell.y+1.0-uv.y)*uGrid.y); vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.); float s=length(instanceMatrix[0].xyz); c.xyz+=normalize(-c.xyz)*min(1.8,0.25*length(c.xyz)); c.xy+=position.xy*s; gl_Position=projectionMatrix*c; }",
     fragmentShader:"uniform sampler2D map; varying vec2 vUv; void main(){ vec4 t=texture2D(map,vUv); if(t.a<0.05) discard; gl_FragColor=t; }"});
   M.tag=new THREE.InstancedMesh(tagG,tagMat,n); M.tag.frustumCulled=false; M.tag.renderOrder=20; grp.add(M.tag);
+  cullEach(M.tag,m=>instancesIn(m,0.75,1.8)); cullEach(M.plate,m=>instancesIn(m,0.75,0.3));   /* (the Fire TV budget: no tag, no loose plate in the picture: not drawn) */
   /* brief 82 THE TEAR-OFF FILM: the dirty sheet a rider pulls off his goggles, one slot a rider (his next tear-off is 3.6 s after the last, the film lives 2.4 s: never two), 7 cm square, grey-brown (number 8: in the loose things' mesh, above);
      the slots are zero-scaled while idle; at most R.filmCap of them fly at once (4 on the Fire TV tier, 12 elsewhere); nothing is allocated per frame (R.fl holds the state) */
   const R={grp,M,A,aScale,n,list,S,hidden:new Uint8Array(n),vis:new Uint8Array(n),shown:new Uint8Array(n),pos:new Float32Array(n*3),team,acc,cell,style,third,wear,me:list.map(r=>!!r.me),wind:new Float32Array(n),mud:new Float32Array(n),lens:new Float32Array(n),fg:new Float32Array(n*2),fgK:new Int32Array(n).fill(-1),film:M.plate,fl:new Float32Array(n*16),dmg:new Int32Array(n),slotK:new Int8Array(n).fill(-1),looseM:new Float32Array(n*2*16),looseF:new Uint8Array(n*2),   /* (number 8: what is broken on each bike (r3d-bike.js DMG); what each flying slot shows (-1 the film, 0 a plate, 1 a fender's end); where the lost pieces are) */
@@ -250,6 +263,8 @@ export function createRiders(list,opts){
   /* scratch */
   R._m=new THREE.Matrix4(); R._q=new THREE.Quaternion(); R._e=new THREE.Euler(0,0,0,"YZX"); R._v=new THREE.Vector3(); R._s=new THREE.Vector3(1,1,1);
   R.G=G;   /* (the apparel's uniforms: the cloth sheet, the gear atlas) */
+  R.print=printNew(R,opts);   /* (r3d-crisp.js: the near print, G.numH / G.numHR) */
+  if(FINE_LIVE) fineEnd(FINE_LIVE); R.fine=GT.image.width<=1024?{t:0,done:0,year:opts.year,slot:[-1,-1,-1],b:new Int32Array(3),tex:null,data:null}:null; if(R.fine) FINE_LIVE=R;
   return R;
 }
 
@@ -275,7 +290,8 @@ export function poseRider(R,i,B,st){
   else if(st.body) poseBody(rig,st.body,st.limbs,R.dt,R.bones,base);
   else if(st.kk) poseKick(rig,e,st,R.dt,R.bones,base);   /* brief 100: he kick-starts the bike */
   else{ poseRide(rig,e,st,R.dt,R.bones,base);
-    if(rig.to.ev===1){ st.lens=0; R.lens[i]=0; filmSpawn(R,i,e,st,rig.to); } }   /* (brief 82: the film is off: the lens is clean, the film leaves the hand) */
+    if(rig.to.ev===1){ st.lens=0; R.lens[i]=0; rig.to.ft=0.45; filmSpawn(R,i,e,st,rig.to); }
+    if(rig.to.ft>0){ rig.to.ft-=R.dt; if(rig.to.ft>0) R.lens[i]=-rig.to.ft/0.45; else rig.to.ft=0; } }   /* (brief 82: the film is off: the lens is clean, the film leaves the hand; E5: and the clean lens flashes for 0.45 s: a negative lens in the shader) */   /* (brief 82: the film is off: the lens is clean, the film leaves the hand) */
   blendStep(rig,R.bones,base,ref,R.dt);
   if(R.fl[i*16]!==0) filmStep(R,i,R.dt);
   if(R.shown) R.shown[i]=1;
@@ -285,7 +301,7 @@ function filmZero(R,i){ const a=R.film.instanceMatrix.array, o=i*16; for(let k=0
 function filmKill(R,i){ R.fl[i*16]=0; R.filmLive=Math.max(0,R.filmLive-1); filmZero(R,i); }
 /* number 8: what the flying slot of rider i shows: k -1 the film, 0 his number plate, 1 the end of his rear fender */
 const FILM_COL=0x857662, _lc=new THREE.Color();
-function slotLook(R,i,k){ if(R.slotK[i]===k) return; R.slotK[i]=k; const M=R.M.plate, a=M.geometry.attributes.aCell, c=k===0?R.A.cells[R.list[i].s].plate:R.A.blank; a.setXY(i,c%R.A.cols,Math.floor(c/R.A.cols)); a.needsUpdate=true; M.setColorAt(i,_lc.set(k<0?FILM_COL:k===0?"#ffffff":(R.list[i].color||"#888"))); M.instanceColor.needsUpdate=true; }
+function slotLook(R,i,k){ if(R.slotK[i]===k) return; R.slotK[i]=k; const M=R.M.plate, a=M.geometry.attributes.aCell, c=k===0?R.A.cells[R.list[i].s].plate:k<0?R.A.film:R.A.blank; a.setXY(i,c%R.A.cols,Math.floor(c/R.A.cols)); a.needsUpdate=true; M.setColorAt(i,_lc.set(k<=0?"#ffffff":(R.list[i].color||"#888"))); M.instanceColor.needsUpdate=true; }
 /* a piece off rider i's bike (k: 0 the plate, 1 the fender's end), its matrix m (16 numbers, in the world, its size in it): in the air in his flying slot (second = another one is in that slot: it flies in its own place on the ground), then lying where it stopped, for the rest of the race (DMG.PLATE_LIES << k says it lies) */
 export function looseAt(R,i,k,m,lies,second){
   const q=(i*2+k)*16; for(let j=0;j<16;j++) R.looseM[q+j]=m[j]; const a=R.film.instanceMatrix.array, o=i*16;
@@ -302,7 +318,7 @@ function filmSpawn(R,i,e,st,to){
   const f=R.fl, o=i*16, hx=to.hx, hy=to.hy, hz=to.hz;
   const fl=Math.hypot(e[0],e[2])||1, fx=e[0]/fl, fz=e[2]/fl, lz=Math.hypot(e[8],e[10])||1, lx=-e[8]/lz, lzz=-e[10]/lz, v=st.v||0;   /* (forward and left, flat) */
   f[o]=1; f[o+1]=0; f[o+2]=e[0]*hx+e[4]*hy+e[8]*hz+e[12]; f[o+3]=e[1]*hx+e[5]*hy+e[9]*hz+e[13]; f[o+4]=e[2]*hx+e[6]*hy+e[10]*hz+e[14];
-  f[o+5]=fx*v+lx*0.9; f[o+6]=0.6; f[o+7]=fz*v+lzz*0.9;
+  f[o+5]=fx*v+lx*1.6; f[o+6]=0.7; f[o+7]=fz*v+lzz*0.9;
   const sd=to.spin*6.2832+to.cnt*2.399; f[o+8]=sd; f[o+9]=sd*1.7; f[o+10]=sd*2.3;
   f[o+11]=(Math.sin(sd*3.1)>0?1:-1)*(9+4*Math.abs(Math.sin(sd*1.3))); f[o+12]=(Math.cos(sd*2.7)>0?1:-1)*(7+5*Math.abs(Math.cos(sd))); f[o+13]=(Math.sin(sd*5.3)>0?1:-1)*(10+4*Math.abs(Math.sin(sd*0.7)));
   f[o+14]=(st.gy!=null?st.gy:f[o+3]-1.2)+0.012; f[o+15]=sd; R.filmLive++;
@@ -310,9 +326,9 @@ function filmSpawn(R,i,e,st,to){
 const TWO_PI=6.283185307;
 function filmStep(R,i,dt){
   const f=R.fl, o=i*16, a=R.film.instanceMatrix.array; if(!(dt>0)) return;
-  let ph=f[o+15], t=(f[o+1]+=dt), mode=f[o], sc=0.07, rx, ry, rz;
+  let ph=f[o+15], t=(f[o+1]+=dt), mode=f[o], sc=1, rx, ry, rz;   /* (E5: a third bigger than life, so that the TV shows it) */
   if(mode===1){   /* in the air: the speed bleeds off to the still air (it stays behind the bike in a second), it falls at 2.6 m/s at most, flutters, tumbles */
-    const dk=Math.exp(-5.5*dt); f[o+5]*=dk; f[o+7]*=dk; f[o+6]+=(-9.81-3.8*f[o+6])*dt;
+    const dk=Math.exp(-3.0*dt); f[o+5]*=dk; f[o+7]*=dk; f[o+6]+=(-9.81-11*f[o+6])*dt;   /* (E5: the wake of the rider carries it back a few metres and it comes down at about 0.9 m/s: about 1.8 s of flutter and tumble from the hand to the dirt) */
     f[o+5]+=Math.sin(t*13+ph)*1.3*dt; f[o+7]+=Math.cos(t*11+ph*1.7)*1.3*dt;
     f[o+2]+=f[o+5]*dt; f[o+3]+=f[o+6]*dt; f[o+4]+=f[o+7]*dt;
     const wk=Math.exp(-0.5*dt); f[o+8]+=f[o+11]*dt; f[o+9]+=f[o+12]*dt; f[o+10]+=f[o+13]*dt; f[o+11]*=wk; f[o+12]*=wk; f[o+13]*=wk;
@@ -325,10 +341,12 @@ function filmStep(R,i,dt){
     if(t>=1.5){ filmKill(R,i); return; }
   }
   const ca=Math.cos(rx), sa=Math.sin(rx), cb=Math.cos(ry), sb=Math.sin(ry), cc=Math.cos(rz), sc2=Math.sin(rz);   /* Ry * Rx * Rz */
-  a[o]=(cb*cc+sb*sa*sc2)*sc; a[o+1]=ca*sc2*sc; a[o+2]=(-sb*cc+cb*sa*sc2)*sc; a[o+3]=0;
-  a[o+4]=(-cb*sc2+sb*sa*cc)*sc; a[o+5]=ca*cc*sc; a[o+6]=(sb*sc2+cb*sa*cc)*sc; a[o+7]=0;
+  const sx=0.25*sc, sy=0.20*sc;   /* (E5 round 2: a 24 x 10 cm strip in a 0.30 x 0.24 plane) */
+  a[o]=(cb*cc+sb*sa*sc2)*sx; a[o+1]=ca*sc2*sx; a[o+2]=(-sb*cc+cb*sa*sc2)*sx; a[o+3]=0;
+  a[o+4]=(-cb*sc2+sb*sa*cc)*sy; a[o+5]=ca*cc*sy; a[o+6]=(sb*sc2+cb*sa*cc)*sy; a[o+7]=0;
   a[o+8]=sb*ca*sc; a[o+9]=-sa*sc; a[o+10]=cb*ca*sc; a[o+11]=0;
   a[o+12]=f[o+2]; a[o+13]=f[o+3]; a[o+14]=f[o+4]; a[o+15]=1;
+  if(mode===1){ const nx=a[o+8]/sc, ny=a[o+9]/sc, nz=a[o+10]/sc, d=Math.abs(nx*0.30+ny*0.88+nz*0.37)/1.0, g=d*d; R.film.setColorAt(i,_lc.setRGB(1+2.4*g*g*g,1+2.4*g*g*g,1+2.6*g*g*g)); R.film.instanceColor.needsUpdate=true; }   /* (E5: it catches the light: its bright edge flashes when its face turns to the sky) */
 }
 export function hideRider(R,i){
   hideBike(R.M,i); R.vis[i]=0; if(R.shown) R.shown[i]=0; if(R.fl[i*16]!==0) filmKill(R,i); R.M.bk.dm[i]=R.dmg[i];
@@ -373,6 +391,34 @@ export function relod(R,cam){
 }
 /* once a frame, after posing: the nearest riders (R.nHi, by distance to the camera) are drawn as the full model, the rest as the thin one; every buffer is uploaded.
    cam = the camera (its position), dt = the step just taken (the next frame's poses use it for their springs) */
+/* ---------------- the faces package (19e): THE CLOSE PICTURES OF THE TV TIERS. Their gear atlas has 1024 px (about 200 px a metre of jersey); the three riders the picture shows biggest (taller than 42 % of it) get
+   their outfit at twice that (r3d-gear.js gearCell: 512 px a rider, all three in one picture of 1536 x 512, about 4 MB with its mipmaps), drawn one rider at a step while the field stands at the gate (the programme's
+   faces and introductions), and thrown away at the start: when two riders go faster than 2.4 m/s it is gone for the rest of the race. One more picture in the riders' shader, no draw call. ---------------- */
+let FINE_LIVE=null, FINE_NONE=null;
+function fineNone(){ if(!FINE_NONE){ FINE_NONE=new THREE.DataTexture(new Uint8Array(4),1,1,THREE.RGBAFormat,THREE.UnsignedByteType); FINE_NONE.needsUpdate=true; } return FINE_NONE; }
+function fineEnd(R){ const F=R.fine; if(!F) return; if(F.tex) F.tex.dispose(); F.tex=null; F.data=null; F.done=1; F.slot.fill(-1); if(R.G){ R.G.gearH.value=fineNone(); R.G.gearHR.value.set(-1,-1,-1); } if(FINE_LIVE===R) FINE_LIVE=null; }
+/* (the shows' cast, race3d.js) a second set of riders beside the race's own: ridersKeep() before it is made, ridersBack(k) after: the race's own riders keep their close-up outfits and prints */
+export function ridersKeep(){ const k={f:FINE_LIVE,p:printKeep()}; FINE_LIVE=null; return k; }
+export function ridersBack(k){ if(FINE_LIVE&&FINE_LIVE!==k.f) fineEnd(FINE_LIVE); FINE_LIVE=k.f; printBack(k.p); }
+function fineStep(R,dt,hp){
+  const F=R.fine; if(F.done) return;
+  let mv=0; for(let i=0;i<R.n;i++) if(R.vis[i]&&R.wind[i]>0.15) mv++;
+  if(mv>=2){ fineEnd(R); return; }   /* the start */
+  F.t+=dt; if(F.t<0.25) return; F.t=0;
+  const sz=R.sz, thr=hp*0.42, b=F.b; b[0]=b[1]=b[2]=-1;
+  for(let i=0;i<R.n;i++){ const z=sz[i]; if(!R.vis[i]||z<thr||z>=5000) continue;
+    if(b[0]<0||z>sz[b[0]]){ b[2]=b[1]; b[1]=b[0]; b[0]=i; } else if(b[1]<0||z>sz[b[1]]){ b[2]=b[1]; b[1]=i; } else if(b[2]<0||z>sz[b[2]]) b[2]=i; }
+  for(let q=0;q<3;q++){ const i=b[q]; if(i<0||F.slot.indexOf(i)>=0) continue;   /* one missing rider a step, into a free place or the place of a rider no longer among the three */
+    let s=F.slot.indexOf(-1); if(s<0) for(let k=0;k<3;k++){ const o=F.slot[k]; if(o!==b[0]&&o!==b[1]&&o!==b[2]){ s=k; break; } }
+    if(s>=0) fineDraw(R,s,i); break; }
+}
+function fineDraw(R,s,i){
+  const F=R.fine, w=R.wear[i];
+  if(!F.tex){ F.data=new Uint8Array(1536*512*4); const t=F.tex=new THREE.DataTexture(F.data,1536,512,THREE.RGBAFormat,THREE.UnsignedByteType); t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
+    t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; R.G.gearH.value=t; }
+  const c=gearCell(F.year,w.lay,w.hel); for(let y=0;y<512;y++) F.data.set(c.subarray(y*2048,y*2048+2048),(y*1536+s*512)*4);
+  F.tex.needsUpdate=true; F.slot[s]=i; R.G.gearHR.value.setComponent(s,i);
+}
 export function commit(R,cam,dt,hp){
   looseShow(R); const M=R.M; Object.keys(M).forEach(k=>{ if(M[k].instanceMatrix) M[k].instanceMatrix.needsUpdate=true; });
   if(M.shadow.instanceColor) M.shadow.instanceColor.needsUpdate=true;
@@ -399,6 +445,7 @@ export function commit(R,cam,dt,hp){
     if(R.force===i) score=-1e3;   /* (brief 100: the rider the camera is on after a fall is always the first: the full model) */
     order.push(i,score); }
   /* sort the (index, score) pairs by score (n is at most 40) */
+  if(R.fine) fineStep(R,dt,hpx*2); if(R.print) printStep(R,dt,hpx*2);
   const k=order.length/2, idx=[]; for(let j=0;j<k;j++) idx.push(j); idx.sort((a,b)=>order[a*2+1]-order[b*2+1]);
   const H=R.hiInst, L=R.loInst; let nh=0, nl=0;
     /* the full model: the nearest R.nHi, and any rider taller than R.bigPx pixels up to R.nHiMax (a rider already full stays so down to 0.8 of that: no popping at the edge); the TV never shows its biggest rider thin */

@@ -87,6 +87,7 @@
   var loading = {}, trkLoad = {};
   /* brief 119: the season's own Supercross tracks (mxwar/data/tracks-<season>.js) come with the season's file, as on the phone page (mxwar/game.js loadTracks): none, or one that does not load = the template, never an error */
   function loadTracks(id) {
+    if (MX.Class) id = MX.Class.baseId(id) || id;   /* a smaller-class season rides its premier twin's tracks */
     var f = null; try { f = MX.Layouts && MX.Layouts.trackFile ? MX.Layouts.trackFile(id) : null; } catch (e) { f = null; }
     if (!f || (window.MXWarTracksSX && window.MXWarTracksSX[id])) return Promise.resolve();
     if (!trkLoad[id]) trkLoad[id] = new Promise(function (res) {
@@ -111,7 +112,8 @@
     });
     return loading[id];
   }
-  function seasonsOf(series) { return IDX.seasons.filter(function (s) { return s.series === series; }).sort(function (a, b) { return b.year - a.year; }); }
+  function seasonsOf(series, k) { if (MX.Class) return MX.Class.years(IDX, series, k || "p"); return IDX.seasons.filter(function (s) { return s.series === series; }).sort(function (a, b) { return b.year - a.year; }); }
+  function classOf(id) { var si = seasonInfo(id); return MX.Class && si ? MX.Class.key(si) : "p"; }   /* the class of a season (class.js): p premier, s the small class, e / w East / West, m the 250 beside the 500 */
   function seasonInfo(id) { return IDX.seasons.filter(function (s) { return s.id === id; })[0] || null; }
   function progWords(F) {
     if (!F) return "";
@@ -715,7 +717,7 @@
     function text(sn) {
       try {
         var G = sn.G, r = G.race && G.round ? G.round.races.filter(function (x) { return x.key === G.rkey; })[0] : null;
-        return G.year + " " + SHORTS[G.series] + (G.over ? ", season over" : ", round " + Math.min(G.ri + 1, G.cal.length) + " of " + G.cal.length + (r ? ", " + r.label + (G.race.phase === "gate" ? " on the gate" : " under way") : ""));
+        return G.year + " " + SHORTS[G.series] + (G.tier ? " " + G.cls : "") + (G.over ? ", season over" : ", round " + Math.min(G.ri + 1, G.cal.length) + " of " + G.cal.length + (r ? ", " + r.label + (G.race.phase === "gate" ? " on the gate" : " under way") : ""));
       } catch (e) { return ""; }
     }
     function unpack(sn, n) {
@@ -804,8 +806,7 @@
   }
   /* number 36 (the CEO, 2026-12-26: "exhibition or just a single race"): the whole season or one race of it, picked by its track (mxwar/onerace.js, the same as on the phone page) */
   function oneHTML(cfg) { var O = MX.OneRace, D = window.MXWarData && window.MXWarData[cfg.sid]; if (!O) return ""; var r = cfg.one && D ? O.find(D, cfg.oneN) : null, x = r ? O.words(D, r) : null; if (r) { cfg.oneN = r.n; cfg.oneW = x.name; }
-    return '<div class="bg-seg mxp-seg mxp-seg--2" role="group" aria-label="The whole season or one race">' + [["0", "Whole season"], ["1", "One race"]].map(function (s) { var on = (s[0] === "1") === !!cfg.one; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxo="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
-      '<p class="ps-vdesc"><b>Talk and volume:</b> how often Adam and Eric speak, and how loud they are.</p>' +
+    return '<div class="bg-seg mxp-seg mxp-seg--2" role="group" aria-label="The whole season or one race">' + [["0", "Whole season"], ["1", "One race"]].map(function (s) { var on = (s[0] === "1") === !!cfg.one; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxone="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       (cfg.one ? '<button type="button" class="bg-row aibtn mxp-year" id="mxpRound" aria-label="Race: ' + esc(x ? x.name : "choose") + '. Choose the race"><span class="bg-row__main"><span class="bg-row__title">' + esc(x ? x.name : "Choose the race") + '</span><span class="bg-row__desc">' + esc(x ? x.sub : "loading the season") + '</span></span><span class="mxp-chev" aria-hidden="true" data-icon="chevron"></span></button>' : ""); }
   function openRounds(api, cfg) { var B = BG(), O = MX.OneRace, id = cfg.sid; if (!B || !B.picker || !O) { api.toast("The race list didn't load."); return; }
     loadSeason(id).then(function (D) { var r = O.find(D, cfg.oneN); var old = function () { B.picker.open({ eyebrow: "Choose the race", title: D.year + " " + LONG[D.series], sub: "One race of that season, with the real riders of that year.", groups: [{ head: plural(D.rounds.length, "race"), items: O.items(D) }], chosen: String(r.n), aspect: 4 / 3,
@@ -814,7 +815,7 @@
   function openYears(api, cfg) {
     var B = BG(); if (!B || !B.picker) { api.toast("The year list didn't load."); return; }
     fixSeason(cfg);
-    var list = seasonsOf(cfg.series), groups = [], byDec = {};
+    var list = seasonsOf(cfg.series, classOf(cfg.sid)), groups = [], byDec = {};
     list.forEach(function (s) {
       var d = Math.floor(s.year / 10) * 10; if (!byDec[d]) { byDec[d] = { head: d + "s", items: [] }; groups.push(byDec[d]); }
       byDec[d].items.push({ id: s.id, name: String(s.year), meta: s.cls + " · " + plural(s.rounds, "round"), desc: "The real calendar and riders", detail: s.riders + " riders", tags: [] });
@@ -934,6 +935,7 @@
       '<div class="bg-seg mxp-seg mxp-eseg" role="group" aria-label="Announcer energy">' + [["calm", "Calm"], ["lively", "Lively"], ["fired", "Fired up"]].map(function (s) { var on = s[0] === en; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxe="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       '<p class="ps-vdesc" id="mxpAnnEnD"><b>Announcer energy:</b> ' + esc(ENW[en] || "") + "</p>" +
       /* the second look (solo has them): how often the announcers talk, and how loud */
+      '<p class="ps-vdesc"><b>Talk and volume:</b> how often Adam and Eric speak, and how loud they are.</p>' +
       '<div class="bg-seg mxp-seg mxp-eseg" role="group" aria-label="How much the announcers talk">' + [["less", "Talk less"], ["normal", "Normal"], ["more", "Talk more"]].map(function (s) { var on = s[0] === MX.Booth.stored().chatter; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxc="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       '<div class="bg-seg mxp-seg mxp-eseg" role="group" aria-label="Announcer volume">' + [["0.45", "Soft"], ["0.75", "Medium"], ["1", "Loud"]].map(function (s) { var cv = [0.45, 0.75, 1].reduce(function (b, x) { var v = MX.Booth.stored().vol; return Math.abs(x - v) < Math.abs(b - v) ? x : b; }, 1), on = +s[0] === cv; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxo="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       (recOn() && m === "voice" ? "" : '<button type="button" class="bg-row aibtn mxp-cred" id="mxpAnnVoice"><span class="bg-row__main"><span class="bg-row__title">Announcer voice</span><span class="bg-row__desc" id="mxpAnnVoiceD">' + esc(annVoiceDesc()) + "</span></span></button>") +
@@ -972,7 +974,7 @@
   function rpSet() { try { var v = localStorage.getItem(RPK); return v === "off" || v === "often" ? v : "some"; } catch (e) { return "some"; } }
   var RPW = { off: "no replays: the race stays live.", some: "now and then a big moment (a crash up front, a pass for the lead, the finish) is shown again in slow motion while the race clock runs on. OK skips it; Rewind on the remote, or Replay on a phone, shows the last big moment.", often: "more replays, big jumps too, at most one every 30 seconds of race. OK skips one; Rewind on the remote, or Replay on a phone, shows the last big moment." };
   /* number 15: the rider interviews on the TV (the same On/Off as the solo page's Rules row; default On) */
-  function ivRow() { var on = !MX.InterviewUI || MX.InterviewUI.on(); return '<p class="ps-vdesc"><b>Rider interviews:</b> after a race the winner and a rider with a story talk on the stage, in his own words. Made up by the game from the race results.</p><div class="bg-seg mxp-seg mxp-iseg" role="group" aria-label="Rider interviews">' + [["on", "Interviews on"], ["off", "Interviews off"]].map(function (s) { var a = (s[0] === "on") === on; return '<button type="button" class="aibtn' + (a ? " on" : "") + '" aria-pressed="' + a + '" data-mxiv="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>"; }
+  function ivRow() { var on = !MX.InterviewUI || MX.InterviewUI.on(); return '<p class="ps-vdesc"><b>Rider interviews:</b> after a race the winner and a rider with a story talk beside the track, in his own words, with the moments of the race under them. Made up by the game from the race results.</p><div class="bg-seg mxp-seg mxp-iseg" role="group" aria-label="Rider interviews">' + [["on", "Interviews on"], ["off", "Interviews off"]].map(function (s) { var a = (s[0] === "on") === on; return '<button type="button" class="aibtn' + (a ? " on" : "") + '" aria-pressed="' + a + '" data-mxiv="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>"; }
   function replayRow() {
     var cur = rpSet();
     return '<div class="bg-seg mxp-seg mxp-rseg" role="group" aria-label="Instant replays">' + [["off", "No replays"], ["some", "Replays sometimes"], ["often", "Replays often"]].map(function (s) { var on = s[0] === cur; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxr="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
@@ -1035,6 +1037,7 @@
     var fieldN = F ? RD.fieldSize(F) : 0;
     var ssec = '<section class="ps-sec mxp-ssec"><div class="bg-section"><h2 class="bg-eyebrow" data-stage-text>Season</h2></div>' +
       '<div class="bg-seg mxp-seg" role="group" aria-label="Series">' + [["sx", "Supercross"], ["mx", "Motocross"], ["smx", "SMX Playoffs"]].map(function (s) { var on = s[0] === cfg.series; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxs="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
+      (function () { var o = si && MX.Class ? MX.Class.options(IDX, si.series, si.year) : []; return o.length < 2 ? "" : '<div class="bg-seg mxp-seg" role="group" aria-label="Class" id="mxpClass" style="margin-top:.5rem;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr))">' + o.map(function (x) { var on = x.id === cfg.sid; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxc="' + esc(x.id) + '" style="white-space:nowrap">' + esc(x.cls) + "</button>"; }).join("") + "</div>"; })() +
       (si ? '<button type="button" class="bg-row aibtn mxp-year" id="mxpYear" aria-label="Season ' + si.year + " " + esc(LONG[si.series]) + '. Choose the year">' +
         '<span class="mxp-ythumb" aria-hidden="true">' + A.track(si.series === "mx" ? "outdoor" : "stadium", "mxpy" + (++pvSeq)) + "<b>" + si.year + "</b></span>" +
         '<span class="bg-row__main"><span class="bg-row__title">' + esc(si.year + " " + LONG[si.series] + " · " + si.cls) + '</span><span class="bg-row__desc">' + esc(plural(si.rounds, "round") + " · " + si.riders + " real riders") + "</span></span>" +
@@ -1044,7 +1047,7 @@
         esc(n + (n === 1 ? " rider" : " riders") + " from this table race every round against the real riders of " + si.year + (fieldN ? "; a night needs " + fieldN + " riders" + (si.riders + n < fieldN ? ", so labelled privateers fill the gate" : "") : "") + ".") + "</p>" : "") +
       '<div class="bg-seg mxp-seg mxp-seg--2 mxp-lseg" role="group" aria-label="Race length">' + [["real", "Real length"], ["half", "Half length"]].map(function (s) { var on = s[0] === cfg.length; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxl="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" +
       '<p class="ps-vdesc"><b>Real time:</b> every lap takes the round\'s real lap time (Supercross about a minute, outdoors about two), whatever the Game speed (it paces the banners and results). ' + (cfg.length === "half" ? "<b>Half length:</b> half of each race's real laps." : "<b>Real length:</b> every race runs the laps its real race ran.") + " Every race runs on the real clock, and the places when the flag falls are the result; riders crashed out finish behind everyone still racing. The season saves after every lap.</p>" +
-      (MX.Rough ? '<p class="ps-vdesc"><b>Rough stuff</b> (riders get rough, the officials rule on it; the game makes it up from the race)</p><div class="bg-seg mxp-seg mxp-seg--2" role="group" aria-label="Rough stuff">' + [["on", "On"], ["off", "Off"]].map(function (s) { var on = s[0] === effOpts(cfg).rough; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxo="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" : "") +   /* number 10: the one switch, here only */
+      (MX.Rough ? '<p class="ps-vdesc"><b>Rough stuff</b> (riders get rough, the officials rule on it; the game makes it up from the race)</p><div class="bg-seg mxp-seg mxp-seg--2" role="group" aria-label="Rough stuff">' + [["on", "On"], ["off", "Off"]].map(function (s) { var on = s[0] === effOpts(cfg).rough; return '<button type="button" class="aibtn' + (on ? " on" : "") + '" aria-pressed="' + on + '" data-mxrough="' + s[0] + '">' + s[1] + "</button>"; }).join("") + "</div>" : "") +   /* number 10: the one switch, here only */
       '<p class="ps-vdesc">' + esc(BR && BR.skillNote ? "Computer skill: " + BR.skillNote.charAt(0).toLowerCase() + BR.skillNote.slice(1) : "") + "</p>";
     var am = MX.Booth ? MX.Booth.stored().mode : "off", gn = (TVGFX.filter(function (x) { return x[0] === tvGfx(); })[0] || ["", "Auto"])[1], rs = rpSet(), lenW = cfg.length === "half" ? "Half length" : "Real length", annW = am === "voice" ? (recOn() ? "Adam and Eric" : "This TV's voice") : am === "off" ? "Off" : "Captions only";
     var picW = gn + " · Replays " + (rs === "off" ? "off" : rs === "often" ? "often" : "sometimes");
@@ -1072,11 +1075,12 @@
     var avb = el.querySelector("#mxpAnnVoice"); if (avb) avb.onclick = annVoiceNext;   /* (v48) Announcer voice */   /* fix46b: Test voice, and the status line follows the voice engine */
     /* [bcast] */ var cbtn = el.querySelector("#mxpCred"); if (cbtn) cbtn.onclick = bcCredSheet; /* [/bcast] */
     if (api.paintIcons) api.paintIcons(el);
-    Array.prototype.forEach.call(el.querySelectorAll("[data-mxs]"), function (b) { b.onclick = function () { var s = b.getAttribute("data-mxs"); if (s === cfg.series) return; var y = (seasonInfo(cfg.sid) || {}).year; cfg.series = s; var same = seasonsOf(s).filter(function (x) { return x.year === y; })[0]; cfg.sid = same ? same.id : null; fixSeason(cfg); api.redraw(); }; });
-    Array.prototype.forEach.call(el.querySelectorAll("[data-mxo]"), function (b) { b.onclick = function () { var v = b.getAttribute("data-mxo"); keep(cfg); cfg.over.rough = v; cfg.keep.rough = v; api.redraw(); }; });   /* number 10: Rough stuff */
+    Array.prototype.forEach.call(el.querySelectorAll("[data-mxs]"), function (b) { b.onclick = function () { var s = b.getAttribute("data-mxs"); if (s === cfg.series) return; var y = (seasonInfo(cfg.sid) || {}).year, k = classOf(cfg.sid); cfg.series = s; var same = MX.Class ? MX.Class.pick(IDX, s, y, k) : seasonsOf(s).filter(function (x) { return x.year === y; })[0]; cfg.sid = same ? same.id : null; fixSeason(cfg); api.redraw(); }; });
+    Array.prototype.forEach.call(el.querySelectorAll("[data-mxc]"), function (b) { b.onclick = function () { var id = b.getAttribute("data-mxc"); if (id === cfg.sid) return; cfg.sid = id; cfg.one = false; api.redraw(); }; });   /* the Class row (class.js) */
+    Array.prototype.forEach.call(el.querySelectorAll("[data-mxrough]"), function (b) { b.onclick = function () { var v = b.getAttribute("data-mxrough"); keep(cfg); cfg.over.rough = v; cfg.keep.rough = v; api.redraw(); }; });   /* number 10: Rough stuff */
     Array.prototype.forEach.call(el.querySelectorAll("[data-mxl]"), function (b) { b.onclick = function () { cfg.length = b.getAttribute("data-mxl"); api.redraw(); }; });
     var yb = el.querySelector("#mxpYear"); if (yb) yb.onclick = function () { openYears(api, cfg); };
-    Array.prototype.forEach.call(el.querySelectorAll("[data-mxo]"), function (b) { b.onclick = function () { cfg.one = b.getAttribute("data-mxo") === "1"; api.redraw(); }; });   /* number 36 */
+    Array.prototype.forEach.call(el.querySelectorAll("[data-mxone]"), function (b) { b.onclick = function () { cfg.one = b.getAttribute("data-mxone") === "1"; api.redraw(); }; });   /* number 36 */
     var rb1 = el.querySelector("#mxpRound"); if (rb1) rb1.onclick = function () { openRounds(api, cfg); };
     if (cfg.one && cfg.sid && !(window.MXWarData && window.MXWarData[cfg.sid])) { var sid1 = cfg.sid; loadSeason(sid1).then(function () { if (cfg.sid === sid1 && cfg.one && document.getElementById("mxpRound")) api.redraw(); }, function () { }); }
     if (keepSel) { var k2 = el.querySelector(keepSel); if (k2) setFocus(k2); }
@@ -1095,7 +1099,7 @@
   function versionName(c) {
     fixSeason(c);
     var si = seasonInfo(c.sid), bits = [];
-    if (si) bits.push(si.year + " " + SHORTS[si.series]);
+    if (si) bits.push(si.year + " " + SHORTS[si.series] + (si.tier ? " " + si.cls : ""));
     return bits.join(" · ");   /* (the audit: the top bar said "Motocross War · Room X · 2026 Supercross · Half length" and ran under the buttons at 15 px: the length is a Settings row, not a title) */
   }
 
@@ -1106,6 +1110,9 @@
      draws it over the lane wherever WebGL2 works, riding the 2D track's clock (V3.setModel). Every call below is what the race needs: the track (series +
      venue key) and the 3D race (race3D: the round, the riders), the riders (team colours, plates, the red plate, the people), the pace (the real lap and
      first lap), the corner hole, the gate, each lap's standings and laps decided, crashes, the yellow flag, the flags, the riding clock. */
+  /* the TV's Menu (firestick/index.html #pmMenu) pauses a race as the solo Menu does: the race clock and the announcers wait while it is open */
+  function menuUp() { var el = document.getElementById("pmMenu"), B = window.BGUI; try { return !!(el && B && B.sheet && B.sheet.isOpen(el)); } catch (e) { return false; } }
+  var rvLive = false;   /* a race is on the TV: the Menu's line says the race waits (menuNote below) */
   function raceView(host, host3) {
     var T = null, nop = function () { };
     try { T = MX.Track ? MX.Track.create(host) : null; } catch (e) { T = null; }
@@ -1140,7 +1147,7 @@
        race clock does not run, the gate does not drop, no lap's cards turn) while the view loads (at most LOADMAX) or warms; onRelease(fn) says when it goes on */
     /* number 32 (games/mxwar-remote.js): A PHONE DRAWS. RM = the link to the phone; R3 = the view that answers from it; L3 = this TV's own 3D view, asleep while R3 is the picture (built a while after the phone's
        picture runs, so it is there at once when the phone leaves). V3 is the one that counts; everything below works on V3 as before */
-    var RM = window.MXRemote && window.MXRemote.tv || null, R3 = null, L3 = null, lRace = null, lOn = false, genL = 0, rTry = 0, offRM = null, lastRp = null, lastGate = null, lastFlag = null, lastRed = null, standT = 0, backT = 0;
+    var RM = window.MXRemote && window.MXRemote.tv || null, R3 = null, L3 = null, lRace = null, lOn = false, genL = 0, rTry = 0, offRM = null, lastRp = null, lastGate = null, lastFlag = null, lastRed = null, standT = 0, backT = 0, noBack = null;
     var injF = null;   /* number 9: who of this race is hurt in a fall (the game's answer, set once: rv.injury) */
     function far() { return !!R3 && V3 === R3; }
     /* (the CEO, 2026-12-26: "The entire app just shut off on the Fire Stick", in a race his phone was drawing: the phone's film AND a sleeping 3D race of the TV's own were too much for its memory) LEAN = a Fire TV: it keeps ONE of the two:
@@ -1157,13 +1164,14 @@
     }
     /* in a race the TV draws itself: the phone gets ready behind the picture, then it takes over */
     function comeBack() {
-      if (dead || !RM || !RM.usable() || far()) return; if (!race || !live) { if (!race && st3 !== "loading") { pick(); released(); } return; } if (st3 === "loading" || holding()) { clearTimeout(backT); backT = setTimeout(comeBack, 3000); return; } if (!farView()) return;
+      if (dead || !RM || !RM.usable() || far() || race && noBack === race) return; if (!race || !live) { if (!race && st3 !== "loading") { pick(); released(); } return; } if (st3 === "loading" || holding()) { clearTimeout(backT); backT = setTimeout(comeBack, 3000); return; } if (!farView()) return;
       var t = ++rTry, r0 = race, go = function () { if (t !== rTry || dead || race !== r0 || R3.lost) return; if (!R3.flowing()) { setTimeout(go, 200); return; }
         rest3(); gen3++; prep = false; V3 = R3; st3 = "on"; window.__mxpv3 = V3; eyes(); diag("on", "drawn by a phone"); show(); stand(20000); if (RM.say) RM.say("The picture comes from " + R3.name + "'s phone"); };
       try { R3.setRace(race); dress(R3); if (model) R3.setModel(model, { clock: clock }); R3.quiet(); R3.warm().then(go, function () { }); } catch (e) { }
     }
     /* the phone's picture is gone (the hook of the far view): the TV's own at once; the race clock never waited for it */
     function fell(why, name) {
+      if (/^(slow|dead|late|nopic|error)$/.test(why)) noBack = race;   /* (a phone that could not hold the picture is not taken again in this race, as it says: every new try made a Fire TV throw its own picture away and build it again, a hold card each time; the next race tries it again, lighter. A phone that slept or came back keeps coming back) */
       if (!far()) return; rTry++; gen3++; prep = false; clearTimeout(standT); V3 = L3 && !L3.lost ? L3 : null; window.__mxpv3 = V3;
       if (RM.say && why !== "off" && why !== "bump") RM.say("The TV draws the picture again: " + (why === "sleep" ? name + "'s phone went to sleep" : why === "slow" ? name + "'s phone was too slow" : name + "'s phone is gone"));
       diag("on", "the phone's picture ended: " + why);
@@ -1188,9 +1196,10 @@
     var freshT = 0;
     function show() {
       var a = is3(), hd = holding(), fr = false; try { fr = !!(a && !hd && live && V3.fresh && V3.fresh()); } catch (e) { } if (fr) { clearTimeout(freshT); freshT = setTimeout(function () { if (!dead) show(); }, 90); }   /* (fr: the first pictures of this race are still being drawn: the loading picture stays, never a black screen) */
-      T.setLive(live && !document.hidden && (noHold || !hd));
+      T.setLive(live && !document.hidden && !menuUp() && (noHold || !hd && !fr));   /* (fr too: a race picked up again ran on behind its loading card while the TV drew its first pictures: 2 s nobody saw) */ rvLive = live && !dead;
       if (wasLive !== !!T.live) { wasLive = !!T.live; if (liveFn) try { liveFn(wasLive); } catch (e) { } } T.show(live && !a && !(st3 === "loading" && hd)); if (V3) { try { V3.show(live && a); } catch (e) { } }
       var mn = host3 && host3.parentNode; if (mn && mn.classList) mn.classList.toggle("is-3dhold", !!(live && (hd || fr))); if (mn && live && (hd || fr) && window.MXWar && MXWar.GateHold) { MXWar.GateHold.cal(mn.querySelector(".mxp-v3hold"), race && race.cal || {}, !!race && race.series === "mx", race ? { series: race.series, year: race.year || 0, round: race.round || (race.cal && race.cal.n) || 1 } : null); }
+      var ht = model && model.phase && mn && live && (hd || fr) && mn.querySelector(".mxp-v3hold__t"), hw = model && model.phase === "gate" ? "The riders roll up to the gate" : "Back to the race"; if (ht && ht.textContent !== hw) ht.textContent = hw;   /* (the card in the race, while this TV makes its picture again after the phone's ended: it said the riders roll up to the gate) */
       if (modeFn) try { modeFn(a); } catch (e) { }
     }
     function apply3() {
@@ -1264,6 +1273,7 @@
         return mv;
     }
     if (RM && RM.usable()) { pick(); if (!far()) load(); else released(); } else load();
+    var menuWas = false, menuIv = setInterval(function () { var m = menuUp(); if (m !== menuWas && !dead) { menuWas = m; show(); } }, 250);   /* (the Menu opened or closed: the clock stops or goes on) */
     var diagIv = setInterval(function () { if (!dead && st3 === "on") try { localStorage.setItem("bg_mxwar_tvdiag", JSON.stringify({ t: Date.now(), text: diagText() })); } catch (e) { } }, 15000);   /* (the lobby's line shows the latest numbers) */
     return {
       ok: true, get kind() { return is3() ? "3d" : "2d"; }, is3D: is3, state3D: function () { return st3; },
@@ -1279,6 +1289,9 @@
       race3D: function (o) { race = o || null; model = null; if (race) pick(); apply3(); show(); },   /* {series, year, round, cal, len, lapT, riders: [{s, color, accent, num, name, red, me}]}; rv.setModel(rc) follows (the race clock) */
       hold: function (o) { if (is3()) try { V3.hold(o || null); } catch (e) { } },  /* a war: the director looks at its riders */
       onShown: function (fn) { shownFn = fn; },                                   /* the moments the 3D picture shows (the announcers) */
+      storyReady: function (id) { if (!is3() || !V3.storyReady) return true; try { return V3.storyReady(id); } catch (e) { return true; } },   /* E1 (v131): the picture has gone to what the line is about (the voice waits up to 0.6 s) */
+      voiceStart: function (id) { if (is3() && V3.voiceStart) try { V3.voiceStart(id); } catch (e) { } },
+      picture: { reach: function (seats) { if (!is3() || !V3.canSeat) return 1; var all = 2, i, c; for (i = 0; i < seats.length; i++) { try { c = V3.canSeat(seats[i]); } catch (e) { c = 1; } if (c <= 0) return 0; try { if (!V3.see(seats[i])) all = 1; } catch (e) { } } return all; }, replaying: function () { try { return !!(is3() && V3.replaying && V3.replaying()); } catch (e) { return false; } }, age: function () { try { return is3() && V3.shotAge ? V3.shotAge() : 99; } catch (e) { return 99; } }, crash: function () { try { return !!(is3() && V3.crashOn && V3.crashOn()); } catch (e) { return false; } } },
       focus: function (st) { if (is3() && V3.focus) try { return V3.focus(st); } catch (e) { } return false; },   /* the camera goes where the announcers talk: the booth's story of the line being said (the same director the solo page has: r3d-cams.js) */
       onMode: function (fn) { modeFn = fn; },                                     /* 3D on / off (the layout) */
       camNext: function () { if (!is3() || !V3.camNext) return null; var id = V3.camNext(), l = V3.camModes().filter(function (x) { return x.id === id; })[0]; return l ? l.name : id; },
@@ -1328,7 +1341,7 @@
       tick: function () { return T.tick ? T.tick() : T.clock(); },
       diag: diagText,
       frameMs: function () { if (!is3()) return 0; try { var q = V3.quality(); return Math.min(1000, q && q.ladderMean || 0); } catch (e) { return 0; } },   /* fix2: the 3D picture's mean frame (the early lock) */
-      destroy: function () { dead = true; clearInterval(diagIv); document.removeEventListener("visibilitychange", show); try { T.stop(); } catch (e) { } if (offRM) offRM(); clearTimeout(standT); clearTimeout(backT); if (R3) { try { R3.dispose(); } catch (e) { } if (V3 === R3) V3 = null; R3 = null; } if (L3 && L3 !== V3) { try { L3.dispose(); } catch (e) { } } L3 = null; if (V3) { try { V3.dispose(); } catch (e) { } V3 = null; } st3 = "off"; }
+      destroy: function () { dead = true; rvLive = false; clearInterval(diagIv); clearInterval(menuIv); document.removeEventListener("visibilitychange", show); try { T.stop(); } catch (e) { } if (offRM) offRM(); clearTimeout(standT); clearTimeout(backT); if (R3) { try { R3.dispose(); } catch (e) { } if (V3 === R3) V3 = null; R3 = null; } if (L3 && L3 !== V3) { try { L3.dispose(); } catch (e) { } } L3 = null; if (V3) { try { V3.dispose(); } catch (e) { } V3 = null; } st3 = "off"; }
     };
   }
 
@@ -1467,8 +1480,8 @@
     function camInfo() { var on = rv.is3D(), o = { on: on, id: on ? rv.camId() : "", name: on ? rv.camName() : "", modes: on ? rv.camModes() : [] }; if (on && typeof RPV !== "undefined") { if (RPV.on) o.rp = 1; if (rpSet() !== "off") o.rpOk = 1; } return o; }   /* brief 72: rp = a replay on the TV now; rpOk = the phone's Replay button works */
     if (MX.Booth && MX.Announce && window.BGVoice) {
       try {
-        booth = MX.Booth.create({ sayNames: function () { return MX.Booth.say.all(); }, speed: function () { return H.speed ? H.speed() : "medium"; }, ctx: function () { return { hold: false, quiet: skipSheetUp() }; }, onChange: annBand,
-          onStory: function (st) { try { rv.focus(st); } catch (e) { } },   /* what the line is about: the director's picture follows it (solo and Party share r3d-cams.js) */
+        booth = MX.Booth.create({ sayNames: function () { return MX.Booth.say.all(); }, speed: function () { return H.speed ? H.speed() : "medium"; }, ctx: function () { return { hold: menuUp(), quiet: skipSheetUp() }; }, onChange: annBand,
+          onStory: function (st) { try { rv.focus(st); } catch (e) { } }, picture: rv.picture, cutReady: function (id) { return rv.storyReady(id); }, onVoice: function (id) { rv.voiceStart(id); },   /* what the line is about: the director's picture follows it (solo and Party share r3d-cams.js) */
           clock: function () { return modelOn() ? { t: rv.clock(), rate: modelRate(ui.rc) } : null; },
           career: function (n) { try { return MX.Journal ? MX.Journal.career(null, n) : []; } catch (e) { return []; } } });   /* mxann4: the people's earlier seasons on this TV */   /* the race clock the picture is at: the commentator reads the race at that moment */
         var capEls = booth.attach({ band: $("mxpCap") });
@@ -1576,7 +1589,7 @@
       });
       return keep.join(" \u00B7 ").replace(/\s{2,}/g, " ").replace(/^\s+|\s+$/g, "");
     }
-    function logLine(t) { t = noCards(t); if (!t) return; ui.log.push(t); if (ui.log.length > 12) ui.log.shift(); var l = $("mxpLog"); if (l) l.innerHTML = ui.log.slice(-3).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join(""); }
+    function logLine(t) { t = noCards(t); if (!t || ui.log[ui.log.length - 1] === t) return; ui.log.push(t);   /* (never the same line twice in a row: every phone once showed "#61 Ann passes #51 Justin Barcia for 6th." twice) */ if (ui.log.length > 12) ui.log.shift(); var l = $("mxpLog"); if (l) l.innerHTML = ui.log.slice(-3).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join(""); }
     function say(e) { try { var t = BR && BR.react(G, e); if (t) logLine(t); } catch (x) { } }
     function status(t) { H.status(esc(t)); }
 
@@ -1608,7 +1621,8 @@
       var id = G.humans[k], R = id ? G.riders[id] : null; if (!R) return st;
       st.me = { name: R.name, plate: R.plate, bike: R.bike, mk: A.mk(R.bike), red: R.id === redId(), hex: hex(k) };
       var L = S.standings(G), my = L.filter(function (r) { return r.id === id; })[0];
-      st.season = { year: G.year, name: SHORTS[G.series], ri: Math.min(G.ri + 1, G.cal.length), nr: G.cal.length, city: (cal().city || cal().venue), place: my ? my.place : 0, pts: my ? my.pts : 0, of: L.length, leader: L.length && L[0].pts > 0 ? L[0].name : "", over: G.over, one: G.one ? 1 : 0, pic: (!G.over && !G.one && MX.TrackPick && MX.TrackPick.info(G.sid, G.ri) || {}).small || "" };   /* (the next round's little photograph for the phone) */
+      var shR = !G.round && G.results.length && (ui.rc || ui.pinfo && /^(results|podium|fantasy)$/.test(ui.pinfo.kind)) ? G.results[G.results.length - 1].ri : G.ri, shC = G.cal[shR] || cal();   /* (a finished round's last race, its interviews, results, podium and points: the phones said round 2 of 17 and the next city under Anaheim's Main Event, while the TV said round 1) */
+      st.season = { year: G.year, name: SHORTS[G.series] + (G.tier ? " " + G.cls : ""), ri: Math.min(shR + 1, G.cal.length), nr: G.cal.length, city: (shC.city || shC.venue), place: my ? my.place : 0, pts: my ? my.pts : 0, of: L.length, leader: L.length && L[0].pts > 0 ? L[0].name : "", over: G.over, one: G.one ? 1 : 0, pic: (!G.over && !G.one && MX.TrackPick && MX.TrackPick.info(G.sid, G.ri) || {}).small || "" };   /* (the next round's little photograph for the phone) */
       var rc = ui.rc;
       if (rc && (ui.ph === "race" || ui.ph === "gate")) {
         var s = sOfK(k), RS = RC.standings(rc), cnt = disp ? disp.cnt : rc.r.map(function (p) { return p.pk.length; }), mine = null, order = ui.order.length ? ui.order : RS.map(function (r) { return r.s; });
@@ -1673,7 +1687,8 @@
       var t = rv.clock(), sig = ""; ui.rc.r.forEach(function (p, s) { if (p.human) { var a = MX.Rough.ask(ui.rc, s, t); if (a) sig += s + ":" + a.id + ","; } });
       if (sig !== rgSig) { rgSig = sig; pushNow(); }
     }
-    twTimer = setInterval(function () { try { roughPush(); } catch (e) { }  if (ui.rc && (ui.ph === "race" || ui.ph === "gate") && !document.hidden && ui.rc.tm) { try { renderTower(null); } catch (e) { } try { placePush(); } catch (e) { } } }, 250);
+    twTimer = setInterval(function () { try { roughPush(); } catch (e) { }  if (ui.rc && (ui.ph === "race" || ui.ph === "gate") && !document.hidden && ui.rc.tm) { try { renderTower(null); } catch (e) { } try { placePush(); } catch (e) { } try { clockChip(); } catch (e) { } } }, 250);
+    function clockChip() { var rc = ui.rc; if (!beatOn() || ui.ph !== "race" || rc.phase === "gate") return; if ($("mxpLapC").getAttribute("data-h") !== (rc.over && !ui.flagged ? "Checkered flag" : MX.Beat.clockHead(rc, rv.clock()))) chips(); }   /* (the chip was only redrawn at the end of a hand: the first hand after the drop is several seconds long, so the TV said 3:00 while the phones said 2:55) */
     /* ONE TRUTH (brief 70): a person's place on the track changed: the phones hear it within about a second (the 5 s push alone left a phone's place up to 5 s behind the TV tower) */
     var placeSig = "", placeAt = 0;
     function placePush() {
@@ -1718,7 +1733,7 @@
         L.forEach(function (r) { if (r.human) take.push(r); });
         L.forEach(function (r) { if (!r.human && take.length < 16) take.push(r); });
         take.sort(function (a, b) { return a.place - b.place; });
-        var bits = [(G.one ? oneNm() + " " : "") + G.year + " " + SHORTS[G.series], o.length === "half" ? "Half length" : "Real length"];
+        var bits = [(G.one ? oneNm() + " " : "") + G.year + " " + SHORTS[G.series] + (G.tier ? " " + G.cls : ""), o.length === "half" ? "Half length" : "Real length"];
         if (war.version && war.version !== "three") bits.push("Classic War");
         var fch = fanFirst(); if (fch) bits.push("Fantasy: " + fch.name);   /* fix49, as the solo page writes it */
         var ok = window.Records.add({ game: ID, ver: String(war.version || "three"), vname: bits.join(" \u00b7 "), mode: "party", gid: "mxwar-party-" + (G.jr && G.jr.id ? G.jr.id : G.sid + "-" + G.rs), mins: H.playMs ? Math.round(Math.max(0, H.playMs() - ms0) / 60000) : undefined,
@@ -1801,7 +1816,7 @@
     function modelRate(rc) { return Math.max(0.05, (rc.tm.p0 || rc.tm.p || 55) / Math.max(0.5, lapMs() / 1000)); }   /* (p0: the researched lap, before the race's pace: the race clock runs at one second a second) */
     var rowsMemo = { t: -1, k: -1, rows: null };
     function liveRows() {   /* one computation per clock instant: a push to every phone reads it once */
-      if (!modelOn()) return null;
+      if (!modelOn() || ui.noShow && ui.rc.over) return null;   /* (skipped to the finish: the picture's clock stays where the skip came, so its rows are that moment's order; the model's finish (ui.order) is the truth: a phone said "12th of 20" while the TV called its rider 6th) */
       var t = rv.clock(), k = ui.rc.tm.k;
       if (rowsMemo.rows && rowsMemo.t === t && rowsMemo.k === k) return rowsMemo.rows;
       var rws = rv.rows(), rm = rmap(); if (rws && rm && rws.length !== rm.length) rws = null;   /* the picture still holds the race before (a Main of 22, then a heat of 20): its rows are not this race's */
@@ -1932,7 +1947,7 @@
       if (!G) { $("mxpTitle").textContent = D ? D.year + " " + LONG[D.series] : "Motocross War"; $("mxpSub").textContent = D ? D.cls + " · sign-up" : ""; $("mxpSkip").hidden = true; return; }
       var c = cal(), rc = ui.rc;
       $("mxpTitle").textContent = (c.city || c.venue) + (rc ? " · " + ui.label : "");
-      $("mxpSub").textContent = "Round " + Math.min((rc ? ui.rnum : G.ri) + 1, G.cal.length) + " of " + G.cal.length + " · " + G.year + " " + SHORTS[G.series] + (rc ? " · " + rc.n + " riders" : "");
+      $("mxpSub").textContent = "Round " + Math.min((rc ? ui.rnum : G.ri) + 1, G.cal.length) + " of " + G.cal.length + " · " + G.year + " " + SHORTS[G.series] + (G.tier ? " " + G.cls : "") + (rc ? " · " + rc.n + " riders" : "");
       $("mxpSkip").hidden = !rc || rc.over || ui.ph === "panel";
     }
 
@@ -2013,17 +2028,19 @@
     /* ---- number 14: the shows on the TV (mxwar/show.js builds them, show-ui.js draws them over the TV page; the same code as the solo page): pre = before the gate, post = after the flag, before the results.
        The phones get one line (SHW) and a Skip button; OK on the remote, a tap or Skip on any phone ends the show at once. */
     var SHW = { on: false, kind: "", cap: "", i: 0, n: 0 };
-    function showCap(seg) { return seg.k === "clip" ? (seg.tag ? seg.tag + ": " : "") + (seg.lt ? seg.lt.name + " " + seg.lt.l2 : "") : (seg.k === "photo" && seg.lt ? (seg.tag || "Last week") + ": " + seg.lt.name : (seg.big || seg.tag || "")); }
+    function showCap(seg) { var l2 = seg.lt && seg.lt.l2 ? seg.lt.l2.charAt(0).toLowerCase() + seg.lt.l2.slice(1) : "";   /* (one sentence on the phones: "Chloe takes the lead", not "Chloe Takes"; a look back says so: before the LCQ, "Heat 1: ..." read as if Heat 1 came next) */
+      return seg.k === "clip" ? (seg.tag ? (seg.back ? "Look back at " : "") + seg.tag + ": " : "") + (seg.lt ? seg.lt.name + " " + l2 : "") : (seg.k === "photo" && seg.lt ? (seg.tag || "Last week") + ": " + seg.lt.name : (seg.big || seg.tag || "")); }
     async function tvShow(kind, flown) {
       if (!MX.ShowUI || !MX.Show || !H.live() || SHW.on) return "none";
       try { var w3 = Date.now(); while (rv.state3D && rv.state3D() === "loading" && H.live() && Date.now() - w3 < 20000) await raw(150); } catch (e) { }   /* (the 3D picture is still loading: the show waits for it, it is never played on dark cards) */
       var V = null; try { V = rv.view ? rv.view() : null; } catch (e) { V = null; }
-      SHW.on = true; SHW.kind = kind; SHW.cap = ""; SHW.i = 0; SHW.n = 0;
+      SHW.on = true; SHW.kind = kind; SHW.cap = ""; SHW.i = 0; SHW.n = 0; if (kind === "post") ui.showOwnsInterviews = false;
       var why = "none";
       try {
-        why = await MX.ShowUI.run(kind, G, { V: V, ready: function () { try { return !(rv.holding && rv.holding()); } catch (e) { return true; } }, fast: !!(H.speed && H.speed() === "fast"), tv: true, race: G.race || ui.rc, flown: !!flown,
+        why = await MX.ShowUI.run(kind, G, { V: V, ready: function () { try { if (rv.holding && rv.holding()) return false; return kind !== "pre" || !V || !(V.mode !== "gate" || !(V.rs && V.rs.length)); } catch (e) { return true; } }, fast: !!(H.speed && H.speed() === "fast"), tv: true, race: G.race || ui.rc, flown: !!flown,
           seg: function (seg, i, n) { SHW.cap = showCap(seg); SHW.i = i; SHW.n = n; pushNow(); if (booth && booth.showSeg) try { return booth.showSeg(seg, i, n, kind); } catch (e) { } return true; },
-          end: function (w) { if (booth && booth.showEnd) try { booth.showEnd(w, kind); } catch (e) { } } });
+          end: function (w) { if (booth && booth.showEnd) try { booth.showEnd(w, kind); } catch (e) { } },
+          slot: function (seg, done) { try { if (kind !== "post" || !rv.interview || !MX.InterviewUI || !MX.Interviews || !MX.Interviews.wanted || !MX.Interviews.wanted(G)) return false; ui.showOwnsInterviews = true; rv.interview(G, function () { try { pushSoon(); } catch (e7) { } }).then(function () { done(); }); return true; } catch (e) { return false; } } });   /* N5: the interview slot of the long post-game show (the same call the room makes after the show, number 15) */
       } catch (e) { stats.errors.push("show: " + (e && e.message || e)); }
       SHW.on = false; pushNow(); return why;
     }
@@ -2176,7 +2193,7 @@
       var rc = ui.rc, R = st.race; if (!R || !beatOn()) return; bInit();
       var ct = rv.clock(), lk = MX.Beat.nextLock(rc);
       R.beat = 1; if (fastB()) { R.fast = 1; R.hz = MX.Beat.dOf(rc.tm); R.hw = handWord(); } R.k = rc.battle + 1; R.lock = isFinite(lk) ? Math.round(lk) : -1; R.clk = { t: Math.round(ct), run: !!(rv.running() && ui.ph === "race" && !rc.over), rate: +modelRate(rc).toFixed(4) };
-      R.head = MX.Beat.clockHead(rc, ct); R.len = rc.tm.L; R.lap = Math.max(1, ui.lap);
+      R.head = MX.Beat.clockHead(rc, ct); R.len = rc.tm.L; R.lap = rc.over || rc.tm.flag != null && ct >= rc.tm.flag ? rc.tm.L : Math.max(1, ui.lap);   /* (from the flag on: the race's laps, all of them; the leader over the line after it is no lap more, and a skipped timed race ran to its own count: the phones read "5 lap of 4", "10 lap of 11") */
       if (s >= 0) { var wn = MX.Causes && MX.Beat.whyNow ? MX.Causes.now(rc, s, ct) : null; R.dw = wn ? MX.Causes.brief(wn.why, wn.o >= 0 ? nameOfSeat(wn.o) : "") : ""; }   /* brief 98: why he is down (or out), as the solo page's own line says it */
       if (s >= 0) { var w4 = bWalk(s, ct); R.downTo = w4 && w4.state === "down" ? Math.round(w4.h1) : 0; R.down = bDownLeft(s, ct); R.fin = !!rc.tm.r[s].fin; R.mine = rc.pick[s] && rc.r[s].pk.length ? rc.r[s].pk[0] : null; R.need = RC.need(rc).indexOf(s) >= 0 && !rc.pick[s];
         var bl = MX.Beat.beatLine(rc, s, nameOfSeat); R.bline = bl ? bl.text : ""; R.pile = !!(rc.pile && rc.pile.indexOf(s) >= 0 && rc.battle <= 2); R.own = rc.r[s].own | 0; R.autoN = rc.r[s].auto | 0; R.hand = handSt(s); }
@@ -2560,7 +2577,7 @@
         [500, 1500].forEach(function (ms) { setTimeout(function () { if (first && first.isConnected && panelRes === res && !p.contains(document.activeElement) && !sheetOpen()) setFocus(first); }, ms); });   /* a sheet that was just closed (the picks) or the race view going away gives the focus back to nothing a moment later: the remote's OK must still find the button */
         if (o.countdown && first && !reduced()) {
           var left = Math.max(5, Math.round(dl(o.countdown) / 1000));
-          var tick = function () { var sm = first.querySelector("small"); if (sm) sm.textContent = (first.getAttribute("data-sub") ? first.getAttribute("data-sub") + " · " : "") + "in " + left + " s"; };
+          var tick = function () { var sm = first.querySelector("small"); if (sm) sm.textContent = (first.getAttribute("data-sub") ? first.getAttribute("data-sub") + " · " : "") + "in\u00a0" + left + "\u00a0s"; };   /* (the button never breaks "in 88 s" over two lines) */
           tick();
           panelT = setInterval(function () { if (!H.live() || panelRes !== res) { stopCountdown(); return; } if (document.hidden) return; left--;
             if (left <= 0 && left > -10 && o.hold && o.hold()) { var sm = first.querySelector("small"); if (sm) sm.textContent = first.getAttribute("data-sub") || ""; return; }   /* fix61: its time is up, but a line is still to be said over it (10 s at most) */
@@ -2601,6 +2618,7 @@
         n.classList.add("is-cond"); if (!cut() || !t || t.nodeType !== 3 || !A.initialName) return;
         var full = t.nodeValue, k = full.indexOf(" ("), head = k >= 0 ? full.slice(0, k) : full.replace(/\s+$/, ""), ini = A.initialName(head) + full.slice(head.length);
         if (ini !== full) { n.setAttribute("data-full", full); n.setAttribute("title", full.trim()); t.nodeValue = ini; }
+        var ot = cut() && n.parentNode ? n.parentNode.querySelector(".mxp-out") : null, om = ot && /^out, back at round (\d+)$/.exec(ot.textContent); if (om) ot.textContent = "back at round " + om[1];   /* (the name keeps its room: the standings showed "J. Co..." beside "out, back at round 3") */
       });
       /* review fix: measured again once the condensed face (mxwar/assets/fonts/) has loaded: a fallback face measured first can take an initial for nothing */
       if ((kind === "results" || kind === "podium" || kind === "final" || kind === "standings") && document.fonts && document.fonts.load) try {
@@ -2613,6 +2631,9 @@
     function outPlain() { var I = MX.Injury, L = I && I.on(G) ? I.outList(G) : []; return L.length ? "Out: " + L.slice(0, 3).map(function (o) { return G.riders[o.id].name + " (" + (o.back ? "back at round " + o.back : "out for the season") + ")"; }).join(", ") + (L.length > 3 ? " and " + (L.length - 3) + " more" : "") + "." : ""; }   /* (the same for the phones' one line) */
     function outLineTV() { var I = MX.Injury, L = I && I.on(G) ? I.outList(G) : []; if (!L.length) return ""; return '<p class="mxp-out2">Out: ' + L.slice(0, 6).map(function (o) { return esc(G.riders[o.id].name) + " (" + (o.back ? "back at round " + o.back : "out for the season") + ")"; }).join(", ") + (L.length > 6 ? " and " + (L.length - 6) + " more" : "") + ".</p>"; }
     function resLi(id, place, extra) { var R = G.riders[id], k = kOfId(id); return '<li class="' + (k >= 0 ? "is-me" : "") + '"' + (k >= 0 ? ' style="--seat:' + hex(k) + '"' : "") + '><span class="mxp-rp">' + place + "</span>" + plateHTML(R) + '<span class="mxp-rn">' + nameHTML(R) + "</span>" + (extra && extra.indexOf("mxp-rx") >= 0 ? outTagTV(id) : "") + (extra || "") + "</li>"; }
+    /* the results and the standings on every phone too (the owner: the TV shows the race, "all the other information ... on everybody's phone"): place, plate, name, the row's last words */
+    function phRows(list, right) { return list.map(function (x) { if (x.sep) return null; var R = G.riders[x.id], k = kOfId(x.id); return { p: x.p, pl: R.plate, mk: A.mk(R.bike), nm: R.name, c: k >= 0 ? SEATS[k].color : "", red: R.id === redId(), x: right(x.id, x.p, x) }; }); }
+    function tagTxt(h) { return String(h || "").replace(/mxp-tag--pts">\+(\d+)</g, '">+$1 pts<').replace(/<\/span>/g, " ").replace(/<[^>]*>/g, "").replace(/\bto the /g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim(); }
     /* a long list: the rows that fit, then the table's riders below them (their real place kept) */
     function capRows(ids, max) {
       if (ids.length <= max) return ids.map(function (id, i) { return { id: id, p: i + 1 }; });
@@ -2621,6 +2642,9 @@
       if (mine.length) { out = out.slice(0, Math.max(1, max - 1 - mine.length)); out.push({ sep: true }); out = out.concat(mine); }
       return out;
     }
+    /* a continued evening shows its results from G.last, which keeps the officials' rulings as {rl, raw, n, wr} and the fight as its record: read them as the race's own raceDone event has them
+       (season.js; the rulings as a list was a TypeError that sent a whole saved evening back to the games, every time it was continued on its results) */
+    function lastAsDone(L) { if (!L) return L; var o = {}, k; for (k in L) o[k] = L[k]; if (L.rough && !Array.isArray(L.rough)) o.rough = L.rough.rl && L.rough.rl.length ? L.rough.rl : null; if (L.fight && !L.fight.l) o.fight = { key: L.fight.key, l: L.fight.rule && L.fight.rule.l || [], at: L.fight.at }; return o; }
     function resultTags(e, id, p) {
       var t = "";   /* fix19: no cards held shown (was brief-47's tag) */
       if (e.toMain && e.toMain.indexOf(id) >= 0) t += '<span class="mxp-tag">' + (e.kind === "main" || e.kind === "moto" ? "Main" : "to the " + (roundFinals(e) === "moto" ? "motos" : "Main")) + "</span>";
@@ -2681,7 +2705,7 @@
       ui.lastRes = { label: e.label, order: e.order.slice(), city: c.city || c.venue };
       var TX = e.tm || last.tm || null, Tt = MX.Time, tmap = {}, topT = null;
       if (TX && Tt) TX.rows.forEach(function (r) { tmap[r[0]] = { laps: r[1], t: r[2], dnf: !!r[3] }; if (topT == null && !r[3]) topT = r; });
-      function timeCell(id, i) { var x = tmap[id]; if (!x || !topT) return ""; if (x.dnf) return "DNF"; if (i === 0) return Tt.fmtRace(x.t); var dl0 = topT[1] - x.laps; return dl0 > 0 ? "+" + dl0 + (dl0 > 1 ? " Laps" : " Lap") : Tt.fmtGap((x.t - topT[2]) / 1000); }
+      function timeCell(id, i) { var x = tmap[id]; if (!x || !topT) return ""; if (x.dnf) return e.dnf && e.dnf[id] && e.dnf[id].why === "crash" ? "" : "DNF"; if (i === 0)   /* (a fall's DNF has its own tag, "DNF lap 1": the row said DNF twice) */ return Tt.fmtRace(x.t); var dl0 = topT[1] - x.laps; return dl0 > 0 ? "+" + dl0 + (dl0 > 1 ? " Laps" : " Lap") : Tt.fmtGap((x.t - topT[2]) / 1000); }
       var fastTxt = TX && TX.best ? "Fastest lap: #" + G.riders[TX.best.id].plate + " " + String(G.riders[TX.best.id].name || "").split(" ").pop() + " " + Tt.fmtLap(TX.best.t) + " (lap " + TX.best.k + ")" : "";
       var rowsX = capRows(e.order, 40).map(function (x) { var tc = x.sep ? "" : timeCell(x.id, x.p - 1); return x.sep ? '<li class="is-sep" aria-hidden="true">...</li>' : resLi(x.id, x.p, (tc ? '<span class="mxp-rt">' + esc(tc) + "</span>" : "") + resultTags(e, x.id, x.p - 1)); }).join("");
       var nxt = ui.pendRound ? null : nextRace(), rvT = rvOn() ? MX.Rivals.after(G) : "", ijT = MX.Injury ? MX.Injury.after(G) : "";   /* brief 95 B: what the race did between two rivals */
@@ -2690,9 +2714,9 @@
       for (;;) {
         var ch = await panel({ kind: "results", sim: simmed, eyebrow: roundOf(e.ri) + " · " + (c.city || c.venue) + (simmed ? " · skipped" : ""), title: e.label + " results",
           sub: resultLine(e),
-          sum: (MX.RoughUI && e.rough ? MX.RoughUI.sheet(e, G, "mxp-rule") : "") + (rvT ? '<p class="mxp-rvl"><b>Rivals:</b> ' + esc(rvT) + "</p>" : "") + (ijT ? '<p class="mxp-rvl">' + esc(ijT) + "</p>" : "") + '<div class="mxp-sum"><span class="mxp-chip is-hot">Holeshot: ' + esc(e.hs != null ? G.riders[e.hs].name : "none") + '</span>' + (TX && topT ? "" : '<span class="mxp-chip">' + plural(last.battles || 0, "lap") + "</span>") + (fastTxt ? '<span class="mxp-chip">' + esc(fastTxt) + "</span>" : "") + "</div>" + fightP(),
+          sum: (MX.RoughUI && e.rough ? MX.RoughUI.sheet(e, G, "mxp-rule") : "") + (rvT || ijT ? '<p class="mxp-rvl"' + (rvT && ijT ? ' style="-webkit-line-clamp:3"' : "") + ">" + (rvT ? "<b>Rivals:</b> " + esc(rvT) + (ijT ? " " : "") : "") + esc(ijT) + "</p>" : "") /* (one box for the rivals and the injury news: in two boxes they stood on the same spot, one over the other) */ + '<div class="mxp-sum"><span class="mxp-chip is-hot">Holeshot: ' + esc(e.hs != null ? G.riders[e.hs].name : "none") + '</span>' + (TX && topT ? "" : '<span class="mxp-chip">' + plural(last.battles || 0, "lap") + "</span>") + (fastTxt ? '<span class="mxp-chip">' + esc(fastTxt) + "</span>" : "") + "</div>" + fightP(),
           body: '<ol class="mxp-res" aria-label="Results">' + rowsX + "</ol>", buttons: btns, countdown: 20000,
-          info: { kind: "results", title: e.label + " results", res: resultsFor(e) } });
+          info: { kind: "results", title: e.label + " results", res: resultsFor(e), rows: phRows(capRows(e.order, 22), function (id, p) { return (timeCell(id, p - 1) + " " + tagTxt(resultTags(e, id, p - 1))).trim(); }) } });   /* (resultTags counts places from 0, as the TV's rows: the phones showed every rider the points of the place behind him) */
         if (ch !== "stand") { annLeave(ui.pendRound ? "round" : ""); return ch; }   /* brief 106: the results are closed: nothing more is said about that race */
         await standingsPanel(false);
       }
@@ -2706,6 +2730,7 @@
     async function podiumPanel() {
       ui.pendRound = null; stats.podiums++;
       var res = G.results[G.results.length - 1]; if (!res) return;
+      var p3 = MX.Pod3D ? MX.Pod3D.show(G, res) : 0; if (p3 > 0) await wait(reduced() ? Math.min(p3, 2500) : p3);   /* (2026-12-27: the 3D podium first: mxwar/r3d-podium.js) */
       var c = G.cal[res.ri], L = S.standings(G), top = L.length ? L[0].pts : 0;
       /* [bcast] the podium's music (Megasong's finish) plays instead of the old fanfare when the package is on */ if (!(BCM && BCM.plays())) H.sfx("win"); /* [/bcast] */
       var B = BG(); if (B && B.celebrate && !reduced()) try { B.celebrate(); } catch (e) { }
@@ -2715,7 +2740,7 @@
         body: '<div class="mxp-podwrap"><div class="mxp-pod">' + podiumHTML(res.cls, function (id) { return res.pts[id] ? "+" + res.pts[id] + " pts" : (c.title ? "" : "exhibition"); }) + "</div>" + tops + "</div>",
         buttons: [{ id: "go", label: fanLast() ? "Fantasy points" : G.over ? (G.one ? "The winner" : "The champion") : "Season standings" }], countdown: 15000, hold: function () { return annWaits("fan_best"); },   /* (nobody presses, Game speed Fast: whose sheet was the best is still heard) */
         info: { kind: "podium", title: (c.city || c.venue) + " podium", pod: res.cls.slice(0, 3).map(function (id) { return G.riders[id].name; }) } });
-      annLeave(G.over ? "season" : "");   /* the podium is closed */
+      if (MX.Pod3D) MX.Pod3D.hide(); annLeave(G.over ? "season" : "");   /* the podium is closed */
     }
     function susText() { try { if (!MX.Rough || !G.ro || !G.ro.s) return ""; var a = Object.keys(G.ro.s).filter(function (id) { return MX.Rough.back(G, id) && G.riders[id]; }).slice(0, 2).map(function (id) { return G.riders[id].name + " suspended, back at round " + MX.Rough.back(G, id); }); return a.join(" · "); } catch (x) { return ""; } }   /* number 10: for the phones' line */
     /* the second look: every race of the round on now, its laps and lap time, and what the real race was (the solo page's "Race times of this round") */
@@ -2737,7 +2762,7 @@
       if (rvH) btns.push({ id: "riv", label: "All rivalries" });   /* brief 95 B */
       if (G && !G.over && S.roundRaces && btns.length < 4) btns.push({ id: "times", label: "Race times" });   /* the second look: the solo page's Race times of this round */
       if (MX.RCard && L.length) btns.push({ id: "cards", label: "Rider cards" });   /* number 19: a card with his picture for each of the top riders */
-      var info = { kind: "standings", title: "Season standings", next: nxt ? roundNext(nxt) : "", sus: susText(), out: outPlain() };
+      var info = { kind: "standings", title: "Season standings", next: nxt ? roundNext(nxt) : "", sus: susText(), out: outPlain(), rows: !(top > 0) ? null : phRows(capRows(L.map(function (r) { return r.id; }), 22).map(function (x) { return x.sep ? x : { id: x.id, p: L[x.p - 1].place, pts: L[x.p - 1].pts }; }), function (id, p, x) { return x.pts + " pts"; }) };
       for (;;) {
       var chS = await panel({ kind: "standings", stay: !withNext, eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: "Season standings", sub: esc((G.results.length ? "After " + plural(G.results.length, "round") + " of " + G.cal.length : "Nobody has points yet: the first ones are paid after round 1 of " + G.cal.length) + (L.length && L[0].pts > 0 ? " · the red plate: " + L[0].name : "")), sum: rvH,
         body: '<ol class="mxp-res" aria-label="Season standings">' + rowsX + "</ol>", buttons: btns, countdown: nxt ? 20000 : 0, info: info });
@@ -2905,21 +2930,22 @@
       for (var t = 0; t < 400; t++) { var x = 2 + Math.floor(Math.random() * 98); if (!used[x]) return x; }
       for (x = 2; x < 1000; x++) if (!used[x]) return x; return 999;
     }
+    function suHint() { var w = SEATS.filter(function (s, j) { return H.isPhone(s.color) && ui.picks[j] && !ui.picks[j].ready; }).map(function (s) { return H.name(s.color); }); if (ui.ph === "signup" && w.length) H.hint("Waiting for " + (w.length > 3 ? w.length + " riders" : listNames(w)) + " · on your phones"); }   /* (the host's ask() names the last phone it asked: "Waiting for Cat" while Ann and Ben chose too) */
     function renderSignup() {
       if (ui.ph !== "signup") return;
-      var box = $("mxpSu"); if (!box) return;
+      suHint(); var box = $("mxpSu"); if (!box) return;
       box.style.setProperty("--cols", String(n > 12 ? 4 : n > 6 ? 3 : n > 2 ? 2 : Math.max(1, n)));
       box.innerHTML = ui.picks.map(function (p, j) {
         var c = SEATS[j].color, cpu = !H.isPhone(c), tok = esc((p.name.trim().charAt(0) || "?").toUpperCase());
         return '<div class="mxp-suc' + (p.ready ? " is-ready" : "") + '" style="' + H.seatStyle(hex(j)) + '"><span class="mxp-tok" aria-hidden="true">' + tok + "</span><b>" + esc(p.name) + (cpu ? cpuIco() : "") + "</b>" +
-          "<span>" + (p.ready ? '<span class="mx-pl" style="' + A.mkStyle(p.bike) + '">' + p.num + "</span>" : "") + (p.bike ? '<span class="mx-mk" style="' + A.mkStyle(p.bike) + '">' + esc(p.bike) + "</span>" : "") + (p.ready ? "" : cpu ? "Computer" : H.isAway(c) ? "Away: picked for them" : "Choosing" + (ui.suLeft != null ? " · " + ui.suLeft + " s" : "...")) + "</span></div>";
+          "<span>" + (p.ready ? '<span class="mx-pl" style="' + A.mkStyle(p.bike) + '">' + p.num + "</span>" : "") + (p.bike && p.ready ? '<span class="mx-mk" style="' + A.mkStyle(p.bike) + '">' + esc(p.bike) + "</span>" : "") + (p.ready ? "" : cpu ? "Computer" : H.isAway(c) ? "Away: picked for them" : "Choosing" + (ui.suLeft != null ? " · " + ui.suLeft + " s" : "...")) + "</span></div>";
       }).join("");
-      var t = $("mxpTeams"); if (t) { var cnt = {}; ui.picks.forEach(function (p) { if (p.bike) cnt[p.bike] = (cnt[p.bike] || 0) + 1; }); t.innerHTML = Object.keys(cnt).map(function (b) { return '<span class="mx-mk" style="' + A.mkStyle(b) + '">' + esc(b) + '</span><span class="mxp-cnt">' + cnt[b] + "</span>"; }).join(" "); }
+      var t = $("mxpTeams"); if (t) { var cnt = {}; ui.picks.forEach(function (p) { if (p.bike && p.ready) cnt[p.bike] = (cnt[p.bike] || 0) + 1; });   /* (a team shows once it is chosen: the phone may start on another one, the one its rider chose last time) */ t.innerHTML = Object.keys(cnt).map(function (b) { return '<span class="mx-mk" style="' + A.mkStyle(b) + '">' + esc(b) + '</span><span class="mxp-cnt">' + cnt[b] + "</span>"; }).join(" "); }
     }
     async function signup() {
       var si = seasonInfo(cfg.sid), makes = makesOf(D), taken = {};
       D.riders.forEach(function (r) { if (r.num != null && r.ns !== "a" && !taken[r.num]) taken[r.num] = r.name + (r.bike ? " (" + r.bike + ")" : ""); });
-      ui.su = { year: D.year, series: SHORTS[D.series], makes: makes, taken: taken };
+      ui.su = { year: D.year, series: SHORTS[D.series] + (D.tier ? " " + D.cls : ""), makes: makes, taken: taken };
       ui.picks = SEATS.map(function (s, j) { return { name: H.name(s.color), num: null, bike: makes[j % makes.length], ready: false, err: "" }; });
       ui.ph = "signup";
       SEATS.forEach(function (s, j) { if (!H.isPhone(s.color)) { var p = ui.picks[j]; p.bike = makes[Math.floor(Math.random() * Math.min(makes.length, 7))]; p.num = freeNum(j, -1); p.ready = true; } });
@@ -2942,6 +2968,7 @@
           } else autoPick(j);
           renderSignup(); pushNow(); check();
         });
+        suHint();
       }
       var phonesN = SEATS.filter(function (s) { return H.isPhone(s.color); }).length;
       var pr = panel({ kind: "signup", ph: "signup", eyebrow: D.year + " " + LONG[D.series] + " · " + D.cls + " · sign-up", title: "Riders, pick your number and team",
@@ -3094,7 +3121,7 @@
     function fanWho() {
       var f = ui.fan, of = f.f.bonus ? 6 : 5, out = G.humans.map(function (h, k) { var c = SEATS[k].color, s = f.f.sheets["h" + k] || { p: [] }, n = s.p.filter(Boolean).length + (s.b ? 1 : 0), rd = f.ready[k];
         return { n: G.riders[h].name, hex: hex(k), cpu: !H.isPhone(c), rd: !!rd, t: rd === "skip" ? "No picks" : rd ? "Ready" : H.isAway(c) ? "Away" : n ? n + " of " + of : "Choosing" }; });
-      Object.keys(f.f.sheets).forEach(function (key) { var s = f.f.sheets[key]; if (s.kind !== "human") out.push({ n: s.name, hex: "#c99f5e", rd: true, t: "Ready" }); });
+      Object.keys(f.f.sheets).forEach(function (key) { var s = f.f.sheets[key]; if (s.kind !== "human") out.push({ n: s.name, hex: "#c99f5e", rd: true, t: s.kind === "booth" ? "Commentator" : "Ready" });   /* (Adam and Eric pick too: said so, they read as two more players) */ });
       return out;
     }
     function renderPicks() {
@@ -3214,7 +3241,7 @@
     }
     while (H.live() && (!G.over || from)) {
       var r;
-      if (from) r = { done: G.last, simmed: !!(at && at.sim) };
+      if (from) r = { done: lastAsDone(G.last), simmed: !!(at && at.sim) };
       else if (G.race) r = { done: await raceShow(), simmed: false };
       else {
         var ch = pend; pend = null;
@@ -3227,7 +3254,7 @@
             ch = await panel({ kind: "season", eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: G.one ? "One race: " + oneNm() : plural(cl.length, "round") + ", " + G.roster.length + " real riders",
               sub: esc((G.one ? "" : "Round 1: ") + (cl[0].city || cl[0].venue) + (cl[0].date ? ", " + fmtDate(cl[0].date) : "") + ". " + (dayW() === "today" ? "Today" : "Tonight") + ": " + progWords(G.round.F) + "." + carryTxt()),
               body: rivWith('<ol class="mxp-res"' + (rvS0 ? ' data-cols="2"' : "") + ' aria-label="The calendar">' + cl.map(function (c, i) { return '<li><span class="mxp-rp">' + (G.one ? G.ri + 1 : i + 1) + '</span><span class="mxp-rn">' + esc((c.city || c.venue) + (c.venue && c.city && !(rvS0 && realOf(c, i)) ? " · " + c.venue : "")) + '</span><span class="mxp-rx">' + esc(c.date ? fmtDate(c.date) : "") + (c.title || G.one ? "" : " · no points") + "</span></li>"; }).join("") + "</ol>", rvS0),
-              buttons: bt0, countdown: 20000, info: { kind: "season", title: G.year + " " + SHORTS[G.series], next: roundNext(nx0) } });
+              buttons: bt0, countdown: 20000, info: { kind: "season", title: G.year + " " + SHORTS[G.series] + (G.tier ? " " + G.cls : ""), next: roundNext(nx0) } });
             if (ch !== "riv" || !H.live()) break;
             await rivalsPanel("Back to the calendar"); if (!H.live()) return; }
           } else ch = await standingsPanel(true);
@@ -3313,6 +3340,7 @@
     versionName: versionName,
     lobby: lobby,
     start: start,
+    menuNote: function () { return rvLive ? "the race waits while this is open" : ""; },   /* the host's Menu line (the Menu pauses a race: menuUp) */
     noWait: true
   });
   SAVE.adopt();   /* the old private autosave moves into the host's saved game, once */

@@ -4,21 +4,23 @@
    near each other are asked how far their bodies are from each other (as they really stand: turned in a bend, drifting, in the air):
    - they come closer only as fast as two riders can still stop it (6 m/s2 of the way between them): the last half metre is closed gently, at zero they ride beside each other or wheel to wheel, never further;
    - what is too fast is taken out where it belongs: along the track only the man who comes from behind gives way (he shuts the gas: his setback grows, race3d.js, past its cap if it must; made up again afterwards at the plan's own pace), nobody
-     is ever pushed forwards; across the track both give, half each, inside the track's edges. A man who is a wheel to one side slides past the wheel ahead of him instead of standing behind it: the way out is where the bodies point;
+     is ever pushed forwards; across the track both give, half each, inside the track's edges, a slow bike slowly (it cannot step aside: at 2 m/s one metre to the side turned it 45 degrees, its wheel into the next man). A man who is a wheel to one side slides past the wheel ahead of him instead of standing behind it: the way out is where the bodies point;
    - bars that touch: a small knock, both bikes shake for a moment (r.wb, race3d.js), then they go on.
    In the air the same, gentler: the straight line he flies (r3d-air.js r.fl) is moved over as a whole.
-   Not asked: a man who is down (they ride round him: race3d.js), two who are about to fall over each other (brief 98: r.ct), the way out after the flag, the gate and the start's lanes (r3d-apart.js).
+   Not asked: a man who is down (they ride round him: race3d.js), two who are about to fall over each other (brief 98: r.ct), the way out after the flag, the gate and the first two seconds (r3d-apart.js).
    ES module; nothing allocated in a frame (the arrays grow once with the field); every rate is per second: the same ride at 60 and at 20 pictures a second. */
 import {clamp} from "./r3d-util.js";
 const HA=0.78, RH=0.40, TH=2*RH;     /* half the body's straight part, its half width; two bodies touch at 0.80 m side by side, at 2.36 m wheel to wheel */
 const AN=6, BR=14, BRD=30;           /* m/s2: how two riders stop closing; the hardest a man behind brakes for it; when they are already inside each other */
 const VL=2.2, AL=12;                 /* m/s, m/s2: across the track */
 
+/* A BIKE STEERS BY RIDING: how fast it can move over changes with its pace (its tightest turn is about 2.2 m): at a walk hardly at all, from 5 m/s on as quickly as the rules above allow (m/s2); and the most of its own way that may go sideways (m/s) */
+export const steer=v=>1+v*v/2.2, aside=v=>Math.min(2.8,0.1+0.3*v+0.08*v*v);
 /* o = {apart(d), line(r) = how much of the setback the finish line has taken back (0..1)} */
 export function createSolid(o){
-  let N=0, F=0, SP=null, SF=null, BT=null, X=null, Z=null, HC=null, HS=null, LC=null, LS=null, KL=null, DA=null, DL=null, MA=null, ML=null, LO=null, HI=null, WA=null, WL=null, ACT=null, PI=null, PJ=null, PL=null, PD=null, OR=null, nx=0, nz=0, T0=0;
+  let N=0, F=0, SP=null, SF=null, BT=null, X=null, Z=null, HC=null, HS=null, LC=null, LS=null, KL=null, DA=null, DL=null, MA=null, ML=null, LO=null, HI=null, WA=null, WL=null, ACT=null, PI=null, PJ=null, PL=null, PS=null, PD=null, OR=null, nx=0, nz=0, T0=0;
   function size(n){ N=n; const f=()=>new Float64Array(n); SP=new Float32Array(n*n); SF=new Int32Array(n*n); BT=new Float32Array(n*n).fill(-9); X=f(); Z=f(); HC=f(); HS=f(); LC=f(); LS=f(); KL=f(); DA=f(); DL=f(); MA=f(); ML=f(); LO=f(); HI=f(); WA=f(); WL=f(); ACT=new Uint8Array(n);
-    const m=n*12; PI=new Uint8Array(m); PJ=new Uint8Array(m); PL=new Float64Array(m); PD=new Float64Array(m); OR=new Uint16Array(m); }
+    const m=n*12; PI=new Uint8Array(m); PJ=new Uint8Array(m); PL=new Float64Array(m); PS=new Float64Array(m); PD=new Float64Array(m); OR=new Uint16Array(m); }
   /* the free way between the two bodies as they stand now (below 0: inside each other), and the direction from j to i (nx, nz) */
   function sep(i,j){ const ux=HC[i], uz=HS[i], vx=HC[j], vz=HS[j], rx=X[i]-X[j], rz=Z[i]-Z[j], c=ux*vx+uz*vz, d=ux*rx+uz*rz, e=vx*rx+vz*rz, q=1-c*c;
     let s=q>1e-4?clamp((c*e-d)/q,-HA,HA):0, t=clamp(e+s*c,-HA,HA); s=clamp(t*c-d,-HA,HA); const px=rx+s*ux-t*vx, pz=rz+s*uz-t*vz, l=Math.hypot(px,pz);
@@ -31,24 +33,24 @@ export function createSolid(o){
   function step(rs,C,dt,T){
     const n=rs.length; if(!n) return; if(n!==N) size(n); F++; if(!(dt>0)) return; if(T<T0) BT.fill(-9); T0=T; const L=C.L;
     for(let i=0;i<n;i++){ const r=rs[i], f=r.fr; DA[i]=DL[i]=0; ACT[i]=0; if(!f||r.gone||r.crash||r.ex||r.fx||!r.init) { r.vS=null; continue; } ACT[i]=1;
-      const c=Math.cos(f.th), s=Math.sin(f.th), h=f.th+(r.psi||0)+(r.slp||0)+(r.mYo||0)+(r.seam?r.seam.h:0), ao=r.aoD||0; LC[i]=c; LS[i]=s; HC[i]=Math.cos(h); HS[i]=Math.sin(h); KL[i]=clamp(1-(f.k||0)*r.lat,0.4,1.7);
+      const c=Math.cos(f.th), s=Math.sin(f.th), h=f.th+(r.psi||0)+(r.slp||0)+(r.mYo||0)+(r.seam?r.seam.h:0), ao=(r.aoD||0)+(r.ln?r.ln.q:0); LC[i]=c; LS[i]=s; HC[i]=Math.cos(h); HS[i]=Math.sin(h); KL[i]=clamp(1-(f.k||0)*r.lat,0.4,1.7);
       X[i]=f.x-s*(r.lat+ao)+(r.seam?r.seam.x:0); Z[i]=f.z+c*(r.lat+ao)+(r.seam?r.seam.z:0); const v=(r.D-r.Dp)/dt, vp=r.vS!=null?r.vS:v, air=r.air?1:0; MA[i]=-Math.max(0,Math.min(v*0.85,v-(vp-BR*dt)))*dt; WA[i]=(air?0.35:1)*(1-clamp(o.line(r),0,1)); WL[i]=air?0.3:0.6;
-      const vl=r.vlD||0, lm=Math.max(0.0005,(air?1.2:VL)*dt); ML[i]=Math.min(lm,air?lm:AL*dt*dt); const own=!air&&(r.pm||r.lf!=null&&!r.onStart), e0=own&&r.l0!=null?r.l0:-(f.hw||4)+0.55, e1=own&&r.l1!=null?r.l1:(f.hw||4)-0.55;   /* (r.pm: past a fall his room is the free dirt beside the bodies: r3d-pile.js) */ LO[i]=Math.min(0,e0-r.lat); HI[i]=Math.max(0,e1-r.lat); if(vl!==vl) r.vlD=0; }
+      const vl=r.vlD||0, lm=Math.max(0.0005,(air?1.2:Math.min(VL,0.25+0.35*Math.max(0,v)*KL[i]))*dt); const vg=Math.max(0,v)*KL[i]; ML[i]=Math.min(lm,air?lm:Math.min(AL,steer(vg))*dt*dt); const own=!air&&(r.pm||r.lf!=null||r.onStart), e0=own&&r.l0!=null?r.l0:-(f.hw||4)+0.55, e1=own&&r.l1!=null?r.l1:(f.hw||4)-0.55;   /* (r.pm: past a fall his room is the free dirt beside the bodies: r3d-pile.js) */ LO[i]=Math.min(0,e0-r.lat); HI[i]=Math.max(0,e1-r.lat); if(vl!==vl) r.vlD=0; }
     let np=0; const mx=PI.length;
-    for(let i=0;i<n;i++) if(ACT[i]) for(let j=i+1;j<n;j++){ if(!ACT[j]) continue; const a=rs[i], b=rs[j], dD=o.apart(a.D-b.D); if(dD>5||dD<-5) continue; const dl=a.lat-b.lat; if(dl>3.4||dl<-3.4) continue; if(a.onStart&&b.onStart&&!(a.pm&&b.pm)||a.ct&&a.ct.o===j||b.ct&&b.ct.o===i) continue;
+    for(let i=0;i<n;i++) if(ACT[i]) for(let j=i+1;j<n;j++){ if(!ACT[j]) continue; const a=rs[i], b=rs[j], dD=o.apart(a.D-b.D); if(dD>5||dD<-5) continue; const dl=a.lat-b.lat; if(dl>3.4||dl<-3.4) continue; if(a.onStart&&b.onStart&&T<2.5&&!(a.pm&&b.pm)&&!(a.zp&&b.zp)||a.ct&&a.ct.o===j||b.ct&&b.ct.o===i) continue;   /* (on the start road too, from the moment they are under way: in the first turn, a half circle of 7 m in the old stadiums, men stood inside each other) */
       const q=i*n+j, s=sep(i,j); if(s>2.6) continue; let lo; if(SF[q]===F-1){ const p=SP[q]; lo=p>0?p-Math.min(Math.sqrt(2*AN*p),p/Math.max(dt,0.1))*dt:Math.min(p+clamp(0.3-2.4*p,0.3,1.1)*dt,0); } else lo=s>0?s:Math.min(s+0.4*dt,0);
       if(s<-0.15){ const d=dD<0?i:j, r=rs[d], v=(r.D-r.Dp)/dt, vp=r.vS!=null?r.vS:v; MA[d]=Math.min(MA[d],-Math.max(0,Math.min(v*0.85,v-(vp-BRD*dt)))*dt); }
-      if(np<mx){ PI[np]=i; PJ[np]=j; PL[np]=lo; PD[np]=dD>0?a.D:b.D; OR[np]=np; np++; } }
+      if(np<mx){ PI[np]=i; PJ[np]=j; PL[np]=lo; PS[np]=s; PD[np]=dD>0?a.D:b.D; OR[np]=np; np++; } }
     if(!np){ for(let i=0;i<n;i++) if(ACT[i]) rs[i].vS=(rs[i].D-rs[i].Dp)/dt; return; }
     for(let p=1;p<np;p++){ const x=OR[p], d=PD[x]; let q=p-1; while(q>=0&&PD[OR[q]]<d){ OR[q+1]=OR[q]; q--; } OR[q+1]=x; }   /* front to back: what the man ahead gives reaches everybody behind him in the same picture */
     for(let t=0;t<6;t++){ let mv=false;
       for(let p=0;p<np;p++){ const x=OR[p], i=PI[x], j=PJ[x], v=PL[x]-sep(i,j); if(v<=0.0004) continue; mv=true;
-        const ai=(LC[i]*nx+LS[i]*nz)*KL[i], aj=-(LC[j]*nx+LS[j]*nz)*KL[j], bi=-LS[i]*nx+LC[i]*nz, bj=LS[j]*nx-LC[j]*nz, gi=ai<0?-ai:0, gj=aj<0?-aj:0;   /* (g: braking makes room only for the one who has the other in front of him) */
+        const ai=(LC[i]*nx+LS[i]*nz)*KL[i], aj=-(LC[j]*nx+LS[j]*nz)*KL[j], bi=-LS[i]*nx+LC[i]*nz, bj=LS[j]*nx-LC[j]*nz, g0=0.22*clamp(1+PS[x]/0.12,0,1), gi=ai<-g0?-ai:0, gj=aj<-g0?-aj:0;   /* (g: braking makes room only for the one who has the other in front of him; two who rub bars side by side make it sideways alone: the leader of the field, a man at each elbow, braked from 30 to 15 km/h for it in Daytona's first turn) */
         const q=WA[i]*gi*gi+WL[i]*bi*bi+WA[j]*gj*gj+WL[j]*bj*bj; if(q<1e-3) continue; const k=v/q; give(i,gi,bi,k,1); give(j,gj,bj,k,1); }
       if(!mv) break; }
     for(let i=0;i<n;i++){ if(!ACT[i]) continue; const r=rs[i], a=DA[i], l=DL[i], f=r.fr;
       if(a<0){ r.D+=a; r.sb=(r.sb||0)-a; r.sbv=(r.sbv||0)-a/dt; if(r.P!=null) r.P+=a; if(!r.onStart) r.s=((r.s+a)%L+L)%L; f.x+=Math.cos(f.th)*a; f.z+=Math.sin(f.th)*a; if(r.air&&r.vAir!=null) r.vAir=Math.max(2,r.vAir+a/dt); }
-      if(l){ r.lat+=l; r.vlD=(r.vlD||0)+l/dt; if(r.air&&r.fl){ const g=r.fl, x=-Math.sin(f.th)*l, z=Math.cos(f.th)*l; g.x0+=x; g.z0+=z; g.x1+=x; g.z1+=z; g.l0+=l; g.l1+=l; r.latT=r.lat; } else r.vl=clamp((r.vl||0)+l/dt,-2.8,2.8); }
+      if(l){ r.lat+=l; r.vlD=(r.vlD||0)+l/dt; if(r.air&&r.fl){ const g=r.fl, x=-Math.sin(f.th)*l, z=Math.cos(f.th)*l; g.x0+=x; g.z0+=z; g.x1+=x; g.z1+=z; g.l0+=l; g.l1+=l; g.lw+=l; r.latT=r.lat; } else { const m=Math.max(aside(Math.max(0,(r.D-r.Dp)/dt)*KL[i]),Math.min(2.8,Math.abs(r.vl||0))); r.vl=clamp((r.vl||0)+l/dt,-m,m); } }
       r.vS=(r.D-r.Dp)/dt; }
     for(let p=0;p<np;p++){ const i=PI[p], j=PJ[p], q=i*n+j, s=sep(i,j), was=SF[q]===F-1?SP[q]:9; SP[q]=s; SF[q]=F;
       if(s<0.035&&was>=0.035&&T-BT[q]>1.6){ const a=rs[i], b=rs[j], w=Math.abs((a.vlD||0)-(b.vlD||0))+0.4*Math.abs((a.vS||0)-(b.vS||0)), side=-LS[i]*nx+LC[i]*nz; BT[q]=T; if(w>0.45&&Math.abs(side)>0.5&&T>14){ const k=clamp(0.22+0.3*w,0.25,0.8), sd=side>0?1:-1; if(!a.wb&&!a.air) a.wb={T:T,sd:sd,a:k}; if(!b.wb&&!b.air) b.wb={T:T,sd:-sd,a:k}; } } }   /* (bars touch: both shake) */

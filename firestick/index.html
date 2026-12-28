@@ -17,6 +17,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="dns-prefetch" href="https://broker.emqx.io"><link rel="dns-prefetch" href="https://broker.hivemq.com"><link rel="dns-prefetch" href="https://public.cloud.shiftr.io">
 <script src="../ui/tokens.js"></script>
+<script src="../ui/sorrypawn.js"></script>
 <script src="../ui/icons.js" defer></script>
 <script src="../ui/ui.js" defer></script>
 <style>
@@ -239,8 +240,8 @@
   #tboard .bgt{transition:transform .2s ease-out;}
   #tboard .peg.is-fin .tb-body{transform:scale(.78);}
   #tboard .tb-pop{font:800 26px/1 var(--font-ui);letter-spacing:.14em;fill:#f1e8d4;opacity:.92;pointer-events:none;}
-  #sboard .sr-lbl{font:800 15px/1 var(--font-ui);letter-spacing:.1em;paint-order:stroke;stroke:#05060d;stroke-width:3.4px;stroke-linejoin:round;pointer-events:none;}
-  #sboard .sr-pn{font:800 8.5px/1 var(--font-ui);fill:#0b0a12;pointer-events:none;}
+  #sboard .sr-lbl{font:800 21px/1 var(--font-ui);letter-spacing:.04em;paint-order:stroke;stroke:#05060d;stroke-width:3.4px;stroke-linejoin:round;pointer-events:none;}
+  /* the real Sorry! pawn (ui/sorrypawn.js, as on sorry/index.html); the Party TV has no ring, the pawn is only drawn */
   #sboard .sr-title{font:400 42px/1 var(--font-display);letter-spacing:.03em;pointer-events:none;}
   #sboard .sr-cbig{font-family:var(--font-display);font-weight:400;letter-spacing:.02em;}
   #sboard .sr-cwho{font:800 13px/1 var(--font-ui);}
@@ -624,7 +625,7 @@ function closeRoom(msg){
 /* step 10 colour pick (Trouble, Sorry!, and Risk since brief 58): the lobby message lists the game's colours (colors), so a phone shows a picker with the colours
    other phones hold greyed out; a phone sends {t:"color"} and the host moves its seat when that colour is free. Other games: no list. */
 function pickColors(){ return chosenGame==="trouble"||chosenGame==="sorry"||chosenGame==="risk"||!!(plugE()&&plugE().pickColors); }   // Risk (brief 58): the army colours ARE the seat colours the phones picked (red, blue, green, yellow, black, pink, the solo page's colour names)
-function broadcastLobby(){ var m={t:"lobby", players:Object.keys(players).map(function(p){return players[p];})}; if(pickColors()&&!psMode) m.colors=ORDER().slice(); send(m, true); }
+function broadcastLobby(){ var m={t:"lobby", players:Object.keys(players).map(function(p){return players[p];})}; if(pickColors()&&!psMode) m.colors=ORDER().slice(); if(psMode) m.saved=1; send(m, true); }   // (saved: a saved game goes on; a phone offers no new rider for it)
 
 function onMsg(o){
   if(o&&o.pid&&typeof o.pid==="string") lastSeen[o.pid]=Date.now();
@@ -769,6 +770,7 @@ function openMenu(){
   if(!B.sheet.isOpen(el)) B.sheet.open(el,{dismissible:true,focus:gameOver?"#pmSee":"#pmResume",onClose:function(){ if(el._quiet) return; if(gameOver&&!winShown) setTimeout(openVictory,250); }});
   rjTickOn(); return true;
 }
+function menuNote(){ try{ var d=window.PartyGames&&PartyGames.tv?PartyGames.tv(chosenGame):null; return d&&typeof d.menuNote==="function"?String(d.menuNote()||""):""; }catch(e){ return ""; } }   // a game's own Menu line (Motocross War: the race waits)
 function closeMenu(){ var B=BG(), el=$("pmMenu"); if(el&&B&&B.sheet&&B.sheet.isOpen(el)) B.sheet.close(el); }
 function menuRefresh(){ if(menuOpen()) renderMenu(); }
 /* brief 57: Game speed and Computer skill, in the Menu of a game that has at least one computer at the table (a seat no phone holds, or a phone that is away); the same words as the lobby */
@@ -797,7 +799,7 @@ function renderMenu(){
       '<span class="pm-seat__t"><span class="pm-seat__nm">'+esc(nm)+(w==="cpu"&&B&&B.icon?'<span class="bg-player__cpu" title="Computer">'+B.icon("cpu")+'</span>':"")+'</span><span class="pm-seat__why">'+esc(nm+(w==="left"&&gone[c]&&gone[c].saved?" has not come back yet. The computer plays the seat.":why[w]))+'</span>'+
       (iv?'<span class="pm-seat__exp" data-exp="'+attr(c)+'">Seat code '+esc(iv.code)+' · '+mmss(iv.exp-now)+' left</span>':'')+'</span>'+
       '<button type="button" class="bg-btn bg-btn--secondary pm-inv" data-inv="'+attr(c)+'" aria-label="'+attr((iv?"Show the invite for ":"Invite ")+nm+" back")+'"><span data-icon="qr" aria-hidden="true"></span>'+(iv?"Show code":"Invite")+'</button></li>'; }).join("");
-  el.innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="bg-sheet__head"><div><h2 class="bg-sheet__title" id="pmTitle">Menu</h2><p class="bg-sheet__sub">'+esc(gameTitle(chosenGame))+(rulesLine()?' · '+esc(rulesLine()):'')+' · Room '+esc(room||"")+(gameOver?' · the game is over':' · the '+(nobodyHere()?'computers':'phones')+' keep playing while this is open')+'</p></div></div>'+
+  el.innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="bg-sheet__head"><div><h2 class="bg-sheet__title" id="pmTitle">Menu</h2><p class="bg-sheet__sub">'+esc(gameTitle(chosenGame))+(rulesLine()?' · '+esc(rulesLine()):'')+' · Room '+esc(room||"")+(gameOver?' · the game is over':' · '+(menuNote()||'the '+(nobodyHere()?'computers':'phones')+' keep playing while this is open'))+'</p></div></div>'+
     '<div class="pm-acts">'+(gameOver?'<button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="pmSee"><span data-icon="trophy" aria-hidden="true"></span>See the result</button>':'<button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="pmResume"><span data-icon="resume" aria-hidden="true"></span>Resume</button>')+
     (gameOver&&canPlayAgain()?'<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmAgain" aria-label="Play again: the same players and rules"><span data-icon="reset" aria-hidden="true"></span>Play again</button>':'')+
     '<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmRulesBtn" aria-label="Rules in play"><span data-icon="info" aria-hidden="true"></span>Rules in play</button>'+
@@ -1715,7 +1717,7 @@ function psLobbyDraw(){
 }
 function psAdNote(){ var P=PSV(), ad=P&&P.adapters&&P.adapters[chosenGame]; return ad&&typeof ad.note==="string"?ad.note:""; }   // brief 78: a game's own plain sentence about what its save keeps (Scattergories: the round in progress)
 function psFocusId(id){ var nf=$(id); if(nf&&!nf.disabled){ var B=BG(); if(B&&B.focus&&B.focus.enabled&&B.focus.set) B.focus.set(nf); else nf.focus(); if(id==="psCont"){ var rc=document.querySelector(".lobby .rcol"); if(rc) rc.scrollTop=0; } } }   // (brief 120: the first focus of a lobby sits further down, so the list had scrolled and the words above Continue, whose game and how long ago, were out of sight on a TV)
-function psEnter(){ if(!psEnv) return; psMode=true; psDelArm=0; psLobbyDraw(); psFocusId($("psGo")&&!$("psGo").disabled?"psGo":"psNew"); }
+function psEnter(){ if(!psEnv) return; psMode=true; psDelArm=0; broadcastLobby(); psLobbyDraw(); psFocusId($("psGo")&&!$("psGo").disabled?"psGo":"psNew"); }
 function psLeave(){ psMode=false; renderLobby(); broadcastLobby(); psLobbyDraw(); psFocusId("psCont"); }   // "Start a new game instead": the ordinary lobby again (the same room, the phones stay)
 function psDelete(){
   var b=$("psDel"); if(!b) return;
@@ -2172,8 +2174,8 @@ function playSorry(){
   // rendering: the same Luxe board as sorry/index.html (a molded plate drawn once; glossy pawns glide on top)
   var svg, svgns="http://www.w3.org/2000/svg", pegEls={}, lastMv=[];
   var SAFE_DIR=function(c){ var a=SAFE_CELLS[c][0], b=SAFE_CELLS[c][4]; return [Math.sign(b[0]-a[0]),Math.sign(b[1]-a[1])]; };   // the way a safety lane runs, toward Home
-  var LBL_START={red:[210,146],blue:[498,254],yellow:[426,542],green:[102,470]};   // START under its circle
-  var LBL_HOME={red:[136,260,"start"],blue:[340,148,"middle"],yellow:[462,340,"end"],green:[260,452,"middle"]};   // HOME on the inner side of its circle
+  var LBL_START={red:[210,152,"middle"],blue:[448,210,"end"],yellow:[376,498,"end"],green:[152,426,"start"]};   // START beside its circle (never on a square or the gold line), like HOME
+  var LBL_HOME={red:[144,260,"start"],blue:[340,158,"middle"],yellow:[454,340,"end"],green:[260,442,"middle"]};   // HOME on the inner side of its circle
   var LBL_SAFE={red:[134,138,-90],blue:[462,132,0],yellow:[470,428,-90],green:[138,533,0]};   // SAFETY beside its lane
   function f1(n){ return Math.round(n*10)/10; }
   function nmOf(c){ return seat[c]?players[seat[c]].name:cpuName(c); }
@@ -2223,7 +2225,7 @@ function playSorry(){
          '<circle cx="'+f1(tx)+'" cy="'+f1(ty)+'" r="29" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="1"/>';
       for(var k2=0;k2<4;k2++) s+=wellAt(tx-12+(k2%2)*24,ty-12+(k2<2?0:24),c,10);
       var ls=LBL_START[c], lh=LBL_HOME[c], lf=LBL_SAFE[c];
-      s+='<text x="'+ls[0]+'" y="'+(ls[1]+5)+'" text-anchor="middle" class="sr-lbl" fill="'+K.hi+'">START</text>'+
+      s+='<text x="'+ls[0]+'" y="'+(ls[1]+5)+'" text-anchor="'+ls[2]+'" class="sr-lbl" fill="'+K.hi+'">START</text>'+
          '<text x="'+lh[0]+'" y="'+(lh[1]+5)+'" text-anchor="'+lh[2]+'" class="sr-lbl" fill="'+K.hi+'">HOME</text>'+
          '<text x="'+lf[0]+'" y="'+(lf[1]+5)+'" text-anchor="middle" class="sr-lbl" fill="'+K.hi+'"'+(lf[2]?' transform="rotate('+lf[2]+' '+lf[0]+' '+lf[1]+')"':"")+'>SAFETY</text>';
     });
@@ -2235,18 +2237,8 @@ function playSorry(){
     s+='<text x="300" y="316" text-anchor="middle" class="sr-title" fill="url(#srGold)">SORRY!</text></g><g id="srHint"></g><g id="srPawns"></g>';
     svg.innerHTML=s; if(window.SorryPhoto) SorryPhoto.dress(svg); pegEls={}; renderPawns();   // the photograph of the board goes under the drawing
   }
-  function pawnXY(p,loc){ var l=loc||p.loc; if(l.t==="ring")return ringPx(l.i); if(l.t==="safe"){ var sc=SAFE_CELLS[p.color][l.j]; return px(sc[0],sc[1]); } var hc=(l.t==="home"?HOME_CELL:START_CELL)[p.color], b=px(hc[0],hc[1]); return [b[0]-12+(p.id%2)*24,b[1]-12+(p.id<2?0:24)]; }
-  function pawnMarkup(c,id){
-    var K=SEATC[c];
-    return '<ellipse cx="1.5" cy="10" rx="10" ry="3.4" fill="#000" opacity=".45"/>'+
-      '<ellipse cy="8.6" rx="9.2" ry="3.7" fill="'+K.lo+'"/>'+
-      '<path d="M-8 8.6C-6.2 8 -4.8 2.5 -3.3 -2.4L3.3 -2.4C4.8 2.5 6.2 8 8 8.6Z" fill="'+K.m+'" stroke="'+K.lo+'" stroke-width="1.1" stroke-linejoin="round"/>'+
-      '<circle cy="-8.6" r="5.9" fill="'+K.m+'" stroke="'+K.lo+'" stroke-width="1.1"/>'+
-      '<path d="M-8 8.6C-6.2 8 -4.8 2.5 -3.3 -2.4L3.3 -2.4C4.8 2.5 6.2 8 8 8.6Z" fill="url(#srGloss)"/><circle cy="-8.6" r="5.9" fill="url(#srGloss)"/>'+
-      '<ellipse cx="-2" cy="-10.6" rx="2.3" ry="1.4" transform="rotate(-30 -2 -10.6)" fill="#fff" opacity=".6"/>'+
-      (window.SorryPhoto?SorryPhoto.pawn(c):'')+
-      '<text y="6" text-anchor="middle" class="sr-pn">'+(id+1)+'</text>';
-  }
+  function pawnXY(p,loc){ var l=loc||p.loc; if(l.t==="ring")return ringPx(l.i); if(l.t==="safe"){ var sc=SAFE_CELLS[p.color][l.j]; return px(sc[0],sc[1]); } var hc=(l.t==="home"?HOME_CELL:START_CELL)[p.color], b=px(hc[0],hc[1]); var sl=SorryPawn.slot(p.id); return [b[0]+sl[0],b[1]+sl[1]]; }
+  function pawnMarkup(c,id){ return SorryPawn.markup(c,id+1); }   // the real Sorry! pawn (ui/sorrypawn.js), its number big on the dome
   function hintRing(x,y,r,color){ return '<circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="'+r+'" fill="none" stroke="#06070f" stroke-opacity=".6" stroke-width="6"/><circle cx="'+f1(x)+'" cy="'+f1(y)+'" r="'+r+'" fill="none" stroke="'+color+'" stroke-width="3"/>'; }
   function renderHints(){
     var layer=svg.querySelector("#srHint"); if(!layer) return;
@@ -2258,11 +2250,14 @@ function playSorry(){
     active.forEach(function(c){ pawns[c].forEach(function(p){
       var key=c+p.id, g=pegEls[key], fresh=false;
       if(!g){ g=document.createElementNS(svgns,"g"); g.setAttribute("data-c",c); g.setAttribute("data-id",p.id); g.setAttribute("data-pawn",key); g.setAttribute("class","peg pawn"); g.innerHTML='<g class="sr-hopw">'+pawnMarkup(c,p.id)+'</g>'; pegEls[key]=g; layer.appendChild(g); g.style.transition="none"; fresh=true; }
-      var xy=pawnXY(p), sc=(p.loc.t==="ring"||p.loc.t==="safe")?1.2:1;   // a pawn is a little larger on the track, and fits its well in Start and Home
-      g.setAttribute("transform","translate("+xy[0].toFixed(1)+","+xy[1].toFixed(1)+") scale("+sc+")");
-      g.style.transform="translate("+xy[0].toFixed(1)+"px,"+xy[1].toFixed(1)+"px) scale("+sc+")";
+      var xy=pawnXY(p), out=(p.loc.t==="ring"||p.loc.t==="safe"), sc=g.querySelector(".sr-sc"), fy=xy[1]+(out?10:0);   // on the track the foot stands a little below the field's middle
+      g.classList.toggle("is-in",!out);
+      if(sc) sc.style.transform="scale("+(out?SorryPawn.TRK:SorryPawn.IN)+")";
+      g.setAttribute("transform","translate("+xy[0].toFixed(1)+","+fy.toFixed(1)+")");
+      g.style.transform="translate("+xy[0].toFixed(1)+"px,"+fy.toFixed(1)+"px)";
       if(fresh) requestAnimationFrame(function(){ g.style.transition=""; });
     }); });
+    clearTimeout(window.__srZ); window.__srZ=setTimeout(function(){ SorryPawn.sortZ(layer); },620);   // paint the pawns from the back of the board to the front
     renderHints();
   }
   function snapLocs(){ var m=new Map(); allP().forEach(function(p){ m.set(p,Object.assign({},p.loc)); }); return m; }
@@ -2351,7 +2346,7 @@ function playSorry(){
     g.innerHTML=t; svg.appendChild(g);
   }
   async function run(){
-    gameFrame("sboard"); svg=$("sboard"); build();
+    gameFrame("sboard"); svg=$("sboard"); (function(w){ if(w) w.style.width="min(78vh,96vw)"; })($("boardWrap")); build();   /* the board 11 % bigger: there is free wood above and below it */
     var turn=srTurn, again2=srAgain;   // a 2 draws again: the same turn, as on the solo page's turn counter (a continued game starts from its save)
     function srKeep(){ if(!PAs) return; try{ srLast=PAs.pack({cols:active,pawns:srLocs(),deck:deck,turn:turn,again2:again2,turns:gs.turns,bumps:gs.bumps,brains:sBrains}); }catch(e){} }   // brief 64: a plain copy of everything the game needs at the top of a turn
     if(srRes) srKeep();   // a continued game can be saved again before its first draw
@@ -3449,6 +3444,7 @@ function playScatter(){
         var chips=ev.entries.filter(function(e){ return e.slot===i&&e.raw; }).map(function(e){ var c=e.status==="ok"?"ok":e.status==="dup"?"dup":"invalid", rf=G.o.judge==="ref"&&e.by==="Referee"&&e.status!=="ok"; return '<span class="ch '+c+(rf?' ref':'')+'"><span class="w">'+esc(G.players[e.p].name)+'</span>'+esc(e.raw)+(e.pts?' <b>+'+e.pts+'</b>':'')+(rf?' <span class="x">· Referee: '+esc(e.reason||"scratched")+'</span>':'')+'</span>'; }).join("")||'<span style="opacity:.5">—</span>';
         return '<div class="scCt ans"><span>'+(i+1)+'.</span>'+(G.keyword?'<b class="scKL">'+esc(s.letter)+'</b> — ':'')+esc(s.label)+'<br>'+chips+'</div>'; }).join("")+'</div>'+
       '<div class="scP">'+G.players.map(function(p,i){ return i; }).sort(function(a,b){ return ((tot[b]||0)-(tot[a]||0))||(a-b); }).map(function(i){ var p=G.players[i]; return '<div style="border-color:'+cols[i]+'">'+esc(p.name)+' <b>+'+(tot[i]||0)+'</b></div>'; }).join("")+'</div>';
+    if(SU.tvFit) SU.tvFit(el);   // scatter/ui.js: a list too long for the screen scrolls inside it, the newest category in view
   }
   function drawScored(){
     var el=$("scTv"); if(!el) return;

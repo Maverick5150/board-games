@@ -40,11 +40,14 @@ float cap(vec2 a,vec2 b,float r){ vec2 e=b-a, w=vQ-a; w-=e*clamp(dot(w,e)/(dot(e
 float disc(vec2 c){ vec2 p=vQ-c; float q=sqrt(vW.x*p.x*p.x+2.0*vW.y*p.x*p.y+vW.z*p.y*p.y)+1e-3; return length(p)*(1.0-1.0/q); }
 void main(){
   if(vM>0.5){ /* THE SOFT PATCH (a stadium, sky team): forty banks of light from all round leave one soft dark patch under a bike, a little wider than it: hub to hub, 0.40 m either side, 60 % dark in the middle, fading out over a quarter of a metre */
-    float d=cap(v0.xy,v0.zw,0.40), a=smoothstep(0.25+vW.w,-0.34,d)*vS; if(a<0.004) discard; gl_FragColor=vec4(min(vec3(0.95),a*1.2*uTint),1.0); return; }
+    float d=cap(v0.xy,v0.zw,0.40), a=smoothstep(0.25+vW.w,-0.34,d)*vS;
+    /* (review 2: "the bikes seem to hover": under the tyres and the engine, where no lamp reaches, a narrow darker core, hub to hub, 0.10 m either side, soft over 0.15 m) */
+    float c=smoothstep(0.15+0.5*vW.w,-0.06,cap(v0.xy,v0.zw,0.10))*min(0.62,vS*1.05); a=1.0-(1.0-a)*(1.0-c);
+    if(a<0.004) discard; gl_FragColor=vec4(min(vec3(0.95),a*1.2*uTint),1.0); return; }
   float d=min(disc(v0.xy),disc(v0.zw));   /* the wheels */
   d=min(d,min(cap(v1.xy,v1.zw,0.12),cap(v2.xy,v1.zw,0.19))); d=min(d,cap(v2.xy,v1.xy,0.13));   /* seat and tank, engine, side panels */
   d=min(d,min(cap(v0.zw,v1.zw,0.07),cap(v0.xy,v2.xy,0.07)));   /* fork, swingarm */
-  d=min(d,min(cap(v2.zw,v3.xy,0.19),length(vQ-v3.zw)-0.155));   /* trunk, helmet */
+  d=min(d,min(cap(v2.zw,v3.xy,0.19),length(vQ-v3.zw)-0.155)); d=min(d,cap(v3.xy,v3.zw,0.115));   /* trunk, helmet, and the neck between them (a low sun pulled the helmet's disc half a metre away from the shoulders) */
   d=min(d,min(cap(v2.zw,v4.xy,0.095),cap(v4.xy,v4.zw,0.08))); d=min(d,min(cap(v2.zw,v5.xy,0.095),cap(v5.xy,v5.zw,0.08)));   /* legs */
   if(vW.w<0.45){ d=min(d,min(cap(v3.xy,v6.xy,0.07),cap(v6.xy,v6.zw,0.06))); d=min(d,min(cap(v3.xy,v7.xy,0.07),cap(v7.xy,v7.zw,0.06))); }   /* arms: only where one could see them */
   float px=length(fwidth(vQ))*0.6, w=vW.w+px, a=clamp(0.5-d/(2.0*w),0.0,1.0); a*=a*(3.0-2.0*a)*min(0.92,vS*vK); if(a<0.004) discard;
@@ -115,7 +118,8 @@ export function createShade(cap){
     const put=o=>{ const ge=o.geometry, id=ge.index, p=ge.attributes.position, rt=ge.attributes.aRut, dr=ge.drawRange; if(!id||!p||seen.has(id)) return; seen.add(id); o.updateWorldMatrix(true,false); const e=o.matrixWorld.elements, n=p.count, X=new Float32Array(n), Y=new Float32Array(n), Z=new Float32Array(n), ia=id.array;
       for(let v=0;v<n;v++){ const x=p.getX(v), y=p.getY(v)+(rt?rt.getX(v)*0.5*wear:0), z=p.getZ(v); X[v]=(e[0]*x+e[4]*y+e[8]*z+e[12]-hx)/hs; Y[v]=e[1]*x+e[5]*y+e[9]*z+e[13]; Z[v]=(e[2]*x+e[6]*y+e[10]*z+e[14]-hz)/hs; }
       for(let t=0,m=ia.length;t+2<m;t+=3){ const a=ia[t], b=ia[t+1], c=ia[t+2]; if(a===b||b===c||a===c) continue; tri(X[a],Y[a],Z[a],X[b],Y[b],Z[b],X[c],Y[c],Z[c]); } };
-    const idx=new Set(); world.root.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||!o.geometry||!o.geometry.index) return; if(o.name==="land"||o.material===world.matTrack){ if(o.parent&&o.parent.isLOD&&o.parent.levels.length&&o.parent.levels[0].object!==o) return; const ix=o.geometry.index; if(idx.has(ix)) return; idx.add(ix); put(o); } });
+    const idx=new Set(); world.root.traverse(o=>{ if(!o.isMesh||o.isInstancedMesh||!o.geometry||!o.geometry.index) return; if(o.name==="land"||o.material===world.matTrack||world.dirt&&world.dirt.startMat&&o.material===world.dirt.startMat){   /* (the start straight has a material of its own: without it the shadows at the gate were laid 10 - 18 cm too low, beside the wheels: every bike hovered) */
+      if(o.parent&&o.parent.isLOD&&o.parent.levels.length&&o.parent.levels[0].object!==o) return; const ix=o.geometry.index; if(idx.has(ix)) return; idx.add(ix); put(o); } });
     /* a place nothing covers takes its neighbour's height */
     if(!stad){ for(let q=0;q<2;q++) for(let j=0;j<hh;j++){ let l=-999; for(let i=0;i<hw;i++){ const k=j*hw+(q?hw-1-i:i); if(A[k]>-900) l=A[k]; else if(l>-900) A[k]=l; } } for(let k=0;k<A.length;k++) if(A[k]<-900) A[k]=0; }
     const H=new Uint16Array(A.length), hf=THREE.DataUtils.toHalfFloat; for(let k=0;k<A.length;k++) H[k]=hf(A[k]);
@@ -140,6 +144,10 @@ export function createShade(cap){
   function people(crew,cp,fx,fy,fz){ const a=crew&&crew.mesh&&crew.mesh.geometry.attributes.iP; if(!a||crew.mesh.visible===false) return; const A=a.array, n=Math.min(a.count,crew.mesh.geometry.instanceCount|0); BE.fill(0);
     for(let i=0;i<n&&nOut<N;i++){ const x=A[i*4], y=A[i*4+1], z=A[i*4+2], dx=x-cp.x, dy=y-cp.y, dz=z-cp.z; if(y<-50||dx*dx+dy*dy+dz*dz>1600||dx*fx+dy*fy+dz*fz<-2) continue; const c=Math.cos(A[i*4+3]), s=Math.sin(A[i*4+3]);
       for(let k=0;k<11;k++){ const u=MAN[k*3], v=MAN[k*3+2]; X[5+k]=x+c*u-s*v; Y[5+k]=y+MAN[k*3+1]; Z[5+k]=z+s*u+c*v; } for(let k=0;k<5;k++){ X[k]=X[5]; Y[k]=Y[5]; Z[k]=Z[5]; } put(x,y,z,BE,ground(x,y,z,y),dx*dx+dz*dz<260); } }
+  /* the interview's stage (S.guests, null when it is off): its crew (a mesh with iP), and people who give their own joints: {on, P: 11 points in the world, the order of MAN}: a hub at each foot, so the soft patch lies from boot to boot */
+  S.guests=null;
+  function guest(G,cp,fx,fy,fz){ if(G.mesh){ people(G,cp,fx,fy,fz); return; } const P=G.P; if(!G.on||!P||nOut>=N) return; for(let k=0;k<11;k++){ X[5+k]=P[k*3]; Y[5+k]=P[k*3+1]; Z[5+k]=P[k*3+2]; } for(let k=2;k<5;k++){ X[k]=X[5]; Y[k]=Y[5]; Z[k]=Z[5]; }
+    X[0]=X[9]; Y[0]=Y[9]; Z[0]=Z[9]; X[1]=X[11]; Y[1]=Y[11]; Z[1]=Z[11]; const y=Math.min(Y[9],Y[11])-0.08; BE.fill(0); put(X[5],y,Z[5],BE,ground(X[5],y,Z[5],y),true); }
   /* once a drawn picture, the lens final */
   S.update=function(R,cam,H,crew){
     nOut=0; const n=R.n, th=Math.tan(cam.fov*Math.PI/360), cp=cam.position, ce=cam.matrixWorld.elements, fx=-ce[8], fy=-ce[9], fz=-ce[10], sm=R.M.shadow.instanceMatrix.array; who.length=0;
@@ -152,7 +160,7 @@ export function createShade(cap){
       /* apart: the bike with the rider's points on its engine, then the rider with the bike's on his hips */
       for(let k=5;k<NP;k++){ TX[k]=X[k]; TY[k]=Y[k]; TZ[k]=Z[k]; X[k]=X[4]; Y[k]=Y[4]; Z[k]=Z[4]; } put(bx,by,bz,e,gB,full);
       for(let k=5;k<NP;k++){ X[k]=TX[k]; Y[k]=TY[k]; Z[k]=TZ[k]; } for(let k=0;k<5;k++){ X[k]=X[5]; Y[k]=Y[5]; Z[k]=Z[5]; } let lo=1e9; for(let k=5;k<NP;k++) if(Y[k]<lo) lo=Y[k]; lo-=0.08; const gR=ground(X[5],lo,Z[5],gB); e[0]=e[2]=e[1]=e[4]=e[5]=e[6]=0; put(X[5],Math.max(lo,gR),Z[5],e,gR,full); }
-    people(crew,cp,fx,fy,fz); if(BS) BS.userData.pick(cp,fx,fy,fz,(H||720)/(2*th),th*Math.hypot(1,cam.aspect));
+    people(crew,cp,fx,fy,fz); if(S.guests) for(let q=0;q<S.guests.length;q++) guest(S.guests[q],cp,fx,fy,fz); if(BS) BS.userData.pick(cp,fx,fy,fz,(H||720)/(2*th),th*Math.hypot(1,cam.aspect));
     g.instanceCount=nOut; mesh.visible=nOut>0; if(nOut){ ib.clearUpdateRanges(); ib.addUpdateRange(0,nOut*ST); ib.needsUpdate=true; } S.stats.n=nOut; };
   const TX=new Float32Array(NP), TY=new Float32Array(NP), TZ=new Float32Array(NP);
   /* the ground under (x, z) for somebody at height y: the map, but never a bridge over his head (then what the model said) */

@@ -125,12 +125,16 @@ function create(o){
     if(!V){ setTimeout(fin,Math.max(300,line.est||1500)); return; }
     var got=null;
     if(line.units&&recOn()) try{ MX.BoothClips.warm(line); }catch(e){}   /* number 28: the packs of this line are loaded while it waits in the queue */
+    var w0=now(), wmax=line.pri>0?600:Math.min(2600,Math.max(600,(line.est||1500)*2.4)); function go(){ if(done) return;   /* E1 (v131): the picture leads: a line that is not an interruption waits (0.6 s at most) until the camera has gone to what it is about (E2: a TV shot runs 3.5 s, r3d-cams.js MIN_SHOT: a talk line, which is news of no second, up to 2.6 s; a call of what happens now no longer than before) */
+      if(!line.interrupt&&typeof o.cutReady==="function"&&now()-w0<wmax){ var ok=true; try{ ok=o.cutReady(line.id); }catch(e){ ok=true; } if(!ok){ setTimeout(go,40); return; } }
     try{
       got=V.speak(line.text,{who:line.who,say:line.say,tier:tier,interrupt:line.interrupt,priority:line.pri,ttl:line.ttl,line:ln,energy:S.energy==="calm"?null:S.energy,
-        onStart:function(){ onAir=line; try{ if(A) A.lineStart(id,now()); }catch(e){} if(fl) fallDuck(fl,line.est||1800); roar(S.energy,tier,line.est); },
+        onStart:function(){ onAir=line; try{ if(typeof o.onVoice==="function") o.onVoice(line.id); }catch(e){} try{ if(A) A.lineStart(id,now()); }catch(e){} if(fl) fallDuck(fl,line.est||1800); roar(S.energy,tier,line.est); },
         onEnd:function(){ fin(); }});
     }catch(e){ got=null; }
     if(got==null) setTimeout(fin,0);
+    }
+    go();
   }
   /* number 28: while Adam and Eric are the voices the commentator speaks from the recorded bank (announce-rec.js), and only lines whose every unit the recording has; with the device's voice, or captions only, the live bank
      as always. Asked before every feed and at every tick, so the switch works in the middle of a race */
@@ -138,11 +142,13 @@ function create(o){
     try{ ann.set("recHas",r?function(who,unit){ return MX.BoothClips.has(who,unit); }:null); ann.set("recPair",r&&MX.BoothClips.pairOk?function(who,a,b){ return MX.BoothClips.pairOk(who,a,b); }:null); ann.set("rec",r); }catch(e){} }
   /* how long a recorded line really is (its clips and the breaths between them): the next line is planned from that */
   function estOf(line){ if(line&&line.units&&recOn()) try{ var p=MX.BoothClips.plan(line.units,line.who,String(line.id||line.text||"")); if(p) return Math.round(p.total*1000)+60; }catch(e){} return typeof o.estimate==="function"?o.estimate(line):0; }
+  /* E1 (v131): when each rider the line names is heard (seconds from the voice's start), from the clips' own plan: the picture cuts to him as his name comes */
+  function nameTimes(s){ if(!s||!s.names||!s.names.length||!s.units||!s.units.length||!recOn()) return; try{ var p=MX.BoothClips.plan(s.units,s.who,String(s.lineId||"")); if(p&&p.items&&p.items.length===s.units.length) s.names.forEach(function(n){ var it=p.items[n.u]; n.at=it?it.at:0; }); }catch(e){} }
   function makeAnn(prev){
     if(!AN||!AN.create) return null;
     var st=null; try{ st=prev&&prev.state?prev.state():null; }catch(e){ st=null; }
     var a=null;
-    try{ a=AN.create({say:say,onStory:function(s){ try{ if(typeof o.onStory==="function") o.onStory(s); }catch(e){} },speed:speedNow(),chatter:S.chatter,sayNames:sayMap(),seed:o.seed,estimate:estOf,clock:o.clock,career:o.career}); }   /* estimate: a clip pack's real length of a line (INTENSITY.md 5.2); clock: the race clock the picture is at; career (mxann4): the person's earlier seasons on this device */
+    try{ a=AN.create({say:say,onStory:function(s){ try{ nameTimes(s); if(typeof o.onStory==="function") o.onStory(s); }catch(e){} },speed:speedNow(),chatter:S.chatter,sayNames:sayMap(),seed:o.seed,picture:o.picture||null,estimate:estOf,clock:o.clock,career:o.career}); }   /* estimate: a clip pack's real length of a line (INTENSITY.md 5.2); clock: the race clock the picture is at; career (mxann4): the person's earlier seasons on this device */
     catch(e){ try{ if(g.console&&g.console.warn) g.console.warn("booth: no commentator:",e&&e.message); }catch(x){} return null; }
     if(st){ delete st.sit; try{ a.restore(st,now()); }catch(e){} }   /* the variety memory goes on; the sitting's flags start again */
     return a;
@@ -231,7 +237,7 @@ function create(o){
     var out={};
     ["band","top"].forEach(function(k){
       if(!hosts[k]) return;
-      try{ var st=V.captions(hosts[k],{names:{a:"Adam",b:"Eric"}}); if(st){ strips.push(st); out[k]=st; } }catch(e){}
+      try{ var st=V.captions(hosts[k],{names:{a:"Adam",b:"Eric"},tail:200}); if(st){ strips.push(st); out[k]=st; } }catch(e){}
     });
     return out;
   };
@@ -250,11 +256,12 @@ function create(o){
     if(!Gs||S.mode!=="voice"||!recOn()) return;   /* (captions only: no sound is loaded) */
     var k=raceKey(Gs); if(k===warmedFor) return; warmedFor=k;
     try{
-      var top=function(id){ var r=Gs.riders&&Gs.riders[id]; return r&&r.pos>0?+r.pos:999; }, ids=(Gs.rmap&&Gs.rmap.length?Gs.rmap:(Gs.humans||[]).concat((Gs.roster||[]).slice().sort(function(a,b){ return top(a)-top(b); }).slice(0,14))), names=[], people=[], seenN={};   /* (before the race is known, over the qualifying and the picks: the people and the season's best; a whole season's names were 3.8 MB, most of them of riders who are not in this race) */
+      var top=function(id){ var r=Gs.riders&&Gs.riders[id]; return r&&r.pos>0?+r.pos:999; }, full=[], ids=(Gs.rmap&&Gs.rmap.length?Gs.rmap:(Gs.humans||[]).concat((Gs.roster||[]).slice().sort(function(a,b){ return top(a)-top(b); }).slice(0,14))), names=[], people=[], seenN={};   /* (before the race is known, over the qualifying and the picks: the people and the season's best; a whole season's names were 3.8 MB, most of them of riders who are not in this race) */
       var WH=(MX.AnnounceRec&&MX.AnnounceRec.RecWhole)||{};   /* (always said by the whole name: Jett Lawrence) */
-      for(var i=0;i<ids.length;i++){ var R=Gs.riders&&Gs.riders[ids[i]]; if(!R) continue; var me=R.kind==="human", pn=me?peopleNames(R.name):null, n=me?pn[0]||String(R.name||"").trim().split(/\s+/)[0]:WH[R.name]?String(R.name):lastOf(R.name); if(n&&!seenN[n]){ seenN[n]=1; if(me){ names.unshift(n); people.push(n); } else names.push(n); } if(pn&&pn[1]&&!seenN[pn[1]]){ seenN[pn[1]]=1; names.push(pn[1]); } }   /* (the people at home first) */
+      for(var i=0;i<ids.length;i++){ var R=Gs.riders&&Gs.riders[ids[i]]; if(!R) continue; var me=R.kind==="human"; if(!me) full.push(String(R.name||"")); var pn=me?peopleNames(R.name):null, n=me?pn[0]||String(R.name||"").trim().split(/\s+/)[0]:WH[R.name]?String(R.name):lastOf(R.name); if(n&&!seenN[n]){ seenN[n]=1; if(me){ names.unshift(n); people.push(n); } else names.push(n); } if(pn&&pn[1]&&!seenN[pn[1]]){ seenN[pn[1]]=1; names.push(pn[1]); } }   /* (the people at home first) */
       var cal=Gs.cal&&Gs.cal[Gs.ri], places=cal?[cal.city,cal.venue].filter(Boolean):[];
-      MX.BoothClips.warmAhead({names:names,people:people,places:places,series:/^mx/.test(String(Gs.sid||""))?"mx":"sx"});
+      var go=function(){ MX.BoothClips.warmAhead({names:names,people:people,places:places,series:/^mx/.test(String(Gs.sid||""))?"mx":"sx"}); };
+      if(MX.NameBank&&MX.NameBank.riders) MX.NameBank.riders(full).then(go,go); else go();   /* (first the names of this race's men that only the big bank has, then everything is loaded ahead) */
     }catch(e){}
   }
   B.warmAhead=function(Gs){ warmAheadFor(Gs||null); };
@@ -285,45 +292,14 @@ function create(o){
      clip (MXWar.Engine.showBed); a press that skips the show cuts the voice. Nothing here touches the race. */
   function showOrd(s){ var m=/(\d+)(?:st|nd|rd|th)/.exec(String(s||"")); return m?+m[1]:0; }
   function showNext(txt){ txt=String(txt||""); if(/last chance|lcq/i.test(txt)) return "lcq"; if(/semi/i.test(txt)) return "semi"; if(/heat/i.test(txt)) return "heat"; if(/moto/i.test(txt)) return "moto"; if(/main/i.test(txt)) return "main"; return "none"; }
-  function showSpec(seg,n,kind,tNow){
-    var pre=kind==="pre", sp={ph:pre?"pre":"post",ms:seg.ms,now:tNow}, m=seg.m||null, ids=seg.ids||[], K=null, Mx=null;
-    try{ K=MX.Show&&MX.Show.last?MX.Show.last():null; Mx=K&&K.moments?K.moments:[]; }catch(e){ Mx=[]; }
-    if(pre&&seg.back&&seg.k==="clip"&&m){ sp.ph="post"; pre=false; }   /* (a clip of the look back is told like the post-race show's) */
-    else if(pre&&seg.back&&seg.k==="photo") return null;
-    if(pre){
-      if(seg.k==="title"){ sp.k=seg.ph==="game"?"game_open":seg.ph==="back"?"back":seg.ph==="fwd"?"forward":n>1?"open":"title"; }
-      else if(seg.k==="spot"){
-        var tg=String(seg.tag||"");
-        if(tg==="POINTS LEADER"){ sp.k="lead"; sp.lead="red"; sp.aId=ids[0]; }
-        else if(tg==="FASTEST IN QUALIFYING"){ sp.k="pole"; sp.aId=ids[0]; if(seg.ph==="game") sp.first={ ph:"pre", k:"game_story", ms:seg.ms, now:tNow }; }
-        else if(tg==="LAST YEAR'S CHAMPION"||tg==="THE FAVOURITE"||tg==="THE CHALLENGER"){ sp.k="lead"; sp.lead="form"; sp.aId=ids[0]; }   /* (round one: the lines about the one to watch, said only when he is in the picture) */
-        else if(tg==="THE PICKS"){ sp.k="game_picks"; }
-        else if(tg==="LAST RACE") return null;
-        else if(tg==="RIVALS"){ sp.k="rival"; sp.aId=ids[0]; sp.dId=ids[1]; }
-        else if(tg==="YOUR RIDER"){ sp.k="you"; sp.aId=ids[0]; sp.qplace=showOrd(seg.small); }
-        else if(tg==="AT THE GATE") sp.k="go";
-        else return null;
-      } else return null;
-      return sp;
-    }
-    if(seg.k==="title"){ sp.k="open"; sp.unseen=Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&!x.seen; }); sp.close=Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&x.gap!=null&&x.gap<0.5; }); return sp; }
-    if(seg.k==="clip"&&m){
-      var mk=m.k==="near"?"finish":m.k; sp.k=mk; sp.a=m.a; sp.d=m.d; if(seg.lt){ if(seg.lt.id) sp.aId=seg.lt.id; if(seg.lt.id2) sp.dId=seg.lt.id2; }   /* (the names said are the names on the lower third: the ids of the shown record, never the announcer's own seat map) */ sp.place=m.place; sp.gap=m.gap; sp.seen=!!m.seen; sp.m={};
-      if(mk==="fall"){ sp.why=m.cause; sp.out=!!m.out; sp.up=!m.out; }
-      if(mk==="lead"||mk==="pass"){ sp.ll=!!m.late; sp.sector=m.sector; }
-      if(mk==="lead"){ var lastLead=null; for(var i=0;i<Mx.length;i++) if(Mx[i].k==="lead") lastLead=Mx[i]; sp.win=!!(lastLead===m&&K&&K.rows&&K.rows[0]&&K.rows[0].s===m.a); }
-      if(mk==="finish"&&m.k==="near"&&m.cut) sp.spot=true;
-      if(seg.title) sp.first={ ph:"post", k:"open", unseen:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&!x.seen; }), close:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&x.gap!=null&&x.gap<0.5; }), ms:seg.ms, now:tNow };
-      return sp;
-    }
-    if(seg.k==="points"){ sp.k="points"; var rw=seg.rows||[]; if(rw[0]) sp.redId=rw[0].id; if(rw[1]) sp.secondId=rw[1].id; return sp; }
-    if(seg.k==="next"){ sp.k="next"; sp.next=showNext(seg.names?"Through to the Main":(seg.nk||seg.big)); return sp; }
-    return null;
-  }
+  function showSpec(seg,n,kind,tNow){ return MX.ShowTalk&&MX.ShowTalk.spec?MX.ShowTalk.spec(seg,n,kind,tNow):null; }   /* (N5: the mapping lives in show-talk.js, shared by the solo page, the Party TV and the node tool) */
+  B.showIdle=function(){ try{ return B.queue().length===0&&!(V&&V.speaking&&V.speaking()); }catch(e){ return true; } };   /* N5: the talk of a long show is over (nothing waits, nobody speaks): show-ui.js moves to the next picture */
   B.showSeg=function(seg,i,n,kind){
+    try{ if(MX.ShowTalk) MX.ShowTalk.idle=B.showIdle; }catch(e){}
     try{ if(MX.Engine&&MX.Engine.showBed) MX.Engine.showBed(seg&&seg.k==="clip"?0.3:1); }catch(e){}
     sync(); if(!ann||!on()||held||quiet||!seg) return true;
-    var t=now(); try{ if(ann.showBegin(t,seg.ms)&&V) V.stop(); }catch(e){}
+    var t=now(); try{ if(i===0&&ann.showNew) ann.showNew(t); }catch(e){}   /* (N5: the first picture of a show: the shows' memory moves on one show) */
+    try{ if(ann.showBegin(t,seg.ms)&&V) V.stop(); }catch(e){}
     var sp=null; try{ sp=showSpec(seg,n,kind,t); }catch(e){ sp=null; }
     var q0=0; try{ q0=B.queue().length; }catch(e){}
     if(sp){ try{ if(sp.first) ann.show(sp.first); ann.show(sp); if(seg.endGame) ann.show({ ph:"pre", k:"game_close", ms:seg.ms, now:t }); }catch(e){} }

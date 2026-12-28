@@ -202,7 +202,7 @@ function comboFor(n){ var c=[]; while(n>0){ if(n>=5){ c.push(3); n-=3; } else if
    firestick/games/mxwar.js loadSeason); packed by BG_audit/games/mxwar/fix59/pack59.js: our own numbers (the lap's line, every obstacle with its foot, top and height, the whoops, the sand, the
    start from its gate), never a picture. A round without one (or a file that did not load) = the template. TRACK_SEASONS = the seasons that have a file (nothing is asked of the net for the others). */
 var TRACK_SEASONS="smx-2024 smx-2026 sx-1974 sx-1975 sx-1976 sx-1990 sx-1991 sx-1992 sx-1997 sx-1998 sx-2002 sx-2003 sx-2004 sx-2006 sx-2007 sx-2015 sx-2016 sx-2017 sx-2018 sx-2021 sx-2022 sx-2023 sx-2024 sx-2025 sx-2026";
-function trackFile(sid){ return (" "+TRACK_SEASONS+" ").indexOf(" "+sid+" ")>=0?"data/tracks-"+sid+".js":null; }
+function trackFile(sid){ sid=String(sid||"").replace(/^((?:sx|mx|smx)-\d{4})-[sewm]$/,"$1"); return (" "+TRACK_SEASONS+" ").indexOf(" "+sid+" ")>=0?"data/tracks-"+sid+".js":null; }
 function cn(s,i){ var c=s.charCodeAt(i)-35; return c>57?c-1:c; }   /* one character = one number 0..90 (codes 35..126 without the backslash: as site.js) */
 function crun(s,v0,st){ var o=[v0], v=Math.round(v0/st), i; for(i=0;i<s.length;i++){ v+=cn(s,i)-45; o.push(v*st); } return o; }
 function cset(s,st,off){ var o=[], i; for(i=0;i<s.length;i++) o.push(off+cn(s,i)*st); return o; }
@@ -223,7 +223,9 @@ function fromPacked(q){
   return q._l=L;
 }
 /* is this round's course the real one? (traced on the official track map, or measured: the outdoor venues of site.js): the pages put the tag "Real track" on the round. A sketch from the reports, or a template: false */
+function twin(cal,roundN,year){ return MX.Class?MX.Class.cal(cal,roundN,year):{round:roundN,year:year}; }   /* class2: a smaller-class round rides the track of its premier twin (bn), or of the same venue's round (tv); 0 = none */
 function realTrack(series,year,roundN,cal){
+  var tw=twin(cal,roundN,year); roundN=tw.round; year=tw.year;
   try{ if(series==="mx") return !!(MX.Site&&MX.Site.forVenue(cal&&cal.venue,cal&&cal.city,year)); var q=packedFor(series,year,roundN); return !!(q&&q.s===1); }catch(e){ return false; }
 }
 /* the season's packed tracks: window.MXWarTracksSX[season] = {rounds: {"<round>": track, ...}} */
@@ -281,11 +283,12 @@ function fitFor(series,year,cal,lay){
   return k<=1.01?1:Math.min(lim,k);
 }
 function pick(series,year,roundN,cal,data,rl){
-  var key=(series==="smx"?"smx":series)+"-"+year+"-r"+roundN, D=data||g.MXWarTracks, shared=null, lay=null;
+  var tw=twin(cal,roundN,year), kyear=tw.year; roundN=tw.round;
+  var key=(series==="smx"?"smx":series)+"-"+kyear+"-r"+roundN, D=data||g.MXWarTracks, shared=null, lay=null;
   /* brief 117 (the CEO, 2026-12-24: "I told you I wanted the real tracks"): a venue whose real ground has been measured is drawn as it is (site.js) */
   var S=MX.Site, rid=series==="mx"&&S&&!data?S.forVenue(cal&&cal.venue,cal&&cal.city,year):null, real=rid?S.layout(rid):null;
   if(real) lay=real;
-  if(!lay&&series!=="mx"&&!data){ var q=packedFor(series,year,roundN); if(q) try{ lay=fromPacked(q); }catch(e){ lay=null; } }   /* brief 119: this very round's own track */
+  if(!lay&&series!=="mx"&&!data){ var q=packedFor(series,kyear,roundN); if(q) try{ lay=fromPacked(q); }catch(e){ lay=null; } }   /* brief 119: this very round's own track */
   if(!lay&&D&&D.rounds&&D.rounds[key]){ var id=D.rounds[key]; (D.layouts||[]).forEach(function(l){ if(l.id===id) shared=l; }); }
   if(shared){ try{ lay=fromShared(shared); }catch(e){ lay=null; } }
   var seed=hash(((cal&&cal.venue)||"")+"|"+((cal&&cal.city)||"")+"|"+(series==="mx"?"":year));
@@ -315,7 +318,7 @@ function startInfo(series,year,roundN,cal,lapT,rl,era){
   if(lapT>0&&Math.abs(C.Tlap/lapT-1)>0.04){ var want=Math.max(C.Tlap*0.70,Math.min(C.Tlap*1.15,lapT)), fit={}, k; for(k in pk.layout) if(Object.prototype.hasOwnProperty.call(pk.layout,k)) fit[k]=pk.layout[k]; fit.vavg=C.L/want; C=Co.build(fit); }
   var T1=C.T1, th=Math.max(0.05*T1,Math.min(0.6*T1,Co.tOfD(C,C.hsD)));
   if(!(T1>0)||!(C.Tlap>0)||!(th>0)) return null;
-  return {id:pk.layout.id,shared:!!pk.shared,L:C.L,D1:C.D1,hsD:C.hsD,Tlap:C.Tlap,T1:T1,th:th,C:C,lc:Co.launch?Co.launch(C,lapT>0?C.Tlap/lapT:1,th,era?eraK(year):1):null};   /* (C: the course itself: season.js asks causes.js where on it a rider can go down) */   /* (lc, brief 91: the front rider's launch on this start, in the race's seconds) */
+  return {id:pk.layout.id,shared:!!pk.shared,L:C.L,D1:C.D1,hsD:C.hsD,Tlap:C.Tlap,T1:T1,th:th,C:C,lc:Co.launch?Co.launch(C,lapT>0?C.Tlap/lapT:1,th,era?eraK(year):1,2):null};   /* (C: the course itself: season.js asks causes.js where on it a rider can go down) */   /* (lc, brief 91: the front rider's launch on this start, in the race's seconds) */
 }
 
 MX.Layouts={stretch:stretch,fitFor:fitFor,pathLen:pathLen,sxModern:sxModern,hybrid:hybrid,outdoor:outdoor,fromShared:fromShared,pick:pick,lookFor:lookFor,hash:hash,rng:rng,startInfo:startInfo,eraK:eraK,fromPacked:fromPacked,packedFor:packedFor,trackFile:trackFile,realTrack:realTrack};
