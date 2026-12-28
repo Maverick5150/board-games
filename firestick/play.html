@@ -489,9 +489,9 @@ function chrome(inRoom){   /* the top bar: Leave while seated, the home link oth
 
 if(!room){ askRoom(); } else { setRoom("Room "+room); startJoin(); }
 
-function askRoom(msg){
+function askRoom(msg,pre){
   main.className="big"; chrome(false);
-  put((msg?'<p class="sub" role="status">'+esc(msg)+'</p>':'')+'<div class="join-card bg-card bg-spot"><h1 class="title">Enter room code</h1><p class="sub">The five letters on the TV.</p><input id="rc" maxlength="5" autocapitalize="characters" autocomplete="off" aria-label="Room code" placeholder="ABCDE"><button class="opt bg-btn bg-btn--primary bg-btn--cta bg-btn--block" id="go" type="button"><span class="bg-btn__label">Join</span><span class="bg-btn__sub">Then type your name</span></button></div>'+hubLink());
+  put((msg?'<p class="sub" role="status">'+esc(msg)+'</p>':'')+'<div class="join-card bg-card bg-spot"><h1 class="title">Enter room code</h1><p class="sub">The five letters on the TV.</p><input id="rc" maxlength="5" autocapitalize="characters" autocomplete="off" aria-label="Room code" placeholder="ABCDE" value="'+esc(pre||"")+'"><button class="opt bg-btn bg-btn--primary bg-btn--cta bg-btn--block" id="go" type="button"><span class="bg-btn__label">Join</span><span class="bg-btn__sub">Then type your name</span></button></div>'+hubLink());
   var go=function(){ var v=($("rc").value||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,5); if(v.length===5){ room=v; setRoom("Room "+room); startJoin(); } else toast("The room code has 5 letters/numbers"); };
   $("go").onclick=go; $("rc").onkeydown=function(e){ if(e.key==="Enter") go(); };
 }
@@ -508,7 +508,7 @@ function stopNet(){
 function leaveRoom(){
   var r=room; seatForget(); seatCode=null;
   try{ if(net) net.send({t:"leave", pid:myPid}); }catch(e){}
-  stopNet(); askRoom("You left room "+r+".");
+  stopNet(); askRoom("You left room "+r+".",r);   // (its code stays in the box: coming back is one press)
 }
 function showNoJoin(o){
   var full=o.why==="full";
@@ -526,8 +526,8 @@ function showRejoin(o){
   var again=rjAgain; rjAgain=false;   // "Ask the host again" was pressed: an answer with nothing to ask about says so
   var msg=o.bumped?"Another phone has your seat now. To come back, ask the host for an invite.":o.declined&&o.soon?"The host just said not now. Ask again in a few seconds, or ask them for an invite code.":o.declined&&o.noanswer?"Nobody answered on the TV. Ask again, or ask the host for an invite code.":o.declined?"The host said not now. Ask them for an invite code.":o.bad==="expired"?"That invite ran out. Ask the host for a new seat code.":o.bad==="taken"?"That seat is taken now. Ask the host for another invite.":o.bad==="cancel"?"The host cancelled that invite. Ask them for a new seat code.":o.bad==="new"?"That code was replaced by a newer one. Type the seat code the TV shows now.":o.bad==="wrong"?"That seat code is not right. Check the 4 numbers on the TV.":o.bad==="wait"?"Too many tries. Wait half a minute, then type the code again.":o.asked?"The TV is asking the host to let you back in…":again?"No seat is open for "+(myName||"you")+" right now. Ask the host for an invite code.":"";
   var okMsg=o.asked&&!o.bad&&!o.declined&&!o.bumped;
-  put('<div class="join-card bg-card bg-spot"><h1 class="title">The game has started</h1><p class="sub">Ask the host to invite you back: on the TV, Menu, then Invite a player back. Then type the seat code here.</p>'+
-    (msg?'<p class="ph-rjmsg'+(okMsg?"":" is-warn")+'" role="status">'+esc(msg)+'</p>':'')+
+  var how='<p class="sub">'+(okMsg?"Or ask the host for an invite":"Ask the host to invite you back")+': on the TV, Menu, then Invite a player back. Then type the seat code here.</p>', said=msg?'<p class="ph-rjmsg'+(okMsg?"":" is-warn")+'" role="status">'+esc(msg)+'</p>':'';   // (the TV already asking comes first: the invite is the other way)
+  put('<div class="join-card bg-card bg-spot"><h1 class="title">The game has started</h1>'+(okMsg?said+how:how+said)+
     '<input id="sc" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" aria-label="Seat code" placeholder="Seat code">'+
     '<button class="opt bg-btn bg-btn--primary bg-btn--cta bg-btn--block" id="scgo" type="button"><span class="bg-btn__label">Take my seat</span><span class="bg-btn__sub">Room '+esc(room)+(myName?' · '+esc(myName):'')+'</span></button>'+
     (o.declined||o.bumped?'<button class="opt ghost bg-btn bg-btn--secondary bg-btn--block" type="button" id="rjask">Ask the host again</button>':'')+
