@@ -11,7 +11,8 @@ import {lin,clamp,sstep,rngf} from "./r3d-util.js";
 import {inTheWay} from "./r3d-props.js";
 import {gateFolk} from "./r3d-gatecrew.js"; import {gateNow} from "./r3d-gatesteel.js";   /* the people at the gate (the audit of the start) */
 import {crewBody,crewMat,dress,HIP,FOOTZ,SHO,ELB,SHZ} from "./r3d-crew-body.js";
-import {CARDS,createCards,cardCell,crewLin} from "./r3d-crew-cards.js";   /* the eight of them as photo cards, nearer than 15 m (package 9) */   /* the figure, its sheet of cloth and skin, its shader (package 9) */
+import {CARDS,createCards,cardCell,crewLin} from "./r3d-crew-cards.js";
+import {crewAct,ACT} from "./r3d-crew-acts.js";   /* (2026-12-28) what each of them does: films, points, claps, leans, walks, reads his phone */   /* the eight of them as photo cards, nearer than 15 m (package 9) */   /* the figure, its sheet of cloth and skin, its shader (package 9) */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 const FARB=46, FLAGS={yellow:1,white:2,green:3,checkered:4,red:5,blue:6}, CAMERA=10, BOARD=11;
 
@@ -123,7 +124,7 @@ export function createCrew(C,look,q,opt){
   function jobs(RST){ /* a fall: the nearest marshal who can get there runs to the edge of the lane beside him */
     for(let i=0;i<RST.length;i++){ const st=RST[i], cr=st&&st.crash; if(!cr){ if(SEEN.has(i)) SEEN.delete(i); continue; } if(SEEN.has(i)||cr.t<0.5||cr.t>5) continue; SEEN.set(i,1); let b=null; for(let g=0,lo2=0;g<2&&!b;g++){ let p=null, d=34; for(const c of P){ if(c.k!=="post"||c.job) continue; const q2=Math.hypot(st.x-c.x,st.z-c.z); if(q2<d&&q2>Math.max(2,lo2+1e-6)){ d=q2; p=c; } } if(!p) break; lo2=d; const dx=st.x-p.x, dz=st.z-p.z;   /* (the two nearest are asked; package 9: to the bike, to help it up) */ let u=0, x=0, z=0; for(let k=20;k>0;k--){ const w=k/20; if(ground(p.x+dx*w,p.z+dz*w).in>=-0.45) continue; x=p.x+dx*w*(1-0.85/d); z=p.z+dz*w*(1-0.85/d); if(!steep(ground,x,z)){ u=w; break; } } if(u===0||d*(1-u)>5.5||!freeWay(p.x,p.z,x,z)) continue; b=p; b.jx=x; b.jz=z; } if(b){ b.job={i:i}; b.tx=b.jx; b.tz=b.jz; b.wait=0.3; ST.runs++; } }
     for(const p of P) if(p.job){ const st=RST[p.job.i], cr=st&&st.crash; if(!cr||cr.t>16){ p.job=null; p.tx=p.x0; p.tz=p.z0; p.wait=0.8; } } }
-  const E=(a,b,k)=>a+(b-a)*k;
+  const E=(a,b,k)=>a+(b-a)*k, OKG=(x,z)=>ground(x,z).in<-0.6&&!steep(ground,x,z);
   /* the track crew set a block that a rider has knocked out of its row back on its place: one that lies still for 14 s, outside the lanes, with no rider within 12 m: the nearest man walks to it, bends, sets it back, walks home */
   function fixer(p,dt,tw,RST){ const f=p.fx; const near=(x,z)=>{ if(RST) for(let i=0;i<RST.length;i++){ const st=RST[i]; if(st&&st.visible!==false&&Math.hypot(st.x-x,st.z-z)<12) return true; } return false; };
     if(!f){ if((turn+p.i)%24!==0||p.wait>0||p.hop>0||p.job||!RST) return; const b=PR.stray(p.x0,p.z0,26); if(b<0||CLAIM.has(b)) return; const q2=PR.pose(b), g=ground(q2.x,q2.z); if(g.in>0.9||near(q2.x,q2.z)){ SEENAT.delete(b); return; }
@@ -171,7 +172,8 @@ export function createCrew(C,look,q,opt){
         else if(pv===3){ aP=-0.10; aA=0.14; aE=1.40; aT=2.20; bP=-0.10; bA=0.14; bE=1.42; bT=2.20; }   /* hands behind the back */
         else if(pv===4){ aP=-0.04; aA=0.11; aE=0.40; aT=0.5; bP=-0.04; bA=0.11; bE=0.42; bT=0.5; }   /* hands in the pockets */
         else { aP=0.30; aA=0.12; aE=1.72; aT=1.30; bP=0.02+0.03*sw2; bA=0.06; bE=0.32; }   /* one arm across, holding the other elbow */
-        lean=-0.02+0.03*idle+(pv===3?0.04:0); }
+        lean=-0.02+0.03*idle+(pv===3?0.04:0);
+        if(p.cd<0&&crewAct(p,tw,st,d,OKG)){ const Q=ACT; aP=Q.aP; aA=Q.aA; aE=Q.aE; aT=Q.aT; if(Q.both){ bP=Q.bP; bA=Q.bA; bE=Q.bE; bT=Q.bT; } lean=Q.lean; cr=Q.cr; if(Q.hp<9) p.hp=E(p.hp,Q.hp,k3); } }
       else { const w=Math.sin(tw*0.6*p.w+p.ph), dig=w>0.55&&!rk?(w-0.55)/0.45:0, sw=Math.sin(tw*2.4+p.ph)*dig; aP=0.07+0.05*dig+0.11*sw; aE=0.08+0.04*dig; aA=0.05; bP=0.12+0.36*dig+0.08*sw; bE=0.32+0.30*dig; bA=0.05-0.36*dig; lean=0.03+0.13*dig; cr=0.08*dig; if(rk&&d<14){ aP=0.06; aE=0.08; lean=0.02; } cOK=cOK&&dig===0; } }   /* (2026-12-27: the rake or shovel goes with his forearm: the arm nearly straight, the stroke from the shoulder and a bend at the hips, the head on the dirt; the other hand comes across to the pole. It went up level with his shoulder) */
     /* (repair 12 a) standing about as on his card: the pose of the card, settled, is drawn as the card near the lens */
     if(cOK&&(walk||p.hop>0||p.job||p.run===1)) cOK=false; if(cOK){ const Q=CARDS[p.cd].poses[p.cj]; aP=Q.a[0]; aA=Q.a[1]; aE=Q.a[2]; aT=Q.a[3]; bP=Q.b[0]; bA=Q.b[1]; bE=Q.b[2]; bT=Q.b[3]; lean=Q.t[0]; fl=Q.fl; kn=Q.kn?1:0; cr=0; p.side=Q.side||0; p.tw=E(tw0,Q.t[1],k3); p.hy=E(hy0,Q.t[2],k6); p.hp=E(hp0,Q.t[3],k3); }
