@@ -18,8 +18,7 @@
    fly(r, C, K, s0, l0, s1, l1): at the lip (s0, l0 across) to the landing (s1, l1). on(r, C, K, fr, s): how far across he is at s in the air (null: the flight is over); r.fl.lw = how far across his weight is, r.fl.th: which way he goes at the touch.
    engGas(r, C, K, u, aS, free): the most the engine lets his setback shrink a second (see there).
    lipV(r, v0): the speed a flight is laid at (v0: the course's own). No allocation per picture.
-   cornerGrip(c): once, when a course is made (race3d.js shapeOf): the turns of the lap's own speed plan ridden at what the dirt holds (see there).
-   laneV(r, C, K): each picture, the most the lane he rides lets him have (see there). */
+   cornerGrip(c): once, when a course is made (race3d.js shapeOf): the turns of the lap's own speed plan ridden at what the dirt holds (see there). */
 const FA={}, FB={};
 function clamp(x,a,b){ return x<a?a:x>b?b:x; }
 
@@ -70,7 +69,7 @@ export function engGas(r,C,K,u,aS,free){ const x=clamp(((r.sb||0)-XB0)/(XB1-XB0)
    after it all a little quicker, a hundredth here and there; the ends of the stretch, every flight, the line and the start's joint keep their moment and their speed, and inside the stretch the clock
    moves by less than GSH s. A turn right at a lip or a landing keeps what that flight needs (r3d-jumps.js). Every rider rides by the same table: no place, time or fall changes.
    c: the course (c.t / c.v the lap's times and speeds node by node as the course counts, c.rate: how much faster the picture runs) -> the number of turns ridden anew */
-const G0=8, G1=11, GB=0.5, GDN=9.2, GTOP=28.5, GSH=0.45, GRUN=[30,45,65,90,120,160,210,270,340], GMG=[0.9,0.95,1,1.08,1.16,1.25];
+const G0=8, G1=11, GB=0.5, GDN=7.5, GTOP=28.5, GSH=0.45, GRUN=[30,45,65,90,120,160,210,270,340], GMG=[0.9,0.95,1,1.08,1.16,1.25];
 const eng=v=>Math.max(3,7-0.16*v);   /* (what the engine has at v m/s, as drawn: a 110 kg bike with a 75 kg man on dirt) */
 export function cornerGrip(c){
   const N=c.N, ds=c.ds, L=c.L, rt=c.rate||1, r2=rt*rt, A=c.arcs||[], v=c.v, t=c.t, K=c.k, Bk=c.bank, J0=c.join!=null?Math.round(c.join/ds):-1; c.gripped=0; if(!v||!t||!K||!Bk||!(N>40)) return 0;
@@ -107,21 +106,3 @@ export function cornerGrip(c){
     if(best){ const U1=best.s.U, f=best.s.T/best.s.s, k0=best.k0, m1=U1.length-1; let x=t[k0]; for(let i=0;i+1<m1;i++){ x+=f*2*ds/(U1[i]+U1[i+1]); t[k0+i+1]=x; v[k0+i+1]=U1[i+1]; } n++; }
     k=e+1; }
   c.gripped=n; return n; }
-
-/* THE LANE HE RIDES. The course's own speeds hold a turn a tenth under what the dirt takes (cornerGrip); a man wide of the middle goes round a longer way at a wider radius, and what he asks of the dirt
-   grows with it (his speed along the course times 1 - k lat), and a man catching up asked more still (up to 11 m/s^2 across whatever the dirt, race3d.js spare). Now nobody is drawn quicker than
-   his own lane holds (LM of the grip): he brakes for it before as for any turn (LB m/s^2), falls back a little in it, and catches up on the straight after it. race3d.js calls it for every man
-   on the ground whose fall or touch is not planned yet (that is the model's, to the place); close to a lip it holds only what he would make up on top of his schedule's own speed there (hereV:
-   the jump sets its own speed). Every point of the course ahead of him within 1.2 s, each at his lane there (C._lg: the squared speed the middle line holds at each point, made once per course).
-   A man already LS0..LS1 m behind his place is let have more of the dirt (up to 1+LX times it): never into the cap's hard catch-up. -> m/s along the course, as drawn (99: no turn ahead).
-   No allocation per picture. */
-const LB=6, LM=0.92, LX=1, LS0=2, LS1=4.5, LT=0.15;
-export function laneV(r,C,K){ if(r.onStart) return 99; const N=C.N, ds=C.ds; let P=C._lg;
-  if(!P||P.length!==N){ P=C._lg=new Float64Array(N); for(let i=0;i<N;i++){ const k=Math.abs(C.k[i]); P[i]=k<0.02?1e9:(G0+(G1-G0)*clamp(C.bank?C.bank[i]:0,0,GB)/GB)*LM/k; } }
-  const v=Math.max(3,r.vi!=null?r.vi:(r.v||0)), lat=r.lat||0, s0=K.wrap(C,r.s||0), i0=Math.floor(s0/ds), n=Math.ceil(Math.max(8,1.2*v)/ds)+1, x=clamp(((r.sb||0)-LS0)/(LS1-LS0),0,1), g=1+LX*x*x*(3-2*x); let m=9801;
-  for(let q=0;q<=n;q++){ const i=(i0+q)%N; if(P[i]>=1e9) continue; const u2=g*P[i]/Math.max(0.5,1-C.k[i]*lat)+2*LB*Math.max(0,(i0+q)*ds-s0-v*LT); if(u2<m) m=u2; }   /* (v LT: the gas and brakes that follow it, r3d-gas.js pull, lag it by about LT) */
-  return Math.sqrt(m); }
-/* close to a lip his speed is his schedule's at the place where he is DRAWN (his own pace on the course's table): a man some metres behind his place would otherwise ride the speed of a
-   place further on, round the turn before a lip at the speed it has past it (Anaheim, 4 m back: 27 m/s^2 across) */
-export function hereV(r,C,K,vl){ const a=K.vOfD(C,Math.max(0,r.Dl||0)); return K.vOfD(C,Math.max(0,r.D||0))*clamp(vl/Math.max(3,a),0.8,1.25); }
-

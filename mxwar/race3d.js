@@ -51,7 +51,7 @@ import {createFight,toWorld,findSpot} from "./r3d-fight.js";   /* number 11: two
 import {createCams} from "./r3d-cams.js";
 import {shapeCourse,straights,lapOne,flightOf} from "./r3d-jumps.js";   /* number 17: ramps, flights and straights that obey physics */
 import {airStep,airPre,HC,evenLanes,flyLine,latOn,flyHead} from "./r3d-air.js";   /* number 17: scrubs, whips, the body over a jump */
-import {fly as flyPath,on as flyOn,lipV,paceOf,paceAt,cornerGrip,laneV,hereV,engGas} from "./r3d-flow.js";   /* the motion that is seen: the way through the air leaves the lip the way the bike goes */
+import {fly as flyPath,on as flyOn,lipV,paceOf,paceAt,cornerGrip,engGas} from "./r3d-flow.js";   /* the motion that is seen: the way through the air leaves the lip the way the bike goes */
 import {createLanes} from "./r3d-lanes.js";   /* N1: the lane a rider holds beside others */
 import {airLean,lipLean,offLean,sway,swayLean} from "./r3d-lean.js";   /* N1: how he leans over a jump and into the landing */
 import {createSolid,steer} from "./r3d-solid.js";   /* N1: two bikes never stand in the same place */
@@ -1107,7 +1107,7 @@ function create0(host,hooks){
           if(r.yl>0&&!r.air){ if(sb0<r.yl-0.05) vt=Math.min(vt,vl-Math.min(1.8,0.3+(r.yl-sb0)*1.4)); else if(sb0<r.yl+0.5) vt=Math.min(vt,vl); }   /* (the blue flag: he shuts the gas for a moment and lets him go: r3d-lines.js) */
           if(cz>0) vt=Math.min(vt,vl-2.6*cz);   /* a crash ahead: slower through it (up to 2.6 m/s), made up afterwards */
           if(r.ct&&tl<(r.ct.c.P&&r.ct.c.P.pile?6.5:C.kind==="outdoor"?3.4:2.6)){ if(hb>sb0+0.04) vt=Math.min(vt,vl-Math.min(3.2,0.25+(hb-sb0)*1.8)); else if(hb>0.05) vt=Math.min(vt,vl); }   /* (brief 98: he checks up; then holds it until they touch) */
-          const ow=!w1&&!r.air&&!r.crashPlan&&!r.ct, fr=ow&&!(nA&&nd<Math.max(11,0.85*vr+2)); if(ow) vt=Math.min(vt,fr?laneV(r,C,MX.Course):Math.max(hereV(r,C,MX.Course,vl),laneV(r,C,MX.Course)));   /* (no quicker than the lane he rides holds, catching up or not; close to a lip his schedule's own speed for the jump: r3d-flow.js) */
+          const ow=!w1&&!r.air&&!r.crashPlan&&!r.ct, fr=ow&&!(nA&&nd<Math.max(11,0.85*vr+2));   /* (ow: the engine holds what he is drawn gaining, r3d-flow.js engGas; fr: away from a lip) */
           const vmin=Math.max(0.25*vl,Math.min(0.4*vl,Math.max(0,vB-0.3-3*Math.min(1,inside/0.5)))); vt=Math.max(vmin,Math.min(vt,vS));   /* (behind a slower rider: down to his speed, under it while he is in his bike; never under a quarter of his own: never a stop) */
           let aq=paceOf(r); if(sy){ r.vAir=null; sbv+=clamp(vl-vt-sbv,-5*dtP,Math.max(0.6,Math.min(r.aSc||0,r.aRw||0)-0.4)*dtP); }
           else if(!r.air){ r.vAir=null; const aS=r.aSc||0, gp=T<2?null:grip(C,MX.Course,r,vr,aS,r.jT!=null&&r.jmv>0?8:5,bq?BRK_TOT:12.5,tmpO); if(gp&&ow) gp.gas=Math.min(gp.gas,engGas(r,C,MX.Course,r.vi!=null?r.vi:vr,aS,fr)); let wt=vl-vt; if(wt<0) wt=Math.max(wt,-Math.sqrt(10*Math.max(0,sb0-sbF))); sbv=pull(r,wt,sbv,gp?gp.gas:clamp(11-Math.max(0,aS),2.5,r.jT!=null&&r.jmv>0?8:5),(gp?gp.brk:clamp((bq?BRK_TOT:12.5)+Math.min(0,aS),bq?2:3.5,7))+8*Math.min(1,inside/0.4)+5*clamp((inside-0.35)/0.25,0,1),dtP,vt===vS&&vt<vl-0.05?aS:0,inside); }   /* (already inside the bike ahead: a rider checking up hard, 15 m/s^2, 20 for a moment when deep in it: still never a wall) */
