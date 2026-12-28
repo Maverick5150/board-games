@@ -15,7 +15,7 @@
 (function(g){
 "use strict";
 var MX=g.MXWar=g.MXWar||{}, doc=g.document;
-var PI=Math.PI, D2R=PI/180, VER="ts4";
+var PI=Math.PI, D2R=PI/180, VER="ts5";
 var BASE=(function(){ try{ var s=doc&&doc.currentScript&&doc.currentScript.src; return s?s.replace(/[^\/]*$/,""):""; }catch(e){ return ""; } })();
 function hashS(s){ var h=2166136261; s=String(s||""); for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } h^=h>>>13; h=Math.imul(h,0x85ebca6b); h^=h>>>16; return h>>>0; }
 function clamp(x,a,b){ return x<a?a:x>b?b:x; }
@@ -181,7 +181,7 @@ function shot(V,c){
 }
 function aim(V,o){
   o=o||{}; var cp=coursePts(V); if(!cp) return null;
-  var look=(V.layout&&V.layout.look)||{}, P=cp.P, B=obb(P), h=hashS(o.key||""), asp=o.aspect||16/9, i;
+  var look=(V.layout&&V.layout.look)||{}, P=cp.P, B=obb(P), h=hashS((o.sib>0&&o.anchor)||o.key||""), asp=o.aspect||16/9, i;   /* (o.anchor: the season's first round on this very course: its order of lenses, so its own choice is the one the later nights look away from) */
   var around=String(look.around||""), stad=cp.kind==="stadium"||/^stadium/.test(around), speed=!stad&&(cp.kind==="hybrid"||around==="beach-speedway");
   var cy=0; for(i=0;i<P.length;i++) cy+=P[i][1]; cy/=Math.max(1,P.length);
   var roof=stad?roofOf(V):null;
@@ -288,10 +288,10 @@ function season(sid){
     if(!f||(g.MXWarTracksSX&&g.MXWarTracksSX[sid])) return D; return loadScript(BASE+f).then(function(){ return D; },function(){ return D; }); });
 }
 /* how many earlier rounds of season D ride the very course of its i-th round (layouts.js pick: the same place, the same year) -> 0, 1, ... */
-function sibOf(D,i){
-  var P=MX.Layouts&&MX.Layouts.pick, R=D&&D.rounds, n=0, id, j, c; if(!P||!R||!R[i]) return 0;
-  try{ c=R[i]; id=P(D.series,D.year,c.n||i+1,c,null,1).layout.id; for(j=0;j<i;j++){ c=R[j]; if(c&&P(D.series,D.year,c.n||j+1,c,null,1).layout.id===id) n++; } }catch(e){ return 0; }
-  return n;
+function sibOf(D,i,first){   /* how many earlier rounds of the season ride this very course (first: the index of the first of them, -1 where none) */
+  var P=MX.Layouts&&MX.Layouts.pick, R=D&&D.rounds, n=0, j0=-1, id, j, c; if(!P||!R||!R[i]) return first?-1:0;
+  try{ c=R[i]; id=P(D.series,D.year,c.n||i+1,c,null,1).layout.id; for(j=0;j<i;j++){ c=R[j]; if(c&&P(D.series,D.year,c.n||j+1,c,null,1).layout.id===id){ n++; if(j0<0) j0=j; } } }catch(e){ return first?-1:0; }
+  return first?j0:n;
 }
 /* the hidden view: made the first time a picture is drawn, given back by release() */
 var VW={v:null,p:null,host:null,w:0,h:0,pr:0,sw:""};
@@ -338,7 +338,7 @@ function draw(sid,i,o){
         V.setRace(race); var wp=o.live&&V.warm?V.warm():null;
         if(V.stop) V.stop(); if(V.setModel) V.setModel(null); if(V.flightStop) V.flightStop("photo"); if(V.preStop) V.preStop();
         lap("build"); return Promise.resolve(wp).then(nop,nop); }).then(function(){ skip(V);
-        var A=aim(V,{key:keyOf(sid,i),aspect:w/h,sib:sibOf(D,i),x:o.x}); if(!A) throw new Error("no aim"); tm.x=o.x|0; tm.k=A.k; tm.glare=A.glare; tm.sky=A.sky; tm.out=A.out; tm.back=A.back; tm.edge=A.edge; tm.pit=A.pit; tm.roof=A.closed; tm.lens=[A.eye,A.target,A.fov];
+        var sb=sibOf(D,i), a0=sb?sibOf(D,i,true):-1, A=aim(V,{key:keyOf(sid,i),anchor:a0>=0?keyOf(sid,a0):null,aspect:w/h,sib:sb,x:o.x}); if(!A) throw new Error("no aim"); tm.x=o.x|0; tm.k=A.k; tm.glare=A.glare; tm.sky=A.sky; tm.out=A.out; tm.back=A.back; tm.edge=A.edge; tm.pit=A.pit; tm.roof=A.closed; tm.lens=[A.eye,A.target,A.fov];
         V.camHook=function(){ return {eye:A.eye,target:A.target,fov:A.fov}; }; V.__tsA=A;
         var pr=o.pr||1; if(VW.pr!==pr||VW.sw!==w+"x"+h){ VW.pr=pr; VW.sw=w+"x"+h; if(V.fixPR) V.fixPR(pr); if(V.resize) V.resize(); }
         lap("aim"); return quiet(o.quiet||900,o.maxWait||7000); }).then(function(){
