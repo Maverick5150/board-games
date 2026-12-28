@@ -1125,6 +1125,7 @@ function renderSeason(){
     return '<li class="'+(done?"is-done":"")+(nxt?" is-next":"")+'"><span class="mx-cal__n">'+(i+1)+'</span><span class="mx-cal__c"><b>'+esc(c.city||c.venue)+"</b><span>"+realTag(i)+(c.venue&&c.city?'<em class="mx-cal__v">'+esc(c.venue)+(c.date?" · ":"")+"</em>":"")+esc(c.date?fmtDate(c.date):"")+"</span></span>"+
       '<span class="mx-cal__w">'+(w?esc(A.shortName?A.shortName(w.name):w.name):nxt?"Next":c.title?"":"exhibition")+"</span></li>";
   }).join("");
+  if(onTV()) [].forEach.call($("calList").querySelectorAll("li.is-done"),function(li){ var c=li.querySelector(".mx-cal__c"); if(c&&c.scrollWidth>c.clientWidth+1) li.classList.add("is-short"); });   /* (a round that is over: its date gives way to its winner, else "Rancho Cordova May 22" ran under "Carmichael") */
   var none=!G.results.length;
   $("standHead").textContent=none?"Real "+G.year+" top riders":"Championship standings";
   $("standList").innerHTML=none?realOrder(onTV()?9:10):standRows(L,onTV()?(fanAny()?9:20):10);
