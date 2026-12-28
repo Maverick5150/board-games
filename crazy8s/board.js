@@ -196,6 +196,12 @@
       if (ff.ok && ff.cw >= good) { pick = cand; break; }
     }
     var L = pick || best;
+    if (L && !L.mini) {   // then the plates as wide as the middle allows at the same card size: a long name stays whole
+      for (var w2 = Math.round(rem * SIZES[0][0]); w2 > L.pw; w2 -= Math.round(rem * .4)) {
+        var r3 = ring(n, Wd, Ht, w2, L.ph, pad); if (!platesOk(r3, rem * .2, Wd, Ht)) continue;
+        var f3 = bestCentre(r3, Wd, Ht, rem, o); if ((f3.ok || !L.f.ok) && f3.cw >= L.f.cw) { L = { pw: w2, ph: L.ph, mini: L.mini, kmax: L.kmax, rects: r3, f: f3 }; break; }
+      }
+    }
     if (!L) { var z = SIZES[SIZES.length - 1], pw2 = Math.round(rem * z[0]), ph2 = Math.round(rem * z[1]), r2 = ring(n, Wd, Ht, pw2, ph2, pad); L = { pw: pw2, ph: ph2, mini: true, kmax: z[3], rects: r2, f: bestCentre(r2, Wd, Ht, rem, o) }; }
     return L;
   }

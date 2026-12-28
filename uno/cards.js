@@ -185,7 +185,7 @@ var LCSS=[
 ".unoT.un-lux{width:100%;color:var(--text-1);font-family:var(--font-ui)}",
 ".un-lux .upl{padding-inline:0}",
 ".un-lux .utbl{position:relative;display:flex;align-items:center;justify-content:center;gap:1.25rem;min-height:13rem;margin:.5rem 0;padding:1.25rem .75rem 1rem}",
-".un-lux .utbl .pile{--cw:86px;position:relative;text-align:center;font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui);color:var(--text-2)}",
+".un-lux .utbl .pile{--cw:86px;position:relative;text-align:center;font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui);color:var(--text-1)}",
 ".un-lux .utbl .pile .uc{display:block;margin:0 auto .4rem}",
 ".un-lux .utbl .un-mid{display:grid;justify-items:center;align-content:center;gap:.5rem;min-width:4.5rem}",
 ".un-lux .udir{width:2.25rem;height:2.25rem;color:var(--gold-200)}.un-lux .udir svg{display:block;width:100%;height:100%}",

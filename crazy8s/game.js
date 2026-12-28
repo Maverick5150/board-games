@@ -449,6 +449,7 @@ function layoutTable(){
   var t=$("czTable"), Wd=t.clientWidth, Ht=t.clientHeight;
   if(!G||!Wd||!Ht||!seatEls.length) return false;
   var rem=remPx(), n=G.n; GEO=PB.layout(n,Wd,Ht,rem,onTV()?{hi:8.6,good:5.6}:{hi:7.4,good:4.8});   // the piles as big as the table allows
+  var pz=Math.min(Wd*.23,rem*8.5); t.classList.toggle("no-prop",GEO.rects.some(function(r){ return r.x+r.w>Wd*.988-pz&&r.y+r.h>Ht*.985-pz; }));   // a plate over the corner chips: no chips
   seatEls.forEach(function(el,s){
     var r=GEO.rects[pos(s)]; el.style.left=Math.round(r.x)+"px"; el.style.top=Math.round(r.y)+"px"; el.style.width=r.w+"px"; el.style.height=r.h+"px";
     el.style.setProperty("--sw",((r.h-rem*.6)/1.42).toFixed(1)+"px"); el.classList.toggle("is-mini",GEO.mini);

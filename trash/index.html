@@ -130,7 +130,7 @@
   .tr-rt{flex:none; display:none;   /* the bar over the table already says Round N */ align-items:center; padding:0 .6rem; border-radius:var(--r-md); background:transparent; box-shadow:inset 0 0 0 1px var(--line-1); font:var(--fw-ui-strong) var(--fs-xs)/1.1 var(--font-ui); color:var(--gold-100); white-space:nowrap}
   .tr-rail li.tr-rt{display:none}
   /* an upright phone: up to four players share the strip's width (a long name ends in dots, the figures stay whole) instead of one scrolling off the edge */
-  @media (orientation: portrait) and (max-width: 36em){ .tr-rvw{display:none} .tr-rail:not(:has(> li:nth-child(6))) li{flex:1 1 0} }
+  @media (orientation: portrait) and (max-width: 36em){ .tr-rvw{display:none} .tr-rail:not(:has(> li:nth-child(6))) li{flex:1 1 auto; gap:.3rem} .tr-rail .tr-rnm .bg-ico{display:none} }   /* the plates show who is a computer; the strip keeps the whole name */
   .tr-tablewrap{grid-area:table; min-height:0; display:flex}
   .tr-table{position:relative; flex:1; min-width:0; min-height:0; border-radius:var(--r-xl); overflow:hidden; user-select:none; -webkit-user-select:none; touch-action:manipulation;
     background:radial-gradient(120% 90% at 50% 45%,#1f7a4d 0%,#0f5132 52%,#06261a 100%);

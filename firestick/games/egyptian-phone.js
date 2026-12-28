@@ -54,7 +54,7 @@
       ".egph-play[disabled]{opacity:1;color:var(--text-2);background:var(--ink-3);box-shadow:inset 0 0 0 1.5px var(--line-2)}",   /* not now: calm, but its words stay readable (it was faded to 45 %) */
       ".egph-take{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}",
       ".egph-take button{min-height:4.25rem}",
-      ".egph-slap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem;width:100%;min-height:max(8.5rem,21vh);padding:.75rem;border:0;border-radius:var(--r-lg);cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;",
+      ".egph-slap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem;width:100%;min-height:max(8.5rem,17.5vh);padding:.75rem;border:0;border-radius:var(--r-lg);cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;",
       "background:linear-gradient(180deg,#ff8a5a 0%,#d8402a 55%,#9c2418 100%);color:#fff7ef;font:400 clamp(2.4rem,14vw,3.6rem)/1 var(--font-display);letter-spacing:.04em;text-shadow:0 2px 0 rgba(90,14,6,.7);box-shadow:inset 0 2px 0 rgba(255,255,255,.4),inset 0 -6px 0 rgba(90,14,6,.35),0 10px 26px -10px #d8402a}",
       ".egph-slap small{font:var(--fw-ui-strong) var(--fs-sm)/1.2 var(--font-ui);letter-spacing:0;text-shadow:none;opacity:.95}",
       ".egph-slap:active,.egph-slap.is-hit{transform:translateY(3px);filter:brightness(1.12);box-shadow:inset 0 2px 0 rgba(255,255,255,.3),inset 0 -2px 0 rgba(90,14,6,.35),0 4px 12px -8px #d8402a}",
