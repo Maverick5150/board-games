@@ -194,7 +194,7 @@ function start(kind,G,api,segs,resolve){
   function reelSpec(q){ var m=q.m; return raceOf(q.K,m,{ t0:m.t0, t1:m.t1, tm:m.tm, a:m.a, d:m.d, k:m.k, two:false, slow:1, rec:null, back:0, one:1, cold:m.cold?1:0, hurry:1 }); }
   /* spec -> a promise of the clip: the picture that is on goes on until the new lens is found (1.4 s at most), then the clip takes over in one cut */
   function takeClip(sp,still,then){ return new Promise(function(res){ var t0=Date.now(); sp.hurry=1; try{ V.clipPrep(sp); }catch(e){} (function w(){ if(over||still&&!still()){ res(false); return; } var ok=true, busy=false; try{ ok=!V.clipReady||V.clipReady(sp); }catch(e){} try{ busy=!!V.clipInfo(); }catch(e){}
-      if(!busy||ok||Date.now()-t0>1400){ var p=null; try{ p=V.clipTake?V.clipTake(sp):V.clip(sp); }catch(e){ p=null; } if(then) setTimeout(function(){ if(!over&&(!still||still())) then(); },60);   /* (the lens of the one after is searched from now on: there is one place for it) */ if(p&&p.then) p.then(function(x){ res(!!x); },function(){ res(false); }); else res(false); return; } setTimeout(w,45); })(); }); }
+      if(!busy||ok||Date.now()-t0>1400){ var p=null; try{ p=V.clipTake?V.clipTake(sp):V.clip(sp); }catch(e){ p=null; } if(then){ var tk=Date.now(), ky=null; try{ ky=V.clipKey?V.clipKey(sp):null; }catch(e){} (function on(){ if(over||still&&!still()) return; var ci=null; try{ ci=V.clipInfo(); }catch(e){} if(ci&&ci.phase==="play"&&(!ky||ci.key===ky)){ then(); return; } if(Date.now()-tk<16000) setTimeout(on,40); })(); }   /* (the lens of the one after is searched from now on: there is one place for it) */ if(p&&p.then) p.then(function(x){ res(!!x); },function(){ res(false); }); else res(false); return; } setTimeout(w,45); })(); }); }
   function reelRun(seg){ if(over||segs[i]!==seg||!reelOK(seg)) return false; var q=reelPick(seg); RL.q=null; if(!q) return false;
     if(kind==="pre") try{ if(V.preStop) V.preStop(); }catch(e){}
     el.classList.add("is-3d"); el.classList.remove("is-pits"); RL.on=true; tagOf(q); setTimeout(function(){ try{ if(!over&&RL.on&&MX.Engine&&MX.Engine.showBed) MX.Engine.showBed(0.22); }catch(e){} },30); STAT.reel.push({ i:i, tag:seg.tag||seg.k, race:q.K.label||"", k:q.m.k, a:q.m.a, tm:q.m.tm });
@@ -254,6 +254,18 @@ function start(kind,G,api,segs,resolve){
     void lt.offsetWidth; lt.classList.add("is-on");
   }
   function mark(){ var a=prog.children; for(var k=0;k<a.length;k++) a[k].className=k<i?"is-done":k===i?"is-on":""; }
+  /* A PLAY (the CEO, 2026-12-27: "the announcer should be talking about it, and you should be watching at the same time"): the picture comes first; its title, its name plate and its words start with the first frame of the ride, never over the picture before it */
+  function playSeg(seg,took){
+    var on=false, done=false, mine=function(){ return !over&&segs[i]===seg; }, fwd=function(){ if(done||!mine()) return; done=true; clearTimeout(T); next(); };
+    T=setTimeout(function(){ if(!on){ STAT.lost=(STAT.lost||0)+1; fwd(); } },16500);   /* (its riders never came: on to the next card) */
+    takeClip(specOf(seg),mine,function(){ if(on||!mine()) return; on=true; clearTimeout(T);
+      T=setTimeout(function(){ try{ if(mine()&&V.clipStop) V.clipStop(); }catch(x){} fwd(); },(seg.ms||4000)+14000);   /* (a clip that never ends) */
+      mark(); show(seg); if(!took&&i>0&&segs[i-1].k!=="clip") wipe("is-go");
+      if(api.seg) try{ api.seg(seg,i,segs.length); }catch(e){}
+      prepFrom(i+1);
+      if(seg.lt) setTimeout(function(){ if(mine()){ showLower(seg); setTimeout(function(){ if(mine()) $("mxsLt").classList.remove("is-on"); },4200); } },seg.title?2100:350);
+    }).then(fwd,fwd);
+  }
   function next(){
     if(over) return; clearTimeout(T);
     var nsg=segs[i+1], took=false; try{ var ci0=V&&V.clipInfo?V.clipInfo():null; took=!!(nsg&&nsg.k==="clip"&&nsg.m&&ci0&&ci0.key===keyOfSeg(nsg)&&ci0.phase==="play"&&ci0.pass===0&&ci0.t<1.5); }catch(e){ took=false; }
@@ -266,6 +278,7 @@ function start(kind,G,api,segs,resolve){
       var ok=false; if(api.slot){ try{ el.style.visibility="hidden"; slotOn=true; ok=!!api.slot(seg,fin); }catch(e){ ok=false; } }
       if(!ok){ slotOn=false; try{ el.style.visibility=""; }catch(e){} sd=true; next(); return; }
       T=setTimeout(fin,seg.max||240000); return; }
+    if(seg.k==="clip"&&V&&V.clip&&V.clipTake){ playSeg(seg,took); return; }
     var said=true, saidDone=false;
     if(seg.act&&seg.talk&&api.seg){ try{ said=api.seg(seg,i,segs.length); }catch(e){} saidDone=true; if(said===false){ mark(); T=setTimeout(next,0); return; } }   /* N5: a card of the conversation with nothing true to say is never shown (no dead card) */
     mark(); show(seg); if(seg.k==="clip"?!(V&&V.clipTake):!RL.on) prepFrom(seg.k==='clip'?i+1:i);

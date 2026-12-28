@@ -294,16 +294,18 @@ export function createShow(o){
     const z=-(m[2]*p.x+m[6]*y0+m[10]*p.z+m[14]); if(z<0.5) return; const nx=(m[0]*p.x+m[4]*y0+m[8]*p.z+m[12])*Pm[0]/z, ny=(m[1]*p.x+m[5]*y0+m[9]*p.z+m[13])*Pm[5]/z;
     ST.vis=Math.abs(nx)<0.8&&Math.abs(ny)<0.8&&1.75/(2*z/Pm[5])>0.2; ST.nn++; ST.ny+=ny; ST.nx1=Math.max(ST.nx1,Math.abs(nx)); ST.nyLo=Math.min(ST.nyLo,ny); ST.nyHi=Math.max(ST.nyHi,ny); ST.sz+=1.75/(2*z/Pm[5]); ST.szN++; }
   function search(c,ms){ try{ const t0=o.now(); while(o.now()-t0<ms){ const r=c.gen.next(); if(r.done) return true; } }catch(e){ if(GL.console) console.warn("mxwar: the clip's lens",e); c.done=true; c.P=null; return true; } return false; }
+  /* how long a frame may search: a share of the frame's own time (a Fire TV or a phone under load draws 10 to 30 pictures a second: a fixed 5 ms a picture was 5 per cent of the time there and the lens took 4 to 18 s; 2026-12-27) */
+  const share=(dt,lo,k,hi)=>Math.max(lo,Math.min(hi,(dt||0)*1000*k));
   function pre(dt){
     if(NX&&NX.tm!==tm0()) NX=null;
-    if(NX&&!NX.done&&(V.mode==="race"||modeOK(NX.sp))&&V.world){ search(NX,CL&&CL.phase==="play"?Math.max(NX.hurry?BUDGET:2.5,Math.min(9,(dt||0)*1000*0.12)):CL?0:BUDGET); }   /* (the next clip's lens is searched a little every frame while this one plays) */
+    if(NX&&!NX.done&&(V.mode==="race"||modeOK(NX.sp))&&V.world){ search(NX,CL&&CL.phase==="play"?share(dt,NX.hurry?BUDGET:2.5,0.2,30):CL?0:share(dt,BUDGET,0.5,60)); }   /* (the next clip's lens is searched a little every frame while this one plays) */
     if(!CL) return; if(CL.tm!==tm0()||!modeOK(CL.sp)||!V.world){ finish(false); return; }
-    if(CL.phase==="prep"){ if(search(CL,BUDGET)){ if(!CL.P||!CL.P.length){ finish(false); return; } CAMS.replayCancel("clip"); CL.phase="play"; cut(0); } return; }
+    if(CL.phase==="prep"){ if(search(CL,share(dt,BUDGET,0.5,60))){ if(!CL.P||!CL.P.length){ finish(false); return; } CAMS.replayCancel("clip"); CL.phase="play"; cut(0); } return; }
     if(CL.phase!=="play"||!(dt>0)) return;
     seenThrough();
-    const P=CL.P[CL.pi]; CL.rate=rateOf(P,CL.ct); CL.ct+=dt*1000*CL.rate; CL.wall+=dt;
-    if(NX&&!NX.done&&CL.pi+1>=CL.P.length&&CL.soon!==CL.pi&&CL.ct>=P.to-420*CL.rate&&(CL.over||0)<1.8&&NX.tm===tm0()&&modeOK(NX.sp)&&!CL.sp.hold&&!NX.sp.wait){   /* (the next play's lens is not found yet: this picture runs on for a moment, never a look at the gate between two plays) */
-      search(NX,12); if(!NX.done){ CL.over=(CL.over||0)+dt; P.to=Math.max(P.to,CL.ct+430*CL.rate); } }
+    const P=CL.P[CL.pi]; CL.rate=rateOf(P,CL.ct); if(CL.over>0) CL.rate=Math.min(CL.rate,Math.max(0.3,1-CL.over*1.4)); CL.ct+=dt*1000*CL.rate; CL.wall+=dt;
+    if(NX&&!NX.done&&CL.pi+1>=CL.P.length&&CL.soon!==CL.pi&&CL.ct>=P.to-420*CL.rate&&(CL.over||0)<5&&NX.tm===tm0()&&modeOK(NX.sp)&&!CL.sp.hold&&!NX.sp.wait){   /* (the next play's lens is not found yet: this picture runs on, into slow motion, 5 s at most: never a look at the gate between two plays) */
+      search(NX,share(dt,12,0.45,60)); if(!NX.done){ CL.over=(CL.over||0)+dt; P.to=Math.max(P.to,CL.ct+430*CL.rate); } }
     if(CL.ct>=P.to-160*CL.rate&&CL.soon!==CL.pi){ CL.soon=CL.pi; try{ GL.document&&GL.document.dispatchEvent(new GL.CustomEvent("mxclipcut",{detail:{pass:CL.pi,of:CL.P.length}})); }catch(e){} }   /* (the page's wipe starts a moment before the cut) */
     if(CL.ct>=P.to){ if(CL.pi+1<CL.P.length) cut(CL.pi+1); else finish(true,true); } else if(CL.wall>(CL.sp.maxS||40)) finish(true); }
   const info=()=>CL?{vis:!!ST.vis,k:CL.sp.k||"",key:CL.key,phase:CL.phase,pass:CL.pi,of:CL.P?CL.P.length:0,name:CL.P&&CL.P[CL.pi]?CL.P[CL.pi].name:"",cam:CL.P&&CL.P[CL.pi]?CL.P[CL.pi].cam:"",mode:CL.P&&CL.P[CL.pi]?CL.P[CL.pi].mode:"",ct:Math.round(CL.ct),t:+CL.wall.toFixed(2),rate:+CL.rate.toFixed(2),log:CL.log,fr:{n:ST.n,smin:+ST.s0.toFixed(3),smax:+ST.s1.toFixed(3),smean:ST.n?+(ST.sm/ST.n).toFixed(3):0,xmax:+ST.x1.toFixed(3),small:ST.small,edge:ST.edge,ny:ST.nn?+(ST.ny/ST.nn).toFixed(2):0,nyLo:ST.nn?+ST.nyLo.toFixed(2):0,nyHi:ST.nn?+ST.nyHi.toFixed(2):0,nx:+ST.nx1.toFixed(2),pix:ST.szN?+(ST.sz/ST.szN).toFixed(3):0}}:null;
