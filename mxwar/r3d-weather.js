@@ -92,7 +92,7 @@ vec2 wxRing(vec2 p,float m){ if(uWxR.y<0.5||uWxK.x<0.5||m>0.012) return vec2(0.0
 vec3 wxWater(vec3 lit,vec3 V,vec3 N,vec2 t,float w,float bk){
   vec3 N2=normalize(N+(viewMatrix*vec4(t.x,0.0,t.y,0.0)).xyz), D=(vec4(reflect(-V,N2),0.0)*viewMatrix).xyz; D.y=max(D.y,0.004); D=normalize(D);
   float c=clamp(dot(N2,V),0.0,1.0), q=1.0-smoothstep(0.05,0.75,c), F=(0.18+0.82*q*q)*(0.55+0.45*w);   /* (verdict 6: a fifth of the sky looking down, a quarter at 60 degrees from the zenith, three fifths at 17 degrees over the ground, all of it at a flat look:
-     from above a puddle is dark glass, the mud with the clouds on it (at three quarters it was snow); where it is shallow, within 15 cm of its edge, the mud shows through) */
+     from above a puddle is dark glass, the mud with the clouds on it (at three quarters it was snow); where it is shallow, within 8 cm of its edge, the mud shows through) */
   vec3 sk=mix(lit*0.45,wxMirror(D),smoothstep(0.05,0.11,bk*D.y/max(length(D.xz),1e-3)));   /* (a ray that leaves at a flat angle meets the bank, 8 cm high, before the sky: its face, in its own shade (lit it drew a pale ring)) */
   return mix(lit*0.70+uWxHor*vec3(0.030,0.022,0.015),sk,F); }   /* (under it the mud, brown and thick, in the light that falls there, a little darker than the wet ground beside it: made of the low sky
      (0.20 of it) it was brighter than the soil from the tower, grey paint by day and an ink blot under the lamps, review 3; a track's water is not clear, the prints of the tyres do not show through it) */
@@ -164,15 +164,19 @@ if(uWetK.x>0.2&&mxPud<0.99){ float wh=(mxC.g-0.5)*1.2+(mxC.b-0.5)*0.8+(mxM.g-0.5
 #endif
   float wf=(0.10+0.66*pow(1.0-wc,3.0))*(0.35+0.65*wlow*smoothstep(0.906,0.985,mxPup))*smoothstep(0.2,0.5,uWetK.x)*(1.0-mxPud);   /* (the ruts shine more only where water stays in them, under 10 degrees, none past 25: down a jump's face the riders' line was a grey waterfall, review 3;
      the rim round a pool no more than the ground beside it: it is the dark ring, and shining it drew a pale halo round every pool from the riders' cameras, review 4) */
-  outgoingLight=mix(outgoingLight,wxSkyC(reflect(wG,vec3(0.0,1.0,0.0))),wf);   /* (the sheen of a wet ground: a film of water that holds the sky, dull from above, bright toward a flat look, most in the bottoms of the ruts and the hollows) */
+#ifndef STANDARD
+  outgoingLight=mix(outgoingLight,wxSkyC(reflect(wG,vec3(0.0,1.0,0.0))),wf);   /* (the sheen of a wet ground: a film of water that holds the sky, dull from above, bright toward a flat look, most in the bottoms of the ruts and the hollows.
+     Not on the phone's tiers: there the mud's own gloss holds the sky, and this over it was the sky twice, a lilac-grey film over the whole track from the riders' cameras) */
+#endif
   if(uWxK.x>0.5&&uWxK.z<0.5) outgoingLight+=(vec3(0.016,0.017,0.019)*(0.25+1.1*wGl)+uWxSc*uWxK.w*0.12*wGb*smoothstep(0.20,0.55,wh))*smoothstep(0.10,0.50,wh)*(0.35+0.65*(1.0-wc))*(1.0-mxPud)*(0.25+0.75*wFar); }   /* (the shine on the flanks of the wet crumbs and ruts that look to the light) */
 if(mxPud>0.01||mxPrim>0.01){
   float wr=sin(vWxz.x*2.9+1.7*sin(vWxz.y*1.9))*sin(vWxz.y*4.3+1.3*sin(vWxz.x*2.3))+0.6*sin(vWxz.y*11.0+vWxz.x*0.7+2.0*sin(vWxz.x*3.1));
   vec2 wt=(mxC.gb-0.5)*0.01*smoothstep(0.03,0.012,mxPm)+vec2(0.004,-0.003)*wr+wxRing(vWxz,mxPm);   /* (the water is never quite still; the crumbs under it tilt it a fifth of what they did) */
   if(uWxK.z>0.5){ vec2 wsd=normalize(wG.xz+vec2(1e-5)), wsp=vec2(dot(vWxz,vec2(-wsd.y,wsd.x))*16.0,dot(vWxz,wsd)*3.5); wt+=wsd*(wxN(wsp)-0.5)*0.045+vec2(-wsd.y,wsd.x)*(wxN(wsp+vec2(5.2,1.3))-0.5)*0.015; }   /* (a stadium: the rain on the pools draws the lamps out in streaks toward the eye, broken; still water held them as white or grey plates) */
   float wq=-dot(mxPn,normalize(wG.xz+vec2(1e-5)));
-  vec3 ww=wxWater(outgoingLight,wV,wN,wt,smoothstep(0.0,0.08,mxPd),1e3);   /* (no far bank: reckoned from the edge's own field it tore a pool into brown stripes and drew a dark rim round every one: art director, verdict 6.
-     Shallow within 8 cm of its edge: over 15 the edge was a soft blur, a halo from the riders' cameras, review 4) */
+  vec3 ww=wxWater(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,wV,wN,wt,smoothstep(0.0,0.08,mxPd),1e3);   /* (no far bank: reckoned from the edge's own field it tore a pool into brown stripes and drew a dark rim round
+     every one: art director, verdict 6. Shallow within 8 cm of its edge: over 15 the edge was a soft blur, a halo from the riders' cameras, review 4. Under it the mud's own light, not its gloss: on the phone's
+     tiers the dirt's mirror under the water was the sky a second time, white pools with a white ring) */
   ww+=uWxSc*uWxK.w*(1.0-uWxK.y)*wGb*smoothstep(0.15,1.05,wr+(mxC.r-0.5)*0.32)*(0.55+0.9*(1.0-wc))*0.5;
   outgoingLight=mix(outgoingLight,ww,clamp(mxPud+mxPrim*0.04*(1.0-wc),0.0,1.0)); }
 `;
@@ -181,6 +185,8 @@ export function trackFs(f,look){
   const a="float mxPud=uWetK.y*smoothstep(0.80,0.50,mxT.b*mix(1.0,mxC.a,0.5)+0.12*mxMc);";
   if(f.indexOf(a)<0||f.indexOf("#include <opaque_fragment>")<0||f.indexOf("#include <alphamap_fragment>")<0) return f;
   f=f.replace(/uSheen\*mxPud\*\(fr\*0\.30\+sp\*uTun\.w\*8\.0\+0\.\d+\)/,"uSheen*(mxPud*0.0)");   /* (the sky does the shining now: the old lamp glare in the water is gone (a tenth of it still drew a pale ring where a pixel is half water)) */
+  f=f.replace(",0.06,mxPud);",",0.06,0.0);");   /* (the phone's tiers: under the water the mud as glossy as the ground beside it, and the water's own mirror over it; made a mirror there, in the pixels half water it shone
+     as a white ring round every pool, and inside it was the sky a second time) */
   const rim=/float mxLu=/.test(f.slice(0,f.indexOf(a)))?RIM_LU:RIM;
   return f.replace("#include <common>","#include <common>\n"+PARS).replace(a,PUD).replace("#include <alphamap_fragment>",rim+"#include <alphamap_fragment>").replace("#include <opaque_fragment>",MIR+"#include <opaque_fragment>");
 }
