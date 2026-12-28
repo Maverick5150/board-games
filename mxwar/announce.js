@@ -1111,9 +1111,11 @@ function create(o){
   function tplRole(id){ var i=String(id).indexOf("#"), P=i>0?parse(String(id).slice(0,i)):[], x=P[+String(id).slice(i+1)]; return x?x.role:""; }
   function tplText(id){ var i=String(id).indexOf("#"), P=i>0?parse(String(id).slice(0,i)):[], x=P[+String(id).slice(i+1)]; return x?x.text:""; }
   function kcFocus(){ try{ var f=memFocus(); return f&&f.length?seatId(f[0]):null; }catch(e){ return null; } }
+  var DAYBAD=/the first moto of the day|the last one of the day|biggest purse of the night/i;
   function eligible(tp,ctx){
     if(tp.card&&!o.cards) return false;   /* no card talk (see parse) */
     var e=era(), Gs=A.G;
+    if(DAYBAD.test(tp.text)&&Gs&&dayProg()){ var smD=false; try{ smD=!!MX.Day.small(Gs); }catch(x){} if(/first moto of the day/i.test(tp.text)?!smD:smD) return false; }   /* (a day of two classes: the big class's moto one is not the first of the day, the small class's last moto is not the last, its main is not the night's biggest purse) */
     for(var i=0;i<tp.tags.length;i++){ var t=tp.tags[i], ok=eraOK(t,e);
       if(ok===false) return false; if(ok===true) continue;
       if(t==="hand"||t==="shout"||/^L[0-3]$/.test(t)||/^q\d+$/.test(t)) continue;   /* mxann4: a marker (the line names the other voice), not a condition: render() keeps such lines apart. brief 71: "shout" marks a line written to be SHOUT (short, a shout first, a "!"): render() prefers them for a major call */
