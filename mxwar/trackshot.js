@@ -15,7 +15,7 @@
 (function(g){
 "use strict";
 var MX=g.MXWar=g.MXWar||{}, doc=g.document;
-var PI=Math.PI, D2R=PI/180, VER="ts6";
+var PI=Math.PI, D2R=PI/180, VER="ts7";
 var BASE=(function(){ try{ var s=doc&&doc.currentScript&&doc.currentScript.src; return s?s.replace(/[^\/]*$/,""):""; }catch(e){ return ""; } })();
 function hashS(s){ var h=2166136261; s=String(s||""); for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } h^=h>>>13; h=Math.imul(h,0x85ebca6b); h^=h>>>16; return h>>>0; }
 function clamp(x,a,b){ return x<a?a:x>b?b:x; }
@@ -180,6 +180,40 @@ function shot(V,c){
   }
   return {eye:r.eye,target:r.target,fov:r.fov,az:az,pit:pit,fits:fits,over:over};
 }
+/* ---------------- inside a stadium (2026-12-28) ----------------
+   The owner: "When you're selecting the year or the supercross or motocross, the picture of the track should be incredible." Seen from over the stands or from the air a stadium was a dark
+   map: black stands, the floor small. Television shoots from INSIDE: a lens in the stands at the height of the upper rows or lower, looking 12 to 30 degrees down over the whole floor (in
+   the lower two thirds of the picture), the far stands, full of people, in the upper third with the lamps, the boards round the floor and the big board. One of 48 lenses round the floor:
+   sixteen places (q: the ends, the corners and the sides, every 22.5 degrees from the course's long axis) at three heights (j: 0.62, 0.8, 0.96 of the stands' top, under any roof); each
+   walks back over its stands as far as its height lets it hang over the seats (never in them, never behind the stands' back or past a roof's edge), and takes the place where the lens looks
+   down most like a camera in the stands (12 to 28 degrees, a field of view of 34 to 62). x = 10 + 3 q + j names it (art/tracks/index.json x); the round's own number widens it a little. */
+var INQ=16, INH=[0.62,0.8,0.96], INBOX=[-0.93,0.93,-0.93,0.2], INK=4.5;
+function tiltOf(E,T){ return Math.atan2(E[1]-T[1],Math.sqrt((T[0]-E[0])*(T[0]-E[0])+(T[2]-E[2])*(T[2]-E[2])))/D2R; }
+function inLens(c,q,j){
+  var B=c.B, a0=Math.atan2(B.uz,B.ux), ph=a0+q*2*PI/INQ, dx=Math.cos(ph), dz=Math.sin(ph), rf=c.roof, BY=c.BY;
+  var top=rf?Math.min(c.RY+6,rf.min.y-6):c.RY, h=Math.max(14,top*INH[j]), t, tMax=0, x, z, b;
+  for(t=4;t<420;t+=2){ x=B.cx+dx*t; z=B.cz+dz*t; b=null; try{ b=BY(x,z); }catch(e){ b=null; } if(!b) break;
+    if(b.d>c.DT-2) break; if(rf&&(x<rf.min.x+5||x>rf.max.x-5||z<rf.min.z+5||z>rf.max.z-5)) break; if(b.y+3.5>h) break; tMax=t; }
+  var T0=[B.cx,c.cy,B.cz], best=null, bs=1e9, E, fa, tl, s;
+  for(t=tMax;t>=Math.max(16,tMax-120);t-=5){ E=[B.cx+dx*t,h,B.cz+dz*t]; fa=fitAt(c.PS,E,T0,c.asp,INBOX,22,74); if(!fa.fits) continue; tl=tiltOf(E,fa.target);
+    s=(tl<13?(13-tl)*40:tl>27?(tl-27)*40:0)+(fa.fov>60?(fa.fov-60)*6:0)+(fa.fov<36?(36-fa.fov)*6:0)+(tMax-t)*0.25;   /* (the furthest back that looks down like a camera in the stands) */
+    if(s<bs){ bs=s; best={E:E,T:fa.target,fov:fa.fov,tl:tl}; } }
+  if(!best){ E=[B.cx+dx*tMax,h,B.cz+dz*tMax]; fa=fitAt(c.PS,E,T0,c.asp,INBOX,22,90); best={E:E,T:fa.target,fov:fa.fov,tl:tiltOf(E,fa.target)}; bs=5e4; }
+  fa=fitAt(c.P,best.E,best.T,c.asp,INBOX,18,90); var fov=Math.min(80,fa.fov*c.zoom);   /* (the whole course, then a little wider by the round's number) */
+  var r={eye:best.E,target:fa.target,fov:fov,az:ph+PI,pit:tiltOf(best.E,fa.target),fits:fa.fits,over:fa.over,k:q,j:j,t:+tMax.toFixed(0)};
+  r.gl=glare(c.L,r.eye,r.target,r.fov,c.asp); r.bk=c.BD&&c.BD.length?backOf(c.BD,r.eye,r.target,r.fov,c.asp):0; r.sky=skyOf(BY,c.DT,rf,r.eye,r.target,r.fov,c.asp);
+  r.g=bs+r.gl*0.6+r.bk*20000+(r.bk>=0.004?1000:0)+r.sky*1500+(r.fits?0:1e5*(1+r.over)); r.good=r.fits&&r.bk<0.004&&r.gl<700&&r.sky<=0.3&&r.pit>=11&&r.pit<=31;   /* (sky: the open end of a ballpark or a horseshoe, or the night over a low bowl: the far stands should fill the top) */
+  r.x=10+q*INH.length+j; return r;
+}
+function inside(c,o){
+  var n=INQ*INH.length, X=o.x|0, i, r, LS;
+  if(o.list){ LS=[]; for(i=0;i<n;i++){ r=inLens(c,Math.floor(i/INH.length),i%INH.length); LS.push(r); } return LS; }
+  if(X>=10&&X<10+n) r=inLens(c,Math.floor((X-10)/INH.length),(X-10)%INH.length);
+  else { var q0=(c.h>>>9)%INQ, j0=(c.h>>>5)%INH.length, k, r0=null; for(k=0;k<n;k++){ i=((q0+k)%INQ)*INH.length+(j0+Math.floor(k/INQ))%INH.length; r=inLens(c,Math.floor(i/INH.length),i%INH.length); if(!r0||r.g<r0.g) r0=r; if(r.good&&r.sky<0.08) break; } if(!(r.good&&r.sky<0.08)) r=r0; }   /* (no lens named: the round's own, else the next good one that sees no sky, else the best) */
+  return {eye:r.eye,target:r.target,fov:r.fov,az:r.az,pit:r.pit,closed:!!c.roof,k:r.k,glare:+r.g.toFixed(1),sky:+(r.sky||0).toFixed(3),out:0,back:+(r.bk||0).toFixed(3),edge:false,stad:true,inside:true,cx:c.B.cx,cz:c.B.cz,x:r.x};
+}
+function sub(P,n){ if(P.length<=n) return P; var o=[], st=P.length/n, i; for(i=0;i<n;i++) o.push(P[Math.floor(i*st)]); return o; }   /* (every few points of the course: the search is faster, the last fit uses all of them) */
+
 function aim(V,o){
   o=o||{}; var cp=coursePts(V); if(!cp) return null;
   var look=(V.layout&&V.layout.look)||{}, P=cp.P, B=obb(P), h=hashS((o.sib>0&&o.anchor)||o.key||""), asp=o.aspect||16/9, i;   /* (o.anchor: the season's first round on this very course: its order of lenses, so its own choice is the one the later nights look away from) */
@@ -196,6 +230,7 @@ function aim(V,o){
   var BY=stad&&V.world&&V.world.ctx&&V.world.ctx.bowlY, DT=0, RY=0;
   if(BY){ for(k=0;k<4;k++){ var rm=rimOf(BY,B.cx,B.cz,k<2?(k?1:-1):0,k<2?0:(k>2?1:-1)); if(rm.d>DT) DT=rm.d; if(rm.y>RY) RY=rm.y; } }   /* (the stands' back edge: as far out as the top of the stands is, on any side; RY: their highest top) */
   c.DT=DT; c.RY=RY;
+  if(stad&&BY&&DT>0&&RY>4){ c.BY=BY; c.L=L; c.BD=BD; c.PS=sub(P,160); c.zoom=1+((h>>>17)%3)*0.05; return inside(c,o); }   /* (a stadium: from inside, above) */
   /* o.x 10 and up: one lens of the grid, the same for every round of a place: place q of the 16 round the course (over its first long side and its second, turned -30 to +30
      degrees; the last six over its ends, turned -20 to +20: outdoors from x 40 on; eight more over its corners, from a long side turned 45 or 60 degrees either way: outdoors x 58 to 81, in a stadium x 42 to 57)
      and step j, steeper by 0, 7 or 14 degrees (where woods end near the course: 0, 9 or 18; in a stadium: nearer): art/tracks/index.json x, which the
@@ -280,8 +315,20 @@ function landOf(sc,A){
 }
 function air(V,A,P){
   var sc=V&&V.scene, undo=[]; if(!sc||!A) return function(){};
-  var F=sc.fog, k=1, hz=hazeOf(F,P,A.eye), W=typeof window!=="undefined"?window:null, open=!!(A.stad&&!A.closed);
+  var F=sc.fog, k=1, hz=hazeOf(F,P,A.eye), W=typeof window!=="undefined"?window:null, open=!!(A.stad&&!A.closed&&!A.inside);
   if(open){ try{ var un=landOf(sc,A); if(un) undo.push(un); }catch(e){} }
+  /* a lens inside a stadium (2026-12-28): the stands lit for the photograph. In the race they are a calm dark mass (r3d-crowd.js: the light on the people x 0.45) behind the track, and the
+     night's blue air (FogExp2) swallows the far stands; for this one frame the people get INK times their light, the air a third of its thickness, and the frame its exposure (draw: expose) */
+  if(A.inside){ var R=V.renderer, e0=R?R.toneMappingExposure:1; if(R) undo.push(function(){ R.toneMappingExposure=e0; });
+    if(F&&F.isFogExp2){ var d0=F.density; F.density=d0*0.3; undo.push(function(){ F.density=d0; }); }
+    var CU=[]; sc.traverse(function(o){ var m=o.material, u=m&&m.uniforms; if(u&&u.uGainC&&!u.uGain&&CU.indexOf(u.uGainC)<0) CU.push(u.uGainC); });
+    var CV=CU.map(function(u){ return u.value; }); undo.push(function(){ CU.forEach(function(u,i){ u.value=CV[i]; }); });
+    A.crowd=function(f){ CU.forEach(function(u,i){ u.value=CV[i]*f; }); }; A.crowd(INK);
+    /* the sky over an open stadium keeps the night's own darkness (and a dusk its colour) whatever the frame's exposure: its own film (r3d-sky.js uK, uFilm) is turned down as much as the
+       exposure goes up (the sky's light goes as uK to the power uFilm.y) */
+    var SK=null; sc.traverse(function(o){ var m=o.material; if(!SK&&m&&m.userData&&m.userData.skyU&&m.userData.skyU.uK) SK=m.userData.skyU; });
+    if(SK&&R){ var k0=SK.uK.value, py=1/Math.max(0.3,SK.uFilm&&SK.uFilm.value?SK.uFilm.value.y:1); undo.push(function(){ SK.uK.value=k0; });
+      A.sky=function(){ SK.uK.value=k0*Math.pow(e0/Math.max(0.05,R.toneMappingExposure),py); }; } else A.sky=null; }
   /* the woods in their own order for the picture (r3d-cull.js cullOff, the same picture: "a card's blending replaces"): the copies it draws nearest first are made in the frame that first
      needs them, and the frame's vertex state is set up before they exist (three.js keeps it for that shader): from a lens that has just come a long way the woods were not there, only their
      shade on the ground */
@@ -298,6 +345,24 @@ function air(V,A,P){
 }
 
 /* ---------------- the drawing ---------------- */
+/* the photograph's exposure (a lens inside a stadium): the frame is measured (a 96 x 54 copy) and drawn again until its middle brightness is 0.31 (the owner's measure: sRGB, 0 to 1; 0.28 to 0.36
+   wanted), its dirt not burnt (the brightest 3 parts in 100 of the lower third under 0.9) and its stands' middle at least 0.14 (the people lit once more where they are not) -> the last numbers */
+var LC=null;
+function lumOf(cv){
+  var w=96, h=54, k=LC||(LC=doc.createElement("canvas")), gx, d, n=w*h, a=new Float32Array(n), i, y, top=[], gr=[], all=[];
+  k.width=w; k.height=h; gx=k.getContext("2d"); gx.drawImage(cv,0,0,w,h); d=gx.getImageData(0,0,w,h).data;
+  for(i=0;i<n;i++){ y=(0.2126*d[i*4]+0.7152*d[i*4+1]+0.0722*d[i*4+2])/255; all.push(y); if(i<n/3) top.push(y); else if(i>=n*2/3) gr.push(y); }
+  var q=function(L,p){ L.sort(function(u,v){ return u-v; }); return L.length?L[Math.min(L.length-1,Math.floor(L.length*p))]:0; };
+  return {mid:q(all,0.5),top:q(top,0.5),hi:q(gr,0.97)};
+}
+function expose(V,cv,A){
+  var R=V.renderer, s=null, it, f, e, kc=1; if(!R||!cv) return null;
+  for(it=0;it<4;it++){ try{ s=lumOf(cv); }catch(err){ return null; } e=R.toneMappingExposure;
+    f=clamp(Math.pow(0.31/Math.max(0.02,s.mid),1.3),0.6,2.4); if(s.hi>0.04&&s.hi*Math.pow(f,0.7)>0.9) f=Math.min(f,Math.pow(0.9/s.hi,1/0.7));
+    var more=s.top<0.14&&kc<2.2&&A.crowd; if(Math.abs(f-1)<0.05&&!more) break;
+    if(more){ kc*=1.45; A.crowd(INK*kc); } R.toneMappingExposure=e*f; if(A.sky) A.sky(); V.advance(0); }
+  return s;
+}
 function loadScript(src){ return new Promise(function(res,rej){ var s=doc.createElement("script"); s.src=src; s.async=true; s.onload=function(){ res(); }; s.onerror=function(){ if(s.parentNode) s.parentNode.removeChild(s); rej(new Error("load "+src)); }; doc.head.appendChild(s); }); }
 /* the season's file and its traced tracks (layouts.js trackFile), as the pages load them */
 function season(sid){
@@ -368,7 +433,7 @@ function draw(sid,i,o){
         lap("aim"); return quiet(o.quiet||900,o.maxWait||7000); }).then(function(){
         lap("wait"); skip(V); var cv=V.renderer&&V.renderer.domElement; if(!cv) throw new Error("no canvas");
         var back=air(V,V.__tsA,(coursePts(V)||{}).P), du=null, bp=null;   /* (the frame, its pixels and the air put back: one task) */
-        try{ V.advance(0.02); lap("draw");
+        try{ V.advance(0.02); if(V.__tsA.inside){ var ex=expose(V,cv,V.__tsA); if(ex){ tm.mid=+ex.mid.toFixed(3); tm.top=+ex.top.toFixed(3); } } lap("draw");
           if(o.url){ du=cv.toDataURL(o.type||"image/png",o.q); lap("encode"); }
           else bp=new Promise(function(res,rej){ cv.toBlob(function(b){ if(b) res(b); else rej(new Error("no picture")); },o.type||"image/webp",o.q||0.86); });
         } finally { back(); }
@@ -427,5 +492,5 @@ function sharp(sid,i,wanted,x){
     },function(){ BUSY--; return null; });
   });
 }
-MX.TrackShot={aim:aim,draw:draw,sharp:sharp,kept:kept,release:release,busy:function(){ return BUSY>0; },season:season,key:keyOf,hash:hashS,obb:obb,ver:VER,skyOf:skyOf};
+MX.TrackShot={aim:aim,draw:draw,sharp:sharp,kept:kept,release:release,busy:function(){ return BUSY>0; },season:season,key:keyOf,hash:hashS,obb:obb,ver:VER,skyOf:skyOf,view:function(){ return VW.v; },air:air,expose:expose,lum:lumOf};   /* (view, air, expose, lum: the photo tool) */
 })(typeof window!=="undefined"?window:globalThis);
