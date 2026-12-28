@@ -242,7 +242,7 @@
     Q + ".c8t-sc:empty{display:none}",
     Q + ".c8t-pcard{box-shadow:0 0 0 0 transparent}",
     Q + ".c8t-stock-n{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;min-width:2rem;padding:.05rem .55rem;border-radius:var(--r-pill);text-align:center;background:rgba(3,14,9,.9);box-shadow:0 0 0 1.5px var(--c8-gold);font:400 var(--fs-xl)/1.15 var(--font-display);font-variant-numeric:tabular-nums;color:var(--c8-gold);pointer-events:none}",
-    Q + ".c8t-n{min-width:2.6rem;padding:.1rem .5rem;box-shadow:0 0 0 2px var(--c8-gold);font:var(--fw-ui-strong) 1.85rem/1.1 var(--font-ui);font-variant-numeric:lining-nums tabular-nums}",   // the numbered tokens: plain bold figures, bigger (the CEO, 2026-12-27: "They should be bigger")
+    Q + ".c8t-n{right:calc(var(--sw) * -.08);min-width:2.6rem;padding:.1rem .5rem;box-shadow:0 0 0 2px var(--c8-gold);font:var(--fw-ui-strong) 1.85rem/1.1 var(--font-ui);font-variant-numeric:lining-nums tabular-nums}",   // the numbered tokens: plain bold figures, bigger (the CEO, 2026-12-27: "They should be bigger")
     Q + ".c8t-stock-n{min-width:2.6rem;padding:.12rem .6rem;box-shadow:0 0 0 2px var(--c8-gold);font:var(--fw-ui-strong) 2.3rem/1.1 var(--font-ui);font-variant-numeric:lining-nums tabular-nums}",
     Q + ".c8t-banner{position:absolute;left:50%;top:50%;z-index:6;display:grid;justify-items:center;gap:.2rem;width:max-content;max-width:92%;padding:.45rem 1rem .55rem;transform:translate(-50%,-50%);border-radius:var(--r-lg);background:linear-gradient(180deg,rgba(12,64,40,.97),rgba(3,22,13,.97));box-shadow:inset 0 0 0 1.5px var(--gold-200),0 .8rem 2rem rgba(0,0,0,.6);text-align:center;pointer-events:none;opacity:0;visibility:hidden}",
     Q + ".c8t-banner.is-on{opacity:1;visibility:visible}",

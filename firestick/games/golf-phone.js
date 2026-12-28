@@ -239,7 +239,7 @@
       ".gfph-go{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem;width:100%;height:4.6rem;padding:.3rem .6rem;letter-spacing:.01em}",
       ".gfph-go b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;font:var(--fw-ui-strong) var(--fs-lg)/1.1 var(--font-ui)}",
       ".gfph-go small{display:block;max-width:100%;font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui);opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-      ".gfph-go[disabled]{opacity:1;color:var(--text-2);background:var(--ink-3);box-shadow:inset 0 0 0 1.5px var(--line-2)}",   /* not now: calm, but its words stay readable (it was faded to 45 %) */
+      ".gfph-go[disabled]{opacity:1;color:var(--text-2);background:transparent;box-shadow:none;outline:2px dashed rgba(231,236,248,.32);outline-offset:-2px}",   /* not now: no fill, a dashed edge, its words still readable (it was faded to 45 %) */
       /* hole over / game over */
       ".gfph-score{display:grid;gap:.25rem;margin:0;padding:.45rem;list-style:none;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);text-align:left}",
       ".gfph-score[hidden]{display:none}",

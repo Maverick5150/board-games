@@ -154,7 +154,7 @@
       ".yzph-ctl.is-solo{grid-template-columns:minmax(0,1fr)}",
       ".yzph-go{display:grid;justify-items:center;align-content:center;gap:.05rem;min-height:3.5rem;font:var(--fw-ui-strong) var(--fs-lg)/1.1 var(--font-ui)}",
       ".yzph-go small{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);opacity:.9}",
-      ".yzph-go[disabled]{opacity:1;color:var(--text-2);background:var(--ink-3);box-shadow:inset 0 0 0 1.5px var(--line-2)}",   /* not now: calm, but its words stay readable (it was faded to 50 %) */
+      ".yzph-go[disabled]{opacity:1;color:var(--text-2);background:transparent;box-shadow:none;outline:2px dashed rgba(231,236,248,.32);outline-offset:-2px}",   /* not now: no fill, a dashed edge, its words still readable (it was faded to 50 %) */
       ".yzph-go.is-zero{box-shadow:inset 0 0 0 3px #ff8a78}",
       ".yzph-sec{min-height:3.5rem;min-width:5.5rem;padding:0 1rem;border:0;border-radius:var(--r-md);background:var(--ink-3);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--text-1);font:var(--fw-ui-strong) var(--fs-md)/1 var(--font-ui);cursor:pointer}",
       ".yzph-sec[hidden]{display:none}",

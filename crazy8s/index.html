@@ -184,7 +184,7 @@
   .cz-stock-n{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;min-width:2rem;padding:.05rem .55rem;border-radius:var(--r-pill);text-align:center;background:rgba(3,14,9,.9);box-shadow:0 0 0 1.5px var(--c8-gold);
     font:400 var(--fs-xl)/1.15 var(--font-display);font-variant-numeric:tabular-nums;color:var(--c8-gold);pointer-events:none}
   /* the numbered tokens: plain bold figures, bigger, a firmer ring (the CEO, 2026-12-27: "the numbered tokens should be clearly visible. They should be bigger") */
-  .cz-n{min-width:2.2rem;padding:.1rem .5rem;box-shadow:0 0 0 2px var(--c8-gold);font:var(--fw-ui-strong) 1.4rem/1.1 var(--font-ui);font-variant-numeric:lining-nums tabular-nums}
+  .cz-n{right:calc(var(--sw) * -.08);min-width:2.2rem;padding:.1rem .5rem;box-shadow:0 0 0 2px var(--c8-gold);font:var(--fw-ui-strong) 1.4rem/1.1 var(--font-ui);font-variant-numeric:lining-nums tabular-nums}
   .cz-stock-n{min-width:2.6rem;padding:.12rem .6rem;box-shadow:0 0 0 2px var(--c8-gold);font:var(--fw-ui-strong) 1.75rem/1.1 var(--font-ui);font-variant-numeric:lining-nums tabular-nums}
   html[data-tv] .cz-n{min-width:2.6rem;font-size:1.85rem} html[data-tv] .cz-stock-n{font-size:2.3rem}
   .cz-banner{position:absolute;left:50%;top:50%;z-index:6;display:grid;justify-items:center;gap:.2rem;width:max-content;max-width:92%;padding:.45rem 1rem .55rem;transform:translate(-50%,-50%);border-radius:var(--r-lg);
@@ -284,7 +284,7 @@
   .cz-go small{display:block;max-width:100%;font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui);opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .cz-go .c8-ipip{width:1em;height:1em;color:inherit}
   .cz-gl{display:inline-flex;align-items:center;gap:.25em;white-space:nowrap}
-  .cz-go[disabled]{opacity:1; color:var(--text-2); background:var(--ink-3); box-shadow:inset 0 0 0 1.5px var(--line-2)}   /* not now: calm, but its words stay readable (it was faded to 45 %) */
+  .cz-go[disabled]{opacity:1; color:var(--text-2); background:transparent; box-shadow:none; outline:2px dashed rgba(231,236,248,.32); outline-offset:-2px}   /* not now: no fill, a dashed edge, its words still readable (it was faded to 45 %) */
   .cz-veil{display:grid;place-items:center;gap:.2rem;min-height:calc(var(--cw,3.3rem) * 1.42 + 1.1rem);padding:.6rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);text-align:center;font:var(--fw-ui) var(--fs-sm)/1.35 var(--font-ui);color:var(--text-2)}
   .cz-veil b{display:block;color:var(--text-1);font:var(--fw-ui-strong) var(--fs-md)/1.2 var(--font-ui)}
   .cz-me.is-tight .cz-ev{min-height:3.3rem}

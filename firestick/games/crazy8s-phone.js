@@ -95,7 +95,7 @@
       ".c8ph-go{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem;width:100%;min-height:4.4rem;padding:.4rem .6rem;font-size:var(--fs-xl) !important;letter-spacing:.01em}",
       ".c8ph-go small{display:block;max-width:100%;font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui);opacity:.95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
       ".c8ph-go .c8-ipip{width:1em;height:1em;color:inherit}",
-      ".c8ph-go[disabled]{opacity:1;color:var(--text-2);background:var(--ink-3);box-shadow:inset 0 0 0 1.5px var(--line-2)}",   /* not now: calm, but its words stay readable (it was faded to 45 %) */
+      ".c8ph-go[disabled]{opacity:1;color:var(--text-2);background:transparent;box-shadow:none;outline:2px dashed rgba(231,236,248,.32);outline-offset:-2px}",   /* not now: no fill, a dashed edge, its words still readable (it was faded to 45 %) */
       /* round over / match over */
       ".c8ph-score{display:grid;gap:.25rem;margin:0;padding:.5rem;list-style:none;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);text-align:left}",
       ".c8ph-score[hidden]{display:none}",

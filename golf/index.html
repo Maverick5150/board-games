@@ -255,7 +255,7 @@
   .gf-ev.is-bad{box-shadow:inset 0 0 0 2px #ff8a78}
   .gf-go{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.15rem; width:100%; min-height:4.2rem; padding:.4rem .6rem; font-size:var(--fs-xl) !important; letter-spacing:.01em}
   .gf-go small{display:block; max-width:100%; font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui); opacity:.95; text-align:center; white-space:normal; overflow-wrap:anywhere}   /* the words wrap on the button: nothing is cut with dots */
-  .gf-go[disabled]{opacity:1; color:var(--text-2); background:var(--ink-3); box-shadow:inset 0 0 0 1.5px var(--line-2)}   /* not now: calm, but its words stay readable (it was faded to 45 %) */
+  .gf-go[disabled]{opacity:1; color:var(--text-2); background:transparent; box-shadow:none; outline:2px dashed rgba(231,236,248,.32); outline-offset:-2px}   /* not now: no fill, a dashed edge, its words still readable (it was faded to 45 %) */
   .gf-gl{display:inline-flex; flex-wrap:wrap; white-space:normal; justify-content:center; align-items:center; gap:0 .25em; max-width:100%; text-align:center; line-height:1.1; overflow-wrap:anywhere}
   .gf-row2{display:grid; grid-template-columns:repeat(var(--k,1),minmax(0,1fr)); gap:.4rem; min-height:max(var(--tap),2.9rem)}
   .gf-row2.is-idle{visibility:hidden}
