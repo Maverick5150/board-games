@@ -180,7 +180,7 @@ export function createInterview(env){
     if(G==="jump"||G==="shrug"||G==="chest"){ g0=[lerp(HIP[0][0],tl[0],e), lerp(HIP[0][1],tl[1],e), lerp(HIP[0][2],tl[2],e)]; }
     /* while the reporter asks: he listens, hands low, one on the hip, a nod now and then; when he has finished a thought he looks back at the track */
     const lst=I.ask>0.3; if(lst){ g0=HIP[0]; g1=[0.03,0.25,-0.50]; lean=0.012; look=0.0; if(t-nodT>4.2&&I.ask>0.8){ nodT=t; } const nu=(t-nodT)/1.1; if(nu>=0&&nu<1) pitch=0.12*Math.sin(nu*PI*2); }
-    /* the first seconds: he has just raced, his chest still heaves, then the breath calms down (the tester: no bending over: hands on his knees read as a squat on a bike that is not there) */
+    /* the first seconds: he has just raced, bent over, his hands on his thighs, then he straightens up and the breath calms down */
     const heave=1-sst(1.6,4.6,t), br=lerp(0.28,1,heave*0.9+0.1)*(1-0.35*sst(8,30,t));
     M.breath=br; const bent=1-sst(2.0,3.8,t); lean+=0.92*bent; cr=0.045*bent; if(bent>0.02){ g0=[lerp(g0[0],-0.22,bent),lerp(g0[1],-0.15,bent),lerp(g0[2],-0.58,bent)]; g1=[lerp(g1[0],-0.22,bent),lerp(g1[1],0.15,bent),lerp(g1[2],-0.58,bent)]; }
     if(fb===0&&t>=3.2){ fb=1; M.shuf(0,-0.11,0,t); } else if(fb===1&&t>=3.8&&!M.shuffle){ fb=2; M.shuf(1,-0.11,0,t); }   /* (the boots step back under him, one and then the other, as he comes up) */   /* (the hands ON the thighs a hand above the knees, the arms straight: bent 0.70 with the hips 13 cm down, his knees are 26 cm ahead of the hips at 46 cm, his shoulders 33 cm ahead at 1.20 m; a goal 26 cm ahead of the shoulders, as before, held the hands 34 cm in front of the knees: a man riding a bike that is not there) */
