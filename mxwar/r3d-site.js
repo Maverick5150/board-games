@@ -7,6 +7,7 @@
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {lin,clamp,rngf} from "./r3d-util.js";
+import {siteUp} from "./r3d-era-looks.js";   /* (the things of the time: no pop-up tent, quad or lamp tower in the old years) */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 const DIRT=lin("#5a4332"), DUST=lin("#7a6652");
 
@@ -16,7 +17,7 @@ Bag.prototype.at=function(x,y,z,th){ this.f=[x,y,z,Math.cos(th),Math.sin(th)]; r
 Bag.prototype.w=function(a,b,h){ const f=this.f; return [f[0]+f[3]*a-f[4]*b,f[1]+h,f[2]+f[4]*a+f[3]*b]; };   /* (a: along, b: across, h: up) */
 Bag.prototype.n=function(a,b,h){ const f=this.f; return [f[3]*a-f[4]*b,h,f[4]*a+f[3]*b]; };
 /* dirt up the foot: the colour of a vertex at height h over the ground is mixed with dirt */
-Bag.prototype.v=function(p,n,c,a){ const h=p[1]-this.f[1], k=h<0.34?(1-Math.max(0,h)/0.34)*0.55:0, l=Math.hypot(n[0],n[1],n[2])||1; this.P.push(p[0],p[1],p[2]); this.N.push(n[0]/l,n[1]/l,n[2]/l); if(a==null||a===1){ const d=0.20; c=[(c[0]+(DUST[0]-c[0])*d)*0.84,(c[1]+(DUST[1]-c[1])*d)*0.84,(c[2]+(DUST[2]-c[2])*d)*0.84]; }   /* (everything has stood in the dust of a race day) */
+Bag.prototype.v=function(p,n,c,a){ const h=p[1]-this.f[1], D=this.dh||0.34, k=h<D?(1-Math.max(0,h)/D)*0.55:0, l=Math.hypot(n[0],n[1],n[2])||1; this.P.push(p[0],p[1],p[2]); this.N.push(n[0]/l,n[1]/l,n[2]/l); if(a==null||a===1){ const d=this.du||0.20; c=[(c[0]+(DUST[0]-c[0])*d)*0.84,(c[1]+(DUST[1]-c[1])*d)*0.84,(c[2]+(DUST[2]-c[2])*d)*0.84]; }   /* (everything has stood in the dust of a race day) */
   this.C.push(c[0]+(DIRT[0]-c[0])*k,c[1]+(DIRT[1]-c[1])*k,c[2]+(DIRT[2]-c[2])*k,a==null?1:a); return this.P.length/3-1; };
 Bag.prototype.quad=function(a,b,c,d,n,col,al){ const i=this.v(a,n,col,al); this.v(b,n,col,al); this.v(c,n,col,al); this.v(d,n,col,al); this.I.push(i,i+1,i+2,i,i+2,i+3); this.tris+=2; return this; };
 /* a quad whose lower part (under 34 cm) is cut into its own band so that the dirt can climb it */
@@ -61,7 +62,15 @@ function tyres(B,r){ const n=3+((r()*3)|0), R=0.38, w=0.2, m=Math.ceil(n/2); for
 function tyreRow(B,r){ const k=2+((r()*2)|0); for(let j=0;j<k;j++){ const o=B.f; B.at(o[0]+o[3]*j*0.86,o[1],o[2]+o[4]*j*0.86,Math.atan2(o[4],o[3])); tyres(B,r); B.at(o[0],o[1],o[2],Math.atan2(o[4],o[3])); } }
 function straw(B,r){ const nx=2+((r()*2)|0), ny=2, c=lin(["#a08648","#8f783f","#b39a58"][(r()*3)|0]); for(let i=0;i<nx;i++) for(let j=0;j<ny;j++){ if(j&&i===nx-1&&r()<0.5) continue; B.box(i*0.92-nx*0.46,i*0.92-nx*0.46+0.9,-0.23,0.23,j*0.36,j*0.36+0.36,c,lin("#a99054")); } B.shadow(0,0,nx*0.55,0.55,0.34); }
 function bin(B,r){ const c=r()<0.5?GRN:r()<0.5?GREY:lin("#1f3f6e"); B.box(-0.28,0.28,-0.3,0.3,0.05,0.95,c); B.box(-0.3,0.3,-0.32,0.32,0.95,1.02,lin("#25282b")); B.drum(0,-0.34,0.04,0.12,0.09,6,DARK,null); B.shadow(0,0,0.5,0.5,0.34); }
-function cableRamp(B,r){ B.box(-0.55,0.55,-0.25,0.25,0.0,0.09,lin("#d9aa12"),lin("#c89a10")); B.box(-0.5,0.5,-0.04,0.04,0.09,0.1,DARK); B.shadow(0,0,0.75,0.4,0.28); }
+/* a cable ramp (round 12, the owner: "a yellow slab without a cable"): two sections of dark rubber with sloped sides and a flat lid, and the black cable out of both ends, over the dirt and back under it (each of its points
+   on the ground under it). The dirt climbs only its foot. No r() here: the cable's bends come from the place, so nothing else on the course moves */
+function cableRamp(B,r,ground){ const RB=lin("#2c2c30"), LID=lin("#303035"), CAB=lin("#0d0d0f"), hb=0.31, hl=0.11, H=0.085, rc=0.016, f=B.f, p=(a,b,h)=>B.w(a,b,h); B.dh=0.035; B.du=0.05;   /* (black rubber under a little dust: 0.25 on the screen) */
+  for(const [a0,a1] of [[-0.46,-0.006],[0.006,0.46]]){ B.quad(p(a0,hb,0),p(a1,hb,0),p(a1,hl,H),p(a0,hl,H),B.n(0,H,hb-hl),RB); B.quad(p(a1,-hb,0),p(a0,-hb,0),p(a0,-hl,H),p(a1,-hl,H),B.n(0,-H,hb-hl),RB); B.quad(p(a0,hl,H),p(a1,hl,H),p(a1,-hl,H),p(a0,-hl,H),[0,1,0],LID);
+    B.quad(p(a1,hb,0),p(a1,-hb,0),p(a1,-hl,H),p(a1,hl,H),B.n(1,0,0),RB); B.quad(p(a0,-hb,0),p(a0,hb,0),p(a0,hl,H),p(a0,-hl,H),B.n(-1,0,0),RB); }
+  const gy=(a,b)=>{ const q=B.w(a,b,0); return (ground?ground(q[0],q[2]).y:f[1]+0.03)-f[1]; };
+  for(const s of [1,-1]){ const hs=Math.sin(f[0]*12.9898+f[2]*78.233+s*4.1)*43758.5453, u=hs-Math.floor(hs)<0.5?-1:1, A=[[0.40,0,-1],[0.50,0,0],[0.72,0.04,0],[0.98,0.15,0],[1.22,0.33,0],[1.40,0.52,1]];
+    let q0=null; for(const [a,b,e] of A){ const h=e<0?0.046:e>0?gy(s*a,u*b)-0.03:Math.max(gy(s*a,u*b),0.03)+rc, q=p(s*a,u*b,h); if(q0) B.pole(q0,q,rc,CAB); q0=q; } }
+  B.dh=0; B.du=0; B.shadow(0,0,0.62,0.42,0.30); }
 function barrow(B,r){ B.box(-0.45,0.35,-0.28,0.28,0.3,0.58,lin("#a82a1f")); B.pole(B.w(0.35,-0.2,0.4),B.w(0.95,-0.22,0.55),0.02,DARK); B.pole(B.w(0.35,0.2,0.4),B.w(0.95,0.22,0.55),0.02,DARK); B.drum(-0.5,0,0.0,0.3,0.17,6,TYRE,null,1); B.shadow(0,0,0.8,0.4,0.3); }
 function stretcherStack(B,r){ B.box(-0.92,0.92,-0.21,0.21,0.0,0.05,ORG); for(const x of [-0.55,0.0,0.5]) B.box(x-0.03,x+0.03,-0.22,0.22,0.02,0.062,DARK); B.shadow(0,0,1.1,0.42,0.28); }   /* (one orange back board with its black straps: it was a white slab in the dirt) */
 function flagMast(B,r,col){ B.pole(B.w(0,0,0),B.w(0,0,3.6),0.03,STEEL); const a=B.w(0,0.02,3.5), b=B.w(1.1,0.02,3.5), c=B.w(1.1,0.02,2.8), d=B.w(0,0.02,2.8); B.quad(a,b,c,d,[0,1,0],col||BLUE); B.quad(b,a,d,c,[0,-1,0],col||BLUE); }
@@ -69,7 +78,7 @@ function flagMast(B,r,col){ B.pole(B.w(0,0,0),B.w(0,0,3.6),0.03,STEEL); const a=
 /* ---------------- where they stand ---------------- */
 export function createSite(C,look,q,opt){
   opt=opt||{}; const ground=opt.ground, outd=C.kind==="outdoor", lo=!!q.lo, Co=CO(), o={}, L=C.L, r=rngf(9091+Math.round(L)), B=new Bag(), F=C.layout&&C.layout.floor, items=[]; B.hi=!lo;
-  const people=opt.people||[], avoid=opt.avoid||[], exit=opt.exit, IT=[];
+  const people=opt.people||[], avoid=opt.avoid||[], exit=opt.exit, IT=[], YR=look&&look.year;
   /* the start straight is the riders' ground too: nothing may lie on it or stick out from under its edge */
   const SP=C.S, onStart=(x,z,rad)=>{ if(SP&&SP.n) for(let i=0;i<SP.n;i+=4) if(Math.hypot(SP.x[i]-x,SP.z[i]-z)<SP.hw[i]+rad+1.2) return true; return false; };
   const free=(x,z,rad)=>{ if(onStart(x,z,rad)) return false; if(F&&!outd&&(x<F[0]+rad+0.8||x>F[1]-rad-0.8||z<F[2]+rad+0.8||z>F[3]-rad-0.8)) return false; const g=ground(x,z); if(g.in>-(rad+1.6)) return false; if(exit&&exit.near&&exit.near(x,z)<rad+4) return false;
@@ -80,13 +89,14 @@ export function createSite(C,look,q,opt){
   const spot=(s0,span,offs,rad)=>{ for(let t=0;t<8;t++){ const s=Co.wrap(C,s0+(t%4)*span/4); for(const off of offs) for(const sd of (t<4?[1,-1]:[-1,1])){ const f=Co.frame(C,s,o), lat=sd*(f.hw+off+rad), x=f.x-Math.sin(f.th)*lat, z=f.z+Math.cos(f.th)*lat; if(free(x,z,rad)) return {x,z,th:f.th+(sd>0?0:PI)+(r()-0.5)*0.4,s,sd}; } } return null; };
   /* the medics' post: next to the first medics, their quad and a tent; the track crew: a barrow and a bin */
   const meds=people.filter(p=>p.k==="med"), crews=people.filter(p=>p.k==="crew");
-  if(meds.length){ const m=meds[0], th=m.th0; for(const k of [3.4,4.4,5.4]) for(const sg of [1,-1]){ const dx=-Math.sin(th)*sg*1.8, dz=Math.cos(th)*sg*1.8, x=m.x0-Math.cos(th)*k+dx, z=m.z0-Math.sin(th)*k+dz; if(free(x,z,1.3)&&!items.length){ put(quadBike,x,z,th+PI/2+(sg>0?0:PI),1.3); } }
-    if(outd) for(const k of [3.0,4.5,6.0]) for(const sg of [1,-1,2,-2]){ const x=m.x0-Math.cos(th)*k-Math.sin(th)*sg*2.6, z=m.z0-Math.sin(th)*k+Math.cos(th)*sg*2.6; if(items.length<2&&free(x,z,2.1)){ put(tent,x,z,th,2.1,3.0); } } }   /* (2026-12-27: no tent and no bin on the floor of a stadium: they stand outdoors only) */
+  if(meds.length){ const m=meds[0], th=m.th0; for(const k of [3.4,4.4,5.4]) for(const sg of [1,-1]){ const dx=-Math.sin(th)*sg*1.8, dz=Math.cos(th)*sg*1.8, x=m.x0-Math.cos(th)*k+dx, z=m.z0-Math.sin(th)*k+dz; if(free(x,z,1.3)&&!items.length&&siteUp("quad",YR)){ put(quadBike,x,z,th+PI/2+(sg>0?0:PI),1.3); } }
+    if(outd) for(const k of [3.0,4.5,6.0]) for(const sg of [1,-1,2,-2]){ const x=m.x0-Math.cos(th)*k-Math.sin(th)*sg*2.6, z=m.z0-Math.sin(th)*k+Math.cos(th)*sg*2.6; if(items.length<2&&siteUp("tent",YR)&&free(x,z,2.1)){ put(tent,x,z,th,2.1,3.0); } } }   /* (2026-12-27: no tent and no bin on the floor of a stadium: they stand outdoors only) */
   for(const c of crews.slice(0,outd?4:3)){ const th=c.th0, k=2.6; const x=c.x0-Math.cos(th)*k, z=c.z0-Math.sin(th)*k; r(); if(free(x,z,0.7)) put(barrow,x,z,th+(r()-0.5)*1.0,0.7); }
   /* (package 9) no bin anywhere inside the course (a green bin stood at the top of the riders' introductions), and on a stadium floor only what a supercross floor has: cable ramps and the medics' stretchers (the tyre stacks read as bins) */
   const plan=outd?[["tent",4,2.6],["gen",2,2],["truck",1,4.8],["tyre",4,1.3],["straw",3,1.4],["ramp",2,0.8],["quad",1,1.4],["stretch",1,1.1]]
     :[["ramp",2,0.8],["stretch",1,1.1]];
-  const FN={tent:(B2,r2)=>tent(B2,r2,3.0),gen:generator,truck:waterTruck,tyre:tyreRow,straw:straw,bin:bin,ramp:cableRamp,quad:quadBike,flag:(B2,r2)=>flagMast(B2,r2,[BLUE,RED,GRN,ORG][(r2()*4)|0]),stretch:stretcherStack};
+  for(let k=plan.length-1;k>=0;k--) if(!siteUp(plan[k][0],YR)) plan.splice(k,1);
+  const FN={tent:(B2,r2)=>tent(B2,r2,3.0),gen:generator,truck:waterTruck,tyre:tyreRow,straw:straw,bin:bin,ramp:(B2,r2)=>cableRamp(B2,r2,ground),quad:quadBike,flag:(B2,r2)=>flagMast(B2,r2,[BLUE,RED,GRN,ORG][(r2()*4)|0]),stretch:stretcherStack};
   /* a back board lies ready behind a medic, or nowhere */
   const byMedic=rad=>{ for(const m of meds) for(const k of [2.2,2.8,3.6]) for(const sg of [1,-1]){ const c=Math.cos(m.th0), n=Math.sin(m.th0), x=m.x0-c*k-n*sg*0.8, z=m.z0-n*k+c*sg*0.8; if(free(x,z,rad)) return {x,z,th:m.th0+PI/2+(r()-0.5)*0.5}; } return null; };
   const spots=(outd?24:12); let si=0; for(const [kd,n,rad] of plan) for(let j=0;j<n;j++){ const s0=L*((si++*0.6180339+0.13)%1); const sp=kd==="stretch"?byMedic(rad):spot(s0,40,kd==="truck"||kd==="gen"?[4,6,9]:[2.4,3.4,5,7],rad); if(sp) put(FN[kd],sp.x,sp.z,kd==="truck"?sp.th:sp.th+PI/2*(r()<0.3?1:0),rad); }

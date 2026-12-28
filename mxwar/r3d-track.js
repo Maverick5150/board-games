@@ -266,7 +266,7 @@ float mxFm=mxC.r*3.0;
 mxFm=pow(max(mxFm,0.0),0.74);   /* (as the floor's lit tiers: HIGH and ULTRA draw the phone's finish (r3d-phone-post.js): full size and sharp, no mip to average the crowns, so the range is narrowed instead of lifted) */
 #else
 #ifdef MX_STAD
-mxFm+=0.20*mxFm*max(mxFm-1.0,0.0)+0.10*max(1.0-mxFm,0.0);
+mxFm+=-0.20*max(mxFm-1.0,0.0)+0.10*max(1.0-mxFm,0.0);   /* (the join, the eight pictures: the crowns lifted by a fifth more read as golf-ball gravel from every lens; a fifth less: dark packed clay with its clods in it) */
 #else
 mxFm+=0.12*mxFm*max(mxFm-1.0,0.0);
 #endif
@@ -391,9 +391,9 @@ float mxGc=mxGp*(1.0-0.80*smoothstep(0.44,0.74,mxC.r+0.16*mxBl+0.12*sin(vWxz.x*3
 const GL_COLOR=`float mxL0=dot(diffuseColor.rgb,vec3(0.30,0.59,0.11));   /* (the venue's palette, before the crumbs and tracks: what the pull below reads) */
 #ifdef MX_STAD
 #ifdef MX_HI
-diffuseColor.rgb*=vPool*0.28*(1.0+0.20*mxSt)*mix(vec3(1.025,0.99,0.95),vec3(1.05,0.985,0.90),mxK)*clamp(mxLu,0.06,3.6)*   /* (the lit tiers: the film of the TV at exposure 1.42 since version 129, and the sky's light on top: as bright as the TV's lane, as the floor beside it) */
+diffuseColor.rgb*=vPool*0.38*(1.0+0.20*mxSt)*mix(vec3(1.025,0.99,0.95),vec3(1.05,0.985,0.90),mxK)*clamp(mxLu,0.06,3.6)*   /* (the lit tiers: the film of the TV at exposure 1.42 since version 129, and the sky's light on top: as bright as the TV's lane, as the floor beside it) */
 #else
-diffuseColor.rgb*=vPool*0.71*(1.0+0.30*mxSt)*mix(vec3(1.02,0.99,0.95),vec3(1.05,0.985,0.90),mxK)*clamp(mxLu,0.06,3.6)*   /* (the packed line and a groove's floor the same warm soil, a little less red: white (1,1,1) turned them grey) (1 + 0.3 x a wall: the lamp banks stand all round, a face turned away from the key still has the others' light; the TV's plain rig has one) */   /* (the clods' baked light keeps its black gaps and bright crowns: clamped to 0.3 - 1.7 they were flat pale flakes; the floor's warm brown) */
+diffuseColor.rgb*=vPool*1.00*(1.0+0.30*mxSt)*mix(vec3(1.02,0.99,0.95),vec3(1.05,0.985,0.90),mxK)*clamp(mxLu,0.06,3.6)*   /* (the packed line and a groove's floor the same warm soil, a little less red: white (1,1,1) turned them grey) (1 + 0.3 x a wall: the lamp banks stand all round, a face turned away from the key still has the others' light; the TV's plain rig has one) */   /* (the clods' baked light keeps its black gaps and bright crowns: clamped to 0.3 - 1.7 they were flat pale flakes; the floor's warm brown) */
 #endif
 #else
 diffuseColor.rgb*=uGk.x*clamp(mxLu,0.06,3.4)*(1.0+0.10*uWetK.x)*   /* (outdoors wet earth is darker than dry, and only its water shines) */
@@ -492,7 +492,7 @@ function dirtMaterial(tier,tiles,look,start){
   const syncT=()=>{ U.uTile.value.x=1/tiles.Lm[0]; U.uTile.value.y=8/tiles.Lm[1]; }; if(tiles.cbs){ tiles.cbs.push(syncT); syncT(); }
   if(start){ U.uGt={value:new THREE.Vector4(2,1,20,100)}; U.uGr={value:new THREE.Vector4(0,-0.62,-3.32,0)}; U.uGs={value:new THREE.Vector4(1,0,0,0)}; U.uGb={value:new THREE.Vector4(-0.45,-0.9,0.18,0)}; m.userData.gate=(C,N,year,gate)=>{ try{ const y=year|0;
     { const M=look&&look.mood||{}, d=look&&look.sunDir, th=gate?gate.th:0, G=gate&&gate.made||{}; U.uGb.value.w=C.kind==="stadium"?0:1; U.uGs.value.z=0; if(!hi&&C.kind!=="stadium"&&d&&d[1]>0&&gate){ const a=-(d[0]*Math.cos(th)+d[2]*Math.sin(th))/d[1], b=-(-d[0]*Math.sin(th)+d[2]*Math.cos(th))/d[1];
-        U.uGs.value.set(Math.abs(a)<0.15?(a<0?-0.15:0.15):a,b,M.rain?0.12:M.name==="over"?0.25:0.90,G.ht||0); U.uGb.value.set((G.shift||0)+0.05,(G.shift||0)-0.35,G.ht<0.45?(GRP(C,N)-0.1)/2:(GRP(C,N)-0.1)/5,1); gate.sh=k=>{ U.uGs.value.w=(G.ht||0)*(1-Math.min(1,k/0.62)); }; } } U.uGr.value.x=(y===0||y>=(C.kind==="stadium"?2016:2023))?1:0; const Co=CO(), f=Co.startFrame(C,C.gateAt||2,{}), GR=Co.gateRows(N,f.hw||8); U.uGt.value.set(C.gateAt||2,GR.P,GR.per,C.S&&C.S.n?C.S.n*C.S.ds:100); }catch(e){} }; }   /* (race3d.js tells the start strip the gate's own pitch: ruts only where a bike stands) */
+        U.uGs.value.set(Math.abs(a)<0.15?(a<0?-0.15:0.15):a,b,M.rain?0.12:M.name==="over"?0.25:0.90,G.ht||0); U.uGb.value.set((G.shift||0)+0.05,(G.shift||0)-0.35,G.ht<0.45?(GRP(C,N)-0.1)/2:(GRP(C,N)-0.1)/5,1); gate.sh=k=>{ U.uGs.value.w=(G.ht||0)*(1-Math.min(1,k/0.62)); }; } } U.uGr.value.x=(y===0||y>=(C.kind==="stadium"?2016:2023))?1:0; U.uGr.value.y=((gate&&gate.made&&gate.made.shift)||-0.52)-0.10;   /* (the gate team: the grate ends a hand behind the gate, wherever it stands) */ const Co=CO(), f=Co.startFrame(C,C.gateAt||2,{}), GR=Co.gateRows(N,f.hw||8); U.uGt.value.set(C.gateAt||2,GR.P,GR.per,C.S&&C.S.n?C.S.n*C.S.ds:100); }catch(e){} }; }   /* (race3d.js tells the start strip the gate's own pitch: ruts only where a bike stands) */
   if(clods) U.uFill={value:new THREE.Color(1.0,0.95,0.88).multiplyScalar(hi?0.40:0.55)};   /* (the other lamp banks of a stadium: their light reaches the key's shadows and the faces turned from it; since the film of version 133 made a shaded face 0.11 where it was 0.17, a quarter more of it) */
   wxU(U,look,hi); m.userData.mx=U; if(hi) m.defines=Object.assign({},m.defines,{MX_HI:1}); if(start) m.defines=Object.assign({},m.defines,{MX_START:1}); m.defines=Object.assign({},m.defines,{MX_CLOD:1},clods?{MX_STAD:1}:{});
   m.onBeforeCompile=sh=>{

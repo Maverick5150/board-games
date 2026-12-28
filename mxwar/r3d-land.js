@@ -122,10 +122,11 @@ function grid(W,H,P,cy,seed,oct){ const gw=(W>>2)+1, gh=(H>>2)+3, g=new Float32A
 export function paintPano(V,key,opt){ const L=landOf(V,key), P=palette(V,L), lo=!!opt.lo, R=opt.R||2000, W=lo?2048:4096, hor=opt.hor, base=-24, hh=Math.max(0.03,V.h[0]*L.k), mpp=TAU*R/W;
   const rnd=rngf(hashS(key+"|pano")), rp=rngf(hashS(key+"|paint")), side=(V.a[3]||-90)*PI/180, kind=V.h[2], sd=hashS(key)%9973;
   const dirW=kind==="peaks"||kind==="sierra"||V.f==="mount"||V.f==="slope"||V.f==="basin", hazeC=hor, layers=ARCH[L.arch]||ARCH.farm, N=layers.length, RA=PANO.ramp, PD=PANO.pad, oaks=L.x.indexOf("oak")>=0;
-  /* 1. the crests (the hills of before), each band as tall as its hills (a multiple of 4 rows: the cover map is a quarter) */
+  /* 1. the crests (the hills of before), each band as tall as its hills (a multiple of 4 rows). A mountain or a slope has its hills on one side (am: a fifth as high on the other);
+     a basin all round, 0.7 as high on its open side (review 3, round 1: from Pala's gate a flat plain met the sky, the hills of the valley's south side were gone) */
   const lay=[]; let y0=PD;
   for(let li=0;li<N;li++){ const ly=layers[li], pr=profile(W,rnd,ly.p*2.2,ly.pw), top=new Float32Array(W), hl=R*hh*ly.h; let tm=0;
-    for(let i=0;i<W;i++){ const a=i/W*TAU, cs=Math.cos(a-side), am=dirW?0.2+0.8*sstep(-0.4,0.65,cs):0.7+0.3*cs; let v=Math.max(0,pr[i]); v=kind==="peaks"||ly.tex==="alpine"?Math.pow(v,1.25):Math.pow(v,0.9); top[i]=hl*am*(0.06+0.94*v); }
+    for(let i=0;i<W;i++){ const a=i/W*TAU, cs=Math.cos(a-side), am=V.f==="basin"?0.7+0.3*sstep(-0.7,0.7,cs):dirW?0.2+0.8*sstep(-0.4,0.65,cs):0.7+0.3*cs; let v=Math.max(0,pr[i]); v=kind==="peaks"||ly.tex==="alpine"?Math.pow(v,1.25):Math.pow(v,0.9); top[i]=hl*am*(0.06+0.94*v); }
     const sm=smooth(top,ly.tex==="alpine"||ly.tex==="rockdry"?1:3), K=TEXK[ly.tex]||TEXK.leaf, A=K.wood?14:K.oak?5:4, P1=Math.round(TAU*R/45), P2=Math.round(TAU*R/130), P3=Math.round(TAU*R/360), z1=li*7.3+(sd%97);
     for(let i=0;i<W;i++){ const u=i/W, cl=0.5*pnoise(u*P1,z1,P1)+0.3*pnoise(u*P2,z1+3.1,P2)+0.2*pnoise(u*P3,z1+5.7,P3); top[i]=Math.max(3+li*2,sm[i]+A*(cl-0.5)*2); if(top[i]>tm) tm=top[i]; }   /* (the top rises and falls by groves, 45 to 360 m) */
     const H=(Math.ceil((tm+RA+14-base)/mpp)+3)&~3, nr=N-1-li;   /* (a multiple of 4 rows) */ lay.push({ly,top,hl,li,H,y0,tex:ly.tex,k:ly.hz*[0.5,0.8,1.1,1.1][nr],kf:[0.5,0.75,1,1][nr],kv:[0.12,0.2,0.26,0.26][nr]}); y0+=H+PD; }   /* (nr: 0 = the nearest layer; the far air of r3d-world.js comes on top of what is painted here) */

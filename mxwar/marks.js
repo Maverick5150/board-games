@@ -41,7 +41,7 @@ export const MARKS={
   /* High Point: the name sign (the plywood letters, sure 2) at the start; from 2021 a big collage behind the gate (sure 2); the fans' green slopes are the ground itself */
   highpoint:[
     {t:"sign",from:1977,at:"gate",d:-26,off:7,r:"hp",w:6.4,h:1.9},
-    {t:"collage",from:2021,at:"gate",d:-17},
+    /* (N7: the 2021 collage board is out until it has a sharp picture) */
     {t:"state",from:1977,cap:"Pennsylvania's flag beside the stars and stripes"},
     {t:"food",from:1977,food:["PIEROGIES","HALUSKI"],cap:"Pierogies and haluski: western Pennsylvania food",pri:2}],
   /* Southwick: the Legion post behind the track (sure 2): its flag pole and its sign at the biggest building */

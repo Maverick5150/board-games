@@ -20,7 +20,7 @@
    FX.crashStart(f, gy, r), FX.crashStep(...), FX.stats(), FX.setBudget(0..1), FX.debug(x, z, r), FX.hash(), FX.dispose(), FX.part (the clods).
    The old module functions emit(P, ...) and stepParticles(P, dt) stay (r3d-riders.js re-exports them). */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
-import {makeRain} from "./r3d-weather.js";
+import {makeRain,marksMat} from "./r3d-weather.js";
 import {crumbMaterial,lumpDiam,fineDiam,dragFor,fallPoint} from "./r3d-spray.js";   /* (number 9: the crumbs are lumps of soil lit on their own surface, with real gravity, drag and one bounce: r3d-spray.js) */
 const THREE=THREE_NS;
 import {canvas,clamp,sstep} from "./r3d-util.js";
@@ -270,7 +270,7 @@ export function createFx(opts){
     cx.putImageData(img,0,0); mkT=new THREE.CanvasTexture(cv); mkT.anisotropy=2;
     mkG=new THREE.BufferGeometry(); mkG.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,-0.5, 0.5,0,-0.5, 0.5,0,0.5, -0.5,0,0.5]),3));
     mkG.setAttribute("normal",new THREE.BufferAttribute(new Float32Array([0,1,0, 0,1,0, 0,1,0, 0,1,0]),3)); mkG.setAttribute("uv",new THREE.BufferAttribute(new Float32Array([0,0, 1,0, 1,1, 0,1]),2)); mkG.setIndex([0,2,1, 0,3,2]);
-    mkM=new THREE.MeshLambertMaterial({map:mkT,transparent:true,opacity:T.mkA||0.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+    mkM=new THREE.MeshLambertMaterial({map:mkT,transparent:true,opacity:T.mkA||0.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}); marksMat(mkM,look);   /* (weather team: no print on the water, r3d-weather.js) */
     mk=new THREE.InstancedMesh(mkG,mkM,NM); mk.frustumCulled=false; mk.count=0; mk.renderOrder=1; mk.name="fx-marks";
     mk.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mk.setColorAt(0,new THREE.Color(1,1,1)); mk.instanceColor.setUsage(THREE.DynamicDrawUsage); mm4=mk.instanceMatrix.array; mcol=mk.instanceColor.array;
     grp.add(mk);

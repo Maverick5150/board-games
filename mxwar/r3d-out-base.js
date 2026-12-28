@@ -4,7 +4,7 @@ const THREE=THREE_NS;
 import "./venues.js";
 import {lin,mixc,clamp} from "./r3d-util.js";
 import {moodOf} from "./r3d-mood.js";   /* light and air team: the hour and the weather of this round */
-import {soilTone} from "./r3d-dirt-light.js";   /* dirt team: the soils drawn together as a camera does */
+import {soilTone,soilRich} from "./r3d-dirt-light.js";   /* dirt team: the soils drawn together as a camera does */
 import {trackTone} from "./r3d-marks.js";   /* number 29: what stands at a real place */
 export const GL=typeof window!=="undefined"?window:globalThis, MXG=GL.MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
 export const lum=c=>c[0]*0.3+c[1]*0.59+c[2]*0.11, sat=(c,k)=>{ const l=lum(c); return [l+(c[0]-l)*k,l+(c[1]-l)*k,l+(c[2]-l)*k]; }, mul=(c,k)=>[c[0]*k,c[1]*k,c[2]*k], v3of=c=>new THREE.Vector3(c[0],c[1],c[2]);
@@ -28,8 +28,10 @@ export function dress(C,look){
   const vl=MXG.Venues.look(look.venue,look.city,look.state), V=vl.row;
   look.vl=vl; look.trk=[V.d[0],V.d[1],V.d[2],"#"+new THREE.Color(V.d[2]).multiplyScalar(0.42).getHexString()];
   look.trk=soilTone(trackTone(vl.key,look.year||0,look.trk)||look.trk,look);   /* (number 29: a place's own dirt) */
-  look.worn=mixc(sat(lin(V.d[0]),0.85),lin(V.g[1]),0.16);   /* the worn ground along the fences: the dirt's dry tone, a little of the grass */
-  look.edge=mul(mixc(lin(V.d[1]),lin(V.d[0]),0.50),0.96); look.bare=mul(look.edge,1/0.6);   /* (number 30 D: r3d-track.js lets its shoulders run out in look.bare x 0.6: that is look.edge, the very dirt the land carries on with: no edge of a polygon shows) */
+  look.worn0=mixc(sat(lin(V.d[0]),0.85),lin(V.g[1]),0.16);   /* (the light the ground throws back is reckoned from this one: r3d-outdoor.js) */
+  const D0=soilRich(lin(look.trk[0]),true,0.62), D1=soilRich(lin(look.trk[1]),false,0.62);   /* (verdict 6: the paths were the venue's raw colour, white as snow at Pala beside a dark track: now the track's own dirt, darkened as r3d-track.js darkens it, GROUND_DK) */
+  look.worn=mixc(sat(D0,0.85),lin(V.g[1]),0.16);   /* the worn ground along the fences: the dirt's dry tone, a little of the grass */
+  look.edge=mul(mixc(D1,D0,0.50),0.96); look.bare=mul(look.edge,1/0.6);   /* (number 30 D: r3d-track.js lets its shoulders run out in look.bare x 0.6: that is look.edge, the very dirt the land carries on with: no edge of a polygon shows) */
   { const M=moodOf(look); if(M.dirtK<1){ look.trk=look.trk.map(c=>"#"+new THREE.Color(c).multiplyScalar(M.dirtK).getHexString()); look.worn=mul(look.worn,M.dirtK); look.edge=mul(look.edge,M.dirtK); look.bare=mul(look.edge,1/0.6); } }   /* (the day's light and weather: a wet day's soil is darker) */
   return vl; }
 

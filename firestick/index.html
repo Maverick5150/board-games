@@ -238,13 +238,11 @@
   .mcenter{display:flex;align-items:center;justify-content:center;width:100%;height:100%;}
   .mtk{display:inline-block;vertical-align:middle;}.mtk svg{display:block;width:3.4vh;height:3.4vh;}
   /* Trouble and Sorry! boards: the single-device Luxe boards (trouble/index.html, sorry/index.html) */
-  /* (the words and numbers on the boards are in board units, 600 to a side: 21 = 16 px) */
   #tboard .tb-lbl{font:800 21px/1 var(--font-ui);letter-spacing:.04em;pointer-events:none;}
   #tboard .tb-nm{font:800 16px/1 var(--font-ui);letter-spacing:.05em;paint-order:stroke;stroke:#05060d;stroke-width:2.6px;stroke-linejoin:round;pointer-events:none;}
   /* the numbered pegs (ui/tokens.js; as on trouble/index.html): a bold white figure on a round badge in the seat's darker colour */
   #tboard .bgt{transition:transform .2s ease-out;}
   #tboard .peg.is-fin .tb-body{transform:scale(.78);}
-  #tboard .tb-home.is-off, #sboard .peg.is-in .sr-tag{display:none;}
   #tboard .tb-pop{font:800 26px/1 var(--font-ui);letter-spacing:.14em;fill:#f1e8d4;opacity:.92;pointer-events:none;}
   #sboard .sr-lbl{font:800 21px/1 var(--font-ui);letter-spacing:.04em;paint-order:stroke;stroke:#05060d;stroke-width:3.4px;stroke-linejoin:round;pointer-events:none;}
   #sboard .sr-pn{font:800 17.5px/1 var(--font-ui);fill:#fffaf0;pointer-events:none;}
@@ -792,6 +790,7 @@ function openMenu(){
   if(!B.sheet.isOpen(el)) B.sheet.open(el,{dismissible:true,focus:gameOver?"#pmSee":"#pmResume",onClose:function(){ if(el._quiet) return; if(gameOver&&!winShown) setTimeout(openVictory,250); }});
   rjTickOn(); return true;
 }
+function menuNote(){ try{ var d=window.PartyGames&&PartyGames.tv?PartyGames.tv(chosenGame):null; return d&&typeof d.menuNote==="function"?String(d.menuNote()||""):""; }catch(e){ return ""; } }   // a game's own Menu line (Motocross War: the race waits)
 function closeMenu(){ var B=BG(), el=$("pmMenu"); if(el&&B&&B.sheet&&B.sheet.isOpen(el)) B.sheet.close(el); }
 function menuRefresh(){ if(menuOpen()) renderMenu(); }
 /* brief 57: Game speed and Computer skill, in the Menu of a game that has at least one computer at the table (a seat no phone holds, or a phone that is away); the same words as the lobby */
@@ -820,7 +819,7 @@ function renderMenu(){
       '<span class="pm-seat__t"><span class="pm-seat__nm">'+esc(nm)+(w==="cpu"&&B&&B.icon?'<span class="bg-player__cpu" title="Computer">'+B.icon("cpu")+'</span>':"")+'</span><span class="pm-seat__why">'+esc(nm+(w==="left"&&gone[c]&&gone[c].saved?" has not come back yet. The computer plays the seat.":why[w]))+'</span>'+
       (iv?'<span class="pm-seat__exp" data-exp="'+attr(c)+'">Seat code '+esc(iv.code)+' · '+mmss(iv.exp-now)+' left</span>':'')+'</span>'+
       '<button type="button" class="bg-btn bg-btn--secondary pm-inv" data-inv="'+attr(c)+'" aria-label="'+attr((iv?"Show the invite for ":"Invite ")+nm+" back")+'"><span data-icon="qr" aria-hidden="true"></span>'+(iv?"Show code":"Invite")+'</button></li>'; }).join("");
-  el.innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="bg-sheet__head"><div><h2 class="bg-sheet__title" id="pmTitle">Menu</h2><p class="bg-sheet__sub">'+esc(gameTitle(chosenGame))+(rulesLine()?' · '+esc(rulesLine()):'')+' · Room '+esc(room||"")+(gameOver?' · the game is over':' · the '+(nobodyHere()?'computers':'phones')+' keep playing while this is open')+'</p></div></div>'+
+  el.innerHTML='<div class="bg-sheet__grip" aria-hidden="true"></div><div class="bg-sheet__head"><div><h2 class="bg-sheet__title" id="pmTitle">Menu</h2><p class="bg-sheet__sub">'+esc(gameTitle(chosenGame))+(rulesLine()?' · '+esc(rulesLine()):'')+' · Room '+esc(room||"")+(gameOver?' · the game is over':' · '+(menuNote()||'the '+(nobodyHere()?'computers':'phones')+' keep playing while this is open'))+'</p></div></div>'+
     '<div class="pm-acts">'+(gameOver?'<button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="pmSee"><span data-icon="trophy" aria-hidden="true"></span>See the result</button>':'<button type="button" class="bg-btn bg-btn--primary bg-btn--lg" id="pmResume"><span data-icon="resume" aria-hidden="true"></span>Resume</button>')+
     (gameOver&&canPlayAgain()?'<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmAgain" aria-label="Play again: the same players and rules"><span data-icon="reset" aria-hidden="true"></span>Play again</button>':'')+
     '<button type="button" class="bg-btn bg-btn--secondary bg-btn--lg" id="pmRulesBtn" aria-label="Rules in play"><span data-icon="info" aria-hidden="true"></span>Rules in play</button>'+
@@ -1946,8 +1945,9 @@ function playTrouble(){
       s+='<rect x="'+(px0-PADW/2-2.5)+'" y="'+(py0-PADH/2-2.5)+'" width="'+(PADW+5)+'" height="'+(PADH+5)+'" rx="23" fill="#02030a" opacity=".45"/>'+
          '<rect x="'+(px0-PADW/2)+'" y="'+(py0-PADH/2)+'" width="'+PADW+'" height="'+PADH+'" rx="21" fill="'+K.tint+'" stroke="'+K.m+'" stroke-width="2.4"/>'+
          '<rect x="'+(px0-PADW/2+4)+'" y="'+(py0-PADH/2+4)+'" width="'+(PADW-8)+'" height="'+(PADH-8)+'" rx="17" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="1"/>';
-      s+=lbl(c,"HOME",'x="'+px0+'" y="'+(py0-38)+'" text-anchor="middle" data-home="'+c+'"'," tb-home");
+      s+=lbl(c,"HOME",'x="'+px0+'" y="'+(py0-38)+'" text-anchor="middle"');
       for(var k=0;k<4;k++){ var hp=homeSlotXY(c,k); s+=holeDeep(hp[0],hp[1],c,holeR); }
+      if(active.indexOf(c)>=0) s+='<text x="'+(px0+(px0<300?62:-62))+'" y="'+(py0+5)+'" text-anchor="'+(px0<300?"start":"end")+'" class="tb-nm" fill="'+K.hi+'">'+esc(nmOf(c).toUpperCase().slice(0,11))+'</text>';
       // START label on the plate beside the start space, and FINISH beside the lane
       var side=SIDE[c], W=CNAME[c].toUpperCase()+" START";
       if(side==="top") s+=lbl(c,W,'x="300" y="30" text-anchor="middle"');
@@ -1985,7 +1985,7 @@ function playTrouble(){
       var key=c+k, g=pegEls[key], fresh=false;
       if(!g){ g=document.createElementNS(svgns,"g"); g.setAttribute("data-k",k); g.setAttribute("data-c",c); g.setAttribute("class","peg"); g.innerHTML='<g class="tb-hopw">'+pegMarkup(c,k)+'</g>'; pegEls[key]=g; layer.appendChild(g); g.style.transition="none"; fresh=true; }
       var d=pegs[c][k], xy=d===null?homeSlotXY(c,k):pegXY(c,d), fin=d!==null&&d>27, bd=g.querySelector(".tb-bd");
-      g.setAttribute("class","peg"+(d===null?" is-in":"")+(fin?" is-fin":""));   // is-in: at home
+      g.setAttribute("class","peg"+(d===null?" is-in":"")+(fin?" is-fin":""));
       if(bd) bd.style.transform="translate(0px,"+(photoOn&&d!==null?(fin?-26:-33):0)+"px) scale("+(fin?.78:1)+")";
       g.setAttribute("transform","translate("+xy[0].toFixed(1)+","+xy[1].toFixed(1)+")");
       g.style.transform="translate("+xy[0].toFixed(1)+"px,"+xy[1].toFixed(1)+"px)";
