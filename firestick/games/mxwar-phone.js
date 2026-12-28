@@ -875,7 +875,7 @@
     });
     var dn = document.getElementById("mxfDone"), fl = document.getElementById("mxfFill"), tip = document.getElementById("mxfTip"), tx;
     tx = left ? left + " more to pick" : "Done"; if (dn.textContent !== tx) dn.textContent = tx; dn.disabled = left > 0; fl.disabled = !!filling || !left; tx = filling ? "Filling in..." : left === s.length ? "Fill in for me" : "Fill in the rest"; if (fl.textContent !== tx) fl.textContent = tx;
-    tx = !left ? "All picked. Tap Done, or tap a place to change it." : fp.sel >= 0 && s[fp.sel] ? "Tap another rider for this place, or tap the place again to clear it." : "Tap a rider for " + (fp.sel === 5 ? "the bonus place" : ord((fp.sel < 0 ? 0 : fp.sel) + 1) + " place") + ". " + left + " to go."; if (tip.textContent !== tx) tip.textContent = tx;
+    tx = fp.sel >= 0 && s[fp.sel] ? "Tap another rider for this place, or tap the place again to clear it." : !left ? "All picked. Tap Done, or tap a place to change it." : "Tap a rider for " + (fp.sel === 5 ? "the bonus place" : ord((fp.sel < 0 ? 0 : fp.sel) + 1) + " place") + ". " + left + " to go."; if (tip.textContent !== tx) tip.textContent = tx;
   }
   /* ---- the points ---- */
   function fanPoints() {
