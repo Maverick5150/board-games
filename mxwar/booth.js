@@ -250,11 +250,12 @@ function create(o){
     if(!Gs||S.mode!=="voice"||!recOn()) return;   /* (captions only: no sound is loaded) */
     var k=raceKey(Gs); if(k===warmedFor) return; warmedFor=k;
     try{
-      var top=function(id){ var r=Gs.riders&&Gs.riders[id]; return r&&r.pos>0?+r.pos:999; }, ids=(Gs.rmap&&Gs.rmap.length?Gs.rmap:(Gs.humans||[]).concat((Gs.roster||[]).slice().sort(function(a,b){ return top(a)-top(b); }).slice(0,14))), names=[], people=[], seenN={};   /* (before the race is known, over the qualifying and the picks: the people and the season's best; a whole season's names were 3.8 MB, most of them of riders who are not in this race) */
+      var top=function(id){ var r=Gs.riders&&Gs.riders[id]; return r&&r.pos>0?+r.pos:999; }, full=[], ids=(Gs.rmap&&Gs.rmap.length?Gs.rmap:(Gs.humans||[]).concat((Gs.roster||[]).slice().sort(function(a,b){ return top(a)-top(b); }).slice(0,14))), names=[], people=[], seenN={};   /* (before the race is known, over the qualifying and the picks: the people and the season's best; a whole season's names were 3.8 MB, most of them of riders who are not in this race) */
       var WH=(MX.AnnounceRec&&MX.AnnounceRec.RecWhole)||{};   /* (always said by the whole name: Jett Lawrence) */
-      for(var i=0;i<ids.length;i++){ var R=Gs.riders&&Gs.riders[ids[i]]; if(!R) continue; var me=R.kind==="human", pn=me?peopleNames(R.name):null, n=me?pn[0]||String(R.name||"").trim().split(/\s+/)[0]:WH[R.name]?String(R.name):lastOf(R.name); if(n&&!seenN[n]){ seenN[n]=1; if(me){ names.unshift(n); people.push(n); } else names.push(n); } if(pn&&pn[1]&&!seenN[pn[1]]){ seenN[pn[1]]=1; names.push(pn[1]); } }   /* (the people at home first) */
+      for(var i=0;i<ids.length;i++){ var R=Gs.riders&&Gs.riders[ids[i]]; if(!R) continue; var me=R.kind==="human"; if(!me) full.push(String(R.name||"")); var pn=me?peopleNames(R.name):null, n=me?pn[0]||String(R.name||"").trim().split(/\s+/)[0]:WH[R.name]?String(R.name):lastOf(R.name); if(n&&!seenN[n]){ seenN[n]=1; if(me){ names.unshift(n); people.push(n); } else names.push(n); } if(pn&&pn[1]&&!seenN[pn[1]]){ seenN[pn[1]]=1; names.push(pn[1]); } }   /* (the people at home first) */
       var cal=Gs.cal&&Gs.cal[Gs.ri], places=cal?[cal.city,cal.venue].filter(Boolean):[];
-      MX.BoothClips.warmAhead({names:names,people:people,places:places,series:/^mx/.test(String(Gs.sid||""))?"mx":"sx"});
+      var go=function(){ MX.BoothClips.warmAhead({names:names,people:people,places:places,series:/^mx/.test(String(Gs.sid||""))?"mx":"sx"}); };
+      if(MX.NameBank&&MX.NameBank.riders) MX.NameBank.riders(full).then(go,go); else go();   /* (first the names of this race's men that only the big bank has, then everything is loaded ahead) */
     }catch(e){}
   }
   B.warmAhead=function(Gs){ warmAheadFor(Gs||null); };

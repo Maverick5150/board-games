@@ -11,6 +11,7 @@
    Seeded by race, rider, lap and turn. Decided once a turn, on the way in; no allocation in a normal frame. The follower in race3d.js (its limits on speed and force across the track) rides the line, the passing solver keeps the bikes apart. */
 import {clamp,sstep} from "./r3d-util.js";
 import {styleOf,digit} from "./r3d-riding.js";
+import {shiftOf} from "./r3d-lean.js";
 const LOOK=2.7, LEAD=0.36, RATE=2.15, RATE_S=1.45;   /* how long before a turn the way through it is picked (s: the race knows its next 4 s); the follower's lag (s); how fast a planned line may cross the track (m/s): in a turn, on a straight */
 /*            way in  turn1  at   turn2  at    out */
 const WAY={ M:[-0.32,-0.38,0.35,-0.36,0.70,-0.30], R:[-0.05, 0.08,0.35, 0.06,0.70,-0.10], B:[-0.55,-0.88,0.38,-0.90,0.72,-0.72], I:[0.20,0.86,0.40,0.84,0.66,0.25],
@@ -47,7 +48,7 @@ export function turnsOf(C,Co){
    r.yd = {on, by: whose, sd: the side he goes to (-1 left, 1 right), y: where to (m), blue: 0..2, late ..}; r.yl = how far behind his schedule he lets himself fall for it (m; race3d.js's speed plan): the other one is by in two or three seconds and he stays behind him */
 const FARB=34, YSEP=1.95;
 /* how far a man still drifts across the track before his sideways speed is gone (m): where a new line starts, where a landing leaves him (N1: no hook at the start of a line) */
-export const carry=v=>clamp((v||0)*Math.abs(v||0)/5.2,-0.45,0.45);
+export const carry=v=>clamp((v||0)*Math.abs(v||0)/5.2,-1,1);
 const fA={}, fB={};
 
 /* (number 20: how a rut of depth d (m) changes the wish for a line: a shallow clean one holds the wheels (a little keener), over ten centimetres it is a chore, and a smooth rider (cn) leaves it sooner) */
@@ -63,13 +64,28 @@ export function createLines(o){
     for(let i=0;i<ord.length;i++){ const x=ord[i]; if(x===r||x.crash||x.gone||x.ex||x.mpr==null||x.mst!=="run"||x.mpr-r.mpr<0.5) continue; const g=o.apart(x.D-r.D); if(g>2.6||g<-FARB-12) continue;
       const soon=g>-5||g>-10&&Y.on||gapAt(C,x,r,ct+3000)>-3; if(soon){ w=2; if(g>g2){ g2=g; b2=x.k; } } else if(g>-FARB&&gapAt(C,x,r,ct+6500)>-3){ if(!w) w=1; if(g>g1){ g1=g; b1=x.k; } } }
     Y.by=b2>=0?b2:b1; return w; }
-  /* a flight that comes down right before a hairpin: he aims it at the room there is (never at the marker), up to 8 cm sideways a metre of flight; a man who moves over (or goes by one) uses his flights for it, a little */
-  function land(C,s,d,r,l){ turns(C);
-    if(!API.off&&r.init&&r.lp&&r.lp.C===C&&r.lp.n&&!(r.lz>0)&&!(r.yd&&r.yd.on)){ const hw=C.hw[Math.round(s/C.ds)%C.N]-0.7, m=clamp((r.vl||0)/Math.max(5,r.v||0),-0.12,0.12)*d;   /* (N1: over a jump he stays on his line: he comes down where it runs on the other side, the way he leaves the lip turned by 3 degrees at most) */
-      const T0=at(C,r,s)+(r.le||0), a=Co.frame(C,r.s,fA), b=Co.frame(C,s,fB); let T1=T0; for(let q=0;q<2;q++){ const x=b.x-a.x-Math.sin(b.th)*T1+Math.sin(a.th)*r.lat, z=b.z-a.z+Math.cos(b.th)*T1-Math.cos(a.th)*r.lat, u=Math.max(1,x*Math.cos(b.th)+z*Math.sin(b.th)), w=-x*Math.sin(b.th)+z*Math.cos(b.th); T1=T0-carry(clamp(w/u,-0.15,0.15)*Math.max(5,r.v||0)); }   /* (he comes down short of it by what he still drifts on: the way he flies against the way the road goes there) */
-      const l0=r.lat+clamp(T1-r.lat,m-0.06*d,m+0.06*d), l1=o.room?o.room(C,r,s,l0):l0;   /* (o.room: clear of the men beside him, r3d-lanes.js) */
-      l=clamp(r.lat+clamp(l1-r.lat,m-0.10*d,m+0.10*d),-hw,hw); }
-    if(r.lz>0||r.yd&&r.yd.on){ const y=r.yd&&r.yd.on?r.yd.sd*Math.min(r.yd.mx,C.hw[Math.round(s/C.ds)%C.N]-0.9):r.lz>1?r.lzy:l; l+=clamp(y-l,-0.055*d,0.055*d); } if(!T.length) return l; const K=T[near(C,s)]; if(Co.wrap(C,K.a-s)>9) return l; const w=clamp(K.R-3.95,0.1,9), g=K.sg>0?Math.min(l,w):Math.max(l,-w); return l+clamp(g-l,-0.08*d,0.08*d); }
+  /* ---- OVER A JUMP (N1, step 5: "the natural flow of things"). In the air nobody can steer, so the way a man flies is made on the ramp; outdoors the road often bends under a jump. Before, he was let off the lip straight down the road and then turned by five to nine degrees in one
+     picture, towards the place where his line runs on the other side: the whole field jerked sideways at the same lips, lap after lap. Now he STEERS FOR IT ON THE RUN-UP, as late as a calm hand can (1.8 m/s2 across the track), until the way he has is the straight line to where he
+     wants to come down (aim); at the lip land() asks for that place again and finds it straight ahead of him. ---- */
+  /* the lip and the landing seen from above: U, W = from the middle of the road at s0 to the middle at s1, along and across the way at s0; D = how far the road turns under the flight */
+  function chord(C,s0,s1,X){ const a=Co.frame(C,s0,fA), b=Co.frame(C,s1,fB), c=Math.cos(a.th), s=Math.sin(a.th), x=b.x-a.x, z=b.z-a.z; let D=b.th-a.th; while(D>Math.PI) D-=2*Math.PI; while(D<-Math.PI) D+=2*Math.PI; X.U=x*c+z*s; X.W=z*c-x*s; X.D=D; X.c=Math.cos(D); X.s=Math.sin(D); return X; }
+  /* where he wants to come down (m beside the middle at s) when he leaves the lip l0 beside it: on his own line there (a man who gives way, or who goes by one: in the lane he is sent to), short of it by what he still drifts on after the touch, clear of the men beside him
+     (o.room, r3d-lanes.js); right before a hairpin where there is room, never at the marker */
+  function goal(C,r,s,l0,X,v){ const hw=C.hw[Math.round(s/C.ds)%C.N]-0.7, Y=r.yd&&r.yd.on?r.yd:null, T0=Y?Y.sd*Math.min(Y.mx,hw-0.2):r.lz>1?r.lzy:at(C,r,s)+(r.le||0); let l=T0;
+    for(let q=0;q<2;q++) l=T0-carry(Math.tan(clamp(Math.atan2(X.W+X.c*l-l0,X.U-X.s*l)-X.D,-0.2,0.2))*v);
+    if(!Y&&!(r.lz>0)&&o.room) l=o.room(C,r,s,l);
+    if(T.length){ const K=T[near(C,s)]; if(Co.wrap(C,K.a-s)<=9){ const w=clamp(K.R-3.95,0.1,9); l=K.sg>0?Math.min(l,w):Math.max(l,-w); } }
+    return clamp(l,-hw,hw); }
+  /* on the way to the ramp, once a picture: true = steer (r.av: how fast across the track he has to go at the lip, r.at: how long until then, s) */
+  function aim(C,r,wb){ const v=r.v||0, as=C.arcs; if(API.off||!as||!(v>6)||!r.init||r.rem||r.air||r.roll){ r.aA=null; return false; }
+    const s=r.s+wb/2; let A=null, dl=1e9; for(let i=0;i<as.length;i++){ const u=Co.wrap(C,as[i].a-s); if(u<dl){ dl=u; A=as[i]; } } if(!A||dl>1.3*v){ r.aA=null; return false; }
+    turns(C); const tl=Math.max(0.05,dl/v), vl=r.vl||0, t=o.ct(), X=A.xc||(A.xc=chord(C,Co.wrap(C,A.a-wb/2),A.b,{e:shiftOf(C,Co,A)})); if(r.aA!==A) r.aG=false;   /* (X.e, r.eS: a man who leaves the ground leaning comes down that much further to that side: r3d-lean.js) */
+    if(r.aA!==A||!(Math.abs(t-r.aU)<120)&&!(r.aG&&tl<0.35)){ r.aA=A; r.aU=t; r.aT=goal(C,r,Co.wrap(C,A.b),r.lat+vl*tl+X.e,X,v); }
+    const w=Math.max(0.5,(r.fr?r.fr.hw:4)-0.7), vw=clamp(v*(X.W+X.c*r.aT-r.lat-X.e-vl*tl/2)/(X.U-X.s*r.aT+v*tl/2),2*(-w-r.lat)/tl-vl,2*(w-r.lat)/tl-vl);   /* (he moves over on the run-up too: that counts; never off the track) */
+    if(!r.aG&&Math.abs(vw-vl)<1.8*tl&&tl>0.22) return false; r.aG=true; r.av=vw; r.at=tl; r.aZ=t; return true; }
+  /* at the lip: where he comes down, straight on (but for the little that was left to steer) */
+  const XL={}; function land(C,s,d,r,l){ if(API.off||!r.init) return l; turns(C); const v=Math.max(5,r.v||0), X=chord(C,r.s,s,XL), k=clamp((r.vl||0)/v,-0.25,0.25), on=(k*X.U-X.W+r.lat+(r.eS||0))/(X.c+k*X.s), e=Math.abs(o.ct()-(r.aZ==null?-1e9:r.aZ))<200?0.02:0.05, hw=C.hw[Math.round(s/C.ds)%C.N]-0.7;
+    return clamp(on+clamp(goal(C,r,s,r.lat,X,v)-on,-e*d,e*d),-hw,hw); }
   /* which side he leaves the line for */
   function side(C,r,B,ord,hw){
     for(let i=0;i<ord.length;i++){ const x=ord[i]; if(x!==r&&x.yd&&x.yd.on&&x.yd.by===B.k&&Math.abs(o.apart(x.D-r.D))<14) return x.yd.sd; }   /* (two who fight each other both give way, to the same side) */
@@ -193,4 +209,4 @@ export function createLines(o){
       add(d+Math.min(1,K.len*0.05),keep?clamp(y0,-wO,wO):clamp(yA,Math.min(y0,y1),Math.max(y0,y1)),d>12?RATE_S:RATE); }
      if(d+K.len*Y[2]<end) add(d+K.len*Y[2],fx(Y[2],lat(Y[1]*a2+ji))); if(d+K.len*Y[4]<end) add(d+K.len*Y[4],fx(Y[4],lat(Y[3]*a2+ji))); const N2=T[(j+1)%T.length], w2=clamp(N2.R-3.9,0.2,9), nxt=y=>N2.sg>0?Math.min(y,w2):Math.max(y,-w2), yE=fx(1,lat(Y[5]*a2+ji)); if(end>0) add(end,Co.wrap(C,N2.a-K.b)<45?nxt(yE):yE);   /* (nobody rides on the inside of a hairpin's marker: the next turn's own room counts already on the way out of this one) */
     P.n=m; P.nw=1; P.k0=P.k; P.k=k; P.for=j; P.att=att; P.lap=lap; P.rt=k==="M"||k==="R"||k==="B"||k==="O"||k==="W"?4:3;   /* (the tightest he may turn, m: a bike turned on its back wheel at the marker needs three; the race's own angle through the turn stays, so he is slow there) */ P.slip=k==="I"||k==="S"||k==="N"?1.35:k==="C"||k==="D"?1.15:k==="B"||k==="O"?0.55:0.9;   /* (tight inside and squared off he turns the bike on its back wheel; on the berm it carries him round) */ if(API.log) API.log(r,K,P,j); }
-  return Object.assign(API,{target,land,state,turns,at,WAY}); }
+  return Object.assign(API,{target,land,aim,state,turns,at,WAY}); }
