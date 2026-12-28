@@ -407,6 +407,7 @@ function render() {
   stEl.classList.toggle("is-bad", !!pr || !!(!demo && V.players[me].locked && !V.over));
   stEl.classList.toggle("is-good", !!(V.cw && V.cw.seats.length));
   stEl.classList.toggle("is-idle", !pr && !(V.cw && V.cw.seats.length) && /^(Eyes down|Tap a number on your|Press OK on a number|Auto-daub is on|Watching the computers play)/.test(st) && !ui.manualPause);
+  stEl.classList.remove("is-nofit"); if (onTV() && stEl.classList.contains("is-idle") && stEl.getBoundingClientRect().bottom > $("bnCall").getBoundingClientRect().bottom - 4) stEl.classList.add("is-nofit");
   // the seats
   PB.seats($("bnSeats"), V, { names: ui.names, say: ui.say, act: ui.act });
   // the cards
@@ -424,6 +425,7 @@ function render() {
   pan.hidden = !open; tg.hidden = always; tg.setAttribute("aria-expanded", String(!!open));
   $("bnTgT").textContent = "Called numbers (" + V.calls.length + " of " + V.M + ")"; $("bnTgS").textContent = open ? "Hide" : "Show";
   if (open) { if (!pan.firstChild || pan._o !== o.version) { pan._o = o.version; pan.innerHTML = ""; pan.appendChild(PARTS.tote(o, { called: V.calls, latest: last })); } else PARTS.toteUpdate(pan.firstChild, V.calls, last); }
+  if (open && onTV()) fitTote(pan);
   // the buttons
   var b = PU.buttonOf(V, inp, now), bt = $("bnBingo"); if (onTV()) b.sub = tvw(b.sub);
   bt.className = "bn-bingo is-" + b.mode; bt.disabled = !!b.disabled && b.mode !== "locked" && b.mode !== "wait" && b.mode !== "off" && b.mode !== "over" ? true : false; bt.setAttribute("aria-disabled", String(!!b.disabled));
@@ -432,6 +434,16 @@ function render() {
   var pz = $("bnPause"); setText("bnPauseT", ui.manualPause ? "Resume" : "Pause"); pz.setAttribute("aria-pressed", String(ui.manualPause)); pz.disabled = !!G.over;
   var ff = $("bnFf"); ff.hidden = !demo; ff.setAttribute("aria-pressed", String(ui.ff)); setText("bnFfT", ui.ff ? "Normal speed" : "Fast-forward");
   var hb = $("hintOk"); var hint = b.mode === "between" ? "Next game" : "Mark / press"; if (hb && hb.textContent !== hint) hb.textContent = hint;
+}
+/* the TV: the called numbers take the side column's free height (each row 1.35 to 2.4 rem high), so their 16 px numbers have room */
+function fitTote(pan) {
+  var t = pan.firstChild, side = $("bnSide"), c0 = t && t.querySelector(".bgp-t"); if (!c0 || !side) return;
+  var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 12, rows = t.classList.contains("is-90") ? 9 : 10;
+  var cur = c0.getBoundingClientRect().height, gaps = t.getBoundingClientRect().height - rows * cur;
+  var avail = side.getBoundingClientRect().bottom - t.getBoundingClientRect().top - (parseFloat(getComputedStyle(pan).paddingBottom) || 0) - 2;
+  var tc = Math.max(Math.round(1.35 * rem), Math.min(Math.round(2.4 * rem), Math.floor((avail - gaps) / rows)));
+  if (t._tc === tc) return;
+  t._tc = tc; t.style.setProperty("--tc", tc + "px"); t.style.setProperty("--tf", Math.min(Math.round(1.3334 * rem), tc) + "px");
 }
 /* the wording on a TV has no taps: the same sentences, said for a remote */
 function tvw(s) { if (!onTV() || !s) return s; return s.replace(/^Tap a number on your (card|ticket) to mark it\. Press BINGO! when your pattern is done\.$/, "Press OK on a number to mark it. When your pattern is done, press OK on BINGO!").replace("Tap again to call it", "Press OK again to call it"); }
@@ -679,7 +691,7 @@ function openWin() {
   if (lw && lw.win.length) {
     var w0 = lw.win[0], nums = G.cards[w0.s][w0.card], fl = PARTS.callFlags(G.o, G.calls), dbs = nums.map(function (x) { return x > 0 && fl[x] ? 1 : 0; });
     var tvc = onTV(), rsc = tvc ? remPx() / 24 : 1, cwp = tvc ? 56 : u ? 26 : 30, chp = tvc ? 48 : u ? 32 : 30;
-    var cEl = PARTS.card(G.o, { numbers: nums, daubs: dbs, hl: PARTS.winCells(G.o, lw.pat, nums, fl), cw: tvc ? Math.round((u ? 42 : 56) * rsc) : u ? 30 : cwp, ch: tvc ? Math.round((u ? 52 : 48) * rsc) : u ? 36 : chp, fs: Math.max(onTV() ? Math.round(0.875 * remPx()) : 12, u ? 14 : 13), dot: hexOf(w0.s), label: nm(w0.s) + "'s winning " + noun() });
+    var cEl = PARTS.card(G.o, { numbers: nums, daubs: dbs, hl: PARTS.winCells(G.o, lw.pat, nums, fl), cw: tvc ? Math.round((u ? 42 : 56) * rsc) : u ? 30 : cwp, ch: tvc ? Math.round((u ? 52 : 48) * rsc) : u ? 36 : chp, fs: Math.max(onTV() ? Math.round((u ? 1.25 : 1.3334) * remPx()) : 12, u ? 14 : 13), dot: hexOf(w0.s), label: nm(w0.s) + "'s winning " + noun() });
     wc.appendChild(cEl); var cap = document.createElement("p"); cap.textContent = (you(w0.s) ? "Your" : nm(w0.s) + "'s") + " winning " + noun() + " · " + PU.patName(G.o, lw.pat); wc.appendChild(cap);
   }
   wc.hidden = !wc.firstChild;
