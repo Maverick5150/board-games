@@ -683,7 +683,7 @@ function showLobby(o){
   var list=(o.players||[]).map(function(p){ return '<span class="bg-chip" data-seat="'+sn(p.color)+'"><span class="bg-chip__dot"></span>'+esc(p.name)+(p.pid===myPid?" (you)":"")+'</span>'; }).join("");
   var h='<span class="bg-token mytoken" data-seat="'+n+'" aria-hidden="true">'+esc((myName||"?").trim().charAt(0).toUpperCase())+'</span><h1 class="title">You’re in!</h1><p class="sub"><b class="seatword" data-seat="'+n+'">'+esc(myName)+(me&&me.color?(" — "+me.color.toUpperCase()):"")+'</b></p>'+
     '<div class="seatrow">'+list+'</div><p class="sub ph-status" role="status"><span data-icon="hourglass" aria-hidden="true"></span> Waiting for the host to start on the TV…</p>'+
-    (mxr&&window.MXRider?'<div id="phRider" style="width:100%;text-align:left"></div>':'')+colPickHTML(o,me)+joinQrHTML();
+    (mxr&&window.MXRider&&!o.saved?'<div id="phRider" style="width:100%;text-align:left"></div>':mxr&&o.saved?'<p class="sub">The saved season goes on: every rider keeps their number and team.</p>':'')+colPickHTML(o,me)+joinQrHTML();
   if(h===lobH&&riderEl&&main.contains(riderEl)) return;   // (nothing new: the box somebody types in stays as it is)
   var fa=document.activeElement; if(riderEl&&fa&&fa.tagName==="INPUT"&&riderEl.contains(fa)&&main.contains(riderEl)){ lobWait=o; return; }   // (a box of the rider being typed in: the new lobby waits until it is left; it took the box, its letters and the keyboard away)
   lobWait=null; lobH=h; put(h); var at=$("phRider"); if(at){ if(!riderEl) riderEl=MXRider.make(myName); at.appendChild(riderEl); }
