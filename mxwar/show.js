@@ -317,7 +317,7 @@ function post(G,ms,o){
   var S=story(ms||[],G,Kp,long,fast,shortDay), fm=S.fin, endT=Kp.endT||(rows.length?rows[0].t:0);
   var cold=winId?formMoment(R,rows,S.story,fm,endT):null;
   var ttl={ big:label, small:(c.city||c.venue||"")+(winId?" \u00b7 "+nm(G,winId)+" wins":"") };
-  function clipSeg(m,extra){ var lt=lower(G,R,m), sg={ k:"clip", ms:K.clipMs[m.k]||8800, m:m, tag:TAG[m.k]||"", lt:lt, slow:true, seen:!!m.seen, title:null };
+  function clipSeg(m,extra){ var lt=lower(G,R,m), sg={ k:"clip", ms:clipLen(m,false), m:m, tag:TAG[m.k]||"", lt:lt, slow:true, seen:!!m.seen, title:null };
     if(m.k==="form"&&winId) sg.lt={ n:pl(G,winId), name:nm(G,winId), l1:"#"+pl(G,winId)+"  "+nm(G,winId), l2:"Wins "+label+(c.city?" \u00b7 "+c.city:""), id:winId, id2:null };
     if(extra) for(var k in extra) sg[k]=extra[k]; return sg; }
   var list=[]; if(cold) list.push(clipSeg(cold,{ cold:1, one:1, slow:false, title:ttl }));
@@ -339,9 +339,11 @@ function post(G,ms,o){
   var nxt=tail||(nx&&nx.label?"Next: "+nextWords(G,nx,Kp):"");
   if(one&&long) nxt="";
   if(nxt){ segs.push({ k:"next", ms:names?Math.max(3600,Math.min(5400,2200+names.length*300)):(long?2800:2200), tag:"NEXT", big:nxt, small:"", names:names, m:null, nk:(nx&&nx.label)||"" }); }   /* (nk: the next race's own label, which the booth reads to say what comes next: a place with "Motocross" in its name must not read as a moto) */
-  fit(segs,long?(fast?52000:((!G.round||G.round.done)&&!one?(MX.RaceShow&&!shortDay?150000:118000):70000)):(fast?36000:60000));
+  fit(segs,long?(fast?52000:((!G.round||G.round.done)&&!one?(MX.RaceShow&&!shortDay?150000:118000):(MX.ShowFormats?90000:70000))):(fast?36000:(MX.ShowFormats?80000:60000)));   /* (2026-12-28: a play is now 2 to 4 shots; the page holds a show between two races to 60 to 120 s, show-formats.js short) */
   /* N5: the conversation over the pictures (show-talk.js): the result, the interview, the round in the points, the wrap; a fast game (or a day the people skipped) keeps the old short show */
-  if(MX.ShowTalk&&MX.ShowTalk.plan&&!fast&&!shortDay&&!one){ try{ var RG1=G.round, endRound=!RG1||!!RG1.done; MX.ShowTalk.plan("post",G,segs,{ endRound:endRound&&long, kind:kind, ri:Kp.ri, label:label, where:c.city||c.venue||"", slot:long&&!!(MX.InterviewUI&&MX.Interviews&&MX.Interviews.wanted&&MX.Interviews.wanted(G)) }); }catch(e){} }
+  var endR=(!G.round||!!G.round.done)&&long;
+  if(MX.ShowTalk&&MX.ShowTalk.plan&&!fast&&!shortDay&&!one){ try{ MX.ShowTalk.plan("post",G,segs,{ endRound:endR, kind:kind, ri:Kp.ri, label:label, where:c.city||c.venue||"", ms:ms, slot:long&&!!(MX.InterviewUI&&MX.Interviews&&MX.Interviews.wanted&&MX.Interviews.wanted(G)) }); }catch(e){} }
+  if(!segs.len&&MX.ShowFormats&&MX.ShowFormats.short&&!fast&&!shortDay&&!one) try{ MX.ShowFormats.short(G,segs,"post",{ label:label, ms:ms }); }catch(e){}   /* (2026-12-28: a show between two races: 60 to 120 s, never in the order of the last one) */
   return segs;
 }
 
@@ -387,7 +389,9 @@ function plays(G,Kp,n){
   out.sort(function(x,y){ return x.tm-y.tm; }); if(fm){ fm.big=true; out.push(fm); } return out; }
 function placeOf(G,Kp){ var c=G.cal&&G.cal[Kp.ri]||{}; return c.city||c.venue||""; }
 /* a play as a segment: K = its race (show-ui.js plays it with that race's riders, show-talk.js tells it from that race's facts); the two biggest of a race in two passes (real time, then slow), the others once */
-function backClip(G,Kp,m,extra){ var lt=lower(G,Kp.R,m), one=!m.big, sg={ k:"clip", K:Kp, ms:one?K.pre.backClip:(K.clipMs[m.k]||8800), m:m, tag:Kp.label, lt:lt, slow:!one, one:one?1:0, seen:false, title:null, back:true, ph:"back", where:placeOf(G,Kp)+(Kp.label?" \u00b7 "+Kp.label:"") }, k; if(extra) for(k in extra) sg[k]=extra[k]; return sg; }
+/* the time a play is on the screen: its shots added up (show-formats.js: 2 to 4 shots from different places), else the old two passes */
+function clipLen(m,one){ var F=MX.ShowFormats; if(F&&F.wall) try{ return Math.round(F.wall(m.k,m.k==="finish"||!!m.first||(m.score|0)>=90,!!one)*1000)+(one?400:500); }catch(e){} return one?K.pre.backClip:(K.clipMs[m.k]||8800); }
+function backClip(G,Kp,m,extra){ var lt=lower(G,Kp.R,m), one=!m.big, sg={ k:"clip", K:Kp, ms:clipLen(m,one), m:m, tag:Kp.label, lt:lt, slow:!one, one:one?1:0, seen:false, title:null, back:true, ph:"back", where:placeOf(G,Kp)+(Kp.label?" \u00b7 "+Kp.label:"") }, k; if(extra) for(k in extra) sg[k]=extra[k]; return sg; }
 /* the look back of today: every race of the day so far, one after the other, each with its biggest plays */
 function backToday(G,D,long){ var out=[], n=D.length===1?6:D.length===2?4:3; if(long&&D.length<=2) n++;
   D.forEach(function(Kp){ var w=Kp.rows&&Kp.rows.length?idOf(Kp.R,Kp.rows[0].s):null; plays(G,Kp,n).forEach(function(m,j){ out.push(backClip(G,Kp,m,j?null:{ title:{ big:Kp.label, small:(w?nm(G,w)+" wins":placeOf(G,Kp)) } })); }); }); return out; }
@@ -488,11 +492,12 @@ function pre(G,ri,race,o){
   }
   if(o.flown&&firstOfRound){ var kept=segs.filter(function(x){ return !(x.k==="title"&&x.ph!=="back"||x.tag==="THE PLACE"||x.tag==="THE CROWD"||x.tag==="AT THE GATE"); }); if(kept.length>=2){ segs=kept; segs.forEach(function(x){ x.endGame=false; }); segs[segs.length-1].endGame=true; } }   /* (the flight over the place came just before: the riders only, then the gate) */
   var longGame=firstOfRound&&MX.RaceShow&&!fast&&!sh&&!one;   /* (2026-12-28: the long pre-game, race-show.js, keeps every card of the day: the talk decides how long each one is) */
-  if(firstOfRound&&!longGame) fit(segs,o.flown?38000:46000); else if(firstOfRound) fit(segs,300000); else if(!startOfDay&&!DK.length) fit(segs,long?44000:34000);
+  if(firstOfRound&&!longGame) fit(segs,o.flown?38000:46000); else if(firstOfRound) fit(segs,300000); else if(!startOfDay&&!DK.length) fit(segs,long?44000:34000); else if(DK.length&&MX.ShowFormats) fit(segs,100000);   /* (the look back of the day: two minutes at most on the screen, show-formats.js short) */
   try{ if(MX.Show){ MX.Show.progFirst=!!firstOfRound; MX.Show.skipGate=false; } }catch(e){}
   segs.raceLabel=label;
   /* N5: the conversation over the pictures (show-talk.js): the pre-game of a round is about five minutes of the place, the season, the qualifying, the picks and the rivals; a pre-race show gets its field */
   if(MX.ShowTalk&&MX.ShowTalk.plan&&!fast&&!sh&&!one&&(firstOfRound||!startOfDay)){ try{ MX.ShowTalk.plan("pre",G,segs,{ first:firstOfRound, kind:kind, ri:ri, label:label, where:c.city||c.venue||"", venue:c.venue||c.city||"", race:race, flown:!!o.flown }); }catch(e){} }
+  if(!segs.len&&!firstOfRound&&!startOfDay&&MX.ShowFormats&&MX.ShowFormats.short&&!fast&&!sh&&!one) try{ MX.ShowFormats.short(G,segs,"pre",{ label:label }); }catch(e){}   /* (2026-12-28: a show between two races: 60 to 120 s) */
   return segs;
 }
 
