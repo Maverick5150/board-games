@@ -49,6 +49,7 @@ const arcY=(J,x)=>J.ya+x*J.tan-G*x*x/(2*J.v*J.v), arcD=(J,x)=>J.tan-G*x/(J.v*J.v
 function plan(P,r,C,Co,J,dt){
   const F=r.F, B=r.Rr, vx=Math.max(3,r.vi!=null?r.vi:r.v||J.v), x1=Co.wrap(C,r.s-J.a), x0=x1-vx*Math.max(0,dt);   /* (the springs' state is the last frame's: so is its place on the arc) */
   if(!(x1>=0&&x1<J.d)) return;
+  if(!J.free&&(vx<0.6*J.v||J.d-x1<0.10*vx)) return;   /* (N1: the race's clock stands (a pause) or has just been set to another place (a race picked up again): for three pictures nobody moves, and a flight planned at that pace shot a man 80 m into the sky at 60 m/s. He keeps to his arc until he rides at his own speed; so does a man who is put down a tenth of a second before he lands) */
   const th0=Math.atan2(F.y-B.y,WB), c=Math.cos(th0), wn=-G/vx, w0=clamp((F.v-B.v)/WB*c*c,wn-0.9,wn+0.9);   /* (the rate the lip left it with: the front already flying, the back still pushed up the face) */
   /* THE BIKE'S MIDDLE: the arc is the path of the tyres (it leaves the lip's dirt and meets the landing's), the middle flies above it. It leaves the lip where it is (lo over the arc, the springs as the
      face left them), the lip's last push blends in (dv), and it climbs away from the arc evenly (a straight line in time added to a parabola: still a parabola, true gravity: the rider's pop) until at the
@@ -98,7 +99,7 @@ const SOAK=0.35, FREEH={k:"good",e:0,h:0,hit:1,sev:0};
 function planFree(P,r,C,Co,dt,gF,gR,vgF,vgR){
   const F=r.F, B=r.Rr; if(F.y-gF-WR<TRAVEL-0.02||B.y-gR-WR<TRAVEL-0.02||P.vD==null) return;
   const v=Math.max(3,r.vi!=null?r.vi:r.v||0); if(v<6) return;
-  const vz=P.vD; if(vz-(vgF+vgR)/2<1) return;   /* (rising off the dirt, not riding over it) */
+  const vz=Math.min(P.vD,v); if(vz-(vgF+vgR)/2<1) return;   /* (rising off the dirt, not riding over it) */
   const lat=r.lat||0, sb=(Co.ground(C,r.s+3,lat)-Co.ground(C,r.s+1,lat))/2, vgB=sb*v, ve=vgB+SOAK*(vz-vgB);
   const J=P.FJ||(P.FJ={a:0,ya:0,tan:0,v:1,d:1,H:FREEH,bad:0,free:1});
   J.a=r.s-v*dt; J.ya=(F.y+B.y)/2-HANG; J.tan=ve/v; J.v=v;
