@@ -14,7 +14,7 @@ function items(D){ return D.rounds.map(function(r){ var w=words(D,r); return {id
    the track as groomed dirt with dark berms, the jumps lit on their faces, the way of the race marked, the start gate and the finish. Plain SVG (gradients and patterns, no filters): cheap to paint on a Fire TV. */
 var UID=0;
 function map(D,r){
-  var L=MX.Layouts, Co=MX.Course, si=null; if(!L||!L.startInfo||!Co) return ""; try{ si=L.startInfo(D.series,D.year,r.n,{venue:r.venue,city:r.city},D.series==="mx"?110:48); }catch(e){ si=null; } var C=si&&si.C; if(!C||!C.x) return "";
+  var L=MX.Layouts, Co=MX.Course, si=null; if(!L||!L.startInfo||!Co) return ""; try{ si=L.startInfo(D.series,D.year,r.n,{venue:r.venue,city:r.city,bn:r.bn,tv:r.tv},D.series==="mx"?110:48); }catch(e){ si=null; } var C=si&&si.C; if(!C||!C.x) return "";
   var n=C.n, x0=1e9,x1=-1e9,y0=1e9,y1=-1e9, i, st=Math.max(1,Math.floor(n/420)), P=[]; for(i=0;i<n;i++){ x0=Math.min(x0,C.x[i]); x1=Math.max(x1,C.x[i]); y0=Math.min(y0,C.z[i]); y1=Math.max(y1,C.z[i]); }
   var out=D.series==="mx", W=400,H=300, MX_=out?40:52, MY=out?34:46, k=Math.min((W-2*MX_)/(x1-x0||1),(H-2*MY)/(y1-y0||1)), ox=(W-k*(x1-x0))/2-k*x0, oy=(H-k*(y1-y0))/2-k*y0, X=function(j){ return (ox+k*C.x[j]).toFixed(1); }, Y=function(j){ return (oy+k*C.z[j]).toFixed(1); };
   for(i=0;i<n;i+=st) P.push(X(i)+" "+Y(i)); var way="M"+P.join("L")+"Z", ds=C.L/n, J="", J2="";

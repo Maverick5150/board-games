@@ -169,11 +169,11 @@
       ".gfph-who p{margin:.1rem 0 0;font:var(--fw-body) var(--fs-sm)/1.25 var(--font-ui);color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
       ".gfph-cnt{flex:none;display:grid;gap:.1rem;padding:.25rem .6rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);text-align:center;min-width:4rem}",
       ".gfph-cnt b{font:400 var(--fs-xl)/1 var(--font-display);color:var(--gold-100);font-variant-numeric:tabular-nums}",
-      ".gfph-cnt span{font:var(--fw-caps) var(--fs-micro)/1.2 var(--font-ui);letter-spacing:.04em;text-transform:uppercase;color:var(--text-2);white-space:nowrap}",
+      ".gfph-cnt span{font:var(--fw-caps) var(--fs-xs)/1.2 var(--font-ui);letter-spacing:.04em;text-transform:uppercase;color:var(--text-2);white-space:nowrap}",
       /* the table: the stock, the card in hand, the discard pile (two of them are buttons) */
       ".gfph-tbl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;align-items:end;justify-items:center;padding:.4rem .5rem .35rem;border-radius:var(--r-lg);background:radial-gradient(120% 120% at 50% 40%,#1f7a4d 0%,#0f5132 60%,#06261a 100%);box-shadow:inset 0 0 0 1.5px rgba(231,202,144,.45),0 .4rem .9rem rgba(0,0,0,.4)}",
       ".gfph-tbl[hidden]{display:none}",
-      ".gfph-sl{position:relative;display:grid;justify-items:center;gap:.15rem;min-width:4.4rem;min-height:2.75rem;padding:.2rem .3rem .15rem;margin:0;border:0;border-radius:var(--r-md);background:transparent;color:#f6e9cf;font:var(--fw-caps) var(--fs-micro)/1.1 var(--font-ui);letter-spacing:.05em;text-transform:uppercase;cursor:pointer;-webkit-tap-highlight-color:transparent}",
+      ".gfph-sl{position:relative;display:grid;justify-items:center;gap:.15rem;min-width:4.4rem;min-height:2.75rem;padding:.2rem .3rem .15rem;margin:0;border:0;border-radius:var(--r-md);background:transparent;color:#f6e9cf;font:var(--fw-caps) var(--fs-xs)/1.1 var(--font-ui);letter-spacing:.05em;text-transform:uppercase;cursor:pointer;-webkit-tap-highlight-color:transparent}",
       ".gfph-sl:disabled{cursor:default}",
       ".gfph-sl .gfph-cd{position:relative;width:var(--cwt,3.3rem);height:calc(var(--cwt,3.3rem) * 1.42);--cw:var(--cwt,3.3rem)}",
       ".gfph-sl.is-ok .gfph-cd{outline:2px dashed rgba(240,212,138,.7);outline-offset:3px;border-radius:.4rem}",
@@ -186,7 +186,7 @@
       ".gfph-hand .gfph-cd.is-new{box-shadow:0 0 0 3px #f0d48a,0 0 .8rem .1rem rgba(255,230,150,.85);border-radius:.4rem}",
       ".gfph-chips{display:flex;flex-wrap:wrap;gap:.3rem;justify-content:center;min-height:0}",
       ".gfph-chips:empty{display:none}",
-      ".gfph-chip{display:inline-flex;align-items:center;gap:.3rem;padding:.1rem .6rem;border-radius:var(--r-pill);background:rgba(3,14,9,.82);box-shadow:inset 0 0 0 1px var(--line-2);font:var(--fw-ui) var(--fs-micro)/1.35 var(--font-ui);color:#f6e9cf;white-space:nowrap}",
+      ".gfph-chip{display:inline-flex;align-items:center;gap:.3rem;padding:.1rem .6rem;border-radius:var(--r-pill);background:rgba(3,14,9,.82);box-shadow:inset 0 0 0 1px var(--line-2);font:var(--fw-ui) var(--fs-xs)/1.35 var(--font-ui);color:#f6e9cf;white-space:nowrap}",
       ".gfph-chip.is-bad{box-shadow:inset 0 0 0 1.5px #ffd166;color:#ffe3a1;font-weight:700}",
       /* the box above the grid: the last move, or what the picked card does */
       ".gfph-ev{position:relative;display:grid;height:4rem;overflow:hidden;margin:0;padding:.3rem .6rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);align-content:center}",
@@ -216,23 +216,23 @@
       /* the others: a name and a total, and a small grid (it folds away on short phones) */
       ".gfph-oth{display:flex;gap:.35rem;overflow-x:auto;overflow-y:hidden;padding:.1rem .1rem .25rem;scrollbar-width:thin;-webkit-overflow-scrolling:touch;justify-content:flex-start}",
       ".gfph-oth[hidden]{display:none}",
-      ".gfph-o{flex:none;display:grid;gap:.2rem;justify-items:center;min-width:4.6rem;padding:.2rem .3rem .3rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-ui) var(--fs-micro)/1.3 var(--font-ui);color:var(--text-1)}",
+      ".gfph-o{flex:none;display:grid;gap:.2rem;justify-items:center;min-width:4.6rem;padding:.2rem .3rem .3rem;border-radius:var(--r-md);background:var(--ink-2);box-shadow:var(--well-edge);font:var(--fw-ui) var(--fs-xs)/1.3 var(--font-ui);color:var(--text-1)}",
       ".gfph-o.is-turn{box-shadow:inset 0 0 0 2px var(--seat,#fff3d1)}",
       ".gfph-o.is-out{box-shadow:inset 0 0 0 2px #ffd166}",
       ".gfph-oh{display:flex;align-items:center;gap:.25rem;max-width:7rem}",
-      ".gfph-oh i{flex:none;display:grid;place-items:center;width:1.4rem;height:1.4rem;border-radius:50%;background:var(--seat,#888);color:var(--seat-ink,#111);font:700 var(--fs-micro)/1 var(--font-ui);font-style:normal}",
+      ".gfph-oh i{flex:none;display:grid;place-items:center;width:1.4rem;height:1.4rem;border-radius:50%;background:var(--seat,#888);color:var(--seat-ink,#111);font:700 var(--fs-xs)/1 var(--font-ui);font-style:normal}",
       ".gfph-oh span{min-width:0;max-width:4.2rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".gfph-oh b{flex:none;font:700 var(--fs-sm)/1 var(--font-ui);color:var(--gold-100);font-variant-numeric:tabular-nums}",
-      ".gfph-og{display:grid;gap:2px;grid-template-columns:repeat(var(--oc,3),var(--cwo,1.7rem))}",
-      ".gfph-og > *{--cw:var(--cwo,1.7rem)}",
+      ".gfph-og{display:grid;gap:2px;grid-template-columns:repeat(var(--oc,3),var(--cwo,2rem))}",   /* the others' cards: 2rem (before 1.7rem: 12 px ranks, now 14) */
+      ".gfph-og > *{--cw:var(--cwo,2rem)}",
       ".gfph-og .gfc,.gfph-og .gfc-back{box-shadow:0 1px 2px #0009;border-radius:.2rem}",
-      ".gfph-os{font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-2);white-space:nowrap}",
+      ".gfph-os{font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui);color:var(--text-2);white-space:nowrap}",
       /* the buttons: Cancel / Discard (small) and the big one in a fixed place */
       ".gfph-sec{display:flex;gap:.4rem;min-height:3rem}",
       ".gfph-sec[hidden]{display:none}",
       ".gfph-sb{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.05rem;min-height:3rem;padding:.2rem .4rem;border:0;border-radius:var(--r-md);background:var(--ink-3);box-shadow:inset 0 0 0 1px var(--line-1);color:var(--text-1);font:var(--fw-ui-strong) var(--fs-sm)/1.15 var(--font-ui);cursor:pointer}",
       ".gfph-sb[hidden]{display:none}",
-      ".gfph-sb small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-2)}",
+      ".gfph-sb small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--fw-ui) var(--fs-xs)/1.2 var(--font-ui);color:var(--text-2)}",
       ".gfph-sb.is-armed{box-shadow:inset 0 0 0 3px #f2909f;background:var(--ink-2)}",
       ".gfph-sb:focus-visible{outline:none;box-shadow:var(--focus-ring)}",
       ".gfph-sb[disabled]{opacity:.45;cursor:default}",
@@ -268,7 +268,7 @@
     return '<div class="pgph gfph" id="gfRoot"><div id="gfAfk"></div>' +
       '<div class="gfph-who" id="gfWho"><span class="gfph-me" id="gfDot" aria-hidden="true"></span><div><h1 id="gfTitle"></h1><p id="gfSub"></p></div><div class="gfph-cnt"><b id="gfPts">0</b><span id="gfPtsL">hole 1 of 9</span></div></div>' +
       '<div class="gfph-tbl" id="gfTbl"><button type="button" class="gfph-sl" id="gfStock" aria-label="The stock"><span class="gfph-cd" id="gfStockCd">' + C.backHTML() + '</span><b class="gfph-n" id="gfStockN">0</b>Stock</button>' +
-      '<div class="gfph-hand" id="gfHandBox"><span class="gfph-cd" id="gfHandCd"></span><span class="gfph-hl" id="gfHandL" style="font:var(--fw-caps) var(--fs-micro)/1.1 var(--font-ui);letter-spacing:.05em;text-transform:uppercase;color:#f6e9cf">In hand</span></div>' +
+      '<div class="gfph-hand" id="gfHandBox"><span class="gfph-cd" id="gfHandCd"></span><span class="gfph-hl" id="gfHandL" style="font:var(--fw-caps) var(--fs-xs)/1.1 var(--font-ui);letter-spacing:.05em;text-transform:uppercase;color:#f6e9cf">In hand</span></div>' +
       '<button type="button" class="gfph-sl" id="gfDisc" aria-label="The discard pile"><span class="gfph-cd" id="gfDiscCd"></span>Discard</button></div>' +
       '<div class="gfph-chips" id="gfChips"></div>' +
       '<div class="gfph-ev" id="gfEv" role="status" aria-live="polite"><div><b id="gfEvT"></b><span id="gfEvS"></span></div></div>' +

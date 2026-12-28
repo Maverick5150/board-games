@@ -17,6 +17,7 @@ import {BIKE,createBike,colorBike,poseBike,hideBike,cullBike,plateGeo,drawPlate,
 import {cullOff,viewFrustum,sphereOut,cullEach,instancesIn} from "./r3d-cull.js";   /* (the Fire TV budget: a bike or a rider wholly outside the picture is not drawn) */
 import {SEAT_BD} from "./r3d-rider-seat.js";
 import {buildRider,NB} from "./r3d-rider-model.js";
+import {helmWords} from "./r3d-helmet.js";   /* the helmet team: the words on the helmets */
 export {NB};   /* (brief 72: the cams' lite replay ring copies NB*12 floats a rider from R.bones) */
 import {newRig,poseRide,poseBody,poseKick,poseJoints,jointsOf,workStep,blendStart,blendStep} from "./r3d-rider-pose.js";
 export {jointsOf};   /* (number 8: how he is drawn now, for the fall that starts from it: race3d.js) */
@@ -24,7 +25,7 @@ import {applyApparel,AP_VERT_DECL,AP_VERT_SET} from "./r3d-rider-apparel.js";   
 import {clothSheet} from "./r3d-rider-cloth.js";   /* the cloth package: the folds baked from a cloth simulation */
 import {dressList} from "./r3d-era.js";   /* the periods: a maker's colours by year */
 import {gearTexture,gearCell,gearSet,packRGB} from "./r3d-gear.js";   /* number 30: the race gear: the atlas of printed layouts, who wears what */
-import {printNew,printStep} from "./r3d-crisp.js";   /* crystal clear surfaces: the three biggest riders' back and chest print at twice the atlas' fineness */
+import {printNew,printStep,printKeep,printBack} from "./r3d-crisp.js";   /* crystal clear surfaces: the three biggest riders' back and chest print at twice the atlas' fineness */
 export {BIKE} from "./r3d-bike.js";   /* (the old import path) */
 export {emit,stepParticles} from "./r3d-fx.js";   /* (the old import path: the particles moved to r3d-fx.js; the first argument is now the particle system FX.part, no longer the rider set) */
 
@@ -189,6 +190,7 @@ export function createRiders(list,opts){
   const boneData=new Float32Array(n*NB*12), boneTex=new THREE.DataTexture(boneData,NB*3,n,THREE.RGBAFormat,THREE.FloatType);
   boneTex.minFilter=boneTex.magFilter=THREE.NearestFilter; boneTex.generateMipmaps=false; boneTex.needsUpdate=true;
   const U={uBones:{value:boneTex},uTime:{value:0}}, G={gear:{value:GT},gearL:{value:Math.log2(GT.image.width/1024)},num:{value:A.tex},numG:{value:new THREE.Vector3(1/A.cols,1/A.rows,128*aScale*(A.PS||1))}};
+  G.words={value:helmWords(THREE,opts.year)}; G.helmY={value:+opts.year||0};   /* the helmets' words: eight of the game's own sponsor names (r3d-helmet.js) */
   G.gearH={value:fineNone()}; G.gearHR={value:new THREE.Vector3(-1,-1,-1)};   /* (the faces package, 19e: the close riders' finer outfit, see fineStep) */
   clothSheet(G,lo||(opts.texMax||2048)<=512);   /* (G.cloth, G.clothG: the sheet arrives a moment later; the FIRE TV tier keeps half of it) */
   const hiModel=buildRider(1,lo), loModel=buildRider(0);   /* (milestone 2: the near rider is 5,500 triangles on the physically based tiers; the FIRE TV tier / Reduce effects build the lite one, 4,100, about the old cost) */
@@ -395,6 +397,9 @@ export function relod(R,cam){
 let FINE_LIVE=null, FINE_NONE=null;
 function fineNone(){ if(!FINE_NONE){ FINE_NONE=new THREE.DataTexture(new Uint8Array(4),1,1,THREE.RGBAFormat,THREE.UnsignedByteType); FINE_NONE.needsUpdate=true; } return FINE_NONE; }
 function fineEnd(R){ const F=R.fine; if(!F) return; if(F.tex) F.tex.dispose(); F.tex=null; F.data=null; F.done=1; F.slot.fill(-1); if(R.G){ R.G.gearH.value=fineNone(); R.G.gearHR.value.set(-1,-1,-1); } if(FINE_LIVE===R) FINE_LIVE=null; }
+/* (the shows' cast, race3d.js) a second set of riders beside the race's own: ridersKeep() before it is made, ridersBack(k) after: the race's own riders keep their close-up outfits and prints */
+export function ridersKeep(){ const k={f:FINE_LIVE,p:printKeep()}; FINE_LIVE=null; return k; }
+export function ridersBack(k){ if(FINE_LIVE&&FINE_LIVE!==k.f) fineEnd(FINE_LIVE); FINE_LIVE=k.f; printBack(k.p); }
 function fineStep(R,dt,hp){
   const F=R.fine; if(F.done) return;
   let mv=0; for(let i=0;i<R.n;i++) if(R.vis[i]&&R.wind[i]>0.15) mv++;

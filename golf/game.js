@@ -465,8 +465,10 @@ function layoutTable(){
     var rc=GEO.seats[pos(s)], d=rc.d;
     el.style.left=rc.x+"px"; el.style.top=rc.y+"px"; el.style.width=rc.w+"px"; el.style.height=rc.h+"px";
     el.style.setProperty("--cwg",d.cwg+"px"); el.style.setProperty("--gap",d.gap+"px"); el.style.setProperty("--hd",d.hd+"px"); el.style.setProperty("--ft",d.ft+"px");
-    el.classList.toggle("is-me",!!rc.me); el.classList.toggle("is-narrow",!!d.narrow); el.classList.toggle("is-tiny",!!d.tiny);
+    el.classList.toggle("is-me",!!rc.me); el.classList.toggle("is-narrow",!!d.narrow); el.classList.toggle("is-tiny",!!d.tiny); el.classList.remove("is-cramped");
   });
+  var cramped=seatEls.some(function(el){ var nm=el.querySelector(".gf-name"); return nm&&!el.classList.contains("is-me")&&nm.scrollWidth>nm.clientWidth+1; });
+  if(cramped) seatEls.forEach(function(el){ if(!el.classList.contains("is-me")) el.classList.add("is-cramped"); });   // names that do not fit get the room of the totals (the scores list shows them)
   $("gfCards").style.setProperty("--cw",GEO.cwc+"px");
   var ls=$("gfLblS"), lh=$("gfLblH"), ld=$("gfLblD"), bn=$("gfBanner"), sl=$("gfSlots"), cwc=GEO.cwc, chc=GEO.chc;
   ls.style.left=Math.round(GEO.pStock.x+cwc/2)+"px"; ls.style.top=Math.round(GEO.lblY)+"px";
