@@ -322,7 +322,8 @@ function career(G,hid,env){
   var R=rider(G,hid); if(!R||!env||typeof env.career!=="function") return [];
   var list=[]; try{ list=env.career(R.name)||[]; }catch(e){ list=[]; }
   var id=G.jr&&G.jr.id;
-  return list.filter(function(x){ return x&&+x.year<+G.year&&x.id!==id&&x.sid!==G.sid&&(x.rounds|0)>=1; }).sort(function(a,b){ return b.year-a.year||(a.sid<b.sid?-1:1); });
+  var small=!!G.tier;   /* (class2: only seasons of the same class: two wins in the 125 class are not two wins with the big bikes) */
+  return list.filter(function(x){ return x&&+x.year<+G.year&&x.id!==id&&x.sid!==G.sid&&(x.rounds|0)>=1&&/-[sewm]$/.test(String(x.sid||""))===small; }).sort(function(a,b){ return b.year-a.year||(a.sid<b.sid?-1:1); });
 }
 var SERN={sx:"Supercross",mx:"Motocross",smx:"SuperMotocross"};
 function careerStory(G,R,hid,env){
