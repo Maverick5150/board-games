@@ -15,7 +15,7 @@
 (function(g){
 "use strict";
 var MX=g.MXWar=g.MXWar||{}, doc=g.document;
-var PI=Math.PI, D2R=PI/180, VER="ts5";
+var PI=Math.PI, D2R=PI/180, VER="ts6";
 var BASE=(function(){ try{ var s=doc&&doc.currentScript&&doc.currentScript.src; return s?s.replace(/[^\/]*$/,""):""; }catch(e){ return ""; } })();
 function hashS(s){ var h=2166136261; s=String(s||""); for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } h^=h>>>13; h=Math.imul(h,0x85ebca6b); h^=h>>>16; return h>>>0; }
 function clamp(x,a,b){ return x<a?a:x>b?b:x; }
@@ -170,8 +170,9 @@ function shot(V,c){
        hangs as high over it as over the stands of its other sides, and as far out as their top rows are, not low inside the bowl over the end's few rows) */
     var top=c.roof?c.roof.min.y-3:(cut?c.RY:rim.y)+c.up, dMax=c.roof?Math.max(26,rim.d-3):Math.max(8,cut?c.DT:rim.d), tp=Math.max(0.2,Math.tan(pit*D2R)), E=[r.eye[0],Math.min(r.eye[1],top),r.eye[2]];
     { /* (the lens goes as far back over its stands as the roof, or the stands' top, lets it: the widest view there is from there, a long lens over the whole floor) */
-      var t, Eb=null, rb=c.roof; for(t=0;t<420;t+=2){ var x=B.cx+lx*t, z=B.cz+lz*t, bb=null; try{ bb=BY(x,z); }catch(e){} if(bb&&(bb.d>=dMax||bb.y+4>top)) break;
-        if(rb&&(x<rb.min.x+4||x>rb.max.x-4||z<rb.min.z+4||z>rb.max.z-4)) break; Eb=[x,top,z]; } if(Eb) E=Eb; }   /* (under a roof: never past its edge) */
+      var t, Eb=null, rb=c.roof, ES=c.near>0&&c.near<1?[]:null; for(t=0;t<420;t+=2){ var x=B.cx+lx*t, z=B.cz+lz*t, bb=null; try{ bb=BY(x,z); }catch(e){} if(bb&&(bb.d>=dMax||bb.y+4>top)) break;
+        if(rb&&(x<rb.min.x+4||x>rb.max.x-4||z<rb.min.z+4||z>rb.max.z-4)) break; Eb=[x,top,z]; if(ES) ES.push(Eb); }
+      if(ES&&ES.length) Eb=ES[Math.floor((ES.length-1)*c.near)]; if(Eb) E=Eb; }   /* (under a roof: never past its edge. c.near: a grid lens hangs only that part of the way back) */
     for(i=0;i<80;i++){ var bq=null; try{ bq=BY(E[0],E[2]); }catch(e){} if(!bq||bq.d<dMax) break; E[0]+=dx*2; E[2]+=dz*2; }   /* (never behind the stands' back wall) */
     var fa=fitAt(P,E,[r.target[0],c.cy,r.target[2]],c.asp,c.box,20,80); fits=fa.fits; over=fa.over;
     r={eye:E,target:fa.target,fov:fa.fov};
@@ -195,6 +196,23 @@ function aim(V,o){
   var BY=stad&&V.world&&V.world.ctx&&V.world.ctx.bowlY, DT=0, RY=0;
   if(BY){ for(k=0;k<4;k++){ var rm=rimOf(BY,B.cx,B.cz,k<2?(k?1:-1):0,k<2?0:(k>2?1:-1)); if(rm.d>DT) DT=rm.d; if(rm.y>RY) RY=rm.y; } }   /* (the stands' back edge: as far out as the top of the stands is, on any side; RY: their highest top) */
   c.DT=DT; c.RY=RY;
+  /* o.x 10 and up: one lens of the grid, the same for every round of a place: place q of the nk round the course (over its first long side and its second, turned -30 to +30
+     degrees; a stadium's last six over its ends) and step j, steeper by 0, 7 or 14 degrees (where woods end near the course: 0, 9 or 18; in a stadium: nearer): art/tracks/index.json x, which the
+     photo tool chose, of the good lenses, as the one that looks most unlike the other years' pictures of the place. o.list: the whole grid, each lens weighed as below */
+  if((o.x|0)>=10||o.list){
+    var W1=!stad&&!speed?woodsOf(V,P):null, e1=!!(W1&&W1.edge), F1=V.scene&&V.scene.fog, PX=stad?[1,0.68]:e1?[0,9,18]:[0,7,14], p0=c.pit, LS=[], om1=1e9, n1, q1, j1, r1;   /* (a stadium's
+       lens hangs at its own height whatever the pitch: there the steps are how far back over the stands it hangs, all the way or two thirds of it) */
+    var one=function(q,j){ c.end=q>=10; c.sd=q<10?(q<5?1:-1):(q<13?1:-1); c.tn=q<10?(((q%5)-2)*15)*D2R:((((q-10)%3)-1)*20)*D2R; if(stad) c.near=PX[j]; else c.pit=p0+PX[j];
+      var r=shot(V,c), gl=glare(L,r.eye,r.target,r.fov,asp), sk=BY&&DT>0?skyOf(BY,DT,roof,r.eye,r.target,r.fov,asp):0, ou=e1?outOf(W1,cy,hazeOf(F1,P,r.eye),r.eye,r.target,r.fov,asp):0;
+      var bk=BD&&BD.length?backOf(BD,r.eye,r.target,r.fov,asp):0;
+      r.k=q; r.sky=sk; r.out=ou; r.bk=bk; r.g=gl+sk*3000+ou*2000+bk*20000+(bk>=0.004?1000:0)+(r.fits?0:1e5*(1+r.over)); r.good=gl<450&&sk<=0.03&&bk<0.004&&r.fits; r.x=10+q*PX.length+j; return r; };
+    if(!o.list){ n1=(o.x|0)-10; r1=one(Math.floor(n1/PX.length)%nk,n1%PX.length); c.pit=p0;
+      return {eye:r1.eye,target:r1.target,fov:r1.fov,az:r1.az,pit:r1.pit,closed:!!roof,k:r1.k,glare:+r1.g.toFixed(1),sky:+(r1.sky||0).toFixed(3),out:+(r1.out||0).toFixed(3),back:+(r1.bk||0).toFixed(3),
+        edge:e1,stad:!!stad,cx:B.cx,cz:B.cz}; }
+    for(q1=0;q1<nk;q1++) for(j1=0;j1<PX.length;j1++){ r1=one(q1,j1); LS.push(r1); if(r1.good&&r1.out<om1) om1=r1.out; }
+    if(e1&&om1<1e9) for(q1=0;q1<LS.length;q1++) if(LS[q1].out>Math.max(0.03,om1+0.05)) LS[q1].good=false;   /* (as for the round's own lens: little more of the plain than the best) */
+    c.pit=p0; return LS;
+  }
   /* outdoors, where the woods end in a straight edge near the course: past it lie the plain and its fields, drawn for a lens on the ground (their stripes, seen from the air, fan out like
      rays). Every place round the course, each also looking down 9, 18 and 27 degrees more steeply, is weighed by how much of the plain it shows (outOf); the round's own place and the least
      steep lens is taken if it shows little more of the plain than the best (0.05 of the picture): so the rounds of one place each keep their own view */
@@ -338,7 +356,9 @@ function draw(sid,i,o){
         V.setRace(race); var wp=o.live&&V.warm?V.warm():null;
         if(V.stop) V.stop(); if(V.setModel) V.setModel(null); if(V.flightStop) V.flightStop("photo"); if(V.preStop) V.preStop();
         lap("build"); return Promise.resolve(wp).then(nop,nop); }).then(function(){ skip(V);
-        var sb=sibOf(D,i), a0=sb?sibOf(D,i,true):-1, A=aim(V,{key:keyOf(sid,i),anchor:a0>=0?keyOf(sid,a0):null,aspect:w/h,sib:sb,x:o.x}); if(!A) throw new Error("no aim"); tm.x=o.x|0; tm.k=A.k; tm.glare=A.glare; tm.sky=A.sky; tm.out=A.out; tm.back=A.back; tm.edge=A.edge; tm.pit=A.pit; tm.roof=A.closed; tm.lens=[A.eye,A.target,A.fov];
+        var sb=sibOf(D,i), a0=sb?sibOf(D,i,true):-1, ao={key:keyOf(sid,i),anchor:a0>=0?keyOf(sid,a0):null,aspect:w/h,sib:sb,x:o.x};
+        if(o.choose){ ao.list=true; ao.x=o.choose(aim(V,ao))|0; ao.list=false; }   /* (the photo tool's own choice of the grid's lenses: the game never asks) */
+        var A=aim(V,ao); if(!A) throw new Error("no aim"); tm.x=ao.x|0; tm.k=A.k; tm.glare=A.glare; tm.sky=A.sky; tm.out=A.out; tm.back=A.back; tm.edge=A.edge; tm.pit=A.pit; tm.roof=A.closed; tm.lens=[A.eye,A.target,A.fov];
         V.camHook=function(){ return {eye:A.eye,target:A.target,fov:A.fov}; }; V.__tsA=A;
         var pr=o.pr||1; if(VW.pr!==pr||VW.sw!==w+"x"+h){ VW.pr=pr; VW.sw=w+"x"+h; if(V.fixPR) V.fixPR(pr); if(V.resize) V.resize(); }
         lap("aim"); return quiet(o.quiet||900,o.maxWait||7000); }).then(function(){
