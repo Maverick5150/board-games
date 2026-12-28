@@ -4240,7 +4240,7 @@ function create(o){
     var r=A.race, L=r&&r.callLog||[]; if(og.key&&(!r||r.key!==og.key)){ L=[]; (A.dayLog||[]).forEach(function(x){ if(x.key===og.key) L=x.L; }); }
     var lo=(+og.tm||0)-1800, hi=(+og.tm||0)+2200, sel=[], last=null;
     L.forEach(function(x){ if(x.t<lo||x.t>hi||x.pri<2||/^(talk_|color_|idle_|records|engines|midpack|teammates|privateer|runaway|lap_|halfway|show_|quali_|race_intro|lineup|season_|career_|wes_|analyst_|rival_|round_|fan_|pick_|time_up|white_flag|laps_to_go)/.test(x.ev)) return;
-      var nm=(x.facts&&x.facts.named)||[]; if(og.aId==null||nm.indexOf(og.aId)<0) return; sel.push(x); });
+      var nm=(x.facts&&x.facts.named)||[]; if(og.aId==null||nm.indexOf(og.aId)<0||nm.some(function(id){ return id!==og.aId&&id!==og.dId; })) return; sel.push(x); });   /* (the tester: over Sexton's clip, "There's the move for the lead. The Honda rider goes by." named Sexton second: only calls about the clip's own riders) */
     sel.sort(function(a,b){ return Math.abs(a.t-og.tm)-Math.abs(b.t-og.tm); }); sel=sel.slice(0,2).sort(function(a,b){ return a.t-b.t; });
     sel.forEach(function(x){ var it=q(x.ev,{role:x.role,ttl:12,pri:2,rank:40,stg:2,budget:false,followP:0,delay:100,due:A.now+Math.max(0,Math.min(5000,(x.t-(+og.t0||x.t))*1.15)),after:last?last.id:null,showT:1}); if(it){ it.replay=x; it.showT=1; if(hard!=null){ it.hard=hard; it.exp=Math.min(it.exp,hard); } last=it; } });
     return last;

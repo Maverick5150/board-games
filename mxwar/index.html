@@ -610,7 +610,7 @@
   .mx-sum{display:flex; flex-wrap:wrap; gap:.4rem; margin:0 0 .75rem}
   .mx-sacts{display:flex; flex-wrap:wrap; gap:.625rem; margin:0 calc(-1 * var(--focus-room)); padding:var(--focus-room)}
   .mx-sacts .bg-btn{flex:1 1 10rem; min-width:0}
-  #resBox .mx-res, #fullBox .mx-res{max-height:min(46vh,26rem); overflow-y:auto; overscroll-behavior:contain; padding-right:.2rem}
+  #resBox .mx-res, #fullBox .mx-res{max-height:min(46vh,26rem); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; padding-right:.2rem}   /* (the tester: overflow-y alone let the rows' slide-in put a sideways scrollbar under the phone's list) */
   /* v2 the battle board: every rider's place, the card turned this lap (and the war cards), the cards held, won or lost this lap; the lap log */
   .mx-bd__h{margin:0 0 .4rem; font:var(--fw-ui) var(--fs-micro)/1.35 var(--font-ui); color:var(--text-2)}
   .mx-bd{display:grid; gap:.2rem; margin:0 0 .75rem; padding:0 .2rem 0 0; list-style:none; max-height:min(48vh,27rem); overflow-y:auto; overscroll-behavior:contain}

@@ -96,8 +96,9 @@ export function createInterview(env){
   /* ---------------- what he does ---------------- */
   /* the gestures (hand goals in the frame of his shoulders: forward, right, up; r = +1 his right hand) */
   const REST=[[0.03,-0.23,-0.50],[0.03,0.23,-0.50]], HIP=[[0.0,-0.31,-0.42],[0.0,0.31,-0.42]];
-  const TONE_G={ 0:["nod","hip","track","nod","pass"], 1:["fist","pass","chest","nod","bottle"], 2:["shrug","down","nod","hip","bottle"], 3:["pass","track","pass","hip","jump"], 4:["shrug","nod","hip","track"] };
-  const KEY_G=[[/^(s_|start|hole)/,["track","pass","nod"]],[/^(took_lead|pass|l_pass|battle|l_push|l_out)/,["pass","pass","jump"]],[/^fall/,["down","track","shrug","nod"]],[/^(win|c_win|l_held)/,["fist","chest","nod","bottle"]],[/^(dnf|l_lost|passed)/,["shrug","down","hip"]],[/^(t_whoops|t_ruts|t_rough)/,["track","shrug"]]];
+  const TONE_G={ 0:["nod","hip","track","nod","pass"], 1:["fist","pass","chest","nod","hip"], 2:["shrug","down","nod","hip","track"], 3:["pass","track","pass","hip","jump"], 4:["shrug","nod","hip","track"] };
+  const KEY_G=[[/^(s_|start|hole)/,["track","pass","nod"]],[/^(took_lead|pass|l_pass|battle|l_push|l_out)/,["pass","pass","jump"]],[/^fall/,["down","track","shrug","nod"]],[/^(win|c_win|l_held)/,["fist","chest","nod","hip"]],[/^(dnf|l_lost|passed)/,["shrug","down","hip"]],[/^(t_whoops|t_ruts|t_rough)/,["track","shrug"]]];
+  /* (the tester: no "bottle" either: he wears his helmet, and the bottle went up in front of his goggles; nobody drinks through a chin bar) */
   /* (the tester: no "wipe": the hand went to his brow, over the goggles of a helmet he wears, and hid his face for two seconds of the close shot) */
   const DUR={nod:1.6,hip:2.6,track:2.4,wipe:2.0,pass:2.4,fist:2.2,chest:2.0,bottle:3.2,shrug:2.0,down:2.4,jump:2.6,look:1.2};
   function pickGesture(){ let L=null; for(const q of KEY_G) if(q[0].test(key)){ L=q[1]; break; } if(!L||(gi&1)) L=TONE_G[tone]||TONE_G[0]; const g=L[gi%L.length]; gi=(gi*5+3+((hash(spec.id+"|"+Math.floor(t*3))>>>3)%7))>>>0; return g; }

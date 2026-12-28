@@ -1979,7 +1979,7 @@ function youFinal(rows){
   else if(c.tag==="pits") gap="Pulled off";
   else if(c.fin) gap=i===0?"Finished first":"Finished "+T.ordText(row.place)+", "+c.gap;
   else if(i===0) gap=rows[1]&&fin(rows[1].int)?"Leading by "+T.secText(rows[1].int,1):"Leading the race";
-  else gap=(fin(row.int)?T.secText(row.int,1)+" behind ":"Behind ")+nmOf(rows[i-1]);
+  else gap=(fin(row.int)?(row.int<0.05?"Right behind ":T.secText(row.int,1)+" behind "):"Behind ")+nmOf(rows[i-1]);   /* (the tester: "0.0 s behind Mosiman") */
   $("youGap").textContent=gap; $("youGap").hidden=!gap;
   var last=!pre&&row.last!=null?"Last lap "+T.fmtLap(row.last):"", best=!pre&&row.fl?"Fastest lap of the race":"";
   var y=ui.you[s], fresh=y&&y.s===s&&ui.youAt&&Date.now()-ui.youAt<8000*speedFactor();
@@ -3151,8 +3151,9 @@ function openWin(){
   var wsn=onTV()?lastNames(L):null;
   $("winList").innerHTML=L.map(function(r){ var Rr=G.riders[r.id]; return '<li class="'+(me.indexOf(r.id)>=0?"is-me":"")+'"><span class="mx-res__p">'+r.place+"</span>"+plateHTML(Rr)+'<span class="mx-res__n">'+(wsn?esc(wsn[r.id]):nameHTML(Rr))+'</span><span class="mx-res__x">'+r.pts+"</span></li>"; }).join("");
   var my=me.length?L.filter(function(x){ return x.id===me[0]; })[0]:null, st=my?G.st[my.id]||{}:{};
-  var nR=G.one?1:G.cal.length, one1=function(n,w){ return n===1?w:w+"s"; };   /* (the tester: one race said "11 rounds" and "1 holeshots"; as on the Party TV) */
-  $("winStats").innerHTML='<li class="bg-stat"><b>'+nR+'</b><span>'+one1(nR,"round")+'</span></li>'+(my?'<li class="bg-stat"><b>'+ord(my.place)+'</b><span>'+(single?"your place":esc(my.name))+'</span></li><li class="bg-stat"><b>'+(my.wins||0)+'</b><span>'+one1(my.wins||0,"win")+'</span></li><li class="bg-stat"><b>'+(st.hsAll||0)+"</b><span>"+one1(st.hsAll||0,"holeshot")+"</span></li>":
+  var nR=G.one?1:G.cal.length, one1=function(n,w){ return n===1?w:w+"s"; }, mF=null; try{ mF=S.calFormat(G,G.cal[G.one?G.ri:0]); }catch(e){}
+  var mWin=mF&&mF.pointsOn==="race"&&mF.finals&&mF.finals.kind==="moto"?"moto win":"win";   /* (the tester: "Hunter Lawrence wins", "6th, your place" and "1 win": the win was a moto's (round.js counts each moto won)) */   /* (the tester: one race said "11 rounds" and "1 holeshots"; as on the Party TV) */
+  $("winStats").innerHTML='<li class="bg-stat"><b>'+nR+'</b><span>'+one1(nR,"round")+'</span></li>'+(my?'<li class="bg-stat"><b>'+ord(my.place)+'</b><span>'+(single?"your place":esc(my.name))+'</span></li><li class="bg-stat"><b>'+(my.wins||0)+'</b><span>'+one1(my.wins||0,mWin)+'</span></li><li class="bg-stat"><b>'+(st.hsAll||0)+"</b><span>"+one1(st.hsAll||0,"holeshot")+"</span></li>":
     '<li class="bg-stat"><b>'+ch.wins+'</b><span>champion\'s wins</span></li>');
   var ch=S.nextChoices(G,IDX), NW=S.nextWords(ch), bN=$("winNext"), bO=$("winOther");   /* brief 107: Next season is the main button (same series, the next year that has data), then the same year's other series */
   bN.hidden=!ch.next; if(ch.next) setBtn(bN,NW.main,"play"); bO.hidden=!ch.other; if(ch.other) bO.textContent=NW.other;
