@@ -1675,7 +1675,7 @@
       var rc = ho ? null : ui.rc;
       if (rc && (ui.ph === "race" || ui.ph === "gate")) raceSt(st, c, k, rc, id, R);
       if (ui.pinfo) st.panel = ui.pinfo;
-      if (typeof SHW !== "undefined" && SHW && SHW.on) st.show = { k: SHW.kind, cap: SHW.cap, i: SHW.i, n: SHW.n };   /* number 14: a show is on the TV: one line and a Skip button */
+      if (typeof SHW !== "undefined" && SHW && SHW.on) st.show = { k: SHW.kind, cap: SHW.cap, i: SHW.i, n: SHW.n, f: (MX.ShowUI && MX.ShowUI.now && (MX.ShowUI.now() || {}).name) || "" };   /* number 14: a show is on the TV: one line and a Skip button */
       try { rivSt(st, id); } catch (e) { stats.errors.push("rivSt: " + (e && e.message || e)); }   /* brief 95 B: this rider's rivals */
       try { fanSt(st, c, k); } catch (e) { stats.errors.push("fanSt: " + (e && e.message || e)); }   /* fix49: the qualifying list, this phone's own picks and points */
       if (G.carry && !G.results.length && !G.over) { var cw = S.carryWords(G, id), cp = G.carry.people && G.carry.people[id]; st.carry = { plate: [cw.plate].concat(cw.swap).filter(Boolean).join(" "), me: cp ? S.careerLine(cp) : "" }; }   /* brief 107: the first round of a season handed on: the plate and this rider's career */

@@ -29,7 +29,8 @@ export function createGuard(env){
   G.frame=function(dt){
     if(off()||stepped) return;
     if(dt*1000>GUARD_SLOW_MS) slow+=dt; else slow=Math.max(0,slow-dt*2);
-    if(slow>=GUARD_SLOW_SEC){ if(env.atFloor&&!env.atFloor()){ slow=GUARD_SLOW_SEC*0.5; return; } slow=0; down("frames slower than "+GUARD_SLOW_MS+" ms for "+GUARD_SLOW_SEC+" s"); return; }   /* (N3, 2026-12-27: slow frames alone no longer end the picture at LITE while the quality ladder still has a cheaper step to take: the ladder acts first, the guard is the last resort and the memory rule is unchanged) */
+    if(slow>=GUARD_SLOW_SEC){ if(env.passOff&&env.passOff()){ slow=0; return; }   /* (N3: the sharp pass goes first, for this visit; five more seconds before LITE) */
+      if(env.atFloor&&!env.atFloor()){ slow=GUARD_SLOW_SEC*0.5; return; } slow=0; down("frames slower than "+GUARD_SLOW_MS+" ms for "+GUARD_SLOW_SEC+" s"); return; }   /* (N3, 2026-12-27: slow frames alone no longer end the picture at LITE while the quality ladder still has a cheaper step to take: the ladder acts first, the guard is the last resort and the memory rule is unchanged) */
     memT+=dt; if(memT>=2){ memT=0; const h=heap(); if(h>=GUARD_HEAP) down("memory near its limit ("+Math.round(h*100)+" %)"); }
   };
   G.info=function(){ return {stepped:stepped,why:why,at:at,last:last,slowSec:+slow.toFixed(2),heap:+heap().toFixed(3),off:off()}; };

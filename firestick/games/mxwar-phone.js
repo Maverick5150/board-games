@@ -298,7 +298,7 @@
         else { title = pn.title || "Season standings"; sub = (pn.next ? "Next: " + pn.next : pn.rows && pn.rows.length ? "" : "Watch the TV.") + (pn.out ? " " + pn.out : "") + (pn.sus ? " · " + pn.sus : ""); }
       }
       if (st.cls && !(R && (st.ph === "race" || st.ph === "gate")) && st.ph !== "signup" && st.ph !== "over") sub = (sub && sub !== "Watch the TV." ? sub + (/[.!]$/.test(sub) ? " " : ". ") : "") + st.cls.line;   /* (the results and the podium of the small class: no empty phone) */
-      if (st.show) { title = (st.show.k === "pre" ? "Coming up" : "Highlights") + (st.race && st.race.label ? ": " + (st.cls && st.cls.cls ? st.cls.cls + " " : "") + st.race.label : ""); sub = (st.show.cap ? st.show.cap + " \u00b7 " : "") + "On the TV."; }   /* number 14: a show is on the TV */
+      if (st.show) { title = (st.show.k === "pre" ? "Coming up" : "Highlights") + (st.race && st.race.label ? ": " + (st.cls && st.cls.cls ? st.cls.cls + " " : "") + st.race.label : ""); sub = (st.show.f ? st.show.f + " \u00b7 " : "") + (st.show.cap ? st.show.cap + " \u00b7 " : "") + "On the TV."; }   /* number 14: a show is on the TV */
       var who = '<div class="mxph-who' + (asking ? " is-turn" : "") + '" style="--seat:' + esc(me.hex || "#e7ca90") + '">' + (me.plate != null ? plate(me.plate, me.mk, me.red) : '<span class="mxph-tok" aria-hidden="true">' + esc(((me.name || "?").trim().charAt(0) || "?").toUpperCase()) + "</span>") +
         "<div><h1>" + esc(title) + "</h1><p>" + esc(sub) + "</p></div></div>";
       try { document.documentElement.setAttribute("data-mxw", "1"); } catch (e) { }
