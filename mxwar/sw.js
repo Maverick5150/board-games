@@ -56,6 +56,7 @@ const once = l => { const seen = new Set(); return l.filter(u => { const k = new
 ASSETS.push("./quali.js", "./fantasy.js");   // fix49: qualifying and the fantasy top five (the model)
 ASSETS.push("./places.js");   // fix61: the real places, for the announcers
 ASSETS.push("./show-talk.js");   // N5: the talk of the shows (the booth's segment mapping, the conversation plan)
+ASSETS.push("./race-show.js");   // the long pre-game and post-game shows of a round (a line of its own)
 ASSETS.push("./racecraft.js");   // number 39: racecraft and the form of the day (the model)
 ASSETS.push("./causes.js");   // brief 98: why a rider goes down (the model, the picture and the words read it)
 ASSETS.push("./injury.js", "./words-9.js");   // number 9: injuries (the model and the words)
