@@ -7,8 +7,10 @@ const _m=new THREE.Matrix4(), _q=new THREE.Quaternion(), _e=new THREE.Euler(), _
 const DOWN=new THREE.Vector3(0,-1,0);
 /* ---------------- a builder that merges parts into one geometry (positions, normals, colours, bones) ---------------- */
 function Builder(){ this.pos=[]; this.nor=[]; this.col=[]; this.idx=[]; this.si=[]; this.sw=[]; this.n=0; }
-Builder.prototype.add=function(geo,mat,colour,bone){ const g=geo.index?geo:geo.toNonIndexed(); const p=g.attributes.position, nrm=g.attributes.normal, c=col(colour), nm=new THREE.Matrix3().getNormalMatrix(mat);
-  for(let i=0;i<p.count;i++){ _v.fromBufferAttribute(p,i).applyMatrix4(mat); this.pos.push(_v.x,_v.y,_v.z); _a.fromBufferAttribute(nrm,i).applyMatrix3(nm).normalize(); this.nor.push(_a.x,_a.y,_a.z); this.col.push(c.r,c.g,c.b); this.si.push(bone|0,0,0,0); this.sw.push(1,0,0,0); }
+Builder.prototype.add=function(geo,mat,colour,bone){ const g=geo.index?geo:geo.toNonIndexed(); const p=g.attributes.position, nrm=g.attributes.normal, c=col(colour), nm=new THREE.Matrix3().getNormalMatrix(mat), o3=this.pos.length; let y0=1e9, y1=-1e9;
+  for(let i=0;i<p.count;i++){ _v.fromBufferAttribute(p,i).applyMatrix4(mat); this.pos.push(_v.x,_v.y,_v.z); if(_v.y<y0) y0=_v.y; if(_v.y>y1) y1=_v.y; _a.fromBufferAttribute(nrm,i).applyMatrix3(nm).normalize(); this.nor.push(_a.x,_a.y,_a.z); this.si.push(bone|0,0,0,0); this.sw.push(1,0,0,0); }
+  /* the light that does not reach the bottom of a thing (no plain flat-coloured box): its sides darken toward the ground, its underside is in shade, its top has the sky */
+  const hh=y1-y0; for(let i=0;i<p.count;i++){ const y=this.pos[o3+i*3+1], ny=this.nor[o3+i*3+1]; const k=ny<-0.5?0.50:ny>0.5?1.06:hh>0.10?0.52+0.48*Math.sqrt(Math.min(1,(y-y0)/Math.min(hh,1.1))):0.9; this.col.push(c.r*k,c.g*k,c.b*k); }
   if(g.index){ const ix=g.index; for(let i=0;i<ix.count;i++) this.idx.push(ix.getX(i)+this.n); } else { for(let i=0;i<p.count;i++) this.idx.push(this.n+i); }
   this.n+=p.count; geo.dispose(); if(g!==geo) g.dispose(); return this; };
 Builder.prototype.geometry=function(skin){ const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(this.pos,3)); g.setAttribute("normal",new THREE.Float32BufferAttribute(this.nor,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(this.col,3));
