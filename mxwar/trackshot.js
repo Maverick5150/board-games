@@ -207,8 +207,8 @@ function aim(V,o){
   for(k=0;k<nk&&(!ok||SIB);k++){ var q=(k0+k)%nk; c.end=q>=10; c.sd=q<10?(q<5?s0:-s0):(q<13?s0:-s0); c.tn=q<10?((((t0+q)%5)-2)*15)*D2R:((((t0+q)%3)-1)*20)*D2R;   /* (sixteen places round a stadium, ten over a place's long sides: the round's own first; from one end where the sides cannot take in the course) */
     for(j=0;j<PS.length;j++){ c.pit=pit0+PS[j];
       var r=shot(V,c), gl=glare(L,r.eye,r.target,r.fov,asp), sk=BY&&DT>0?skyOf(BY,DT,roof,r.eye,r.target,r.fov,asp):0, ou=edge?outOf(W,cy,hazeOf(F,P,r.eye),r.eye,r.target,r.fov,asp):0;
-      var bk=BD&&BD.length?backOf(BD,r.eye,r.target,r.fov,asp):0;   /* (a screen's back before the lens: a dark slab, worse than any glare) */
-      var g=gl+sk*3000+ou*2000+bk*20000+(r.fits?0:1e5*(1+r.over));   /* (a lens that cannot take in the whole course: only if none can, the one that leaves the least out) */
+      var bk=BD&&BD.length?backOf(BD,r.eye,r.target,r.fov,asp):0;   /* (a screen's back before the lens: a dark slab; where it is more than a sliver, the lens loses to every good one) */
+      var g=gl+sk*3000+ou*2000+bk*20000+(bk>=0.004?1000:0)+(r.fits?0:1e5*(1+r.over));   /* (a lens that cannot take in the whole course: only if none can, the one that leaves the least out) */
       r.k=q; r.sky=sk; r.out=ou; r.bk=bk; r.g=g; r.good=gl<450&&sk<=0.03&&bk<0.004&&r.fits;   /* (450: a bank of lights at the edge of the picture, its glow and no more; 0.03: a corner of sky at the very top and no more) */
       if(seen) seen.push(r);
       if(!ok&&g<bs){ bs=g; best=r; }
@@ -225,7 +225,7 @@ function aim(V,o){
       if(!pk) break; used.push(pk); }
     best=used[used.length-1]; bs=best.g; }
   c.pit=pit0;
-  return {eye:best.eye,target:best.target,fov:best.fov,az:best.az,pit:best.pit,closed:!!roof,k:best.k,glare:+(best.g!=null?best.g:bs).toFixed(1),sky:+(best.sky||0).toFixed(3),out:+(best.out||0).toFixed(3),edge:edge,
+  return {eye:best.eye,target:best.target,fov:best.fov,az:best.az,pit:best.pit,closed:!!roof,k:best.k,glare:+(best.g!=null?best.g:bs).toFixed(1),sky:+(best.sky||0).toFixed(3),out:+(best.out||0).toFixed(3),back:+(best.bk||0).toFixed(3),edge:edge,
     stad:!!stad,cx:B.cx,cz:B.cz};
 }
 
@@ -338,7 +338,7 @@ function draw(sid,i,o){
         V.setRace(race); var wp=o.live&&V.warm?V.warm():null;
         if(V.stop) V.stop(); if(V.setModel) V.setModel(null); if(V.flightStop) V.flightStop("photo"); if(V.preStop) V.preStop();
         lap("build"); return Promise.resolve(wp).then(nop,nop); }).then(function(){ skip(V);
-        var A=aim(V,{key:keyOf(sid,i),aspect:w/h,sib:sibOf(D,i),x:o.x}); if(!A) throw new Error("no aim"); tm.x=o.x|0; tm.k=A.k; tm.glare=A.glare; tm.sky=A.sky; tm.out=A.out; tm.edge=A.edge; tm.pit=A.pit; tm.roof=A.closed; tm.lens=[A.eye,A.target,A.fov];
+        var A=aim(V,{key:keyOf(sid,i),aspect:w/h,sib:sibOf(D,i),x:o.x}); if(!A) throw new Error("no aim"); tm.x=o.x|0; tm.k=A.k; tm.glare=A.glare; tm.sky=A.sky; tm.out=A.out; tm.back=A.back; tm.edge=A.edge; tm.pit=A.pit; tm.roof=A.closed; tm.lens=[A.eye,A.target,A.fov];
         V.camHook=function(){ return {eye:A.eye,target:A.target,fov:A.fov}; }; V.__tsA=A;
         var pr=o.pr||1; if(VW.pr!==pr||VW.sw!==w+"x"+h){ VW.pr=pr; VW.sw=w+"x"+h; if(V.fixPR) V.fixPR(pr); if(V.resize) V.resize(); }
         lap("aim"); return quiet(o.quiet||900,o.maxWait||7000); }).then(function(){
