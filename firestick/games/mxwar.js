@@ -1618,7 +1618,8 @@
       var id = G.humans[k], R = id ? G.riders[id] : null; if (!R) return st;
       st.me = { name: R.name, plate: R.plate, bike: R.bike, mk: A.mk(R.bike), red: R.id === redId(), hex: hex(k) };
       var L = S.standings(G), my = L.filter(function (r) { return r.id === id; })[0];
-      st.season = { year: G.year, name: SHORTS[G.series] + (G.tier ? " " + G.cls : ""), ri: Math.min(G.ri + 1, G.cal.length), nr: G.cal.length, city: (cal().city || cal().venue), place: my ? my.place : 0, pts: my ? my.pts : 0, of: L.length, leader: L.length && L[0].pts > 0 ? L[0].name : "", over: G.over, one: G.one ? 1 : 0, pic: (!G.over && !G.one && MX.TrackPick && MX.TrackPick.info(G.sid, G.ri) || {}).small || "" };   /* (the next round's little photograph for the phone) */
+      var shR = !G.round && G.results.length && (ui.rc || ui.pinfo && /^(results|podium|fantasy)$/.test(ui.pinfo.kind)) ? G.results[G.results.length - 1].ri : G.ri, shC = G.cal[shR] || cal();   /* (a finished round's last race, its interviews, results, podium and points: the phones said round 2 of 17 and the next city under Anaheim's Main Event, while the TV said round 1) */
+      st.season = { year: G.year, name: SHORTS[G.series] + (G.tier ? " " + G.cls : ""), ri: Math.min(shR + 1, G.cal.length), nr: G.cal.length, city: (shC.city || shC.venue), place: my ? my.place : 0, pts: my ? my.pts : 0, of: L.length, leader: L.length && L[0].pts > 0 ? L[0].name : "", over: G.over, one: G.one ? 1 : 0, pic: (!G.over && !G.one && MX.TrackPick && MX.TrackPick.info(G.sid, G.ri) || {}).small || "" };   /* (the next round's little photograph for the phone) */
       var rc = ui.rc;
       if (rc && (ui.ph === "race" || ui.ph === "gate")) {
         var s = sOfK(k), RS = RC.standings(rc), cnt = disp ? disp.cnt : rc.r.map(function (p) { return p.pk.length; }), mine = null, order = ui.order.length ? ui.order : RS.map(function (r) { return r.s; });
