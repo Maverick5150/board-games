@@ -15,7 +15,7 @@
 
 export const CALM={
   MIN:5.0,                 /* no shot under 5 s (exempt: the gate, the start, a fall, the line at the finish, the shows) */
-  STAY:{chase:[10,15],behind:[9,14],act:[7.5,11],turn:[7,10.5],jump:[6.5,10],track:[7,11],bcast:[9,13],onboard:[6,9],wide:[9,13],heli:[9,13],story:[9,14]},   /* (a moving camera holds; a lens beside the track as long as he rides through its picture) */
+  STAY:{chase:[10,15],behind:[9,14],act:[7.5,11],turn:[7,10.5],jump:[6.5,10],track:[7,11],bcast:[6,9],onboard:[6,9],wide:[6,9],heli:[9,13],story:[9,14]},   /* (a moving camera holds; a lens beside the track as long as he rides through its picture) */
   LAST:5.0,                /* the last lap: a shot may go at 5 s */
   ABA:20,                  /* no A, B, A within 20 s */
   TAIL:2.0,                /* a fight: held until decided and 2 s more */
@@ -83,7 +83,7 @@ export function createHand(){
   const H={init:false,yaw:0,pitch:0,vy:0,vp:0,ay:0,ap:0,wy:0,wp:0,py:0,pp:0,lead:0,R:10};
   const wrap=a=>{ a%=2*Math.PI; if(a>Math.PI) a-=2*Math.PI; else if(a<-Math.PI) a+=2*Math.PI; return a; };
   H.reset=function(){ H.init=false; };
-  /* one frame: E, T (THREE vectors; T is changed in place), dt, snap, o = {om (rad/s), amax (rad/s2), jmax (rad/s3), wmax (rad/s, the top turning speed), lead (the share of the half-width the look leads him by), hf, vf (the half-angles across and up, radians), P (the shot's own rider)} */
+  /* one frame: E, T (THREE vectors; T is changed in place), dt, snap, o = {om (rad/s), amax (rad/s2), jmax (rad/s3), wmax (rad/s, the top turning speed), fit (the whole bike, not only its middle, stays in), lead (the share of the half-width the look leads him by), hf, vf (the half-angles across and up, radians), P (the shot's own rider)} */
   H.step=function(E,T,dt,snap,o){
     const dx=T.x-E.x, dy=T.y-E.y, dz=T.z-E.z, hd=Math.sqrt(dx*dx+dz*dz)||1e-6, R=Math.sqrt(hd*hd+dy*dy)||1e-6;
     let yD=Math.atan2(dz,dx), pD=Math.atan2(dy,hd);
@@ -106,7 +106,7 @@ export function createHand(){
       if(e2>lim){ H.yaw=yD-lim; if(H.vy<H.wy) H.vy=H.wy; } else if(e2<-lim){ H.yaw=yD+lim; if(H.vy>H.wy) H.vy=H.wy; }
       if(e3>lv){ H.pitch=pD-lv; if(H.vp<H.wp) H.vp=H.wp; } else if(e3<-lv){ H.pitch=pD+lv; if(H.vp>H.wp) H.vp=H.wp; }
       /* and the shot's own rider (o.P) never leaves it: at most 85 % of the half-width from the middle, 90 % of the half-height (a last resort: the follow above keeps him nearer the middle) */
-      if(o&&o.P){ const px=o.P.x-E.x, pz=o.P.z-E.z, py=o.P.y+0.9-E.y, ys=Math.atan2(pz,px), ps=Math.atan2(py,Math.sqrt(px*px+pz*pz)||1e-6), e4=wrap(ys-H.yaw), e5=ps-H.pitch, l4=(o.hf||0.5)*0.85, l5=(o.vf||0.35)*0.9;
+      if(o&&o.P){ const px=o.P.x-E.x, pz=o.P.z-E.z, py=o.P.y+0.9-E.y, ys=Math.atan2(pz,px), ps=Math.atan2(py,Math.sqrt(px*px+pz*pz)||1e-6), e4=wrap(ys-H.yaw), e5=ps-H.pitch, l4=o.fit?Math.max((o.hf||0.5)*0.45,(o.hf||0.5)*0.9-Math.atan2(1.1,Math.sqrt(px*px+pz*pz)||1)):(o.hf||0.5)*0.85, l5=(o.vf||0.35)*0.9;   /* (a lens on a stand: the whole bike inside 90 % of the half-width; the camera bike close behind him keeps its own easier limit) */
         if(e4>l4){ H.yaw=ys-l4; if(H.vy<H.wy) H.vy=H.wy; } else if(e4<-l4){ H.yaw=ys+l4; if(H.vy>H.wy) H.vy=H.wy; }
         if(e5>l5){ H.pitch=ps-l5; if(H.vp<H.wp) H.vp=H.wp; } else if(e5<-l5){ H.pitch=ps+l5; if(H.vp>H.wp) H.vp=H.wp; } }
       H.R=R; }
@@ -116,9 +116,9 @@ export function createHand(){
 }
 
 /* THE ZOOM: the lens (degrees, vertical) may change by CALM.ZOOM of its focal length a second, one way in a shot (z = {d: the way it went, last}); returns the lens to use */
-export function zoomStep(z,want,dt){
+export function zoomStep(z,want,dt,lost){
   if(!(dt>0)) return z.last;
-  const t0=Math.tan(z.last*Math.PI/360), t1=Math.tan(want*Math.PI/360); let lr=Math.log(t1/t0); const lim=CALM.ZOOM*dt;
+  const t0=Math.tan(z.last*Math.PI/360), t1=Math.tan(want*Math.PI/360); let lr=Math.log(t1/t0); const lim=CALM.ZOOM*dt*(lost&&lr>0?6:1);   /* (lost: the shot's rider is out of the frame: the lens may widen quickly to find him, never close in quickly) */
   if(z.d===0&&Math.abs(lr)<CALM.ZDEAD) return z.last;   /* (no small settling move that would fix the way the lens may go) */
   if(lr>lim) lr=lim; else if(lr<-lim) lr=-lim;
   if(Math.abs(lr)>1e-5){ const d=lr>0?1:-1; if(z.d!==0&&d!==z.d) lr=0; else z.d=d; }
