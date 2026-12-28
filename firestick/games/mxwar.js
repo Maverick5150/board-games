@@ -1586,7 +1586,7 @@
       });
       return keep.join(" \u00B7 ").replace(/\s{2,}/g, " ").replace(/^\s+|\s+$/g, "");
     }
-    function logLine(t) { t = noCards(t); if (!t) return; ui.log.push(t); if (ui.log.length > 12) ui.log.shift(); var l = $("mxpLog"); if (l) l.innerHTML = ui.log.slice(-3).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join(""); }
+    function logLine(t) { t = noCards(t); if (!t || ui.log[ui.log.length - 1] === t) return; ui.log.push(t);   /* (never the same line twice in a row: every phone once showed "#61 Ann passes #51 Justin Barcia for 6th." twice) */ if (ui.log.length > 12) ui.log.shift(); var l = $("mxpLog"); if (l) l.innerHTML = ui.log.slice(-3).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join(""); }
     function say(e) { try { var t = BR && BR.react(G, e); if (t) logLine(t); } catch (x) { } }
     function status(t) { H.status(esc(t)); }
 
