@@ -3090,9 +3090,10 @@ function fitCond(root){
   function cut(n){ return n.clientWidth>0&&n.scrollWidth>n.clientWidth+0.5; }
   function go(){ [].forEach.call(root.querySelectorAll(".mx-res__n, .mx-st__n"),function(n){
     var t=n.firstChild; if(t&&t.nodeType===3&&n.hasAttribute("data-full")){ t.nodeValue=n.getAttribute("data-full"); n.removeAttribute("data-full"); n.removeAttribute("title"); }
-    n.classList.remove("is-cond"); if(!cut(n)) return;
+    n.classList.remove("is-cond"); n.classList.remove("is-tight"); if(!cut(n)) return;
     n.classList.add("is-cond"); if(!cut(n)||!t||t.nodeType!==3) return;
     var full=t.nodeValue, ini=iniText(full); if(ini!==full){ n.setAttribute("data-full",full); n.setAttribute("title",full.trim()); t.nodeValue=ini; }
+    if(cut(n)) n.classList.add("is-tight");   /* (still cut: "J. Lawre..." beside a gap and a tag on the TV, three points short; index.html: a little smaller, never under 14px) */
   }); }
   go(); if(window.requestAnimationFrame) requestAnimationFrame(go);
   condReady(function(){ if(root.isConnected) go(); });   /* review fix: measured again once the condensed face has loaded (a fallback face measured first can take an initial for nothing) */
