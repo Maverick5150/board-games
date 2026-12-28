@@ -101,7 +101,7 @@ function personOf(kind,seed){
   return { kind:kind||"reporter", seed:seed|0, r:r,
     skin:[0.820,0.640,0.545], cheek:[0.875,0.505,0.465], shade:[0.60,0.40,0.32], lite:[0.95,0.82,0.72],
     lip:[0.862,0.482,0.482], brow:[0.425,0.332,0.243],
-    iris:[0.215,0.420,0.665], irisIn:[0.520,0.735,0.900],
+    iris:[0.160,0.335,0.585], irisIn:[0.400,0.625,0.830],
 
     hairC:[0.838,0.732,0.585], hairHi:[0.980,0.930,0.830], hairLo:[0.590,0.462,0.335],
 
@@ -232,7 +232,7 @@ async function buildLady(o){
   const M=(a,y,f)=>[f,y,a];                                  /* body design frame -> model */
   const HM=(a,y,f)=>[H0[0]+f,Y0+y,H0[2]+a];                  /* head design frame -> model */
   const J=i=>BONES[i][2], pt=(F,i)=>[F.P[i*3],F.P[i*3+1],F.P[i*3+2]];
-  const SK={ skin:[0.52,0,1], lip:[0.40,0,0.85], wet:[0.22,0,0.6], inside:[1,0,0.3], rim:[0.70,0,0.85], sclera:[0.46,0,0.35], cornea:[0.62,0,0], cloth:[0.86,0,0], yoga:[0.84,0,0], leather:[0.52,0,0], metal:[0.38,0.75,0], plastic:[0.30,0,0], gloss:[0.12,0,0], nail:[0.24,0,0.4], teeth:[0.36,0,0.3], hair:[0.5,0,0], paper:[0.5,0,0] };
+  const SK={ skin:[0.52,0,1], lip:[0.40,0,0.85], wet:[0.22,0,0.6], inside:[1,0,0.3], rim:[0.70,0,0.85], sclera:[0.46,-1,0.35], cornea:[0.62,-1,0], cloth:[0.86,0,0], yoga:[0.84,0,0], leather:[0.52,0,0], metal:[0.38,0.75,0], plastic:[0.30,0,0], gloss:[0.12,0,0], nail:[0.24,0,0.4], teeth:[0.36,0,0.3], hair:[0.5,0,0], paper:[0.5,0,0] };
   const W1=b=>[[b,1]], ONE=[1,1,1], g3=[0,0,0], g4=[0,0,0];
 
   /* ===== THE HEAD ===== */
@@ -627,13 +627,13 @@ async function buildLady(o){
   await step("legs");
 
   /* ===== THE EAR PIECE: a small bud in the ear on the lens's side, a clear tube over it, behind it and down into the shirt ===== */
-  { const pts=[[-0.0748,-0.0004,0.0002],[-0.0772,0.0105,-0.0026],[-0.0772,0.0236,-0.0098],[-0.0730,0.0256,-0.0195],[-0.0690,0.0120,-0.0290],[-0.0640,-0.0120,-0.0350],[-0.0570,-0.0400,-0.0480],[-0.0480,-0.0700,-0.0600]], NR=LITE?3:5, i0=G.I.length, ids=[], NK=(a,y,f)=>HF(a,y,f), clear=[0.46,0.300,0.235];
+  { const pts=[[-0.0748,-0.0004,0.0002],[-0.0772,0.0105,-0.0026],[-0.0772,0.0236,-0.0098],[-0.0730,0.0256,-0.0195],[-0.0690,0.0120,-0.0290],[-0.0640,-0.0120,-0.0350],[-0.0570,-0.0400,-0.0480],[-0.0480,-0.0700,-0.0600]], NR=LITE?3:5, i0=G.I.length, ids=[], NK=(a,y,f)=>HF(a,y,f), clear=[0.42,0.268,0.205];
     pts.forEach((q,k)=>{ if(k>4){ const d=NK(q[0],q[1],q[2])-0.0014; grad(NK,q[0],q[1],q[2],g3); q[0]-=g3[0]*d; q[1]-=g3[1]*d; q[2]-=g3[2]*d; } });
     if(LITE) pts.length=5;   /* (on a TV stick the tube ends behind the ear: down the neck it is half a picture point wide and reads as a stray line) */
-    for(let k=0;k<pts.length;k++){ const e=pts[k], t=nrm3(sub3(pts[Math.min(k+1,pts.length-1)],pts[Math.max(k-1,0)])), d1=t[1], u=nrm3([-t[0]*d1,1-t[1]*d1,-t[2]*d1]), v=cross3(t,u), r=0.0008, wn=sst(-0.09,-0.15,e[1]), id=[];
+    for(let k=0;k<pts.length;k++){ const e=pts[k], t=nrm3(sub3(pts[Math.min(k+1,pts.length-1)],pts[Math.max(k-1,0)])), d1=t[1], u=nrm3([-t[0]*d1,1-t[1]*d1,-t[2]*d1]), v=cross3(t,u), r=LITE?0.0011:0.0008, wn=sst(-0.09,-0.15,e[1]), id=[];
       for(let i=0;i<=NR;i++){ const an=i/NR*TAU, ca=Math.cos(an), sa=Math.sin(an), n=[u[0]*ca+v[0]*sa,u[1]*ca+v[1]*sa,u[2]*ca+v[2]*sa]; id.push(G.v(HM(e[0]+n[0]*r,e[1]+n[1]*r,e[2]+n[2]*r),[n[2],n[1],n[0]],UV(RC.white,0.5,0.5),clear,[[B.head,1-wn],[B.neck,wn*0.4],[B.chest,wn*0.6]],SK.paper,null,17)); } ids.push(id); }
     for(let k=0;k+1<ids.length;k++) for(let i=0;i<NR;i++) G.quad(ids[k][i],ids[k+1][i],ids[k+1][i+1],ids[k][i+1]);
-    { const NB=LITE?7:12, c=[-0.0746,-0.0040,0.0002], r0=[], r1=[]; for(let i=0;i<=NB;i++){ const an=i/NB*TAU, ca=Math.cos(an), sa=Math.sin(an); r0.push(G.v(HM(c[0]+0.0026,c[1]+ca*0.0050,c[2]+sa*0.0044),[sa*0.95,ca*0.95,-0.30],UV(RC.white,0.5,0.5),[0.25,0.140,0.105],W1(B.head),SK.paper,null,17)); r1.push(G.v(HM(c[0]-0.0002,c[1]+ca*0.0032,c[2]+sa*0.0028),[sa*0.62,ca*0.62,-0.78],UV(RC.white,0.5,0.5),[0.37,0.225,0.170],W1(B.head),SK.paper,null,17)); }
+    { const NB=LITE?7:12, c=[-0.0746,-0.0040,0.0002], r0=[], r1=[]; for(let i=0;i<=NB;i++){ const an=i/NB*TAU, ca=Math.cos(an), sa=Math.sin(an); r0.push(G.v(HM(c[0]+0.0026,c[1]+ca*0.0050,c[2]+sa*0.0044),[sa*0.95,ca*0.95,-0.30],UV(RC.white,0.5,0.5),[0.345,0.205,0.155],W1(B.head),SK.paper,null,17)); r1.push(G.v(HM(c[0]-0.0002,c[1]+ca*0.0032,c[2]+sa*0.0028),[sa*0.62,ca*0.62,-0.78],UV(RC.white,0.5,0.5),[0.37,0.225,0.170],W1(B.head),SK.paper,null,17)); }
       const cp=G.v(HM(c[0]-0.0013,c[1],c[2]),[0,0,-1],UV(RC.white,0.5,0.5),[0.41,0.255,0.195],W1(B.head),SK.paper,null,17); for(let i=0;i<NB;i++){ G.quad(r0[i],r1[i],r1[i+1],r0[i+1]); G.tri(r1[i],cp,r1[i+1]); } }
     G.orient(i0); }
   await step("bits");
@@ -821,7 +821,7 @@ function assemble(THREE,D,T0,how){
   const mkGeo=(g,tang)=>{ const ge=new THREE.BufferGeometry(); ge.setAttribute("position",BA(g.P,3)); ge.setAttribute("normal",BA(g.N,3)); ge.setAttribute("uv",BA(g.U,2));
     ge.setAttribute("color",BA(g.C,3)); ge.setAttribute("skinIndex",BA(g.SI,4)); ge.setAttribute("skinWeight",BA(g.SW,4)); if(!tang) ge.setAttribute("aSurf",BA(g.S,3)); ge.setAttribute("aVis",BA(g.V,4));
     if(tang) ge.setAttribute("aTan",BA(g.T,3)); ge.setIndex(BA(g.I,1)); ge.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1,0),2.5); return ge; };
-  const LU={crew:{value:new THREE.Vector4(0,1,0,0)},gain:{value:1},cut:{value:0.06}}, bodyM=skinMaterial(THREE,tex,LITE,LU), hairM=hairMaterial(THREE,tex,LITE,P,LU), softM=LITE?null:hairMaterial(THREE,tex,LITE,P,LU,true), crew=crewLamp(THREE,LU,root,LITE,D.FP,bones[B.head]);
+  const LU={crew:{value:new THREE.Vector4(0,1,0,0)},gain:{value:1},eye:{value:0.3},cut:{value:0.06}}, bodyM=skinMaterial(THREE,tex,LITE,LU), hairM=hairMaterial(THREE,tex,LITE,P,LU), softM=LITE?null:hairMaterial(THREE,tex,LITE,P,LU,true), crew=crewLamp(THREE,LU,root,LITE,D.FP,bones[B.head]);
   const body=new THREE.SkinnedMesh(mkGeo(G,false),bodyM), hair=new THREE.SkinnedMesh(mkGeo(HG,true),hairM), soft=softM?new THREE.SkinnedMesh(hair.geometry,softM):null;   /* (soft: strong devices draw without multisampling, there the fine edges of the hair are blended in a second draw of the same hair) */
   for(const m of soft?[body,hair,soft]:[body,hair]){ m.frustumCulled=false; self.add(m); m.bind(skel,new THREE.Matrix4()); m.castShadow=!LITE&&m!==soft; }
   if(soft){ soft.name="mx-lady-hair-soft"; soft.renderOrder=2; }   /* (her own shade is worked out already: the shadow map would lay blots on her neck) */
@@ -879,7 +879,7 @@ if(typeof document==="undefined"&&typeof self!=="undefined"&&typeof WorkerGlobal
    mxSeen: how much of the light from the side d reaches this point (worked out when she was built). How strong each is on her: d the lamps, f the camera's lamp, a the sky, r the light banks behind and above her (a bright edge on hair and shoulders), b the brown light that comes
    up from the dirt: the game's film makes a small step in the light a big one, a face needs small steps. mxCrew: the TV crew's own lamp (its side, its strength), mxGain: the lens's iris; crewLamp below works both out */
 /* the iris: how much light her face should get in the middle (fill) and at least on its dark side (low, as a share of the lit one), how strong the crew's lamp may be, and where the iris aims */
-const IRIS={fill:1.00,low:0.62,lamp:0.90,goal:1.26};
+const IRIS={fill:1.00,low:0.62,lamp:0.90,goal:1.26}, EYE0=0.300;   /* (EYE0: the light an eyeball gets in the middle; it follows the place only by a third of the way: blue stays blue) */
 const LAMP={d:"0.500",f:"0.028",a:"0.330",r:"0.150",b:"0.100"};
 const LIT_V=[`#include <common>
 attribute vec4 aVis; varying vec4 vVis;`,`#include <skinnormal_vertex>
@@ -891,7 +891,8 @@ attribute vec4 aVis; varying vec4 vVis;`,`#include <skinnormal_vertex>
 const LIT_F=`uniform vec4 mxCrew; uniform float mxGain; varying vec4 vVis;
 	float mxSeen( const in vec3 d ) { return smoothstep( 0.06, 0.94, vVis.w + dot( vVis.xyz, d ) ); }
 	vec3 mxWhite( const in vec3 c, const in float k ) { return mix( c, vec3( dot( c, vec3( 0.3, 0.6, 0.1 ) ) ), k ); }`;
-const MAPS_F="#include <lights_fragment_maps>\n\t#if defined( USE_ENVMAP ) && defined( STANDARD )\n\tiblIrradiance = vec3( 0.0 );\n\t#endif", IRIS_F="outgoingLight *= mxGain;\n\t#include <opaque_fragment>";
+const MAPS_F="#include <lights_fragment_maps>\n\t#if defined( USE_ENVMAP ) && defined( STANDARD )\n\tiblIrradiance = vec3( 0.0 );\n\t#endif", IRIS_F="outgoingLight *= mxGain;\n\t#include <opaque_fragment>",
+  EYE_F="if( vSurf.y < - 0.5 ) { vec3 mxQ = vec3( 0.3, 0.6, 0.1 ); outgoingLight *= pow( max( dot( outgoingLight, mxQ ) * mxGain / ( dot( diffuseColor.rgb, mxQ ) + 0.01 ), 0.02 * mxEye ) / mxEye, - 0.65 ); }\n\t";
 /* THE CREW'S LAMP AND THE IRIS: the same sums as in the shader, for twenty places of her face as it is turned now: what arrives there from the place's lamps and sky. Too little on the side the lens sees, or one side much darker than the other (the sun stands behind or beside her):
    the crew's lamp beside the camera makes up for it; too much: the iris closes. So her face is well lit from every side, in a stadium as in a field, on a Fire TV as on a strong computer. Worked out when she is drawn, nothing is allocated */
 function crewLamp(THREE,LU,root,lite,FP,head){ const lum=c=>0.3*c.r+0.6*c.g+0.1*c.b, V=()=>new THREE.Vector3(), a=V(), b=V(), bw=V(), fx=V(), v=V(), hv=V(), d=V(), bk=V(), NP=FP.length/7, E=new Float64Array(NP), C=new Float64Array(NP), W=new Float64Array(NP), Q=new Float64Array(NP*7), DD=new Float64Array(24), DE=new Float64Array(8);
@@ -908,11 +909,11 @@ function crewLamp(THREE,LU,root,lite,FP,head){ const lum=c=>0.3*c.r+0.6*c.g+0.1*
     if(!(sw>0)) return; for(let i=0;i<NP;i++){ const w=W[i]/sw; mean+=w*E[i]; hot+=w*E[i]*E[i]; cm+=w*C[i]; } hot/=Math.max(mean,1e-6); let wd=0; for(let i=0;i<NP;i++) if(W[i]>0){ const w=W[i]/sw/Math.pow(Math.max(E[i],0.02),2); wd+=w; if(wd>0){ cd+=w*C[i]; } ch+=W[i]/sw*E[i]/Math.max(mean,1e-6)*C[i]; } dark=0; for(let i=0;i<NP;i++) if(W[i]>0) dark+=W[i]/sw/Math.pow(Math.max(E[i],0.02),2)/wd*E[i]; cd/=wd;
     const l1=(IRIS.fill-mean)/Math.max(cm,0.05), l2=cd-IRIS.low*ch>0.05?(IRIS.low*hot-dark)/(cd-IRIS.low*ch):0; let lamp=clamp(Math.max(l1,l2),0,IRIS.lamp); const M=mean+lamp*cm, T=hot+lamp*ch; let g=clamp(IRIS.goal/Math.max(0.5*M+0.5*T,1e-3),0.35,1.25);
     if(g0>0&&v.x*lx+v.z*lz>0.9985){ g=g0+(g-g0)*0.08; lamp=w0+(lamp-w0)*0.08; } g0=g; w0=lamp; lx=v.x; lz=v.z;   /* (slowly within a picture, at once with a cut) */
-    LU.gain.value=g; b.copy(bw).transformDirection(cam.matrixWorldInverse); LU.crew.value.set(b.x,b.y,b.z,lamp/ex); }; }
+    LU.gain.value=g; LU.eye.value=EYE0/ex; b.copy(bw).transformDirection(cam.matrixWorldInverse); LU.crew.value.set(b.x,b.y,b.z,lamp/ex); }; }
 /* the sky's light and the camera's lamp, after the lamps are done */
 const litEnd=(shine,K)=>`#include <lights_fragment_begin>
-	{ vec3 mxN = geometryNormal, mxE = geometryViewDir, mxUp = ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz; float mxSky = 0.42 + 0.58 * mxSeen( normalize( mxN + 0.6 * mxUp ) );
-	irradiance = mxWhite( irradiance, ${shine?'mix( 0.80, 0.3, step( 0.01, vSurf.z ) )':'0.90'} ) * ${K.a} * mxSky${shine?'':' * vec3( 1.07, 1.0, 0.92 )'};${shine?' if( vSurf.z < 0.01 ) irradiance *= mix( vec3( 1.10, 1.0, 0.89 ), vec3( 1.0 ), mxSky );':''}
+	{ vec3 mxN = geometryNormal, mxE = geometryViewDir, mxUp = ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz; float mxSky = ${shine?'mix( 0.42, 0.54, vSurf.z )':'0.42'}; mxSky += ( 1.0 - mxSky ) * mxSeen( normalize( mxN + 0.6 * mxUp ) );
+	irradiance = mxWhite( irradiance, ${shine?'mix( 0.80, 0.58, step( 0.01, vSurf.z ) )':'0.90'} ) * ${K.a} * mxSky${shine?'':' * vec3( 1.07, 1.0, 0.92 )'};${shine?' if( vSurf.z < 0.01 ) irradiance *= mix( vec3( 1.10, 1.0, 0.89 ), vec3( 1.0 ), mxSky );':''}
 	#if ( NUM_DIR_LIGHTS > 0 )
 	vec3 mxSum = vec3( 0.0 ); for( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) mxSum += directionalLights[ i ].color;
 	float mxFr = saturate( dot( mxN, mxE ) );
@@ -936,7 +937,7 @@ function patchDirect(chunk,body){ const a="\tfloat dotNL = saturate( dot( geomet
 function litVertex(vs){ return vs.replace("#include <common>",LIT_V[0]).replace("#include <skinnormal_vertex>",LIT_V[1]); }
 /* skin only: the white shirt throws light up under the chin, the lips and the nose; the blood keeps the shade warm */
 const SKIN_BOUNCE=`
-	{ irradiance *= mix( vec3( 1.0 ), vec3( 1.10, 1.035, 0.955 ), vSurf.z );
+	{ irradiance *= mix( vec3( 1.0 ), vec3( 1.13, 1.02, 0.915 ), vSurf.z );
 	#if ( NUM_DIR_LIGHTS > 0 )
 	vec3 mxS = vec3( 0.0 ); for( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) mxS += directionalLights[ i ].color;
 	float mxDn = saturate( 0.25 - dot( geometryNormal, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ) / 1.25;
@@ -946,16 +947,16 @@ const SKIN_BOUNCE=`
 function skinMaterial(THREE,tex,lite,LU){ const K=LAMP;
   const m=new THREE.MeshStandardMaterial({map:tex,vertexColors:true,roughness:1,metalness:0,envMapIntensity:0.15});
   m.polygonOffset=true; m.polygonOffsetFactor=1; m.polygonOffsetUnits=0;   /* (triangles seen edge-on step back a little: none of them shines through from behind at a single point) */
-  m.onBeforeCompile=sh=>{ sh.uniforms.mxCrew=LU.crew; sh.uniforms.mxGain=LU.gain;
+  m.onBeforeCompile=sh=>{ sh.uniforms.mxCrew=LU.crew; sh.uniforms.mxGain=LU.gain; sh.uniforms.mxEye=LU.eye;
     sh.vertexShader=litVertex(sh.vertexShader).replace("attribute vec4 aVis;","attribute vec3 aSurf;\nvarying vec3 vSurf;\nattribute vec4 aVis;").replace("#include <begin_vertex>","#include <begin_vertex>\nvSurf = aSurf;");
     let pd=patchDirect(THREE.ShaderChunk.lights_physical_pars_fragment,SKIN_DIRECT(K));
     if(pd) pd=pd.replace("reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );","reflectedLight.directDiffuse += mxIrr * BRDF_Lambert( material.diffuseColor );");
-    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vSurf;\n"+LIT_F).replace("#include <roughnessmap_fragment>","float roughnessFactor = vSurf.x * mix( 0.52, 1.0, vSurf.z > 0.01 ? sampledDiffuseColor.a : 1.0 );   // (the picture's fourth number: on skin where it shines, on cloth the height of its folds)")
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec3 vSurf; uniform float mxEye;\n"+LIT_F).replace("#include <roughnessmap_fragment>","float roughnessFactor = vSurf.x * mix( 0.52, 1.0, vSurf.z > 0.01 ? sampledDiffuseColor.a : 1.0 );   // (the picture's fourth number: on skin where it shines, on cloth the height of its folds)")
       .replace("#include <normal_fragment_maps>",`#include <normal_fragment_maps>
 	{ vec2 mxU = dFdx( vMapUv ), mxW = dFdy( vMapUv ); vec3 mxSx = dFdx( - vViewPosition ), mxSy = dFdy( - vViewPosition );
 	vec2 mxDh = ( vec2( texture2D( map, vMapUv + mxU ).a, texture2D( map, vMapUv + mxW ).a ) - sampledDiffuseColor.a ) * 0.012 * step( vSurf.z, 0.01 );
 	vec3 mxR1 = cross( mxSy, normal ), mxR2 = cross( normal, mxSx ); float mxDe = dot( mxSx, mxR1 );
-	normal = normalize( abs( mxDe ) * normal - sign( mxDe ) * ( mxDh.x * mxR1 + mxDh.y * mxR2 ) + normal * 1e-12 ); }`).replace("#include <metalnessmap_fragment>","float metalnessFactor = vSurf.y;").replace("#include <lights_fragment_begin>",litEnd(true,K)+SKIN_BOUNCE).replace("#include <lights_fragment_maps>",MAPS_F).replace("#include <opaque_fragment>",IRIS_F);
+	normal = normalize( abs( mxDe ) * normal - sign( mxDe ) * ( mxDh.x * mxR1 + mxDh.y * mxR2 ) + normal * 1e-12 ); }`).replace("#include <metalnessmap_fragment>","float metalnessFactor = max( vSurf.y, 0.0 );").replace("#include <lights_fragment_begin>",litEnd(true,K)+SKIN_BOUNCE).replace("#include <lights_fragment_maps>",MAPS_F).replace("#include <opaque_fragment>",EYE_F+IRIS_F);
     if(pd) sh.fragmentShader=sh.fragmentShader.replace("#include <lights_physical_pars_fragment>",pd);
   };
   m.customProgramCacheKey=()=>"mx-lady-b9-skin"+(lite?"-lo":"");
@@ -1052,7 +1053,7 @@ function paintAtlas(X,P,o){
       for(const [s0,s1,w,al] of [[0.02,1.05,2.8,0.06],[0.10,1.00,2.4,0.09],[0.20,0.92,2.0,0.09],[0.05,1.03,1.2,0.10],[0.13,0.97,1.2,0.14],[0.24,0.88,1.1,0.14]]) line(row(s0,s1,fold,true),w,[0.42,0.265,0.215],al);
       { const p=E(0.45,1.7,true); blot(p[0],p[1],12,3.2,P.lite,0.28); } bm(sd*(EYE.a-0.0172),EYE.y-0.0032,0.0034,0.0032,P.lite,0.09); bm(sd*0.0450,0.0262,0.0095,0.0026,P.lite,0.20,sd*-0.10);
       { const L=row(0.07,1.0,s=>0.30,true), n=L.length-1; for(let k=0;k<n;k++){ const u=k/n; line([L[k],L[k+1]],lerp(2.2,4.0,u),dk,0.13*sst(0,0.3,u)); line([L[k],L[k+1]],lerp(0.9,1.8,sst(0,0.70,u)),dk,lerp(0.40,0.66,sst(0,0.4,u))*lerp(1,0.55,sst(0.82,1,u))); } const e=E(1.0,0.25,true); line([L[n-1],e],1.1,dk,0.20); }
-      line(row(0.36,1.0,s=>-0.55,false),1.5,[0.40,0.250,0.205],0.26); line(row(0.64,1.02,s=>-0.6,false),1.6,[0.32,0.200,0.165],0.22);
+      line(row(0.26,1.0,s=>-0.55,false),1.6,[0.40,0.250,0.205],0.32); line(row(0.64,1.02,s=>-0.6,false),1.6,[0.32,0.200,0.165],0.22);
       for(let k=0;k<17;k++){ const s=lerp(0.24,0.98,(k+0.3*rf())/16.5), l=(1.2+1.3*s)*(0.75+0.5*rf()), p=E(s,-0.4,false), q=E(s+0.030*(s-0.3)+0.014*(rf()-0.5),-0.4-l,false); X.strokeStyle=rgba(dk,0.19); X.lineWidth=0.55; X.beginPath(); X.moveTo(p[0],p[1]); X.lineTo(q[0],q[1]); X.stroke(); } }
     /* the brows: a soft shade first, then many short hairs that stand up a little at the inner end, where they are few and fine, and lie along the gentle arch */
     for(const sd of [-1,1]){ const by=u=>0.0296+0.0044*sst(-0.15,0.68,u)-0.0050*sst(0.60,1.08,u), ba=u=>sd*lerp(0.0150,0.0535,u), th=u=>lerp(0.0046,0.0039,sst(0.25,0.68,u))*lerp(1,0.26,sst(0.58,1,u)), full=u=>sst(-0.10,0.36,u)*(1-0.42*sst(0.62,1,u));
@@ -1081,7 +1082,7 @@ function paintAtlas(X,P,o){
   });
   /* ---- the eye: the white (never pure: warm, greyer and rosier towards the corners, the upper lid's shade on it), the blue iris (fibres, lighter low down where the light falls through it, a dark soft rim), a wide pupil (it is evening), one small light ---- */
   clip(R.eye,()=>{ const e=R.eye, cx=e[0]+64, cy=e[1]+64; X.fillStyle="#cdc0b4"; X.fillRect(e[0],e[1],e[2],e[3]);
-    let g=X.createRadialGradient(cx,cy,28,cx,cy,60); g.addColorStop(0,"rgba(132,92,80,0)"); g.addColorStop(0.36,"rgba(146,104,90,0.26)"); g.addColorStop(0.72,"rgba(140,88,76,0.62)"); g.addColorStop(1,"rgba(120,66,60,0.85)"); X.fillStyle=g; X.fillRect(e[0],e[1],e[2],e[3]);
+    let g=X.createRadialGradient(cx,cy,28,cx,cy,60); g.addColorStop(0,"rgba(132,92,80,0)"); g.addColorStop(0.36,"rgba(156,112,98,0.24)"); g.addColorStop(0.72,"rgba(170,112,98,0.55)"); g.addColorStop(1,"rgba(164,98,88,0.80)"); X.fillStyle=g; X.fillRect(e[0],e[1],e[2],e[3]);
     for(let i=0;i<8;i++){ const side=i&1?-1:1, an=(side<0?PI:0)+(rf()-0.5)*0.8, r0=40+rf()*9; X.strokeStyle="rgba(176,80,78,"+(0.05+0.07*rf())+")"; X.lineWidth=0.6; X.beginPath(); X.moveTo(cx+Math.cos(an)*62,cy+Math.sin(an)*62); X.quadraticCurveTo(cx+Math.cos(an+0.15)*(r0+10),cy+Math.sin(an+0.15)*(r0+10),cx+Math.cos(an+0.08)*r0,cy+Math.sin(an+0.08)*r0); X.stroke(); }
     /* the iris: 12.6 mm across; a dark soft rim, a clear blue ring, a middling pupil: from two metres away these are one or two points of the picture each, so each is drawn plainly */
     const ir=23.6; g=X.createRadialGradient(cx,cy,ir-3.4,cx,cy,ir+2.0); g.addColorStop(0,"rgba(18,30,52,0.95)"); g.addColorStop(0.55,"rgba(24,38,62,0.62)"); g.addColorStop(1,"rgba(70,80,98,0)"); X.fillStyle=g; X.beginPath(); X.arc(cx,cy,ir+2.0,0,TAU); X.fill();
@@ -1104,7 +1105,7 @@ function paintAtlas(X,P,o){
     skinBase(c,10,rf); X.fillStyle=rgba(P.cheek,0.13); X.fillRect(c[0],c[1],c[2],c[3]); sp(0.001,-0.0195,0.0095,0.0085,P.cheek,0.30); sp(0.004,0.0210,0.0110,0.0070,P.cheek,0.24); sp(0.016,0.004,0.0050,0.0130,P.cheek,0.16);
     for(let y=0;y<h0;y++) for(let x=0;x<w0;x++){ const v=0.0310-((x+0.5)/c[2]-0.02)/0.90*0.0600, w=((y+0.5)/c[3]-0.02)/0.96*0.0420-0.0165; H[y*w0+x]=1000*earH(w,v)*sst(1.12,0.98,Math.hypot(w,v)/earR(Math.atan2(v,w))); }
     const Dd=X.getImageData(c[0],c[1],w0,h0), d=Dd.data; for(let y=0;y<h0;y++) for(let x=0;x<w0;x++){ let m=0, n=0; for(let j=-5;j<=5;j+=1) for(let i=-6;i<=6;i+=2){ const yy=y+j, xx=x+i; if(yy<0||yy>=h0||xx<0||xx>=w0) continue; m+=H[yy*w0+xx]; n++; } const q=m/n-H[y*w0+x], k=clamp(q*0.19,0,0.52), l=clamp(-q*0.10,0,0.24), z=(y*w0+x)*4; for(let u=0;u<3;u++){ const sh=[0.50,0.27,0.215][u]*255; d[z+u]+=(sh-d[z+u])*k; d[z+u]+=([0.95,0.80,0.70][u]*255-d[z+u])*l; } } X.putImageData(Dd,c[0],c[1]);
-    sp(-0.0040,-0.0030,0.0062,0.0082,[0.44,0.215,0.175],0.42); sp(-0.0066,-0.0058,0.0030,0.0042,[0.20,0.080,0.065],0.62);
+    sp(-0.0040,-0.0030,0.0062,0.0082,[0.47,0.240,0.195],0.36); sp(-0.0066,-0.0058,0.0030,0.0042,[0.27,0.115,0.092],0.50);
     noise(c,0.016,1.0,null,rf); });
   clip(R.chest,()=>{ const c=R.chest; skinBase(c,40); blot(c[0]+c[2]*0.5,c[1]+c[3]*0.50,c[2]*0.22,c[3]*0.30,[0.90,0.60,0.52],0.10);
     /* the shade the neck band lays on the skin (where it lies: worked out for every column), darker under the cloth; in the middle of the V the soft line where the two sides of the bust meet, a little light on each */
@@ -1401,7 +1402,8 @@ function createPose(THREE,self,bones,hf,P,shadow){
     const goT=clamp(+st.go||0,0,1); S.mic=glide(10,goT,6.6,dt); S.micV=G2[11]; const u=sst(0,1,clamp(S.mic,0,1));
 
     /* WHERE SHE LOOKS: at him; into the lens at her first words and now and then; for a moment at her cards */
-    if(first) S.nq=0; if(ask>0.5&&!S.was&&(S.nq++===0||r()<0.20)){ S.look=1; S.lookT=T+1.3+r()*0.9; S.bT=Math.min(S.bT,T+0.10); } S.was=ask>0.5; if(talk<0.5) S.his=T; else if(S.look===1&&T-S.his<4) S.lookT=Math.min(S.lookT,T+0.10);
+    const air=st.air|0; if(first) S.air=0; if(air!==S.air){ if(air){ S.look=1; S.lookT=T+(air===2?1.5+0.5*r():99); S.bT=Math.min(S.bT,T+0.10); } else if(S.look===1) S.lookT=Math.min(S.lookT,T+0.15); if(S.air===1||(air===1&&T>3)){ S.nod=0.001; S.nodA=0.060; S.nodN=0; } S.air=air; }
+    else if(!air&&ask>0.5&&!S.was&&r()<0.12){ S.look=1; S.lookT=T+0.9+r()*0.6; S.bT=Math.min(S.bT,T+0.10); } S.was=ask>0.5; if(talk<0.5) S.his=T; else if(S.look===1&&T-S.his<4) S.lookT=Math.min(S.lookT,T+0.10);
     if(T>S.lookT){ if(S.look!==0){ S.look=0; S.lookT=T+7+r()*9; S.bT=Math.min(S.bT,T+0.12); } else if(talk>0.5&&T-S.his<4) S.lookT=S.his+4+r()*4; else if(r()<(talk>0.5?0.12:0.36)){ S.look=1; S.lookT=T+1.0+r()*0.8; } else { S.look=2; S.lookT=T+0.55+r()*0.5; } }
     if(T>S.sacT){ S.sx=(r()-0.5)*0.040; S.sy=(r()-0.5)*0.024; S.sacT=T+0.5+r()*1.7; }
     const look=S.look, gaze=tv[2]; if(look===1) gaze.copy(camL); else if(look===2) gaze.set(0.30-bk,1.03,-0.17); else gaze.set(S.gx+S.sx*0.4,S.gy+0.078+0.30*low+S.sy,S.gz+S.sx);

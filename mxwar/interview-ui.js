@@ -57,6 +57,7 @@ function play(G,o){
   NOW.skip=function(){ finish(true); }; var st={ pi:0, si:0, dead:false, timer:0, tick:0, t0:0, shown:0, skipped:false, step:null, tone:0, key:"", env:null, wall0:0, rider:false, tm:[], ex:0 }, total=0; plans.forEach(function(p){ total+=p.ms; });
   var B=MX.BoothClips;
   function say(level,talking,tone,ask,key){ try{ if(o.V.interviewSay) o.V.interviewSay(level,talking,tone,ask,key); }catch(e){} }
+  function mic(x){ try{ if(o.V.interviewMic) o.V.interviewMic(!!(x&&x.who.charAt(0)==="V")); }catch(e){} }   /* (the microphone goes to whoever speaks next while the last words before are still being said: it is there when he begins) */
   function later(f,ms){ var h=setTimeout(function(){ if(!st.dead) f(); },ms); st.tm.push(h); return h; }
   function clearAll(){ st.tm.forEach(clearTimeout); st.tm.length=0; clearTimeout(st.timer); }
   function finish(skipped){ if(st.dead) return; st.dead=true; NOW.cur=null; NOW.skip=null; try{ if(o.onStep) o.onStep(null); }catch(e){} st.skipped=!!skipped; clearAll(); clearInterval(st.tick); say(0,false); try{ if(B&&B.stop) B.stop(); }catch(e){} try{ if(o.V.clipStop) o.V.clipStop(); }catch(e){} try{ o.V.interviewStop(); }catch(e){} doc.removeEventListener("keydown",onKey,true); if(root.parentNode) root.parentNode.removeChild(root); try{ doc.body.classList.remove("mx-iv"); var hk2=doc.getElementById("hintOk"); if(hk2&&o.hk0!=null) hk2.textContent=o.hk0; try{ g.dispatchEvent(new g.Event("resize")); }catch(e){} }catch(e){} if(o.done) try{ o.done({shown:st.shown,skipped:!!skipped,ms:Date.now()-st.t0}); }catch(e){} }
@@ -94,13 +95,13 @@ function play(G,o){
     say(Math.max(0,Math.min(1,v)),st.rider,st.tone,!st.rider,st.key); }
   function nextStep(){
     if(st.dead) return; var p=plans[st.pi], s=p.steps[st.si]; if(!s){ st.pi++; elCap.innerHTML=""; say(0,false); try{ o.V.clipStop(); }catch(e){} st.timer=setTimeout(nextPlan,700); return; }
-    st.si++; st.step=s; st.env=null; st.on=false; st.wall0=Date.now(); var rider=s.who.charAt(0)==="V"; st.rider=rider; st.tone=toneOf(s,p); st.key=(s.ks&&s.ks[0])||s.key||"";
+    st.si++; st.step=s; st.env=null; st.on=false; st.wall0=Date.now(); var rider=s.who.charAt(0)==="V"; st.rider=rider; st.tone=toneOf(s,p); st.key=rider?(s.ks&&s.ks[0])||s.key||"":p.lady&&s.who!=="L"?"booth":/^I'm here with|is with me now/.test(s.text)?"on air":s.key||"";   /* (the booth speaks to her: she listens; her first words are for the people at home) */
     /* the next line is loaded while this one is spoken (the sound begins at once when its turn comes) */
     try{ if(B&&B.warm){ var n1=p.steps[st.si], n2=p.steps[st.si+1]; if(n1) B.warm(lineOf(n1)); if(n2&&n2.units) B.warm(lineOf(n2)); } }catch(e){}
-    var over=false, shown=false, adv=function(){ if(over||st.dead) return; over=true; clearTimeout(st.timer); st.timer=setTimeout(nextStep,rider?240:150); };
+    mic(s); var over=false, shown=false, adv=function(){ if(over||st.dead) return; over=true; mic(p.steps[st.si]); clearTimeout(st.timer); st.timer=setTimeout(nextStep,rider?240:150); };
     var showIt=function(){ if(shown||st.dead) return; shown=true; st.on=true; st.wall0=Date.now(); st.env=envOf(B); var dur=st.env?st.env.total*1000:Math.max(900,s.ms);
       elCap.innerHTML="<em>"+esc(who(s.who,p))+"</em>"+esc(s.text); NOW.cur={who:who(s.who,p),text:s.text}; try{ if(o.onStep) o.onStep(NOW.cur); }catch(e){}
-      if(!rider) say(0,false,st.tone,true,st.key); else say(0.4,true,st.tone,false,st.key); cutsFor(p,s,rider,dur); };
+      if(!rider) say(0,false,st.tone,true,st.key); else say(0.4,true,st.tone,false,st.key); cutsFor(p,s,rider,dur); if(!rider) later(function(){ if(st.step===s) mic(p.steps[st.si]); },Math.max(400,dur-300)); };
     var md="voice", ok=false, V=g.BGVoice; try{ md=MX.Booth.stored().mode; }catch(e){}
     if(md==="captions"){ showIt(); st.timer=setTimeout(adv,Math.max(900,s.ms)); return; }
     try{ if(B&&B.on&&B.on()){ ok=!!(s.units&&s.units.every(function(u){ return B.has(s.who,u); }))&&B.play(lineOf(s,p),adv,showIt); } else if(V&&V.speak) ok=V.speak(s.text,{who:rider?"b":"a",ttl:6000,onStart:showIt,onEnd:adv})!=null; }catch(e){ ok=false; }
