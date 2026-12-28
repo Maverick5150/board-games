@@ -289,7 +289,7 @@ export function createFinish(o){
 
   /* once a frame, after the riders: the fire and the flashes */
   function frame(dt,tw){ if(!FL) return; if(V.mode==="gate"||prime>0){ if(V.mode!=="gate") prime--; else prime=Math.min(prime,1); FL.me.visible=true; for(let j=0;j<NJ;j++) FL.J[j].set(0,0,0,0); FL.U.uFl.value=0; return; }   /* (at the gate, with nothing to see: the shader is ready long before it is needed) */
-    const t=ctS(), on=!!S&&!S.late&&!S.lo&&t>-2.9&&t<11.5&&V.mode==="race"; if(!on){ if(FL.me.visible) FL.me.visible=false; return; }
+    const t=ctS(), on=!!S&&!S.late&&!S.lo&&t>-2.9&&t<11.5&&V.mode==="race"&&!(V.year>0&&V.year<1990); if(!on){   /* (no fire at the line before 1990, as at the gate: r3d-pregate.js) */ if(FL.me.visible) FL.me.visible=false; return; }
     FL.me.visible=true; FL.U.uT.value=(S.ct/1000)%600; fire(t); if(dt>0) roar(t); FL.U.uFl.value=t>-1.2?1-sstep(6,11,t):0; }
   const hot=()=>!!(S&&!S.late&&ctS()>-1.9);
 
