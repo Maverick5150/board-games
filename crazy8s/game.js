@@ -448,11 +448,11 @@ function buildTable(){
 function layoutTable(){
   var t=$("czTable"), Wd=t.clientWidth, Ht=t.clientHeight;
   if(!G||!Wd||!Ht||!seatEls.length) return false;
-  var rem=remPx(), n=G.n; GEO=PB.layout(n,Wd,Ht,rem,{});
+  var rem=remPx(), n=G.n; GEO=PB.layout(n,Wd,Ht,rem,onTV()?{hi:8.6,good:5.6}:{hi:7.4,good:4.8});   // the piles as big as the table allows
   seatEls.forEach(function(el,s){
     var r=GEO.rects[pos(s)]; el.style.left=Math.round(r.x)+"px"; el.style.top=Math.round(r.y)+"px"; el.style.width=r.w+"px"; el.style.height=r.h+"px";
     el.style.setProperty("--sw",((r.h-rem*.6)/1.42).toFixed(1)+"px"); el.classList.toggle("is-mini",GEO.mini);
-    var fan=el.querySelector(".cz-fan"); if(fan) fan._c=-1;
+    var fan=el.querySelector(".cz-fan"); if(fan) fan._c=-1; el._kfit=0;
   });
   $("czCards").style.setProperty("--cw",GEO.cw+"px");
   var ls=$("czLblS"), ld=$("czLblD"), ch=$("czChips"), bn=$("czBanner");
@@ -505,11 +505,17 @@ function subText(s){
 }
 function paintFan(s){
   var el=seatEls[s]; if(!el) return;
-  var fan=el.querySelector(".cz-fan"), cnt=DB.cnt[s], kmax=GEO?GEO.kmax:4, k=Math.max(1,Math.min(cnt,kmax));
+  var fan=el.querySelector(".cz-fan"), cnt=DB.cnt[s], kmax=GEO?GEO.kmax:4, k=Math.max(1,Math.min(cnt,kmax,el._kfit||99));
   if(fan._c===cnt&&fan._k===k) return; fan._c=cnt; fan._k=k;
   var h="", i; for(i=0;i<k;i++) h+=C.backHTML({attrs:'style="--i:'+i+'"'});
   fan.style.setProperty("--k",k); fan.classList.toggle("is-empty",cnt===0); fan.classList.toggle("is-pre",cnt===0&&(dealing||fpShow));
   fan.innerHTML=h+'<b class="cz-n" data-n="'+cnt+'">'+cnt+"</b>";
+}
+/* the whole name on a seat plate (never "Sa..."): fewer backs in its fan until the name and the line under it fit (the badge still counts the cards) */
+function fitSeat(s){
+  var el=seatEls[s], fan=el&&el.querySelector(".cz-fan"); if(!fan) return;
+  var over=function(){ return [].some.call(el.querySelectorAll(".cz-name,.cz-sub"),function(t){ return t.textContent&&t.scrollWidth>t.clientWidth+1; }); };
+  while(fan._k>1&&over()){ el._kfit=fan._k-1; fan._c=-1; paintFan(s); }
 }
 function bumpCount(s){ var el=seatEls[s]&&seatEls[s].querySelector(".cz-n"); if(!el||calm()||!el.animate) return; try{ el.animate([{transform:"scale(1)"},{transform:"scale(1.35)",offset:.4},{transform:"scale(1)"}],{duration:sp(300),easing:"ease-out"}); }catch(e){} }
 function renderSeats(){
@@ -517,7 +523,7 @@ function renderSeats(){
   G.players.forEach(function(p,s){
     var el=seatEls[s]; if(!el) return;
     paintFan(s);
-    var sub=subText(s); el.querySelector(".cz-sub").textContent=sub;
+    var sub=subText(s); el.querySelector(".cz-sub").textContent=sub; fitSeat(s);
     var winner=!!(ROUND&&ROUND.on&&ROUND.winners.indexOf(s)>=0), last=DB.cnt[s]===1&&!G.over&&!dealing&&!fpShow&&!winner&&!(ROUND&&ROUND.on);
     el.classList.toggle("is-turn",cur===s&&!(ROUND&&ROUND.on));
     el.classList.toggle("is-last",last);
@@ -849,10 +855,11 @@ function sizeHand(){
   var hand=$("czHand"), n=hand.querySelectorAll(".cz-c").length, rem=remPx(), tv=onTV(), wrap=getComputedStyle(hand).flexWrap==="wrap";
   var W=hand.clientWidth-Math.round(.4*rem)-2, gap=.25*rem, cw;
   if(wrap) cw=clamp(Math.floor((W-3*gap)/4),2.75*rem,3.1*rem);
-  else cw=clamp(Math.floor((W-5*gap)/6),2.75*rem,(tv?4.6:3.9)*rem);
+  else cw=clamp(Math.floor((W-4*gap)/5),2.75*rem,(tv?6.2:5.25)*rem);   // big cards (the CEO: "they should be bigger"): five across, a longer hand overlaps
   if(!(cw>0)) cw=3.3*rem;
   var v=cw.toFixed(1)+"px"; if(hand.style.getPropertyValue("--cw")!==v) hand.style.setProperty("--cw",v);
-  hand.classList.toggle("is-few",!wrap&&n>0&&n*cw+(n-1)*gap<=W);
+  var few=!wrap&&n>0&&n*cw+(n-1)*gap<=W, ov=!wrap&&n>1&&!few, step=ov?Math.max(cw*.56,(W-cw)/(n-1)):0;   // overlapping: every card keeps its corner (rank and suit) and a strip to tap
+  hand.classList.toggle("is-few",few); hand.classList.toggle("is-ov",ov); if(ov) hand.style.setProperty("--ov",(step-cw).toFixed(1)+"px");
 }
 function keepVisible(){
   var hand=$("czHand"), el=hand.querySelector(".cz-c.is-sel"); if(!el||hand.scrollWidth<=hand.clientWidth+1) return;
