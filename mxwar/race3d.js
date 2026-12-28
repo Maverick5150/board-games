@@ -56,7 +56,7 @@ import {fly as flyPath,on as flyOn,lipV,paceOf,paceAt} from "./r3d-flow.js";   /
 import {createLanes} from "./r3d-lanes.js";   /* N1: the lane a rider holds beside others */
 import {airLean,lipLean,offLean,sway,swayLean} from "./r3d-lean.js";   /* N1: how he leans over a jump and into the landing */
 import {createSolid,steer} from "./r3d-solid.js";   /* N1: two bikes never stand in the same place */
-import {leapStep,leapOn,leapLand,leapAim,leapNear,whoopIn,hopOn,reb} from "./r3d-leap.js";   /* 2026-12-27: in the air the bike is one body, and it comes down on both wheels */
+import {leapStep,leapOn,leapLand,leapAim,leapNear,whoopIn,hopOn,reb,whoopPace,whoopK} from "./r3d-leap.js";   /* 2026-12-27: in the air the bike is one body, and it comes down on both wheels */
 import {createLines,seamS} from "./r3d-lines.js";   /* 2026-12-26: every rider his own line through every turn */
 import {crispBegin} from "./r3d-crisp.js";   /* crystal clear surfaces: the tier the lettering pictures are drawn for */
 import {createPile} from "./r3d-pile.js";   /* 2026-12-27: past a fall on the ground: slow, round it, never over anybody */
@@ -1651,11 +1651,11 @@ function create0(host,hooks){
     let g=y0; if(LG&&LG.C===C){ const th=r.fr.th, hd=th+(r.psi||0); g=lgAt(r.fr.x-Math.sin(th)*r.lat+Math.cos(hd)*off,r.fr.z+Math.cos(th)*r.lat+Math.sin(hd)*off,y0); }   /* (brief 91: the dirt one sees under this wheel) */
     return u>0?g+(MX.Course.ground(C,C.join+(d-C.Ls),r.lat)-g)*u:g;
   }
-  const WK_SAG=0.05, WK_SAGS=0.30, WK_PUSH=0.40, WK_PUSHS=0.45;   /* (fix5) the whoops' sag and push at speed, and the extra for a slower rider */
+  const WK_SAG=0.05, WK_PUSH=0.40;   /* (fix5) the whoops' sag and push at speed (2026-12-28: and less of them for a slower rider, not more: whoopK, r3d-leap.js) */
   const SKD=0.17, SKF=0.3;   /* (scale) the skim line SKD under the crests; a crest through it pushes the chassis SKF of its height (skim(), ride()) */
   function ride(r,s,onStart,off,W){
     if(onStart) return startG(r,off);
-    const g=W.g, v=r.v||0, w=r.roll?0:sstep(5,9,v), sk=w>0?skim(W.s):0;   /* (fix11: the wheel's own s and the dirt under its tyre) the skim line over the whoops' tops is a thing of speed: a rider at walking pace (a remount) rolls through the troughs */
+    const g=W.g, v=r.v||0, w=r.roll?0:whoopPace(v), sk=w>0?skim(W.s):0;   /* (fix11: the wheel's own s and the dirt under its tyre) the skim line over the whoops' tops is a thing of speed: a rider at walking pace (a remount) rolls through the troughs */
     if(sk<=0) return w>0?g+(whoopIn(C,MX.Course,W.s,off,v,W.lat,g,g,SKD)-g)*w:g;
     /* (scale, 2026-10-19: the CEO, "the suspension needs to be better") the chassis rides the skim line; a crest poking through it pushes the CHASSIS only SKF of its height (a
        real shock's high-speed compression blows off): the wheel takes the rest (wheelExt: the fork and shock work, the chassis stays calm, no pogo off every top). Below skimming
@@ -1664,9 +1664,9 @@ function create0(host,hooks){
        whoop, the pitch +-1 deg: a bike on rails, the tyres hanging 0.38 m over the troughs). Now the line SAGS between the crests (WK_SAG of the whoop's depth at speed: the bike settles a little into
        each trough on its suspension and is lifted again by the next top) and a crest pushes the chassis a good part of its height (WK_PUSH): the bike works the tops, rocks a few degrees, the tyres
        are never far from the dirt. A SLOWER rider (below about 13 m/s, a lap-1 pack, one coming out of a turn, one after a fall) is given more of each whoop: the line sags deeper and the tops push
-       harder, until at the pace the skim stops (5-9 m/s) he rides the dirt itself. */
-    const base=MX.Course.frame(C,W.s,tmpO).y, fast=sstep(9,14,v), u=Math.min(1,sk/Math.max(0.05,skimH-SKD)),
-      sag=(WK_SAG+(1-fast)*WK_SAGS)*Math.max(0,skimH-clamp(g-base,0,skimH))*u, line=sk+base-sag, push=WK_PUSH+(1-fast)*WK_PUSHS, rs=whoopIn(C,MX.Course,W.s,off,v,W.lat,g,g>line?line+(g-line)*push:line,SKD);   /* (the way in and out: r3d-leap.js) */
+       harder, until at the pace the skim stops (5-9 m/s) he rides the dirt itself. (2026-12-28, r3d-leap.js whoopK / whoopPace: no longer; at 7 to 10 m/s that threw the bike off every second top) */
+    const base=MX.Course.frame(C,W.s,tmpO).y, kq=whoopK(v), u=Math.min(1,sk/Math.max(0.05,skimH-SKD)),
+      sag=WK_SAG*kq*Math.max(0,skimH-clamp(g-base,0,skimH))*u, line=sk+base-sag, push=WK_PUSH*kq, rs=whoopIn(C,MX.Course,W.s,off,v,W.lat,g,g>line?line+(g-line)*push:line,SKD);   /* (the way in and out: r3d-leap.js) */
     return g+(rs-g)*w;
   }
   /* JUMP ARCS THAT FOLLOW THE SPEED (view side). course.js gives every jump ONE spatial arc, flown at its design speed (A.vx); the riders reach the
@@ -1754,7 +1754,7 @@ function create0(host,hooks){
      top pokes about SKD through it: the wheel is pushed up that much (the fork and the shock compress about 0.12 m at each crest and hang out over the troughs), never the whole
      whoop (the 0.9 x the height line of before left the tyres floating 0.85 m over 1.05 m whoops). Rollers (outdoors, 15-25 m apart) are ridden, not skimmed. */
   let skimH=0;   /* (fix5) the whoop's crest height at the last skim() */
-  function whoopW(r,s){ const v=r.v||0; if(v<5) return 0; const k=skim(s); if(k<=0) return 0; return Math.min(1,k/Math.max(0.05,skimH-SKD))*sstep(5,9,v); }
+  function whoopW(r,s){ const v=r.v||0, p=whoopPace(v); if(!(p>0)) return 0; const k=skim(s); if(k<=0) return 0; return Math.min(1,k/Math.max(0.05,skimH-SKD))*p; }
   function skim(s){
     s=MX.Course.wrap(C,s);
     for(let k=0;k<C.feats.length;k++){ const f=C.feats[k]; if(f.k!=="whoops") continue; const sp=f.sp||((f.to-f.from)/(f.n||5)); if(s<f.from-1||s>f.to+sp) continue;

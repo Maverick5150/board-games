@@ -12,7 +12,7 @@
    leapOn(r): this file has the bike (race3d.js leaves out the drawn turn of brief 76 then). leapLand(r): -1 = not ours; 0 = no touch this frame; > 0 = the tyres touched this frame, the impact (m/s):
    the dust, the rider's knees and the landing's sound come at the real touch, once a flight. No allocation per frame: one small object per rider. */
 import {BIKE} from "./r3d-bike-model.js";
-import {clamp} from "./r3d-util.js";
+import {clamp,sstep} from "./r3d-util.js";
 const G=9.81, SAG=BIKE.SAG, WB=BIKE.WB, HW=BIKE.WB/2, WR=BIKE.WR, TRAVEL=BIKE.TRAVEL, HANG=BIKE.TRAVEL+BIKE.WR;
 /* (second team) THE TYRES WHERE THEY ARE DRAWN: race3d.js puts the bike's middle WR + TRAVEL - SAG over the axle points' mean, and r3d-bike.js hangs the wheels from the frame (the fork along its
    own line, the rear wheel on the swingarm's arc), turned with it; with the nose 27 degrees down the drawn rear tyre hangs 8 cm under the one this file reckoned with, and touched the landing's top
@@ -197,18 +197,27 @@ export function leapNear(A,v,to,g,fl){
    IN: the skim line rose from the dirt onto the tops over the first whoop and a half; at the 10 to 12 m/s riders bring into a stadium's whoops that ramp threw the bike 40 cm over the tops with
    the nose 22 to 27 degrees up, every rider, every lap (Anaheim). Now the bike leaves the first, lower whoop's face the way it leaves a lip, just steep enough that its middle tops out over the
    tops' line, and floats onto it: one parabola of 9.81 (the face that stands above that line is taken by the springs and his legs, ABS at most; the rest of the face pushes as before).
-   OUT: it left the last top along a line that fell faster than any bike can, and dropped nose first; now it leaves the last top level and comes down on a parabola, both wheels together. */
+   OUT: it left the last top along a line that fell faster than any bike can, and dropped nose first; now it leaves the last top level and comes down on a parabola, both wheels together.
+   IN, 2026-12-28 (the physicist of jumps): the parabola still threw the bike: the springs that took the face gave it back as it left, and the axles flew on 0.2 to 0.45 m over the tops' line (every
+   rider at Pittsburgh, where the field comes in at 13 to 19 m/s and still on the gas), came down two tops later and bounced; the head rose 20 to 35 cm and the body was thrown into its jump pose.
+   Now the line he rides climbs from the dirt WIN metres before the first top onto the tops' line at the second, one smootherstep (at 19 m/s it slows its climb at just under 1 g, so the springs never
+   let go of it); the first, lower top pokes through it ABS at most, as every top does; over the second top it hands over to the line of the middle. Measured 60 s at Pittsburgh, Anaheim 1, Glendale:
+   bike and head over the line on the way in 20 to 42 cm before, 4 to 6 now; the head's quickest climb 2.8 to 3.7 m/s before, 1.9 now. */
 const ABS=0.16, FO={};
+/* THE WHOOPS SKIMMED AT HIS PACE (the physicist of jumps, 2026-12-28; race3d.js ride() and whoopW()). Foxborough's whoops are Anaheim's (0.7 m, 4.7 m apart) but they come out of a slow turn:
+   the field reaches them at 7 to 14 m/s, Anaheim's at 14 to 19. Below 14 m/s the line the springs ride used to sag deeper into each trough and every top pushed harder, and below 9 m/s it
+   went over to the dirt itself: at 7 to 10 m/s the springs threw the bike off one top over the next and it hopped every second whoop, 0.4 to 0.8 m up and down with the nose 20 to 27 degrees up
+   and down, the head 20 cm (Anaheim: 4). A man skims the tops at any pace he can: the slower he goes, the longer each whoop takes and the nearer it comes to the springs' own beat (1.6 Hz), so
+   the less of each top they are given (WQ: all of the line's sag and push at 14 m/s and over, (v/14)^2 of it below); the drawn wheels go on working the dirt under him (wheelExt). He rides the
+   dirt only below 3.5 m/s (a remount at a walk), skims from 6.5 (WP) */
+const WP=[3.5,6.5], WQ=14, WIN=6;
+export function whoopPace(v){ return sstep(WP[0],WP[1],v); }
+export function whoopK(v){ const q=v/WQ; return q>=1?1:q>0?q*q:0; }
 export function whoopIn(C,Co,s,off,v,lat,g,rs,skd){
-  const L=C.feats; let f=null; for(let k=0;k<L.length;k++){ const q=L[k]; if(q.k==="whoops"&&q.crests&&q.crests.length>2&&s>q.from-3&&s<q.to+9){ f=q; break; } }
+  const L=C.feats; let f=null; for(let k=0;k<L.length;k++){ const q=L[k]; if(q.k==="whoops"&&q.crests&&q.crests.length>2&&s>q.from-WIN&&s<q.to+9){ f=q; break; } }
   if(!f||!(v>5)) return rs;
   const cr=f.crests, c1=cr[0], c2=cr[1], cn=cr[cr.length-1];
-  if(s<c2[0]+1.5){
-    const P=Co.frame(C,c2[0],FO).y+c2[1]-skd+0.05; let s0=c1[0]-1.2, y0=Co.ground(C,s0,lat), tn=0;
-    for(let it=0;it<2;it++){ tn=Math.sqrt(2*G*Math.max(0.05,P-y0))/v; let best=c1[0]-1.2, bs=-9;
-      for(let x=c1[0]-2.6;x<c1[0];x+=0.1){ const sl=(Co.ground(C,x+0.1,lat)-Co.ground(C,x-0.1,lat))/0.2; if(sl>bs){ bs=sl; best=x; } if(sl>=tn){ best=x; break; } }
-      s0=best; y0=Co.ground(C,s0,lat); }
-    if(s<s0) return s<c1[0]-2.6?rs:g;
-    const u=s-s0, E=y0+tn*u-G*u*u/(2*v*v); return u<=tn*v*v/G?Math.max(E,g-ABS):Math.max(E,rs); }
+  if(s<c2[0]+1){ const a=c1[0]-WIN; if(s<a) return rs;   /* IN (2026-12-28) */
+    const y0=Co.frame(C,a,FO).y, L=Co.frame(C,s,FO).y+c2[1]-skd, R=Math.max(y0+(L-y0)*S5(Math.min(1,(s-a)/(c2[0]-a))),g-ABS); return R+(rs-R)*sstep(c2[0]-1,c2[0]+1,s); }
   if(s>cn[0]-1){ const sm=s-off, u=Math.max(0,sm-cn[0]), X=Co.frame(C,cn[0],FO).y+cn[1]-skd+0.05-G*u*u/(2*v*v); return Math.max(X,g-ABS*clamp(1-(s-cn[0])/2.5,0,1)); }   /* (the last top's poke is the springs', as on the way in: it no longer kicks the rear up as he leaves) */
   return rs; }
