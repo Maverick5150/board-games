@@ -21,6 +21,11 @@ export const HAIR=["#3b2a1e","#6a5236","#151110","#6b5f55","#1c1612","#151110","
    and his hair: [its fullness (m off the shell), how far it has gone back from the forehead (0 .. 1), how far up the back and the sides it still reaches (1 all, 0 shaved), 1 tied back in a ponytail, 2 loose to the shoulders]. The build (iD.y) scales him on top */
 const BODY=[[0.10,0.0,0,0],[0.35,0.10,0,0],[0.20,0.30,0,0],[0.65,0.0,0.35,0],[0.0,-0.60,0,0],[0.15,0.50,0,0],[0.45,0.20,0.10,0],[0.25,0.60,0,0],[0.0,0.40,0,0],[0.40,0.30,0,0],[0.60,-0.20,0.70,0],[0.50,0.10,0.15,0],
   [0.0,-0.30,0,1],[0.10,0.0,0,1],[0.0,0.10,0,1],[0.30,0.0,0.10,1]];
+/* (2026-12-28) each face's own skull and height: across, front to back, the face's length below the eyes, the jaw's width; and how tall he is (with his build's: 1.67 .. 1.95 m, a woman 1.58 .. 1.80 m).
+   Twelve men on one skull with other colours read as one man */
+const HV=[[1.00,1.00,1.00,0.00],[1.04,0.98,0.97,0.07],[0.95,1.03,1.05,-0.03],[1.02,1.01,1.03,0.05],[0.96,0.99,1.02,-0.02],[1.03,1.02,0.99,0.06],[1.05,1.00,1.01,0.09],[0.97,1.03,1.06,0.00],[0.95,0.98,0.99,-0.03],[1.03,1.03,1.02,0.05],[0.98,1.00,1.04,-0.02],[1.04,0.99,0.97,0.06],
+  [0.98,1.00,0.99,0.00],[0.97,1.01,1.03,0.00],[1.01,0.99,0.98,0.02],[0.99,1.00,1.02,0.02]];
+const HT=[1.00,1.02,1.03,0.98,1.04,1.01,0.97,1.05,1.00,0.99,0.96,1.01,1.02,0.98,1.04,0.99];
 const STY=[[0,0,1,0],[0,0.15,1,0],[0.002,0,1,0],[-0.002,0.55,1,0],[0.004,0,1,0],[-0.007,0,1,0],[-0.002,0.10,1,0],[-0.007,0,1,0],[-0.008,0,1,0],[0,0,0,0],[-0.003,1.0,0.40,0],[-0.001,0.20,1,0],
   [0.006,0,1,2],[0.005,0,1,1],[0.004,0,1,1],[0.006,0,1,2]];
 /* regions of the sheet (aU.z): 1 face, 2 top, 3 trousers, 4 sleeve, 5 skin, 6 hand, 7 boot, 8 cap / hair, 9 the vest's band, 10 the flag's cloth, 11 the vest or the bib over the shirt */
@@ -100,6 +105,12 @@ export function dress(k,R,near){ const w=WEAR[k]||WEAR.post, pick=a=>a[(R()*a.le
   const top=pick(w[0]), tr=pick(w[2]), slv=pick(w[1]), gl=R()<w[4]?1:0, bt=R()<0.5?1:0; let slC=(R()*8)|0; if(slC===5&&R()<0.6) slC=4;
   return [face+16*cap+64*capC,top+4*tr+16*slv+64*gl+128*bt+256*slC]; }
 
+/* (2026-12-28) a man who stands in for one of the photo cards (r3d-crew.js posts()) keeps the card's clothes and cap (what shows from 20 m) but not always its face: one of the men of
+   much the same skin, never the face of a man within 10 m (near), from his own number i. The two marshals of the cards were the same two men at every post down the track */
+const KIN=[[0,1,2],[1,0,2],[2,1,0,3],[3,10],[4],[5,6,11],[6,5,11],[7,8,9],[8,7,9],[9,8,7],[10,3],[11,6,5]];
+export function kin(lk,i,near){ near=near||[]; const f=lk[0]&15, K=KIN[f]; if(!K||K.length<2) return lk; let k=(i*7+3)%K.length;
+  for(let t=0;t<K.length&&near.some(l=>(l[0]&15)===K[k]);t++) k=(k+1)%K.length; return [lk[0]-f+K[k],lk[1]]; }
+
 /* ---------------- the sheet: loaded once a tier, shared by every world (never freed); a 1 x 1 grey stands in until it has come ---------------- */
 const SHEET={};
 export function crewSheet(lo){ const k=lo?"lo":"hi"; let t=SHEET[k]; if(t) return t;
@@ -116,6 +127,8 @@ vec3 skA(vec3 c){ float l=dot(c,vec3(0.2126,0.7152,0.0722)), u=smoothstep(0.16,0
 vec3 skinOf(float f){ ${SKIN.map((c,i)=>(i?"else ":"")+(i<SKIN.length-1?"if(f<"+(i+0.5)+") ":"")+"return "+f3(c)+";").join(" ")} }
 vec3 hairOf(float f){ ${HAIR.map((c,i)=>(i?"else ":"")+(i<HAIR.length-1?"if(f<"+(i+0.5)+") ":"")+"return "+f3(c)+";").join(" ")} }
 vec4 bodyOf(float f){ ${BODY.map((c,i)=>(i?"else ":"")+(i<BODY.length-1?"if(f<"+(i+0.5)+") ":"")+"return "+f4(c)+";").join(" ")} }
+vec4 headOf(float f){ ${HV.map((c,i)=>(i?"else ":"")+(i<HV.length-1?"if(f<"+(i+0.5)+") ":"")+"return "+f4(c)+";").join(" ")} }
+float tallOf(float f){ ${HT.map((c,i)=>(i?"else ":"")+(i<HT.length-1?"if(f<"+(i+0.5)+") ":"")+"return "+c.toFixed(3)+";").join(" ")} }
 vec4 styleOf(float f){ ${STY.map((c,i)=>(i?"else ":"")+(i<STY.length-1?"if(f<"+(i+0.5)+") ":"")+"return "+f4(c)+";").join(" ")} }
 /* (2026-12-28) his build: across and up (iD.y: four builds; a woman a little narrower and 7 % shorter) */
 vec2 buildOf(float b,float fem){ float gs=b<0.5?1.0:b<1.5?0.92:b<2.5?1.07:1.10, hs=b<0.5?1.0:b<1.5?1.04:b<2.5?0.97:1.0; return vec2(gs*(1.0-0.08*fem),hs*(1.0-0.07*fem)); }
@@ -139,6 +152,8 @@ vec3 bendArm(vec3 p,float j,float pv){ float R=step(4.5,j), sd=R*2.0-1.0, zs=sd*
   /* the elbow: a bend of E, in a plane turned by tw about the upper arm (0 forward, pi/2 in across the body, more: behind him): arms folded, hands on the hips, behind the back */
   if(j==4.0||j==6.0||j==11.0){ vec3 e=vec3(0.0,${ELB.toFixed(2)},zs)*pv, q=p-e; q.xz=cr2(q.xz,tw*sd); q.xy=cr2(q.xy,E); q.xz=cr2(q.xz,-tw*sd); p=e+q; }
   vec2 q=cr2(vec2(p.y-${SHO.toFixed(2)}*pv,(p.z-zs*pv)*sd),-a.y); p.y=${SHO.toFixed(2)}*pv+q.x; p.z=zs*pv+q.y*sd; vec2 o2=vec2(0.0,${SHO.toFixed(2)})*pv; p.xy=o2+cr2(p.xy-o2,a.x); return p; }
+/* (2026-12-28) a flag's pole in a fist folded up to the shoulder (elbow past 1.6): it leaves the fist upright and a little out, not on along the forearm (forward and in, across his face) */
+vec3 fTilt(vec3 p,float pv,float w){ vec3 h=vec3(0.0,0.80,${SHZ.toFixed(3)})*pv, q=p-h; q.xy=cr2(q.xy,0.50*w); vec2 r=cr2(q.yz,-0.16*w); return h+vec3(q.x,r); }
 vec3 bendTop(vec3 p,float pv){ p.xz=cr2(p.xz,iT.y); vec2 o=vec2(0.0,0.95)*pv; p.xy=o+cr2(p.xy-o,-iT.x); return p; }
 /* (2026-12-27) a point carried by joint j: the leg (hip, knee), the arm (shoulder, elbow) and the head, then the chest's lean and turn (pv 0: a normal) */
 vec3 chainJ(vec3 p,float j,float pv,float af){
@@ -156,11 +171,12 @@ void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.
     bool gone=f<S.y*fr-0.001||f>S.z+0.001; p+=n*vol*smoothstep(0.0,0.45,f); if(S.w>0.5&&f<0.3) p.y-=0.010*(1.0-smoothstep(0.0,0.6,abs(ca)))*(1.0-f/0.3);
     if(S.w>1.5&&f<0.36){ float k=pow(1.0-f/0.36,1.6), bk=smoothstep(0.35,-0.5,ca); p.y-=0.17*k*bk; p.x-=0.030*k*bk*smoothstep(-0.2,-0.9,ca); p.z*=1.0+0.25*k*bk*(1.0-abs(ca)); }   /* (her hair loose: it falls behind the ears and the neck to the shoulders) */
     if(gone) p=hc+(p-hc)*0.86; }
-  if(z==16.0){ float sh=p.z>0.0?1.0:-1.0, zc=sh*${SHZ.toFixed(3)}, e=mod(sh>0.0?iR.z:iQ.z,3.0), t=max(smoothstep(1.25,1.75,e)*1.30,sh>0.0&&kd>0.5?1.10:0.0)*smoothstep(0.815,0.785,p.y);   /* (2026-12-28: the fingers close into a fist while the elbow is bent (arms folded, hands on the hips, a phone up) and round what the right hand holds; straight they stood out of a folded arm like sticks) */
+  if(z==16.0){ float sh=p.z>0.0?1.0:-1.0, zc=sh*${SHZ.toFixed(3)}, e=mod(sh>0.0?iR.z:iQ.z,3.0), t=max(max(smoothstep(1.25,1.75,e)*1.30,sh>0.0&&kd>0.5?1.10:0.0),0.42)*smoothstep(0.815,0.785,p.y);   /* (2026-12-28: the fingers close into a fist while the elbow is bent (arms folded, hands on the hips, a phone up) and round what the right hand holds; hanging, a little curled; straight they stood out of a folded arm like sticks and hung like carrots) */
     if(t>0.0){ float c=cos(0.5*sh), s=sin(0.5*sh), ct=cos(t), st=sin(t); vec3 q=vec3((p.x-0.006)*c-(p.z-zc)*s,p.y-0.800,(p.x-0.006)*s+(p.z-zc)*c), m=vec3(n.x*c-n.z*s,n.y,n.x*s+n.z*c);
       q=vec3(q.x,-sh*q.z*st+q.y*ct,q.z*ct+sh*q.y*st); m=vec3(m.x,-sh*m.z*st+m.y*ct,m.z*ct+sh*m.y*st);
       p=vec3(0.006+q.x*c+q.z*s,q.y+0.800,zc-q.x*s+q.z*c); n=vec3(m.x*c+m.z*s,m.y,-m.x*s+m.z*c); } }
   if(z!=3.0&&z!=8.0&&z!=13.0) p=shapeP(p,z,j,B);
+  if(j==2.0&&z!=3.0&&z!=8.0&&z!=13.0){ vec4 H=headOf(fc); vec3 o=vec3(0.014+B.z*0.028,1.668-B.z*0.008,0.0), q=p-o; q.z*=H.x*(1.0+H.w*smoothstep(-0.03,-0.10,q.y)); q.x*=H.y; if(q.y<0.0) q.y*=H.z; p=o+q; }   /* (his own skull, his own jaw) */
   if(z==13.0){ float tag=floor(aJ.w+0.5); p.y=0.03+iD.x; vAl=0.36*(1.0-aJ.z);
     if(tag>0.5){ bool lf=tag==1.0||tag==3.0; float h=lf?iL.x:iL.y, k=lf?iL.z:iL.w, g=lf?iG.z:iG.w; p.y+=g; if(tag<2.5){ p.x+=0.43*sin(h)+0.41*sin(h-k); vAl=0.62*(1.0-aJ.z)*(1.0-smoothstep(0.0,0.10,iD.z-g-legH(h,k))); } else { p.x+=0.43*sin(h); vAl=0.60*(1.0-aJ.z)*(1.0-smoothstep(0.02,0.09,iD.z-g-0.43*cos(h))); } } }
   if(z==9.0){ vec2 hq=vec2(p.x-0.014,p.z); float ca=hq.x/max(length(hq),1e-4);   /* (2026-12-28: the cap is a shell of its own over the hair, r3d-crew-shape.js; aU.y 0 its crown .. 1 its band) */
@@ -172,6 +188,7 @@ void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.
   float lw=0.0; vec3 camP=vec3(0.0), camN=vec3(0.0); if(z==8.0){ lw=1.0-clamp(iR.w,0.0,1.0); vec3 c=p-vec3(0.20,1.67,0.0); camP=vec3(0.055+c.y,0.80-c.x,0.13+c.z); camN=vec3(n.y,-n.x,n.z); }
   bool cloth=z==3.0, on=true; if(cloth) on=kd>0.5&&kd<9.5; else if(z==7.0) on=kd>0.5&&kd<9.5||kd>11.5&&kd<13.5; else if(z==6.0) on=kd==11.0; else if(z==8.0) on=kd==10.0; else if(z==10.0) on=kd==12.0; else if(z==12.0) on=kd==13.0; else if(z==21.0) on=kd==14.0; else if(z==18.0) on=topV<1.5; else if(z==9.0) on=capT<0.5||capT>1.5; else if(z==20.0){ float tw=styleOf(fc).w; on=tw>0.5&&tw<1.5; } if(iD.w>1.5&&z!=13.0&&!((cloth||z==7.0)&&kd>0.5&&kd<9.5)) on=false;   /* (a man drawn as a photo card, r3d-crew-cards.js: here only his shadow, and his flag: its pole and its cloth go on live over the card) */
   if(kd>11.5&&z==7.0) p.y=0.96+(p.y-0.96)*0.66;
+  float ftw=kd>0.5&&kd<9.5?smoothstep(1.6,2.3,mod(iR.z,3.0)):0.0; if(z==7.0&&ftw>0.0){ p=fTilt(p,1.0,ftw); n=fTilt(n,0.0,ftw); }
   /* the cloth (60 x 75 cm): flying, two to three waves run along it; held ready (fl under 0.85 .. 1), it hangs from the pole with soft folds (worked out below, after the arm has moved the pole) */
   vec3 pa=vec3(0.0), pb=vec3(0.0), qa=vec3(0.0), qb=vec3(0.0); float zz=0.0, dz=0.0, fy=0.0; float hang=0.0, Lx=0.75, u=aJ.z, fold=0.0, sg=0.0;
   if(cloth){ float a=iR.w, fs=1.0+4.0*(iQ.w-kd), fbg=clamp((fs-1.0)*4.0,0.0,1.0), K1=mix(9.5,14.5,fbg), K2=mix(15.5,23.0,fbg), A=min(1.0,a), w=0.35+0.65*A, ph=uT*7.4-u*K1+aJ.w*2.1+iP.x*3.1, ph2=uT*11.3-u*K2+iP.z*1.7+aJ.w*3.0; Lx=0.75*fs; hang=1.0-smoothstep(0.85,1.0,a);   /* (2026-12-27: one and a half waves along a marshal's flag, not a zigzag of two and a half) */
@@ -182,12 +199,12 @@ void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.
   if(!cloth&&z!=8.0&&z!=13.0){ float j2=floor(aW.x+0.5), af=z==17.0?smoothstep(0.125,0.05,position.y):0.0; vec3 p1=chainJ(p,j,1.0,af), n1=chainJ(n,j,0.0,af); if(aW.y>0.002){ p=mix(p1,chainJ(p,j2,1.0,af),aW.y); n=normalize(mix(n1,chainJ(n,j2,0.0,af),aW.y)); } else { p=p1; n=n1; } }
   else {
   if(j>6.5&&j<10.5){ float R=step(8.5,j), h=mix(iL.x,iL.y,R), k=mix(iL.z,iL.w,R); if(j==8.0||j==10.0){ p.xy=vec2(0.0,${KNEE.toFixed(2)})+cr2(p.xy-vec2(0.0,${KNEE.toFixed(2)}),-k); n.xy=cr2(n.xy,-k); } p.xy=vec2(0.0,${HIP.toFixed(2)})+cr2(p.xy-vec2(0.0,${HIP.toFixed(2)}),h); n.xy=cr2(n.xy,h); }
-  else if(j>2.5&&j<11.5){ p=bendArm(p,j,1.0); n=bendArm(n,j,0.0); if(cloth){ pa=bendArm(pa,j,1.0); pb=bendArm(pb,j,1.0); qa=bendArm(qa,j,1.0); qb=bendArm(qb,j,1.0); } }
+  else if(j>2.5&&j<11.5){ p=bendArm(p,j,1.0); n=bendArm(n,j,0.0); if(cloth){ if(ftw>0.0){ pa=fTilt(pa,1.0,ftw); pb=fTilt(pb,1.0,ftw); qa=fTilt(qa,1.0,ftw); qb=fTilt(qb,1.0,ftw); } pa=bendArm(pa,j,1.0); pb=bendArm(pb,j,1.0); qa=bendArm(qa,j,1.0); qb=bendArm(qb,j,1.0); } }
   if(j==2.0||j==12.0){ p.xy=vec2(0.0,1.58)+cr2(p.xy-vec2(0.0,1.58),iT.w); n.xy=cr2(n.xy,iT.w); p.xz=cr2(p.xz,iT.z); n.xz=cr2(n.xz,iT.z); }
   if(lw>0.001){ p=mix(p,bendArm(camP,6.0,1.0),lw); n=normalize(mix(n,bendArm(camN,6.0,0.0),lw)); }
   if((j>0.5&&j<6.5)||j>10.5){ p=bendTop(p,1.0); n=bendTop(n,0.0); if(cloth){ pa=bendTop(pa,1.0); pb=bendTop(pb,1.0); qa=bendTop(qa,1.0); qb=bendTop(qb,1.0); } } }
   /* (package 9) the flying cloth turns about its pole toward the lens: it flies back and out from the pole and swings, but never shows the lens its edge only (the owner's crumpled yellow flag, the flat green one). Smoothly: the way back and out is turned toward the side that faces the lens, by as much as it is off it */
-  vec3 cm=vec3(0.0); if(cloth){ vec2 bs=buildOf(iD.y,B.w); float gs=bs.x, hs=bs.y; cm=cameraPosition-iP.xyz; cm.xz=cr2(cm.xz,-iP.w); cm.xz/=gs; cm.y/=hs; }
+  vec3 cm=vec3(0.0); if(cloth){ vec2 bs=buildOf(iD.y,B.w); float gs=bs.x, hs=bs.y*tallOf(fc); cm=cameraPosition-iP.xyz; cm.xz=cr2(cm.xz,-iP.w); cm.xz/=gs; cm.y/=hs; }
   if(cloth&&hang<0.999){
     vec3 d=normalize(qa-qb), vd=normalize(cm-qa); float sw=0.55*sin(uT*1.9+iP.x*1.3+iP.z*0.7); vec3 pr=vec3(-0.70*cos(sw)-0.71*sin(sw),0.25,0.71*cos(sw)-0.70*sin(sw)); vec3 ep=normalize(pr-d*dot(pr,d)+vec3(0.0,0.0,1e-4)), bb=normalize(cross(d,vd)+vec3(0.0,1e-4,0.0)), e=normalize(ep+2.2*bb*dot(bb,ep)), nn=normalize(cross(d,e)); if(abs(sg)>1e-4){ e=e*cos(sg)+nn*sin(sg); nn=normalize(cross(d,e)); }   /* (nn: the side its triangles face, so that the side toward the light is the lit one) */
     p=qa+e*(u*Lx)+nn*zz-d*fy; n=normalize(nn-e*dz); }
@@ -197,7 +214,7 @@ void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.
     vec3 bw=cross(d,normalize(cm-pa)), dn=normalize(ep+1.1*bw*clamp(dot(bw,ep)*6.0,-1.0,1.0)), sd=normalize(cross(d,dn)+vec3(0.0,0.0,1e-4)); float v=aJ.w, fph=u*11.0+uT*1.1+iP.x*2.0+v*0.9, fa=(0.034+0.010*sin(uT*0.7+iP.z))*(0.30+0.70*v), f=sin(fph)*fa+0.006*sin(u*22.0+uT*1.7)*v, df=(cos(fph)*fa*11.0+0.006*22.0*cos(u*22.0+uT*1.7)*v)/0.72;
     vec3 ph=pa+dn*(v*0.60*0.97)+sd*f+d*(0.03*v*v*sin(uT*1.6+iP.x)); vec3 nh=normalize(sd-d*df);
     p=mix(p,ph,hang); n=normalize(mix(n,nh,hang)); vSh=mix(vSh,0.52+0.48*clamp(0.5-0.75*df,0.0,1.0),hang); }
-  { vec2 bs=buildOf(iD.y,B.w); float gs=bs.x, hs=bs.y;
+  { vec2 bs=buildOf(iD.y,B.w); float gs=bs.x, hs=bs.y*tallOf(fc);
     if(cloth){ vec3 r=mix(qa,pa,hang), o=p-r; r.xz*=gs; r.y*=hs; p=r+o; }   /* (2026-12-27: the flag 75 x 60 cm whatever his build: only where his hand holds it moves with him) */
     else if(j==2.0||j==12.0||z==9.0||z>18.5){ vec3 o=bendTop(vec3(0.0,1.58,0.0),1.0); p.xz=o.xz*gs+(p.xz-o.xz)*(1.0+(gs-1.0)*0.35); p.y*=hs; }   /* (a heavy man's head is not a wide head) */
     else { p.xz*=gs; p.y*=hs; } }
@@ -207,7 +224,7 @@ void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.
    R the shade, G the second colour's weight, B the silver's. iG.x = face + 16 cap kind + 64 cap colour, iG.y = top + 4 trousers + 16 sleeves + 64 gloves + 128 boots + 256 sleeve colour; iC: the top's colour */
 const VS_COL=`{ float z=floor(aJ.y+0.5), reg=floor(aU.z+0.5), lf=floor(iG.x+0.5), face=mod(lf,16.0), capT=mod(floor(lf/16.0),4.0), capC=floor(lf/64.0), lt=floor(iG.y+0.5), topT=mod(lt,4.0), trT=mod(floor(lt/4.0),4.0), slT=mod(floor(lt/16.0),4.0), glv=mod(floor(lt/64.0),2.0), bt=mod(floor(lt/128.0),2.0), slC=floor(lt/256.0);
   vec3 sk=skA(skinOf(face)), top=iC.rgb*0.78; float q8=mod(slC,8.0); vec4 cl=vec4(0.0); float md=1.0;
-  vec3 shirt=q8<0.5?vec3(0.045,0.057,0.110):q8<1.5?vec3(0.110,0.110,0.105):q8<2.5?vec3(0.045,0.075,0.045):q8<3.5?vec3(0.140,0.040,0.035):q8<4.5?vec3(0.036,0.036,0.039):q8<5.5?vec3(0.40,0.39,0.37):q8<6.5?vec3(0.060,0.090,0.150):vec3(0.110,0.075,0.045);
+  vec3 shirt=q8<0.5?vec3(0.045,0.057,0.110):q8<1.5?vec3(0.110,0.110,0.105):q8<2.5?vec3(0.045,0.075,0.045):q8<3.5?vec3(0.072,0.019,0.024):q8<4.5?vec3(0.036,0.036,0.039):q8<5.5?vec3(0.40,0.39,0.37):q8<6.5?vec3(0.060,0.090,0.150):vec3(0.110,0.075,0.045);
   if(mod(iD.w,2.0)>0.5||topT>1.5) shirt=top*1.05;   /* (a polo's or a jacket's sleeves are of the garment) */
   vC1=vec3(1.0); vC2=vec3(1.0); vColor=color;
   if(z==1.0){ vC1=topT<1.5?shirt:top; vC2=topT<1.5?shirt*0.8:shirt; }   /* (under a vest or a bib: his shirt) */
@@ -253,4 +270,4 @@ export function crewMat(U,q){ const lo=!!(q&&(q.lo||(q.texMax||2048)<=512)), map
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(0.022,0.022,0.021)*tapeW; if(vCU.z>2.5) totalEmissiveRadiance+=vec3(0.46,0.53,0.66)*vCU.x; { vec3 vv=normalize(vViewPosition), up=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); float rim=pow(1.0-clamp(abs(dot(normal,vv)),0.0,1.0),3.0)*(0.35+0.65*clamp(dot(normal,up)+0.3,0.0,1.0)); totalEmissiveRadiance+=vec3(0.060,0.061,0.064)*rim*(1.0-step(0.5,vFl.x))*vAl; }");   /* (the tape sends the floodlight back toward the lens; a thin rim of light on the edges that face up) */
     lambertPeople(sh);
     const upd=()=>{ RD.value=map.userData.ok?1:0; }; upd(); m.userData.rdy=upd; };
-  m.userData.sheet=map; m.userData.RD=RD; m.customProgramCacheKey=()=>"mx-crew10"; return m; }
+  m.userData.sheet=map; m.userData.RD=RD; m.customProgramCacheKey=()=>"mx-crew14"; return m; }

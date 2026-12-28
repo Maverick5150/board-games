@@ -10,7 +10,7 @@ const THREE=THREE_NS;
 import {lin,clamp,sstep,rngf} from "./r3d-util.js";
 import {inTheWay} from "./r3d-props.js";
 import {gateFolk} from "./r3d-gatecrew.js"; import {gateNow} from "./r3d-gatesteel.js";   /* the people at the gate (the audit of the start) */
-import {crewBody,crewMat,dress,HIP,FOOTZ,SHO,ELB,SHZ} from "./r3d-crew-body.js";
+import {crewBody,crewMat,dress,kin,HIP,FOOTZ,SHO,ELB,SHZ} from "./r3d-crew-body.js";
 import {CARDS,createCards,cardCell,crewLin} from "./r3d-crew-cards.js";
 import {crewAct,ACT} from "./r3d-crew-acts.js";   /* (2026-12-28) what each of them does: films, points, claps, leans, walks, reads his phone */   /* the eight of them as photo cards, nearer than 15 m (package 9) */   /* the figure, its sheet of cloth and skin, its shader (package 9) */
 const MXG=(typeof window!=="undefined"?window:globalThis).MXWar, CO=()=>MXG.Course, PI=Math.PI, TAU=PI*2;
@@ -54,7 +54,7 @@ function posts(C,look,q,ground,avoid,exit){
     /* (repair 12 a) one of the eight on the card sheet, if one of his kind is not already within 10 m: he wears that man's face and clothes and stands as he does on the card (so that the card and the figure are one man) */
     p.cd=-1; if(!p.fc){ const own=near.map(o=>o.cd), pvs=near.map(o=>o.pv), cs=[]; CARDS.forEach((c,ci)=>{ if(c.k===p.k&&(p.k!=="crew"||p.it===12)&&own.indexOf(ci)<0) cs.push(ci); });
       if(cs.length){ const ci=cs[(R()*cs.length)|0], c=CARDS[ci]; let j=p.k==="photo"?0:(R()*2)|0; if(p.k!=="photo"&&c.poses[j].pv>=0&&pvs.indexOf(c.poses[j].pv)>=0) j=1-j;
-        p.cd=ci; p.cj=j; p.c=crewLin(c.c); p.lk=c.lk; p.b=c.b; p.jk=c.jk; p.tr=0; p.sk=0; p.wt=c.poses[j].w; if(p.k==="photo") p.ph=p.ph%PI;   /* (on his card he kneels on the right knee) */ if(c.poses[j].pv>=0) p.pv=c.poses[j].pv; } }
+        p.cd=ci; p.cj=j; p.c=crewLin(c.c); p.lk=kin(c.lk,i,near.map(o=>o.lk)); p.b=c.b; p.jk=c.jk; p.tr=0; p.sk=0; p.wt=c.poses[j].w; if(p.k==="photo") p.ph=p.ph%PI;   /* (on his card he kneels on the right knee) */ if(c.poses[j].pv>=0) p.pv=c.poses[j].pv; } }
     if(p.k==="photo"){ const used=near.filter(o=>o.k==="photo").map(o=>o.vr); if(p.cd>=0) p.vr=1; else { p.vr=[0,2,1].find(v=>used.indexOf(v)<0); if(p.vr==null) p.vr=0; } }   /* (package 9: how he shoots and waits, not as the photographer beside him) */
     const FOLD=k=>k==="sec"||k==="med"||k==="crew"||k==="usher"; if(FOLD(p.k)&&p.cd<0){ const used=near.map(o=>FOLD(o.k)?o.pv:-1); for(let t=0;t<6&&used.indexOf(p.pv)>=0;t++) p.pv=(p.pv+1)%6; } }); return eraCrew(out,look&&look.year,crewLin); }
 /* 2026-12-26 (after a fall): THE AIDS: the marshals and medics who come to a man whose race is over (r3d-after.js menOf says where each of them is and what he does at this moment of the race): their poses. aid(k, colour, x, y, z, heading, speed, metres walked, since, what, his number, the clock) -> the figure */

@@ -31,6 +31,7 @@ function headR(dx,dy,dz){ /* dx forward, dy up, dz right (a unit direction): the
   r+=0.0050*bump(dy,-0.56,0.09)*bump(ap,0,0.34)*f;                /* the mouth */
   r+=0.0100*bump(dy,-0.80,0.09)*bump(ap,0,0.30)*f;                /* the chin */
   r+=0.0075*bump(dy,-0.55,0.13)*bump(ap,1.35,0.40);               /* the jaw's angle */
+  r+=0.0070*bump(dy,-0.70,0.15)*bump(ap,0.78,0.42);               /* the jaw's body from the angle to the chin: a U, not a V to a point (2026-12-28) */
   r+=0.0105*bump(dy,-0.80,0.17)*bump(ap,0,0.50)*f;                /* the lips and the chin stand upright under the nose, not sloping back to the neck */
   r+=0.0060*bump(dy,0.02,0.22)*sst(0.55,0.95,bk);                 /* the back of the skull */
   return r; }
@@ -129,7 +130,7 @@ export function crewShape(lv){
 
   /* ================= THE NECK ================= */
   begin();
-  { const R=keep([{y:1.470,x:-0.016,z:0,F:0.056,B:0.066,Wo:0.066,Wi:0.066,p:2.1},{y:1.520,x:-0.010,z:0,F:0.053,B:0.062,Wo:0.060,Wi:0.060,p:2.0,k:1},{y:1.565,x:-0.004,z:0,F:0.051,B:0.059,Wo:0.057,Wi:0.057,p:2.0},{y:1.610,x:0.002,z:0,F:0.050,B:0.056,Wo:0.055,Wi:0.055,p:2.0}]);
+  { const R=keep([{y:1.470,x:-0.016,z:0,F:0.058,B:0.068,Wo:0.069,Wi:0.069,p:2.1},{y:1.520,x:-0.010,z:0,F:0.055,B:0.064,Wo:0.063,Wi:0.063,p:2.0,k:1},{y:1.565,x:-0.004,z:0,F:0.053,B:0.061,Wo:0.060,Wi:0.060,p:2.0},{y:1.610,x:0.002,z:0,F:0.051,B:0.058,Wo:0.057,Wi:0.057,p:2.0}]);
     loft(R,lo?6:NA,0,{zone:4,reg:R_SKIN,jw:(y)=>{ const w=sst(1.53,1.595,y); return [1,2,w]; },st:(a,y)=>[sAround(a),cl((1.64-y)/0.18,0,1)]}); }
   end();
 
@@ -220,7 +221,7 @@ export function crewShape(lv){
     end(); }
 
   /* ================= THE HEAD (a radial field round its middle: skull, brow, sockets, cheekbones, mouth, chin, jaw) ================= */
-  const C=HEAD.c, LAT=card?[90,76,62,48,36,25,15,7,0,-7,-15,-24,-33,-42,-51,-60,-69,-78,-88]:lo?[90,56,30,10,-8,-30,-54,-88]:[90,72,56,42,30,19,10,2,-6,-14,-23,-33,-43,-54,-66,-78,-88],
+  const C=HEAD.c, LAT=card?[90,76,62,48,36,25,15,7,0,-7,-15,-24,-33,-42,-51,-60,-69,-78,-88]:lo?[90,56,30,10,-8,-30,-43,-56,-88]:[90,72,56,42,30,19,10,2,-6,-14,-23,-33,-43,-54,-66,-78,-88],
     LON=n=>{ const A=[]; for(let i=0;i<=n;i++){ const u=-1+2*i/n, d=Math.abs(u), h=d<0.56?d*(1/3)/0.56:1/3+(d-0.56)*(2/3)/0.44; A.push(Math.sign(u)*PI*h); } return A; }, NHd=card?28:lo?10:20, LO=LON(NHd);
   const dirOf=(th,ph)=>{ const ct=Math.cos(th); return [ct*Math.cos(ph),Math.sin(th),ct*Math.sin(ph)]; };
   const headPt=(th,ph,off)=>{ const d=dirOf(th,ph), r=headR(d[0],d[1],d[2])+(off||0); return [C[0]+d[0]*r,C[1]+d[1]*r,C[2]+d[2]*r]; };
@@ -254,15 +255,16 @@ export function crewShape(lv){
   begin();
   { const b=P.length/3, st=LC.length;
     for(let k=0;k<=KH;k++){ const f=k/KH; for(let i=0;i<LC.length;i++){ const ph=LC[i], th0=Math.asin(cl(hairLine(ph),-0.99,0.99)), tt=th0+(PI/2-0.03-th0)*f;
-        const off=0.0095*sst(0,0.35,f)+0.0012, p=headPt(tt,ph,off), s=faceST(ph,p[1]); vert(p[0],p[1],p[2],2,19,2,0,s[0],s[1],R_CAP,f,0); } }
+        const off=(lo?0.0075:0.0095)*sst(0,0.35,f)+0.0012, p=headPt(tt,ph,off), s=faceST(ph,p[1]); vert(p[0],p[1],p[2],2,19,2,0,s[0],s[1],R_CAP,f,0); } }
     for(let k=0;k<KH;k++) for(let i=0;i<LC.length-1;i++){ const a=b+k*st+i; quad(a,a+1,a+st+1,a+st,C); } }
   end();
   /* ================= THE CAP (zone 9): the crown down to the cap's line, a band, and its bill (aJ.w 1) ================= */
   begin();
   { const KC=card?7:lo?2:5, b=P.length/3, st=LC.length;
-    for(let k=0;k<=KC;k++){ const f=k/KC; for(let i=0;i<LC.length;i++){ const ph=LC[i], dl=capLine(ph), th0=Math.asin(cl(dl,-0.99,0.99)), tt=th0+(PI/2-th0)*f, off=0.0100+0.0025*(1-f)+0.002*f, p=headPt(tt,ph,off), s=[i/(LC.length-1),1-f];
+    for(let k=0;k<=KC;k++){ const f=k/KC; for(let i=0;i<LC.length;i++){ const ph=LC[i], dl=capLine(ph), th0=Math.asin(cl(dl,-0.99,0.99)), tt=th0+(PI/2-th0)*f, off=0.0100+0.0025*(1-f)+0.002*f+(lo?0.0045*sst(0,0.5,f):0), p=headPt(tt,ph,off), s=[i/(LC.length-1),1-f];
         vert(p[0],p[1],p[2],2,9,2,0,s[0],s[1],R_CAP,f,0); } }
     for(let k=0;k<KC;k++) for(let i=0;i<LC.length-1;i++){ const a=b+k*st+i; quad(a,a+1,a+st+1,a+st,C); }
+    end(); begin();   /* (the bill its own part: its root lies on the crown's band, and their normals were shared there, a dark wedge in the crown over the bill) */
     const nb=lo?4:8, rows=lo?1:3, B0=P.length/3;
     for(let kk=0;kk<=nb;kk++){ const ph=-1.08+2.16*kk/nb, dl=capLine(ph), th0=Math.asin(dl), e=headPt(th0,ph,0.0125), L=0.070*Math.pow(Math.max(0,Math.cos(ph*1.40)),0.5)+0.004, q2=ph/1.08;
       for(let w=0;w<=rows;w++){ const f=w/rows, dx=Math.cos(ph), dz=Math.sin(ph); vert(e[0]+dx*L*f,e[1]-0.004*f-0.014*q2*q2*f*(0.6+0.4*f)+0.002*f*(1-f),e[2]+dz*L*f*0.92,2,9,2,0,kk/nb,0.90+0.08*f,R_CAP,1,1); } }
