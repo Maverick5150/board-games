@@ -44,16 +44,17 @@ export function lineRig(V,c,dt,snap,E,T,RG,first){
   /* where the lens wants to look: his own direction, but as long as he is far away only so much that he stays inside the picture */
   let a=0, e=e0;
   if(rq&&K.pid===iq&&dt>0&&!snap) K.vy+=((rq.pos.y-K.py)/dt-K.vy)*(1-Math.exp(-dt/0.05)); else K.vy=0; if(rq){ K.py=rq.pos.y; K.pid=iq; } LVY=clamp(K.vy,-14,10);   /* (N8: where he will be a moment from now: the tilt leads him instead of lagging behind: the wheels of a man who falls stay in) */
-  if(on0){ aim(r0,E,b,e0,hh,hv,c,A0,i0===wi?0:3.6); if(i0!==wi&&(snap||!K.on||K.i===i0)&&c.vs&&c.vs[i0]&&inR(A0.r,c,hh)) fit(A0,c); else if(!(c.free&&i0===wi)) wait(A0,p0,lip,hh,e0); a=A0.a; e=A0.e;   /* (one it has already found on his way, or sees as the shot begins, stays in the picture: it does not go back to the line without him) */
-    let g=0; if(i1>=0&&asp>1.2){ const r1=V.rs[i1], gap=(p0-p1)/Math.max(6,r1.v||9); g=(i0===wi?0.22:0.5)*sstep(0.62,0.24,gap)*(1-sstep(land-3,land+1,p0)); if(g>0.002||K.g>0.002){ aim(r1,E,b,e0,hh,hv,c,A1,3.6); wait(A1,p1,lip,hh,e0); } }
+  const ap=p=>p<Math.min(lip,0)-1;
+  if(on0){ aim(r0,E,b,e0,hh,hv,c,A0,i0===wi?0:3.6,ap(p0)); if(i0!==wi&&(snap||!K.on||K.i===i0)&&c.vs&&c.vs[i0]&&inR(A0.r,c,hh,ap(p0))) fit(A0,c); else if(!(c.free&&i0===wi)) wait(A0,p0,lip,hh,e0); a=A0.a; e=A0.e;   /* (one it has already found on his way, or sees as the shot begins, stays in the picture: it does not go back to the line without him) */
+    let g=0; if(i1>=0&&asp>1.2){ const r1=V.rs[i1], gap=(p0-p1)/Math.max(6,r1.v||9); g=(i0===wi?0.22:0.5)*sstep(0.62,0.24,gap)*(1-sstep(land-3,land+1,p0)); if(g>0.002||K.g>0.002){ aim(r1,E,b,e0,hh,hv,c,A1,3.6,ap(p1)); if(!(c.free&&i0===wi)) wait(A1,p1,lip,hh,e0); } }   /* (the man right behind a winner it is free to follow is where he really is: held back at the line, his share pulled the winner to the edge of High Point's first picture) */
     K.g=snap?g:K.g+(g-K.g)*(1-Math.exp(-Math.max(0,dt)/0.22)); if(K.g>0.002&&i1>=0){ a=lerp(a,A1.a,K.g); e=lerp(e,A1.e,K.g); } }
-  else { K.g=0; if(rq){ aim(rq,E,b,e0,hh,hv,c,A0,3.6); fit(A0,c); a=A0.a; e=A0.e; } }
+  else { K.g=0; if(rq){ aim(rq,E,b,e0,hh,hv,c,A0,3.6,ap(past(V,rq))); fit(A0,c); a=A0.a; e=A0.e; } }
   const id=iq;
   if(snap||!K.on||id!==K.i) K.fe=e; else if(dt>0) e=K.fe+=(e-K.fe)*(1-Math.exp(-dt/0.05));
   if(snap||!K.on){ K.on=true; K.oa=K.oe=K.ova=K.ove=K.va=K.ve=0; K.i=id; K.hold=0; K.n=0; }
   else if(id!==K.i&&id<0&&(K.hold+=dt)<0.35){ const x=Math.exp(-7*dt); K.va*=x; K.ve*=x; a=K.a+K.va*dt; e=K.e+K.ve*dt; K.oa=K.oe=K.ova=K.ove=0; K.n=0; }   /* (nobody: it comes to rest where it is and stays there for a moment) */
   else if(id!==K.i){ K.oa=wr(K.a-a); K.oe=K.e-e; K.ova=K.va; K.ove=K.ve;   /* a hand-over: one soft swing, which begins with the speed the lens has just now */
-    if(id>=0){ const h=0.04, v=(rq.v||0)*h; Q.pos.x=rq.pos.x+Math.cos(rq.th||0)*v; Q.pos.y=rq.pos.y; Q.pos.z=rq.pos.z+Math.sin(rq.th||0)*v; Q.th=rq.th||0; aim(Q,E,b,e0,hh,hv,c,A1,iq===wi?0:3.6); if(!on0) fit(A1,c); else if(!(c.free&&i0===wi)) wait(A1,p0+(rq.v||0)*h,lip,hh,e0); K.ova-=clamp(wr(A1.a-A0.a)/h,-6,6); }
+    if(id>=0){ const h=0.04, v=(rq.v||0)*h; Q.pos.x=rq.pos.x+Math.cos(rq.th||0)*v; Q.pos.y=rq.pos.y; Q.pos.z=rq.pos.z+Math.sin(rq.th||0)*v; Q.th=rq.th||0; aim(Q,E,b,e0,hh,hv,c,A1,iq===wi?0:3.6,ap(past(V,rq))); if(!on0) fit(A1,c); else if(!(c.free&&i0===wi)) wait(A1,p0+(rq.v||0)*h,lip,hh,e0); K.ova-=clamp(wr(A1.a-A0.a)/h,-6,6); }
     K.om=id<0?3.2:on0?clamp(8.6-Math.abs(K.oa)*2.2,5.2,8.6):8.6; K.i=id; K.hold=0; K.n=0; }   /* (to a man it has found on his way, pick(): quick, or the picture is empty while it goes round) */
   else { K.hold=0; if(K.n>1&&dt>0){ const lim=0.04+8*dt*dt, ja=wr(a-K.wa-K.wv*dt), je=e-K.we-K.wu*dt; if(Math.abs(ja)>lim||Math.abs(je)>lim){ K.oa=wr(K.oa-ja); K.oe-=je; K.n=0; } } }   /* (what it wants jumps, another second man or one who falls: the jump goes into the swing, the lens itself never jumps) */
   if(dt>0){ if(K.n>0){ K.wv=wr(a-K.wa)/dt; K.wu=(e-K.we)/dt; } K.n++; K.wa=a; K.we=e;
@@ -76,19 +77,19 @@ function pick(V,c,E,b,hh,fov,w,snap){
   for(let i=0;i<n;i++){ const r=rs[i]; if(r===w||i===c.wi||!comes(V,i,r)) continue; const t=due(V,r); if(t>-0.25&&t<nb){ nb=t; nx=i; } }   /* (the next man home) */
   for(let i=0;i<n;i++){ const r=rs[i]; if(!vs[i]||!r||!r.pos||r.gone||r.crash||r.onStart||K.sk[i]) continue;
     const x=r.pos.x-E.x, z=r.pos.z-E.z, d=Math.hypot(x,z); if(d<4.5) continue; const p=past(V,r), wn=r===w||i===c.wi, on=!wn&&p<-2&&comes(V,i,r), t=on?due(V,r):99, h=0.85/(d*tv); if(h<(on&&t<12?0.04:0.06)) continue;   /* (h: his share of the picture's height; the next ones are looked for further away) */
-    const ya=wr(Math.atan2(z,x)-b), el=Math.atan2(r.pos.y+0.8-E.y,d), sw=K.on&&!snap?Math.abs(wr(ya-K.a)):0; if(ya<lo||ya>hi||el<-0.75||el>0.9||sw>1.25&&i!==nx) continue;   /* (a long swing only for the next man) */
+    const ya=wr(Math.atan2(z,x)-b), el=Math.atan2(r.pos.y+0.8-E.y,d), sw=K.on&&!snap?Math.abs(wr(ya-K.a)):0, cm=p<Math.min(c.lip==null?-6:c.lip,0)-1; if((cm?ya<-PK-m||ya>PK+m:ya<lo||ya>hi)||el<-0.75||el>0.9||sw>1.25&&i!==nx) continue;   /* (a long swing only for the next man) */
     let cl=0; if(wn){ if((r.v||0)>5.5) continue; cl=2; } else if(i===nx) cl=4; else if(on&&t<8) cl=3; else if(p>=-2&&p<90) cl=1;
     if(i===K.i&&!snap) kc=cl; const s=cl*10+Math.min(h,0.5)*6-sw*1.6-(cl>=3?Math.min(30,t)*0.12:0); if(s>bs){ bs=s; bi=i; bc=cl; } }
   return kc>=0&&kc>=bc?K.i:bi; }
 /* can the lens have him in its picture from where it stands (it sees him, and he is within its reach: at Anaheim they come in from the side where they roll out) */
 export function canSee(V,c,i){ const r=V.rs[i]; if(!c||!r||!r.pos||c.vs&&!c.vs[i]) return false; const asp=V.W/Math.max(1,V.H), hh=Math.atan(Math.tan(fovOf(c,asp)/R2D/2)*asp), b=Math.atan2(c.lz-c.z,c.lx-c.x), ya=wr(Math.atan2(r.pos.z-c.z,r.pos.x-c.x)-b), m=hh*0.8;
-  return c.as>0?ya>=-PK-m&&ya<=(c.ah||0)+m:ya>=-(c.ah||0)-m&&ya<=PK+m; }
+  return past(V,r)<Math.min(c.lip==null?-6:c.lip,0)-1?Math.abs(ya)<=PK+m:c.as>0?ya>=-PK-m&&ya<=(c.ah||0)+m:ya>=-(c.ah||0)-m&&ya<=PK+m; }
 /* the same limits for the turn itself, and for where he is */
 function fit(o,c){ if(c.as>0) o.a=Math.max(o.a,-PK); else o.a=Math.min(o.a,PK); }
-function inR(r,c,hh){ const m=hh*0.6; return c.as>0?r>=-PK-m&&r<=(c.ah||0)+m:r>=-(c.ah||0)-m&&r<=PK+m; }
+function inR(r,c,hh,ap){ const m=hh*0.6; return ap?r>=-PK-m&&r<=PK+m:c.as>0?r>=-PK-m&&r<=(c.ah||0)+m:r>=-(c.ah||0)-m&&r<=PK+m; }
 /* THE CAMERA WAITS AT THE LINE: a man who is still to come moves the lens by 20 degrees at the most, and not at all while he rides on another lane out of the picture (it swung round after a man 45 m before the line who rode past right behind it); from the lip on it is free to go with him */
 function wait(o,p,lip,hh,e0){ const f=1-sstep(lip-6,lip+1,p); if(f<=0) return; const w=1-sstep(0.35+hh*0.7,0.35+hh*1.5,Math.abs(o.r)); o.a=lerp(o.a,clamp(o.a,-0.35,0.35)*w,f); o.e=lerp(o.e,lerp(e0,o.e,w),f); }
 /* pm: a man who goes past closer to the lens than this is followed as if he went past at this distance: the turn stays a turn (he flew by at 0.9 m and the lens went round at 919 degrees a second); 0 for the winner, he stays in the middle */
-function aim(r,E,b,e0,hh,hv,c,o,pm){
-  const p=r.pos, d=Math.max(1.2,Math.hypot(p.x-E.x,p.z-E.z)), near=sstep(30,9,d); let rx=p.x-E.x, rz=p.z-E.z; if(pm>0&&d<16){ const fx=Math.cos(r.th||0), fz=Math.sin(r.th||0), al=rx*fx+rz*fz, pe=rx*fz-rz*fx, sd=c.ah>0?(c.as>0?1:-1):(pe<0?-1:1), m0=pm*sstep(16,8,d), q=sd*Math.max(pe*sd,m0); rx=al*fx+q*fz; rz=al*fz-q*fx; } let a=wr(Math.atan2(rz,rx)-b); o.r=wr(Math.atan2(p.z-E.z,p.x-E.x)-b); if(c.ah>0){ if(c.as>0){ if(a<-1.9) a+=2*PI; a=Math.min(a,c.ah); } else { if(a>1.9) a-=2*PI; a=Math.max(a,-c.ah); } }   /* (no further than where they roll out: nobody is followed; a man who has gone past behind the lens counts as further round, not as one who comes again) */
+function aim(r,E,b,e0,hh,hv,c,o,pm,ap){
+  const p=r.pos, d=Math.max(1.2,Math.hypot(p.x-E.x,p.z-E.z)), near=sstep(30,9,d); let rx=p.x-E.x, rz=p.z-E.z; if(pm>0&&d<16){ const fx=Math.cos(r.th||0), fz=Math.sin(r.th||0), al=rx*fx+rz*fz, pe=rx*fz-rz*fx, sd=c.ah>0?(c.as>0?1:-1):(pe<0?-1:1), m0=pm*sstep(16,8,d), q=sd*Math.max(pe*sd,m0); rx=al*fx+q*fz; rz=al*fz-q*fx; } let a=wr(Math.atan2(rz,rx)-b); o.r=wr(Math.atan2(p.z-E.z,p.x-E.x)-b); if(ap) a=clamp(a,-PK,PK); else if(c.ah>0){ if(c.as>0){ if(a<-1.9) a+=2*PI; a=Math.min(a,c.ah); } else { if(a>1.9) a-=2*PI; a=Math.max(a,-c.ah); } }   /* (no further than where they roll out: nobody is followed; a man who has gone past behind the lens counts as further round, not as one who comes again; ap: he is still to come, whichever side he comes from: at High Point, Anaheim and Thunder Valley they come in from the side where they roll out) */
   const m=hh*lerp(0.56,0.14,near), n=hv*lerp(0.42,0.09,near), e=Math.atan2(p.y+0.12+clamp(LVY*0.07,-0.9,0.5)-0.2*near-E.y,d); o.a=a+clamp(-a,-m,m); o.e=e+clamp(e0-e,-n,n); }
