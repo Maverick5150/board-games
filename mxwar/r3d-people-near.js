@@ -92,6 +92,17 @@ void main(){
 const CARDM={fog:true,side:THREE.DoubleSide,alphaToCoverage:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.ZeroFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor};
 const MSC=new WeakMap(), V2=new THREE.Vector2();
 function msOf(r){ let v=MSC.get(r); if(v===undefined){ v=0; try{ const a=r.getContext().getContextAttributes(); v=a&&a.antialias&&r.getContext().getParameter(0x80A9)>1?1:0; }catch(e){} MSC.set(r,v); } return v; }
+/* the packing before the picture (the folk, the old years' crowd and this near sheet): three.js r160 sends an instanced mesh's attributes to the graphics chip while it sorts the scene, BEFORE the mesh's
+   onBeforeRender, so what onBeforeRender packed was drawn one picture late: the first picture after every cut showed the crowd as the last lens saw it (half of it missing for a frame), and a picture
+   for another lens in between took the main lens' people. The scene's onBeforeRender comes before the sorting: the people pack there (the hook goes on the scene once, after whatever hook it had; a mesh
+   that has left the scene leaves the list). The mesh's own onBeforeRender packs only what the hook did not (a scene without it, the first picture). prePack(mesh, pack(cam)) -> call(r, scene, cam). */
+const PRE=new WeakMap();
+function upTo(o,s){ let v=true; for(let p=o;p;p=p.parent){ if(!p.visible) v=false; if(p===s) return v?1:2; } return 0; }   /* (1: in the scene and drawn, 2: in it but hidden, 0: not in it) */
+export function prePack(me,pack){ const E={me:me,pack:pack,cam:null,fresh:false,sc:null};
+  return (r,sc,cam)=>{ if(E.sc!==sc&&sc&&sc.isScene){ let L=PRE.get(sc); if(!L){ const Q=[], b0=sc.onBeforeRender; L=Q; PRE.set(sc,Q);
+        sc.onBeforeRender=function(r2,s,c2,rt){ if(b0) b0.call(this,r2,s,c2,rt); for(let i=Q.length-1;i>=0;i--){ const e=Q[i], u=upTo(e.me,s); if(u===0){ Q.splice(i,1); e.sc=null; continue; } if(u===1&&c2){ e.pack(c2); e.cam=c2; e.fresh=true; } } }; }
+      E.sc=sc; if(L.indexOf(E)<0) L.push(E); }
+    if(!(E.fresh&&E.cam===cam)) pack(cam); E.fresh=false; }; }
 
 /* far: the far mesh (its uniforms are shared); attrs: its instanced attributes; returns the near mesh (a child of the far one) or null.
    Every picture the people within 21 m of the lens are packed into small buffers of its own (nothing allocated), so that the near mesh costs a few hundred triangles, not two for each of the thousands along the track. */
@@ -108,8 +119,8 @@ export function nearMesh(far,attrs,n,pl,setName,an){
   far.material.uniforms.uNr=U.uNr;
   const m=new THREE.ShaderMaterial(Object.assign({uniforms:U,vertexShader:VS,fragmentShader:FS},CARDM)), me=new THREE.Mesh(g,m); me.name="people-near"; me.frustumCulled=false; me.matrixAutoUpdate=false; me.renderOrder=1;
   const up=(b,c)=>{ b.clearUpdateRanges(); b.addUpdateRange(0,c*b.itemSize); b.needsUpdate=true; };
-  me.onBeforeRender=(r,sc,cam)=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; r.getDrawingBufferSize(V2); U.uRes.value.y=V2.y;
-    const cp=cam.position, cx=cp.x, cz=cp.z, R2=21*21; let c=0;
+  const pack=prePack(me,cam=>{ const cp=cam.position, cx=cp.x, cz=cp.z, R2=21*21; let c=0;
     for(let i=0;i<n&&c<CAP;i++){ const o=i*4, x=P[o]-cx, z=P[o+2]-cz; if(x*x+z*z>R2||V[i]<1||an[i*2]<0) continue; const q=c*4; pP[q]=P[o]; pP[q+1]=P[o+1]; pP[q+2]=P[o+2]; pP[q+3]=P[o+3]; pD[q]=D[o]; pD[q+1]=D[o+1]; pD[q+2]=D[o+2]; pD[q+3]=D[o+3]; pN[c*2]=an[i*2]; pN[c*2+1]=an[i*2+1]; c++; }
-    g.instanceCount=c; if(c){ up(bP,c); up(bD,c); up(bN,c); } };
+    g.instanceCount=c; if(c){ up(bP,c); up(bD,c); up(bN,c); } });   /* (packed before the picture: prePack) */
+  me.onBeforeRender=(r,sc,cam)=>{ U.uMs.value=r.getRenderTarget()===null?msOf(r):0; r.getDrawingBufferSize(V2); U.uRes.value.y=V2.y; pack(r,sc,cam); };
   return me; }

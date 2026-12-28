@@ -289,7 +289,7 @@
           sub = mr ? (mr.p === 1 ? (pn.title || "") + " · 1st of " + mr.of : pod ? "On the podium in " + (lb || "the race") + " · " + pn.res.win + " wins" : "You finished " + ord(mr.p) + " of " + mr.of) + (mr.tag ? " · " + mr.tag : "") + (mr.dnf ? " · DNF: crash" : "") + (mr.pts ? " · +" + mr.pts + " pts" : "") : (pn.res ? pn.res.win + " wins" : ""); }
         else if (pn.kind === "lineup") { var ml = pn.mine ? pn.mine[api.color()] : null; title = pn.title; sub = (ml ? (/^seeded/.test(ml) ? "You're " + ml + "." : "You ride " + ml + ".") + " Watch the TV." : "Watch the TV.") + (pn.out ? " " + pn.out : ""); }
         else if (pn.kind === "podium" || pn.kind === "final") { title = pn.title; sub = (pn.pod || []).map(function (x, i) { return (i + 1) + ". " + x; }).join(" · "); }
-        else { title = pn.title || "Season standings"; sub = (pn.next ? "Next: " + pn.next : "Watch the TV.") + (pn.out ? " " + pn.out : "") + (pn.sus ? " · " + pn.sus : ""); }
+        else { title = pn.title || "Season standings"; sub = (pn.next ? "Next: " + pn.next : pn.rows && pn.rows.length ? "" : "Watch the TV.") + (pn.out ? " " + pn.out : "") + (pn.sus ? " · " + pn.sus : ""); }
       }
       if (st.show) { title = st.show.k === "pre" ? "Coming up" : "Highlights"; sub = (st.show.cap ? st.show.cap + " \u00b7 " : "") + "On the TV."; }   /* number 14: a show is on the TV */
       var who = '<div class="mxph-who' + (asking ? " is-turn" : "") + '" style="--seat:' + esc(me.hex || "#e7ca90") + '">' + (me.plate != null ? plate(me.plate, me.mk, me.red) : '<span class="mxph-tok" aria-hidden="true">' + esc(((me.name || "?").trim().charAt(0) || "?").toUpperCase()) + "</span>") +
@@ -330,6 +330,7 @@
       /* brief 107: the champion's panel on the TV: any phone can press Next season (or the same year's other series, or The Victory) */
       if (pn && pn.kind === "final" && pn.nx && pn.nx.length) html += '<div class="mxph-nx" role="group" aria-label="What next">' + pn.nx.map(function (b, i) { return '<button type="button" class="' + (i === 0 ? "opt bg-btn bg-btn--block opt--seat mxph-go" : "bg-btn bg-btn--secondary bg-btn--block mxph-alt") + '" data-seat="' + (api.seat() || 1) + '" data-nx="' + esc(b.id) + '">' + esc(b.label) + "</button>"; }).join("") + "</div>";
       if (pn && pn.kind === "final" && pn.fc) html += '<p class="mxph-last">' + esc(pn.fc) + "</p>";   /* fix49: the fantasy champion */
+      if (pn && pn.rows && pn.rows.length && !(R && (st.ph === "race" || st.ph === "gate")) && !st.show && !st.iv) html += listHTML(pn.kind === "results" ? (pn.title || "Results") : (pn.title || "Season standings"), pn.rows, api);   /* the list the TV shows */
       if (st.fan && st.fan.m) html += fanMiniHTML(st.fan.m, api);   /* fix49: this phone's own picks, small, while the round is raced */
       if (st.carry && (st.carry.plate || st.carry.me)) html += '<p class="mxph-last">' + esc([st.carry.me, st.carry.plate].filter(Boolean).join(" ")) + "</p>";   /* the first round of a season handed on: this rider\'s career and the number 1 plate */
       if (R && (st.ph === "race" || st.ph === "gate") && st.lines) html += st.lines.length ? '<ul class="mxph-log" aria-label="What happened">' + st.lines.slice().reverse().map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "";
@@ -495,6 +496,12 @@
       h += '<li class="' + (r[0] === R.meS ? "is-me" : "") + (rv != null && r[0] === rv ? " is-rival" : "") + (tag === "down" ? " is-down" : "") + (tag === "fight" ? " is-fight" : "") + (tag === "out" || tag === "pits" ? " is-out" : "") + (cl ? " is-cut" + (cl[2] ? " is-cut2" : "") : "") + '"' + (cl ? ' data-cut="' + esc(cl[1]) + '"' : "") + rcAt(r[3], r[2], r[8]) + '><span class="mxph-p">' + r[1] + "</span>" + plate(r[2], r[8], r[9]) + '<span class="mxph-n">' + esc(two ? short : r[3]) + '</span><span class="mxph-ll' + (r[7] ? " is-fl" : "") + '">' + esc(tag === "down" || tag === "out" || tag === "pits" || tag === "fight" ? "" : r[6] || "") + '</span><span class="mxph-g">' + esc(gap) + "</span></li>";
     });
     return h + "</ol>" + (R.cut && R.cut.rule ? '<p class="mxph-cutrule">' + esc(R.cut.rule) + "</p>" : "");
+  }
+  /* the results and the season standings the TV shows, on every phone too (the TV sends the rows: place, plate, name, the row's last words; c = the seat colour of a person) */
+  function listHTML(lbl, rows, api) {
+    var esc = api.esc, me = api.color(), h = '<p class="mxph-lbl">' + esc(lbl) + '</p><ol class="mxph-run" aria-label="' + esc(lbl) + '">';
+    rows.forEach(function (r) { if (!r) { h += '<li class="is-gap" aria-hidden="true">...</li>'; return; } var mine = !!r.c && r.c === me; h += '<li class="' + (mine ? "is-me" : "") + '"><span class="mxph-p">' + r.p + "</span>" + plate(r.pl, r.mk, r.red) + '<span class="mxph-n">' + esc(r.nm) + (mine ? " (you)" : "") + '</span><span class="mxph-k">' + esc(r.x || "") + "</span></li>"; });
+    return h + "</ol>";
   }
   function runHTML(top, api) {
     if (!top || !top.length) return "";
