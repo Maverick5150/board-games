@@ -188,6 +188,8 @@ export function createInterview(env){
     M.look+=(((I.walkSet?clamp(dh,-0.9,0.9)*0.8:0)+tl2)-M.look)*Math.min(1,dt*4); M.pitch+=((pitch+0.04*Math.sin(t*0.7))-M.pitch)*Math.min(1,dt*7); M.tilt+=(tilt-M.tilt)*Math.min(1,dt*4);
     M.hand[0].w=wh; M.hand[1].w=wh; M.goal(0,g0[0],g0[1],g0[2]); M.goal(1,g1[0],g1[1],g1[2]); void a; void b; void sp; void bL; void w0; void w1; void wave; }
   I.pose=function(){};
+  /* while a moment of the race plays under his words (r3d-show.js) the whole stage steps aside: nobody of it stands frozen by the track in the race's own pictures (race3d.js calls this when the two take turns) */
+  I.away=function(a){ const v=!a; if(statics) statics.visible=v; if(CR&&CR.mesh) CR.mesh.visible=v; if(PEO&&PEO.root) PEO.root.visible=v; if(a){ const LD=I.reporterObj; if(LD&&LD.root) LD.root.visible=false; if(mic) mic.visible=false; if(bottle) bottle.visible=false; } };
   /* the whole step: his body, the reporter, the others, the shadows */
   I.step=function(dt,T,level,talking,toneIn,ask,keyIn){ if(!I.on||!M) return; dt=Math.min(Math.max(dt,0),0.1); t+=dt;
     const l0=clamp(level||0,0,1), lv=talking?l0:0; I.askLv=(I.askLv||0)+((ask&&!talking?l0:0)-(I.askLv||0))*Math.min(1,dt*18);   /* (his voice moves him, hers moves her) */ kick=Math.max(0,kick-dt*5); if(lv-lastLevel>0.28&&talking) kick=1; lastLevel=lv;
