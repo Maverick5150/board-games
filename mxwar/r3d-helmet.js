@@ -106,7 +106,6 @@ export function addModernHelmet(g,T,K){
       if(s>0) g.I.push(a,b,c,b,d,c); else g.I.push(a,c,b,b,c,d); }
     return base;
   }
-  const blob=(c,r,nu,nv,o)=>patch(nu,nv,(u,v)=>{ const a=u*Math.PI*2, th=-Math.PI/2+v*Math.PI, ct=Math.cos(th); return [c[0]+r[0]*ct*Math.cos(a),c[1]+r[1]*Math.sin(th),c[2]+r[2]*ct*Math.sin(a)]; },Object.assign({per:true,hint:p=>[p[0]-c[0],p[1]-c[1],p[2]-c[2]]},o));
   const OUT=p=>[p[0]+0.0,p[1]-0.01,p[2]];
 
   /* ---- THE SHELL ---- */
@@ -130,8 +129,13 @@ export function addModernHelmet(g,T,K){
     /* the rounded front edge: a thin dark strip */
     if(full) patch(nv,1,(u,v)=>{ const p=visorPoint(1,u*2-1,v>0.5), q=visorPoint(1,u*2-1,false); return [mix(q[0],p[0],v)+0.003*(1-Math.abs(v-0.5)*2),mix(q[1],p[1],v),mix(q[2],p[2],v)]; },{part:PART.TRIM,col:[0.045,0.045,0.05],slot:2,hint:p=>[p[0]-0.12,0,p[2]*0.4]});
   }
-  /* the visor's screws: a small dark metal head on each wing, inside its edge (1.1 cm silver heads at its very edge stood out past it as white pegs) */
-  if(full) for(let sd=-1;sd<=1;sd+=2){ const c=visorPoint(0.5,sd*0.80,true), q=[c[0],c[1]+0.0012,c[2]]; blob(q,[0.0075,0.0022,0.0075],hi?8:6,hi?4:3,{part:PART.GEAR,col:[0.16,0.165,0.18],slot:2}); }
+  /* the visor's screws: a small dark metal dome on each wing, inside its edge, laid on the wing's own slope (1.1 cm silver heads at its very edge stood out as white pegs; a level one stood out
+     sideways past the steep wing, a screw floating beside the helmet seen from the front) */
+  if(full) for(let sd=-1;sd<=1;sd+=2){ const u0=0.5, v0=sd*0.80, P0=visorPoint(u0,v0,true), Pu=visorPoint(u0+0.01,v0,true), Pv=visorPoint(u0,v0+0.01,true);
+    const tu=[Pu[0]-P0[0],Pu[1]-P0[1],Pu[2]-P0[2]], tv=[Pv[0]-P0[0],Pv[1]-P0[1],Pv[2]-P0[2]], lu=Math.hypot(tu[0],tu[1],tu[2])/0.01, lv=Math.hypot(tv[0],tv[1],tv[2])/0.01;
+    let N=[tu[1]*tv[2]-tu[2]*tv[1],tu[2]*tv[0]-tu[0]*tv[2],tu[0]*tv[1]-tu[1]*tv[0]]; const ln=Math.hypot(N[0],N[1],N[2])||1; N=N.map(x=>x/ln*(N[1]<0?-1:1));
+    patch(hi?8:6,hi?2:1,(a,b)=>{ const th=a*Math.PI*2, r=1-b, p=visorPoint(u0+0.0060/lu*r*Math.cos(th),v0+0.0060/lv*r*Math.sin(th),true), h=0.0009+0.0016*(1-r*r); return [p[0]+N[0]*h,p[1]+N[1]*h,p[2]+N[2]*h]; },
+      {part:PART.GEAR,col:[0.16,0.165,0.18],slot:2,per:true,hint:N}); }
 
   /* ---- THE GOGGLES ---- */
   if(!full){ const SW=E80?0.086:0.095, SH=E80?0.042:0.050; patch(8,1,(u,v)=>{ const w=1-0.16*Math.pow(Math.abs(2*v-1),5), z=SW*(2*u-1)*w, y=lensY(z,v,SH); return [lensX(z)+0.003,y,z]; },{part:PART.LENS,col:[0.02,0.02,0.025],slot:2,hint:[1,0,0]}); }   /* (the far pack: the lens alone, a coloured flash at 15 m) */
