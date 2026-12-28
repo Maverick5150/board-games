@@ -83,13 +83,77 @@ function geom(bd){
     gm.box={x:ox2,y:oy2,w:C*cs,h:R*cs};
   }
   gm.cs=cs; gm.k=Math.max(.7,Math.min(1.1,cs/100));
+  if(grid.kind==="spiral") for(n in T) if(T[n].kind==="sector") fitSector(T[n],+n,numCap(gm),22);   // 38 and 22: the biggest pair that fits every ring piece
   return (GEOC[key]=gm);
 }
 function cur(){ return st.gm||geom(st.bd); }
+/* a spiral cell: where its number and a lone pawn go so that the pawn's letter never meets the number (the number is drawn above the pawns).
+   The number is an upright box (its biggest size, .48 of a cell) and the cell a slanted ring piece, so a search over both places finds the
+   pair with the most room between letter and number, each inside the cell. */
+function fitSector(c,n,fs,rr){
+  var R=c.rO-c.rI, half=Math.abs(c.a1-c.a2)/2, dg=String(n).length, nw=.31*fs*dg+.065*fs+1, nh=.44*fs+1, lw=.74*rr, lh=.66*rr;
+  function at(r,d){ var a=c.am+d; return {x:500+r*Math.cos(a),y:500+r*Math.sin(a)}; }
+  function inside(x,y,m){ var dx=x-500, dy=y-500, r=Math.sqrt(dx*dx+dy*dy), d=Math.atan2(dy,dx)-c.am; while(d>Math.PI) d-=2*Math.PI; while(d<-Math.PI) d+=2*Math.PI;
+    return r>=c.rI+m&&r<=c.rO-m&&Math.abs(d)<=half-m/Math.max(r,1); }
+  var Q=[], P=[], i, j, r, d, q, p, best=null, gap;
+  for(i=0;i<=8;i++) for(j=0;j<=8;j++){ r=c.rI+R*(.1+.8*i/8); d=-half*(.9-1.8*j/8);
+    q=at(r,d); if(inside(q.x-nw,q.y-nh,1)&&inside(q.x+nw,q.y-nh,1)&&inside(q.x-nw,q.y+nh,1)&&inside(q.x+nw,q.y+nh,1)) Q.push(q);
+    p=at(r,d); if(r-rr>=c.rI-2&&r+rr<=c.rO+2&&r*Math.sin(half-Math.abs(d))>=rr-2) P.push(p); }
+  Q.forEach(function(q){ P.forEach(function(p){
+    gap=Math.max(Math.abs(q.x-p.x)-nw-lw,Math.abs(q.y-p.y)-nh-lh);
+    if(!best||gap>best.g+.01) best={g:gap,q:q,p:p};
+  }); });
+  if(best&&best.g>=0){ c.numP=best.q; c.pawn={x:best.p.x,y:best.p.y,r:rr}; }
+}
 function centre(n){ var p=cur().P[n]; return p?{x:p.x,y:p.y}:{x:50,y:1035}; }
 function cell(n){ return centre(n); }
 function startSlot(i,n){ var gap=n>4?66:76; return {x:52+i*gap,y:1035}; }
 function scale(){ return cur().k; }
+
+/* ---------- the pawns on a square (Dec 2026, the owner: "the numbered tokens should be clearly visible. They should be bigger"): the square's
+   number is big, in its top-left corner and drawn ABOVE the pawns (a layer of its own), so no pawn ever hides it; a pawn may pass under the
+   corner of the number but its letter never does. n pawns on one square stand in these patterns (fractions of the square; d = a pawn's
+   width): the biggest pawns that touch neither each other nor the square's edge with every letter below the number (a packing search, made
+   for the widest number, the goal's three figures, at its biggest, .48 of the square). The spiral board: fitSector above. ---------- */
+var PAWNS=[null,{d:.68,p:[[.5,.635]]},{d:.48,p:[[.261,.728],[.74,.584]]},{d:.36,p:[[.2,.552],[.78,.555],[.489,.8]]},
+  {d:.32,p:[[.428,.542],[.82,.542],[.229,.82],[.623,.82]]},{d:.30,p:[[.5,.537],[.824,.537],[.177,.549],[.662,.813],[.342,.828]]},
+  {d:.28,p:[[.839,.532],[.238,.533],[.538,.541],[.16,.823],[.762,.824],[.461,.84]]}];
+function pawnSpot(n,i,cnt){
+  var gm=cur(), c=gm.T[n], k=Math.max(1,cnt||1), j=(i||0)%k, R, rr, t, rm;
+  if(!c) return null;
+  if(c.kind==="rect"){ var P=PAWNS[Math.min(6,k)], q=P.p[j%P.p.length]; return {x:c.x+q[0]*c.w,y:c.y+q[1]*c.h,r:P.d*Math.min(c.w,c.h)/2}; }
+  if(c.kind==="sector"&&c.pawn){   // the spiral: a lone pawn where fitSector put it; more pawns in a row across the line from the number
+    if(k===1) return {x:c.pawn.x,y:c.pawn.y,r:c.pawn.r};
+    var q=c.numP, ux=c.pawn.x-q.x, uy=c.pawn.y-q.y, L=Math.sqrt(ux*ux+uy*uy)||1; ux/=L; uy/=L;
+    rr=c.pawn.r*(k===2?.74:k===3?.6:.5); t=(j-(k-1)/2)*2.08*rr;
+    return {x:c.pawn.x+ux*(c.pawn.r-rr)-uy*t,y:c.pawn.y+uy*(c.pawn.r-rr)+ux*t,r:rr};
+  }
+  if(c.kind==="disc"){   // the centre: the number at the top, the pawns below it (one row of up to three, else two rows)
+    R=c.r; rr=k===1?Math.min(31*gm.k,.34*R):k===2?.31*R:k===3?.27*R:.26*R;
+    var row=k<4?0:(j<Math.ceil(k/2)?0:1), inRow=k<4?k:(row?Math.floor(k/2):Math.ceil(k/2)), col=k<4?j:(row?j-Math.ceil(k/2):j);
+    return {x:c.cx+(col-(inRow-1)/2)*2.08*rr,y:c.cy+(k<4?.1*R:-.02*R+row*2.08*rr),r:rr};
+  }
+  return null;
+}
+/* the letters on the pawns: the page's usual one (first(name)), but two players never carry the same letter (colour-blind safe): a clash
+   takes two letters, the initial and the first later letter of the name that is still free (Clara Cl, Christine Ch) */
+function marks(names,first){
+  var base=names.map(function(n){ return String(first?first(n):(String(n).trim().charAt(0)||"?")).toUpperCase(); }), out=base.slice(), used={};
+  base.forEach(function(m,i){ if(base.indexOf(m)===base.lastIndexOf(m)) used[m]=1; });
+  base.forEach(function(m,i){
+    if(base.indexOf(m)===base.lastIndexOf(m)) return;
+    var nm=String(names[i]).replace(/[^A-Za-z0-9]/g,""), k, c;
+    for(k=1;k<=nm.length;k++){ c=k<nm.length?m.charAt(0)+nm.charAt(k).toLowerCase():m.charAt(0)+(i+1); if(!used[c]){ used[c]=1; out[i]=c; break; } }
+  });
+  return out;
+}
+/* a pawn's face: its letter white with a dark edge (never black on a red or dark piece), as big as the pawn allows; it scales with the pawn */
+function pawnFace(m){
+  m=String(m); var f=m.length>1?64:78, w=0, i, c, mx=m.length>1?80:76;
+  for(i=0;i<m.length;i++){ c=m.charAt(i); w+=/[MW]/.test(c)?.98:/[mw]/.test(c)?.92:/[A-Z0-9]/.test(c)?.74:/[ijlI1]/.test(c)?.36:.62; }   // its width in em (Manrope 800)
+  var fit=w*f>mx?' textLength="'+mx+'" lengthAdjust="spacingAndGlyphs"':"";   // a wide letter or pair is drawn a little narrower, never smaller
+  return '<svg class="sn-face" viewBox="0 0 100 100" aria-hidden="true"><text x="50" y="'+(50+f*.36).toFixed(1)+'" font-size="'+f+'"'+fit+'>'+m.replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</text></svg>';
+}
 
 /* ---------- snakes: a sine-curved centreline from the head (higher square) to the tail ---------- */
 function snakeLine(a,b,seed,k){
@@ -249,20 +313,28 @@ function build(host,L,bd){
   var crest='<g class="sn-crestfx" opacity="0"><circle cx="50" cy="50" r="'+f1(150*k)+'" fill="url(#snBurst)"/></g>';
   host.innerHTML='<svg class="sn-svg" viewBox="0 0 '+W+" "+H+'" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">'+defs+
     '<g class="sn-sq">'+sq+'</g><rect width="1000" height="1000" fill="url(#snGloss)"/><g class="sn-grid">'+frameSVG(gm)+'</g>'+marks+
-    '<g class="sn-lads">'+lad+'</g><g class="sn-snks">'+sn+'</g><g class="sn-nums">'+nums+'</g>'+rail+crest+'</svg>';
-  st.svg=host.querySelector("svg"); st.numEls=[].slice.call(st.svg.querySelectorAll(".sn-num, .sn-railtxt")); st.numPx=0;
-  placeNumbers(Math.max(24,Math.round(24*k)));
+    '<g class="sn-lads">'+lad+'</g><g class="sn-snks">'+sn+'</g>'+rail+crest+'</svg>'+
+    // the square numbers: a layer of their own over the pawns (z 6: above the pawns, under the banners), so a pawn never hides one
+    '<svg class="sn-svg sn-numsvg" viewBox="0 0 '+W+" "+H+'" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false" style="position:absolute;left:0;top:0;width:100%;height:100%;z-index:6;pointer-events:none"><g class="sn-nums">'+nums+'</g></svg>';
+  st.svg=host.querySelector("svg"); st.numEls=[].slice.call(host.querySelectorAll(".sn-num, .sn-railtxt")); st.numPx=0;
+  placeNumbers(numBase(gm));
   if(g.SnakesPhoto) g.SnakesPhoto.dress(st);   // the photograph look (photo.js): the page paints the squares, ladders and snakes under this drawing
   return st.svg;
 }
+/* the numbers' size: 43 units on a square of 100 (the figures 26 px high in the TV picture, 16 px type on a phone), never more than .48 of
+   the square (the pawn patterns above are made for that) */
+function numBase(gm){ return Math.round(43*gm.cs/100); }
+function numCap(gm){ return gm.kind==="spiral"?38:Math.floor(.48*gm.cs); }
 function placeNumbers(fs){
   var gm=cur();
+  fs=Math.min(fs,numCap(gm));
   st.numEls.forEach(function(t){
     if(t.classList.contains("sn-railtxt")) return;
     var n=+t.getAttribute("data-n"), c=gm.T[n]; if(!c) return;
-    t.setAttribute("font-size",fs);
-    if(c.kind==="rect"){ t.setAttribute("x",String(f1(c.x+7*gm.k))); t.setAttribute("y",String(f1(c.y+fs*.92))); }
-    else { t.setAttribute("x",String(f1(c.num.x))); t.setAttribute("y",String(f1(c.num.y+fs*.36))); }
+    t.setAttribute("font-size",fs); t.style.strokeWidth=f1(fs*.13)+"px";
+    // the top-left corner: the dark edge 4 % of the square in from the left, 1 % from the top
+    if(c.kind==="rect"){ t.setAttribute("x",String(f1(c.x+.04*c.w))); t.setAttribute("y",String(f1(c.y+.011*c.h+fs*.8))); }
+    else { var q=c.numP||c.num; t.setAttribute("x",String(f1(q.x))); t.setAttribute("y",String(f1(q.y+fs*.36))); }
   });
 }
 
@@ -270,7 +342,7 @@ function placeNumbers(fs){
 function numbers(unitPx,floorPx){
   if(!st.svg||!unitPx) return;
   if(g.SnakesPhoto) g.SnakesPhoto.fit(unitPx);
-  var gm=cur(), fs=Math.max(Math.round(24*gm.k),Math.ceil((floorPx+.4)/unitPx));
+  var gm=cur(), fs=Math.min(numCap(gm),Math.max(numBase(gm),Math.ceil(floorPx/unitPx)));
   if(fs===st.numPx) return; st.numPx=fs;
   placeNumbers(fs);
   st.numEls.forEach(function(t){
@@ -363,6 +435,6 @@ function spinnerSVG(){
     '<g class="sn-spin__nums">'+t+'</g><g class="sn-arrow"><path d="M50 13L56 50L50 58L44 50Z" fill="#f3d98f" stroke="#5a3a10" stroke-width="1.2"/><circle cx="50" cy="50" r="6.5" fill="#e2bd72" stroke="#5a3a10" stroke-width="1.2"/></g></svg>';
 }
 
-S.Board={W:W,H:H,RAIL:RAIL,PAL:PAL,cell:cell,centre:centre,startSlot:startSlot,build:build,numbers:numbers,glow:glow,warn:warn,crest:crest,snakePts:snakePts,rungs:rungs,spinnerSVG:spinnerSVG,
+S.Board={W:W,H:H,RAIL:RAIL,PAL:PAL,cell:cell,centre:centre,pawnSpot:pawnSpot,marks:marks,pawnFace:pawnFace,startSlot:startSlot,build:build,numbers:numbers,glow:glow,warn:warn,crest:crest,snakePts:snakePts,rungs:rungs,spinnerSVG:spinnerSVG,
   geom:geom,scale:scale,preview:preview,previewFit:previewFit,state:function(){ return st; }};
 })(window);

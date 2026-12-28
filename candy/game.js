@@ -136,7 +136,14 @@ function fixColours(){   // a permutation of 1..4 (old settings, bad data)
 }
 /* seat colours for a game: the people's picks, then the computers take the rest in order */
 function seatColours(h,n){ fixColours(); return cfg.colors.slice(0,n); }
-function cpuNames(n,human){ var a=[]; try{ if(window.Names&&n>0) a=window.Names.pick(n,(human||[]).concat(["You"]))||[]; }catch(e){} while(a.length<n) a.push("CPU "+(a.length+1)); return a; }
+function cpuNames(n,human){ var a=[]; try{ if(window.Names&&n>0) a=window.Names.pick(n*8+8,(human||[]).concat(["You"]))||[]; }catch(e){}
+  // each mover carries one letter: computer players get names whose first letters differ from each other and from the players' own
+  var used={Y:1}, out=[]; (human||[]).forEach(function(h){ used[initials(h)]=1; });
+  a.forEach(function(x){ var c=initials(x); if(out.length<n&&!used[c]){ used[c]=1; out.push(x); } });
+  a.forEach(function(x){ if(out.length<n&&out.indexOf(x)<0) out.push(x); });
+  while(out.length<n) out.push("CPU "+(out.length+1)); return out; }
+/* the mark of seat s (its mover and its token in the lists): the initial, two letters when two players share one (board.js marks) */
+function markOf(s){ var ns=G.players.map(function(p){ return p.name; }), k=ns.join("\n"); if(ui.markK!==k){ ui.markK=k; ui.marks=BD.marks?BD.marks(ns,initials):ns.map(initials); } return ui.marks[s]||initials(ns[s]); }
 function seatNames(){
   var hn=humanNames(cfg.humans), out=[], i;
   for(i=0;i<cfg.humans;i++) out.push(hn?hn[i]:cfg.humans===1?"You":"Player "+(i+1));
@@ -200,7 +207,8 @@ function drawSeats(){
   $("nameCard").closest("section").hidden=cfg.humans===0;
   drawYoungest();
   var n=nPlayers(), names=seatNames(), cols=seatColours(cfg.humans,n), ys=youngestSeat();
-  $("seatTokens").innerHTML=names.map(function(x,i){ return '<span class="bg-token" data-seat="'+cols[i]+'" aria-hidden="true">'+esc(initials(x))+"</span>"; }).join("");
+  var mk=BD.marks?BD.marks(names,initials):names.map(initials);
+  $("seatTokens").innerHTML=names.map(function(x,i){ return '<span class="bg-token" data-seat="'+cols[i]+'" aria-hidden="true">'+esc(mk[i])+"</span>"; }).join("");
   $("seatHead").textContent=n+" players"+(cfg.humans===0?" · watch mode":"");
   $("seatNote").textContent=(cfg.humans>1?"Two or more share the "+(onTV()?"remote":"phone")+". ":"")+(ys>=0?names[ys]+" "+(names[ys]==="You"?"go":"goes")+" first (the youngest), then to the left.":names[0]+" "+(names[0]==="You"?"go":"goes")+" first (the first seat), then to the left.");
   syncStart();
@@ -407,7 +415,7 @@ function startUI(){
 }
 
 /* ================= the board ================= */
-var TR=36;   // a mover's half size in board units (a square is about 54 x 64)
+var TR=42;   // a mover's half size in board units (a square is about 54 x 64; it was 36 before Dec 2026: the movers and their letters are bigger)
 function unit(){ var a=$("cart"); return a?a.clientWidth/BD.W:0; }
 var GB='<svg class="cd-gb" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><ellipse class="cd-gring" cx="50" cy="56" rx="46" ry="44"/>'+
   '<path class="cd-gbody" d="M50 6a17 17 0 0 1 9.5 31.1C66 39 72 40.5 82 41.5c8 .8 9 13.2 0 14.2l-12 1.1V66l12 22.5c4 7.6-6.4 12.4-11 6L57 78.4h-14L29 94.5c-4.6 6.4-15-1.6-11-6L30 66v-9.2l-12-1.1c-9-1-8-13.4 0-14.2 10-1 16-2.5 22.5-4.4A17 17 0 0 1 50 6z"/>'+
@@ -418,7 +426,7 @@ function buildBoard(){
   disp=G.players.map(function(p){ return p.pos; });
   G.players.forEach(function(p,s){
     var el=document.createElement("div"); el.className="cd-tok"; el.setAttribute("data-seat",seatNo(s)); el.setAttribute("data-s",s);
-    el.innerHTML='<div class="cd-hopw">'+GB+'<span class="cd-ini">'+esc(initials(p.name))+"</span></div>";
+    el.innerHTML='<div class="cd-hopw">'+GB+(BD.letter?BD.letter(markOf(s)):'<span class="cd-ini">'+esc(markOf(s))+"</span>")+"</div>";
     box.appendChild(el); tokEls.push(el);
   });
   var B=board();
@@ -427,12 +435,12 @@ function buildBoard(){
 }
 function layoutBoard(){
   var u=unit(); if(!u) return false;
-  BD.label(u,onTV()?remPx()*.875:12);
+  BD.label(u,onTV()?remPx()*1.47:16);   // the words on the board: 26 px in the TV picture, 16 px on a phone
   $("ctoks").style.setProperty("--tw",Math.round(2*TR*u)+"px");
   return true;
 }
 /* where each mover rests: the start plate (by seat), else its square; movers sharing a square fan out */
-var FAN={1:[[0,0]],2:[[-16,-8],[16,8]],3:[[-18,-12],[18,-12],[0,14]],4:[[-18,-15],[18,-15],[-18,15],[18,15]]};
+var FAN={1:[[0,0]],2:[[-25,-9],[25,9]],3:[[-26,-17],[26,-17],[0,21]],4:[[-26,-19],[26,-19],[-26,19],[26,19]]};   // far enough apart that no two letters touch
 function restPose(s,pos,all){
   if(!pos){ var ss=BD.startSlot(s,G.n); return {x:ss.x,y:ss.y,k:.82}; }
   var c=BD.centre(pos), here=all.filter(function(q){ return disp[q]===pos; });
@@ -528,7 +536,7 @@ function buildStand(){
   var ul=$("cstand"); ul.innerHTML=""; standEls=[];
   G.players.forEach(function(p,s){
     var li=document.createElement("li"); li.className="bg-player"; li.setAttribute("data-seat",seatNo(s)); li.setAttribute("data-s",s);
-    li.innerHTML='<span class="cd-rk"></span><span class="bg-token" aria-hidden="true">'+esc(initials(p.name))+"</span>"+(p.human?"":'<span class="bg-player__cpu" title="Computer">'+icon("cpu")+"</span>")+
+    li.innerHTML='<span class="cd-rk"></span><span class="bg-token" aria-hidden="true">'+esc(markOf(s))+"</span>"+(p.human?"":'<span class="bg-player__cpu" title="Computer">'+icon("cpu")+"</span>")+
       '<span class="bg-player__txt"><span class="bg-player__name">'+esc(p.name)+'</span><span class="bg-player__meta"></span></span><span class="cd-bar" aria-hidden="true"><i></i></span>';
     ul.appendChild(li); standEls.push(li);
   });
@@ -622,7 +630,7 @@ function sync(){
 function say(r){
   var el=$("csay");
   if(!r||!G||!G.players[r.s]){ el.innerHTML=""; ui.say=null; return; }
-  ui.say=r; ui.sayStep=G.step; el.innerHTML='<span class="bg-token" data-seat="'+seatNo(r.s)+'" aria-hidden="true">'+esc(initials(nm(r.s)))+"</span><span>"+esc(nm(r.s))+": “"+esc(r.text)+"”</span>";
+  ui.say=r; ui.sayStep=G.step; el.innerHTML='<span class="bg-token" data-seat="'+seatNo(r.s)+'" aria-hidden="true">'+esc(markOf(r.s))+"</span><span>"+esc(nm(r.s))+": “"+esc(r.text)+"”</span>";
 }
 
 /* ================= the turn: queue the person's draw, pace the computers ================= */
@@ -937,7 +945,7 @@ function firstShow(my){
   var face=function(v){ return '<span class="cd-fpface"><b>'+v+"<small>"+(["","st","nd","rd","th"][v]||"th")+"</small></b></span>"; };
   setTimeout(function(){ if(my!==gen) return;
     fp({mode:"card",eyebrow:"Who goes first?",title:f.youngest?"The youngest player goes first":"No youngest picked: the first seat starts",
-      players:G.players.map(function(p,s){ return {name:p.name,seat:seatNo(s),token:initials(p.name)}; }),rounds:[{who:who,vals:vals,top:[w]}],winner:w,
+      players:G.players.map(function(p,s){ return {name:p.name,seat:seatNo(s),token:markOf(s)}; }),rounds:[{who:who,vals:vals,top:[w]}],winner:w,
       face:face,back:'<span class="cd-fpback">'+BD.backSVG()+"</span>",
       label:function(v){ return v===1?(f.youngest?"Youngest":"Seat 1"):"Then "+E.ord(v); },
       result:function(x){ return {title:nm(x)+" "+vb(x,"goes")+" first",sub:f.why}; },
@@ -986,7 +994,7 @@ function openWin(){
   if(rec&&rec.games>1&&rec.trip) sub+=" Longest trip on this device: "+rec.trip+" squares.";
   $("winSub").textContent=sub;
   $("winList").innerHTML=rows.map(function(r){ var p=G.players[r.s];
-    return '<li class="'+(r.place===1?"is-lead":"")+'"><span class="cd-fr">'+r.place+'</span><span class="bg-token" data-seat="'+seatNo(r.s)+'" aria-hidden="true">'+esc(initials(r.name))+'</span><span class="cd-fn">'+esc(r.name)+'</span><span class="cd-fc">'+(p.done?"Home":p.pos?"Square "+p.pos:"Start")+"</span></li>"; }).join("");
+    return '<li class="'+(r.place===1?"is-lead":"")+'"><span class="cd-fr">'+r.place+'</span><span class="bg-token" data-seat="'+seatNo(r.s)+'" aria-hidden="true">'+esc(markOf(r.s))+'</span><span class="cd-fn">'+esc(r.name)+'</span><span class="cd-fc">'+(p.done?"Home":p.pos?"Square "+p.pos:"Start")+"</span></li>"; }).join("");
   $("winList").classList.toggle("is-grid",rows.length>3);
   var stk=G.stats.stuck+G.stats.lost;
   $("winStats").innerHTML='<li class="bg-stat"><b>'+G.stats.cards+'</b><span>cards</span></li><li class="bg-stat"><b>'+G.stats.pics+"</b><span>"+(G.stats.pics===1?"picture trip":"picture trips")+"</span></li>"+

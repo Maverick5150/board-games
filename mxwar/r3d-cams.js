@@ -24,6 +24,7 @@ import {clamp,sstep,now,clear,clearDist} from "./r3d-util.js";
 import {motionMode} from "./r3d-quality.js";
 import {createPreGate} from "./r3d-pregate.js";
 import {createPyro} from "./r3d-pyro.js";
+import {eraPyro} from "./r3d-era-looks.js";   /* (no flames, no darkened house before 2008) */
 import {createLot} from "./r3d-lot.js";   /* the party in the lot outside the stadium */   /* the flames and the dark house of the opening show */   /* the gate's own cameras of the wait (the walk, the faces, the place) */
 import {commit,PB,NB,BIKE} from "./r3d-riders.js";   /* brief 72: the LITE replay ring re-poses the live riders' meshes from its samples */
 import {poseBike,hideBike} from "./r3d-bike.js";
@@ -1428,7 +1429,7 @@ export function createCams(VIEW){
       if(!slab(ex,px-ex,b.x0,b.x1,lfT)||!slab(ey,py-ey,0,b.y1,lfT)||!slab(ez,pz-ez,b.z0,b.z1,lfT)) continue;
       if(lfT[1]>=lfT[0]&&lfT[1]>=0&&lfT[0]<=1) return false; }
     return true; }
-  const PG=createPreGate({view:VIEW,E:E,T:T,RG:RG,pyro:createPyro(THREE,VIEW),lot:createLot(VIEW),shot:()=>shot,cut:()=>{ camS.snap=true; },terrainAt:terrainAt,safeCam:(p,c)=>safeCam(p,c),free:()=>freeRect()});
+  const PG=createPreGate({view:VIEW,E:E,T:T,RG:RG,pyro:eraPyro(createPyro(THREE,VIEW)),lot:createLot(VIEW),shot:()=>shot,cut:()=>{ camS.snap=true; },terrainAt:terrainAt,safeCam:(p,c)=>safeCam(p,c),free:()=>freeRect()});
   function rigStart(dt,snap){
     const g=VIEW.gate, K=shot.k, rs=VIEW.rs, asp=VIEW.W/Math.max(1,VIEW.H), port=asp<1, racing=VIEW.mode==="race";
     let n=0, minD=1e9, leadD=-1e9, d1=-1e9, d2=-1e9, d3=-1e9;

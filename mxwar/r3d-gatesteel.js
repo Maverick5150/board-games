@@ -3,14 +3,15 @@
    Four things, all small and merged so that the gate costs what it cost before (the plates, the pad, the steel, the board: 4 draw calls):
      1. THE FRAMES (1990 and after, and every year the race does not name): one welded frame of square steel tube per gate place: a top tube with worn yellow paint, a middle and a foot tube, uprights, a small white plate with the
         place's number. One sees the front wheels through it (it was a closed plate, a wall in front of the wheels). When the gate drops the frames fall BACK, TOWARD THE RIDER, flat on the ground, and he rides over them: that is how
-        every gate since about 1990 works: whoever goes too early holds it up with his own front wheel. So the front wheels stand a good foot behind it.
+        every gate since about 1990 works: whoever goes too early holds it up with his own front wheel. The front tyres stand a hand (10 cm) behind them, as on television: a frame falls onto its
+        rider's tyre and is pushed flat under it (the gate team: THE FALL, below).
      2. 1980 to 1989: a low galvanised bar on short uprights that falls FORWARD, away from the rider; the wheels stand right at it. Before 1980: a RUBBER BAND at the height of the front wheel's hub between two posts, which the
         starter's man lets go and which swings out of the way along the edge of the strip. out.shift = how far the whole gate stands from the course's own mark, so that the front wheels are at it (m, drawing only).
      3. THE STARTER'S STAND: a small steel platform with a ladder and a rail beside the strip, a little ahead of the row (parts of the gate's steel: they sink with it). The starter on it is one of the crew
         (package 9: r3d-crew.js draws him, a jointed man in a vest and a cap who holds the board up and turns to watch the field go; gateNow() tells it where the stand is and what the board does).
      4. THE 30-SECOND BOARD: a red board with a white 30 on a pole in the starter's hand, face to the riders; at "sideways" it is turned edge-on; for the revs and the drop it is down. board(stage) with the booth's stage names
         ("board", "side", anything else = down). No random, nothing allocated per frame (set() and board() only turn two objects).
-   gateSteel(o) -> {plates: Mesh | null (the hinged meshes: the page's pads), statics: [geometry], board: Mesh | null, set(a), stage(name), stand: [x, y, z] (the gate's own frame: where the starter's feet are), now: the stage}
+   gateSteel(o) -> {plates: Mesh | null (the hinged meshes: the page's pads), statics: [geometry], board: Mesh | null, set(a), fall(t, rs, RST, gate) (the plates only), stage(name), stand: [x, y, z] (the gate's own frame: where the starter's feet are), now: the stage}
    gateNow() -> the gate built last (r3d-crew.js)
    o = {THREE, util: {paint, merge, xf, lin, canvas, tex}, steelPart (r3d-world.js's baked-shade part), slots, pad, gw, year, hw (the strip's half width), ground(lat) -> metres to the ground under the stand}.
    ES module. */
@@ -39,6 +40,40 @@ let BTEX=null;
 function boardTex(U){ if(BTEX) return BTEX; const c=U.canvas(256,200), x=c.getContext("2d"); x.fillStyle="#c91f2a"; x.fillRect(0,0,256,200); x.fillStyle="#f4f1e8"; x.fillRect(0,0,256,10); x.fillRect(0,190,256,10); x.fillRect(0,0,10,200); x.fillRect(246,0,10,200);
   x.fillStyle="#f4f1e8"; x.font="900 132px Arial,Helvetica,sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.fillText("30",128,92); x.font="700 30px Arial,Helvetica,sans-serif"; x.fillText("SECONDS",128,170);
   BTEX=U.tex(c,true); return BTEX; }
+/* ---- THE FALL (the gate team, 2026-12-27; the owner: "the gate falls backward toward the riders in a quarter of a second ... everybody moves within 0.1 s") ----
+   The frames are hinged at their foot and fall BACKWARD, toward the riders, on the RACE clock (t = the race's seconds since the drop: what the riders ride on, so a slow device and a slowed replay see the plates and the
+   launch together): slow off the latch, fastest as they land (a falling plate), flat after FALL s, then a small bounce on the dirt. The front tyre stands a hand behind its frame (out.shift), so a frame falls onto it: it leans on the
+   tyre, is pushed back a little as the bike moves off, and is slapped flat under the wheel as the tyre reaches it (within 10 cm of the bike's travel, about 0.05 s: the only moment a frame and a tyre are drawn through each other).
+   Every frame is turned in the mesh's own vertices from the copy made at build: one draw call as before, nothing allocated in a frame, nothing done once all of them lie still. The 1980s bar falls forward and the
+   band swings away on their own clock (set). fall(t, rs, RST, gate): race3d.js every frame of the race (rs, RST: its riders and their drawn states) -> how far the fall is, as set(a) counts it (0 .. 1: the shadow's) */
+const FALL=0.25, RT=0.35, WR=0.34, AX=0.74, HALF=PI/2, SL=0.03, SW=0.10;   /* (RT: the tyre and a centimetre) */
+function fallAng(t){ if(t<=0) return 0; if(t<FALL){ const u=t/FALL; return HALF*u*u; } const b=t-FALL; return b<0.13?HALF-0.12*Math.sin(PI*b/0.13):b<0.2?HALF-0.035*Math.sin(PI*(b-0.13)/0.07):HALF; }
+/* the angle (from upright, toward the rider) at which a plate of length L hinged at the origin meets a tyre whose middle is at (cx, cy) (cx < 0: behind the hinge); HALF = it never does */
+function meet(cx,cy,L,R){ const d=Math.hypot(cx,cy); if(cx>=0||d<=R) return HALF; const ph=Math.atan2(-cx,cy), tl=Math.sqrt(d*d-R*R); let tc=HALF; if(tl<=L) tc=ph-Math.asin(R/d); else { const kq=(L*L+d*d-R*R)/(2*L*d); if(kq<1) tc=ph-Math.acos(kq); } return tc<0.02?0.02:tc>HALF?HALF:tc; }
+function fallOf(out,g,slots,pad,gw,mx,my,L,th){   /* (mx, my: the hinge, the mesh's origin in the gate's frame; L: the frame's height above it; th: its back face from the hinge line) */
+  const R=RT+th, mesh0=out.plates;
+  const pos=g.attributes.position, nor=g.attributes.normal, P0=Float32Array.from(pos.array), N0=Float32Array.from(nor.array), ang=new Float32Array(slots).fill(-1), map=new Int16Array(slots).fill(-1);
+  const cx0=new Float32Array(slots), cy0=new Float32Array(slots), gap=new Float32Array(slots), aS=new Float32Array(slots), f0=new Float32Array(slots), per=pos.count/slots*3; let mapped=false, done=false;
+  function turn(k,a){ if(Math.abs(ang[k]-a)<2e-4) return false; ang[k]=a; const c=Math.cos(a), s=Math.sin(a), pa=pos.array, na=nor.array;
+    for(let j=k*per,e=j+per;j<e;j+=3){ const dx=P0[j], dy=P0[j+1], nx=N0[j], ny=N0[j+1]; pa[j]=dx*c-dy*s; pa[j+1]=dx*s+dy*c; na[j]=nx*c-ny*s; na[j+1]=nx*s+ny*c; } return true; }
+  function all(a){ let ch=false; for(let k=0;k<slots;k++) ch=turn(k,a)||ch; if(ch){ pos.needsUpdate=true; nor.needsUpdate=true; } }
+  /* which rider stands at which plate and where his front tyre is (once, at the drop): cx0, cy0 = the tyre's middle from the hinge, gap = from the tyre to the plate, aS = the plate's angle on the tyre when the slap begins */
+  function mapRiders(rs,RST,st){ const c=Math.cos(st.th), s=Math.sin(st.th); map.fill(-1);
+    for(let i=0;i<rs.length;i++){ const r=rs[i], q=RST[i]; if(!q||r.gone||(r.D||0)<-0.5) continue; const dx=q.x-st.x, dz=q.z-st.z, f=dx*c+dz*s, l=-dx*s+dz*c, k=Math.floor((l+gw/2)/pad); if(k<0||k>=slots||map[k]>=0) continue;
+      const cx=f+AX-mx, cy=(q.y||0)-0.02+WR-(st.y+0.01+my); if(meet(cx,cy,L,R)>=HALF) continue; map[k]=i; f0[k]=f; cx0[k]=cx; cy0[k]=cy; gap[k]=Math.max(SL,-cx-R); aS[k]=meet(cx+gap[k]-SL,cy,L,R); }
+    mapped=true; }
+  const base=out.set; out.set=function(a){ done=false; mapped=false; all(0); base(a); };   /* (set: the frames' own turn of the mesh, for the replay and the pictures) */
+  out.fall=function(t,rs,RST,st){ if(mesh0.rotation.z!==0) mesh0.rotation.z=0; if(!(t>0)){ if(!mapped&&rs&&RST&&st) mapRiders(rs,RST,st); all(0); done=false; return 0; }
+    if(done) return 1; if(!mapped&&rs&&RST&&st) mapRiders(rs,RST,st);
+    const fa=fallAng(t), ct=Math.cos(st.th), sn=Math.sin(st.th); let ch=false, still=t>FALL+0.2;
+    for(let k=0;k<slots;k++){ let a=fa; const i=map[k];
+      const q=i>=0?RST[i]:null; if(q){ const adv=Math.max(0,(q.x-st.x)*ct+(q.z-st.z)*sn-f0[k]), b=adv-(gap[k]-SL); let cap;   /* (adv: how far his bike has come, as drawn) */
+        if(b<0) cap=meet(cx0[k]+adv,cy0[k],L,R);   /* leaning on his tyre, pushed back a little as it comes */
+        else { const u=b>=SW?1:b/SW; cap=aS[k]+(HALF-aS[k])*u*u; }   /* the slap: flat under the wheel */
+        if(cap<a){ a=cap; still=false; } }
+      ch=turn(k,a)||ch; }
+    if(ch){ pos.needsUpdate=true; nor.needsUpdate=true; } if(still) done=true; return t>=FALL+0.2?1:t>=FALL?0.62+0.38*(t-FALL)/0.2:0.62*t/FALL; };
+}
 export function gateSteel(o){
   const THREE=o.THREE, U=o.util, y=o.year|0, slots=o.slots, pad=o.pad, gw=o.gw, steelPart=o.steelPart, lin=U.lin, out={plates:null,statics:[],board:null,set(){},stage(){},stand:null,now:"",shift:0,ht:0}; LAST=out;
   const box=(w,h,d,x,yy,z,rgb,k)=>steelPart(new THREE.BoxGeometry(w,h,d).translate(x,yy,z),rgb,k||1), steel=lin("#2c2f3a"), dark=lin("#1d1f24"), zinc=lin("#8d9096");
@@ -67,7 +102,8 @@ export function gateSteel(o){
     const mesh=new THREE.Mesh(g,m); mesh.name="mx-gate"; mesh.position.set(0.075,PY,0); out.plates=mesh; g.computeBoundingSphere(); g.boundingSphere.radius+=0.6;   /* (it turns about its foot: drawn only while somebody looks at it) */
     /* a = 0 up, 1 down: the fall itself is quick and hard, then it jumps once, a hand high, and lies still */
     const dir=low?-1:1; out.set=function(a){ const f=Math.min(1,a/0.62), h=a>0.62&&a<1?0.055*Math.sin((a-0.62)/0.38*PI):0; mesh.rotation.z=dir*PI*(0.5*f*f-h); };
-    out.ht=HT; out.shift=low?-0.865:-0.52;   /* (tyre to bar: about 10 cm; tyre to frame: 40 cm, room for it to fall into) */
+    if(!low) fallOf(out,g,slots,pad,gw,0.075,PY,HT-PY,0.05);   /* (the gate team: the frames fall on the race clock, each onto its own rider's tyre: THE FALL, above) */
+    out.ht=HT; out.shift=low?-0.865:-0.85;   /* (tyre to bar, tyre to frame: about 10 cm, as on television; a frame that falls onto its tyre is THE FALL's) */
     /* the pipe it hangs on along the foot, a flat sill under it, the two end posts with the cylinder that lets it go */
     out.statics.push(U.xf(steelPart(new THREE.CylinderGeometry(0.030,0.030,gw+0.4,7,1,true).rotateX(PI/2),dark,1),0.10,0.03,0,0,0,0), box(0.16,0.012,gw+0.3,0.13,0.008,0,zinc,0.55));
     for(const sd of [-1,1]) out.statics.push(box(0.10,HT+0.08,0.10,0.10,(HT+0.08)/2,sd*(gw/2+0.10),steel), box(0.62,0.07,0.14,-0.08,0.05,sd*(gw/2+0.10),steel), box(0.34,0.10,0.10,-0.16,0.16,sd*(gw/2+0.11),low?zinc:lin("#8a2a1e"),0.9));

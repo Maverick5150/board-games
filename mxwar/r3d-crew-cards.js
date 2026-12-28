@@ -7,6 +7,7 @@
    takes the look of one of his kind (r3d-crew.js posts()), so that the card and the figure are the same man. ES module, nothing allocated per frame. */
 import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
+import {lambertPeople} from "./r3d-people-light.js";   /* (the people's own light, as the spectators have it: r3d-people-light.js) */
 
 const L=(face,cap,capC,top,tr,slv,gl,bt,slC)=>[face+16*cap+64*capC,top+4*tr+16*slv+64*gl+128*bt+256*slC];
 const ARM={rest:[0.08,0.10,0.30,0], restR:[0.10,0.12,0.34,0], hip:[-0.10,0.62,1.55,1.57], fold:[0.30,0.12,1.72,1.30], foldL:[0.22,0.10,1.98,1.38], back:[-0.10,0.14,1.40,2.20], pocket:[-0.04,0.16,0.40,0.5],
@@ -14,7 +15,8 @@ const ARM={rest:[0.08,0.10,0.30,0], restR:[0.10,0.12,0.34,0], hip:[-0.10,0.62,1.
 /* (package 9) the two vest dyes as they are worn: dusty, the yellow dull. The look target wants a vest at 0.35 at most in the finished picture, the floodlights on it: the named
    colours (#c9541c, #a89a2c; #9c9428 an older yellow) are darkened and greyed with dust here, every other colour is as THREE.Color makes it (linear, as r3d-util.js lin). r3d-crew.js dresses
    everybody with it, and the card sheet was baked with it */
-export function crewLin(h){ const c=new THREE.Color(h); let k=1, m=0; if(h==="#c9541c"){ k=0.78; m=0.14; } else if(h==="#a89a2c"||h==="#9c9428"){ k=0.36; m=0.16; } else return [c.r,c.g,c.b];
+export function crewLin(h){ const c=new THREE.Color(h); let k=1, m=0; if(h==="#c9541c"){ k=0.78; m=0.14; } else if(h==="#a89a2c"||h==="#9c9428") return [0.110,0.131,0.008];   /* (2026-12-27: the yellow as bright as before, 0.12 linear, but a fluorescent yellow, not olive khaki: it was greyed and turned orange) */
+  else return [c.r,c.g,c.b];
   const L=0.2126*c.r+0.7152*c.g+0.0722*c.b; return [(c.r+(L-c.r)*m)*k,(c.g+(L-c.g)*m)*k,(c.b+(L-c.b)*m)*k]; }
 export const CARDS=[
   {k:"post",it:1,c:"#c9541c",lk:L(2,0,2,0,0,0,0,0,0),b:0,jk:0,poses:[{a:ARM.flagUp,b:ARM.rest,w:-0.7,t:[0.04,0,0.20,0],fl:0.62},{a:ARM.flagOut,b:ARM.hip,w:0.8,t:[0.03,0.10,-0.25,0],fl:0.62}]},
@@ -33,7 +35,7 @@ export const cardCell=(i,j,v)=>i*6+j*3+v;
 /* ---------------- the mesh: one quad a man, turned to the lens about the upright (leaning back a little when the lens looks down); r3d-crew.js picks the cell: his front, his side (mirrored for the other side) or his back ---------------- */
 let TEX=null;
 function cardTex(){ if(TEX) return TEX; const t=TEX=new THREE.Texture(); t.flipY=false; t.colorSpace=THREE.SRGBColorSpace; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.userData={ok:false,n:0};
-  const get=()=>{ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; t.userData.ok=true; }; im.onerror=()=>{ if(t.userData.n<4) setTimeout(get,[1000,3000,8000,20000][t.userData.n++]); }; im.src=new URL("./art/crew-cards.webp",import.meta.url).href; };
+  const get=()=>{ const im=new Image(); im.onload=()=>{ t.image=im; t.needsUpdate=true; t.userData.ok=true; }; im.onerror=()=>{ if(t.userData.n<4) setTimeout(get,[1000,3000,8000,20000][t.userData.n++]); }; im.src=new URL("./art/crew-cards.webp?g=143",import.meta.url).href; };
   try{ get(); }catch(e){} return t; }
 const GX=CARD_GRID[0].toFixed(1), GY=CARD_GRID[1].toFixed(1);
 /* a far card of a flag marshal (beyond 25 m) carries his flag itself: r3d-crew.js gives the two ends of the pole (worked out from his arm as the figure's shader does), here the pole is a thin strip and the
@@ -46,7 +48,7 @@ vec3 cardPos(out vec3 nrm){ vFk=vec4(0.0); vCuv=vec2(0.0);
     if(cK<1.5){ vec3 m=P1+ax*uv.y, c=normalize(cameraPosition-m), w=normalize(cross(d,c)+vec3(0.0,1e-4,0.0)); nrm=normalize(c-d*dot(c,d)+vec3(0.0,1e-4,0.0)); vFk=vec4(0.62,0.62,0.60,1.0); return m+w*((uv.x-0.5)*0.032); }   /* (pale, as the figure's pole) */
     float u=uv.x, v=uv.y; vec3 T=P1+ax*(0.0205+0.4932*u), g=vec3(0.0,-1.0,0.0), ep=g-d*dot(g,d); ep=dot(ep,ep)>0.0025?normalize(ep):normalize(cross(d,vec3(0.0,0.0,1.0))+vec3(1e-4,0.0,0.0));
     float sw=0.22*sin(uT*0.9+cP.x*1.1+cP.z*0.6); ep=normalize(ep*cos(sw)+cross(d,ep)*sin(sw));
-    vec3 bw=cross(d,normalize(cameraPosition-T)), dn=normalize(ep+1.1*bw*clamp(dot(bw,ep)*6.0,-1.0,1.0)), sd=normalize(cross(d,dn)+vec3(0.0,0.0,1e-4));
+    vec3 bw=normalize(cross(d,normalize(cameraPosition-T))+vec3(0.0,1e-4,0.0)), dn=normalize(bw+0.25*ep), sd=normalize(cross(d,dn)+vec3(0.0,0.0,1e-4));   /* (2026-12-27: far off the cloth always shows the lens its face, hanging a little toward the ground: turned by the breeze toward the side that faced the lens, it showed its edge only in a band, a yellow stick) */
     float fph=u*17.3+uT*1.1+cP.x*2.0+v*0.9, fa=(0.034+0.010*sin(uT*0.7+cP.z))*(0.30+0.70*v), f=sin(fph)*fa, df=cos(fph)*fa*17.3/0.72;
     nrm=normalize(sd-d*df); vFk=vec4(flagRGB(cA.w)*0.75*(0.52+0.48*clamp(0.5-0.75*df,0.0,1.0)),2.0); return T+dn*(v*0.58)+sd*f; }
   vec2 toC=cameraPosition.xz-cP.xz; float d=max(length(toC),0.01); vec2 n=toC/d; float col=mod(cI.x,${GX}), row=floor(cI.x/${GX}+0.01);
@@ -63,8 +65,8 @@ export function createCards(max,gain,uT){ const g=new THREE.InstancedBufferGeome
   m.onBeforeCompile=sh=>{ sh.uniforms.uT=UT; sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+CVS).replace("#include <beginnormal_vertex>","vec3 cN; vec3 cpos=cardPos(cN); vec3 objectNormal=cN;")
     .replace("#include <begin_vertex>","vec3 transformed=cpos;\n#ifdef USE_MAP\nvMapUv=vCuv;\n#endif");
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec4 vFk;").replace("#include <map_fragment>","#include <map_fragment>\nif(vFk.w>0.5) diffuseColor=vec4(vFk.rgb,1.0);")
-      .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n#if NUM_DIR_LIGHTS > 0\nif(vFk.w>1.5){ float kl=dot(normal,directionalLights[0].direction); diffuseColor.rgb*=mix(0.36,1.0,smoothstep(-0.12,0.12,kl)); if(kl<0.0) normal-=2.0*kl*directionalLights[0].direction; }\n#endif"); };   /* (the cloth's side away from the sun as its lit side, 40 % darker in the picture: as the figure's own cloth, r3d-crew-body.js) */
-  m.customProgramCacheKey=()=>"mx-crew-cards3";
+      .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n#if NUM_DIR_LIGHTS > 0\nif(vFk.w>1.5){ float kl=dot(normal,directionalLights[0].direction); diffuseColor.rgb*=mix(0.36,1.0,smoothstep(-0.12,0.12,kl)); if(kl<0.0) normal-=2.0*kl*directionalLights[0].direction; }\n#endif"); lambertPeople(sh); };   /* (the cloth's side away from the sun as its lit side, 40 % darker in the picture: as the figure's own cloth, r3d-crew-body.js) */
+  m.customProgramCacheKey=()=>"mx-crew-cards4";
   const mesh=new THREE.Mesh(g,m); mesh.name="mx-crew-cards"; mesh.frustumCulled=false; mesh.visible=false; let n=0;
   /* add(): one card; flag(): the card just added carries a flag (the pole's lower end, its upper end, the flag's colour: r3d-crew.js FLAGS) */
   return {mesh, ok:()=>map.userData.ok, begin(){ n=0; }, add(x,y,z,th,cell,mir){ if(n>=max) return false; const o=n*4, a=aP.array, b=aI.array; a[o]=x; a[o+1]=y; a[o+2]=z; a[o+3]=th; b[o]=cell; b[o+1]=1; b[o+2]=mir; b[o+3]=0; n++; return true; },
