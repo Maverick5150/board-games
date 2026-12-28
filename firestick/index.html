@@ -2177,7 +2177,7 @@ function playSorry(){
   function srOpts(c,acts){ var SP=window.SorryParty; if(!SP) return acts.map(function(a,i){ return {id:String(i),label:actLabel(a),color:c}; });
     var X={pawns:pawns,allP:allP,outcome:outcome,travel:travel,slideTri:slideTri,START_EXIT:START_EXIT,nm:nmOf,cname:CNAME}, o=SP.order(acts,scoreA,X,c);
     return o.idx.map(function(i){ var w; try{ w=SP.words(c,acts[i],X); }catch(e){ w={label:actLabel(acts[i]),desc:""}; } return {id:String(i),label:w.label,desc:w.desc,best:i===o.best,color:c}; }); }
-  function srPanel(cur){ var el=$("srPl"), SP=window.SorryParty; if(!el||!SP) return; el.innerHTML=SP.panel({active:active,pawns:pawns,human:human,name:nmOf,chip:chipHTML},cur); markTurn(el,"t"+cur); }
+  function srPanel(cur){ var el=$("srPl"), SP=window.SorryParty; if(!el||!SP) return; el.innerHTML=SP.panel({active:active,pawns:pawns,human:human,name:nmOf,chip:chipHTML,col:COL},cur); markTurn(el,"t"+cur); }
   function actLabel(a){ if(a.k==="out")return"#"+(a.p.id+1)+" leave Start"; if(a.k==="fwd")return"#"+(a.p.id+1)+" forward "+a.n; if(a.k==="back")return"#"+(a.p.id+1)+" back "+a.n; if(a.k==="swap")return"#"+(a.p.id+1)+" swap w/ "+CNAME[a.target.color]+" #"+(a.target.id+1); if(a.k==="sorry")return"SORRY! bump "+CNAME[a.target.color]+" #"+(a.target.id+1);
     if(a.k==="split"){ var pA="#"+(a.A.id+1)+"+"+a.a, pB="#"+(a.B.id+1)+"+"+a.b, f=a.first==="B"?pB:pA, s=a.first==="B"?pA:pB; return a.order?f+", then "+s:f+" & "+s; }   // the pawn listed first moves first
     if(a.k==="pass")return"Don't swap — end turn"; return"?"; }

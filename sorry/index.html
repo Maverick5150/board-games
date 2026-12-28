@@ -1124,6 +1124,7 @@ function declareWinner(c){
 function endTurnOrAgain(c,v,moved){
   if(v===2){   // official rules: a 2 always draws again, even when it could not be played
     card=null; currentActions=[]; actionsEl.innerHTML="";
+    { const t=stats.turns; stats.turns=Math.max(0,t-1); takeSnap(); stats.turns=t; }   // the save is this player's next draw, so closing the page now keeps the move of the 2 (loading it counts the turn again: one less here)
     setStatus(`${dot(c)} Drew a 2 — ${isHuman[c]?"<b>draw again!</b>":"draws again…"}`);
     if(isHuman[c]){ showDeck(); } else { later(aiTurn,1050); }
   } else {

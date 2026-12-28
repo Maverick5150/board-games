@@ -73,7 +73,7 @@
   }
   function panel(X, cur) {
     return '<ul class="bg-players">' + X.active.map(function (c) {
-      return X.chip({ color: c, name: X.name(c), meta: meta(X.pawns[c] || []), cpu: !X.human[c], turn: c === cur, cls: "srp-" + c });
+      return X.chip({ color: (X.col && X.col[c]) || c, name: X.name(c), meta: meta(X.pawns[c] || []), cpu: !X.human[c], turn: c === cur, cls: "srp-" + c });   // the chip wants the seat's hex (X.col)
     }).join("") + "</ul>";
   }
   g.SorryParty = { words: words, order: order, panel: panel, meta: meta };
