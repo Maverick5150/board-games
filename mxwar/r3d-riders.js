@@ -15,6 +15,7 @@ import {LENS,RIM_FS,canvas,MAT,getKitTier,MX_KEEP,MX_MASK,KEEP_VS_DECL,KEEP_VS_S
 import {rimFS as KEY_RIM} from "./r3d-key.js";
 import {BIKE,createBike,colorBike,poseBike,hideBike,cullBike,plateGeo,drawPlate,steerAngle,workCode,DMG} from "./r3d-bike.js";
 import {cullOff,viewFrustum,sphereOut,cullEach,instancesIn} from "./r3d-cull.js";   /* (the Fire TV budget: a bike or a rider wholly outside the picture is not drawn) */
+import {trimFrame,trimDone} from "./r3d-trim.js";   /* (the Fire TV budget: the cut distances from the camera as drawn, and the riders and bikes trimmed to what is left of the picture's triangles) */
 import {SEAT_BD} from "./r3d-rider-seat.js";
 import {buildRider,NB} from "./r3d-rider-model.js";
 export {NB};   /* (brief 72: the cams' lite replay ring copies NB*12 floats a rider from R.bones) */
@@ -372,6 +373,7 @@ export function relod(R,cam){
   if(!R.relCam) R.relCam=new THREE.Vector3(1e9,0,0);
   const cut=R.relCam.distanceToSquared(cp)>9; R.relCam.copy(cp);
   let skipN=0; const CF=cullOff()?null:viewFrustum(cam), cpad=R.M.bk.lo?0.3:60;   /* (the Fire TV budget: no real shadows on the TV tiers: a bike wholly outside the picture is not drawn; where the key light throws real shadows only one 60 m off it) */
+  if(R.M.bk.lo) trimFrame(R,cam,CF,cpad,sphereOut,cut);   /* (the TV tiers: r3d-trim.js) */
   for(let i=0;i<n;i++){
     if(!R.vis[i]){ hideBike(R.M,i); continue; }
     const o=i*PB;
@@ -460,6 +462,7 @@ export function commit(R,cam,dt,hp){
   const S=R.S; S.hiBody.geometry.instanceCount=nh; S.hiHelmet.geometry.instanceCount=nh; S.loBody.geometry.instanceCount=nl;
   if(S.hiShadow){ S.hiShadow.geometry.instanceCount=nh; S.hiShadow.visible=nh>0; }
   S.hiBody.visible=S.hiHelmet.visible=nh>0; S.loBody.visible=nl>0; R.stats.hi=nh; R.stats.lo=nl;
+  if(R.trim) trimDone(R,nh,nl);
   R.boneTex.needsUpdate=true;
 }
 export function setRed(R,list){ /* the red plate moved: redraw the atlas */ const A=atlas(list,R.aScale||1,R.wear); R.A.tex.image=A.canvas; R.A.tex.needsUpdate=true; }
