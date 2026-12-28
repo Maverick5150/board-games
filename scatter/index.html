@@ -31,6 +31,7 @@
   html[data-tv]{scroll-padding-bottom:0}
   body.bg-app{overflow-x:hidden; touch-action:manipulation}
   .bg-topbar__title .bg-eyebrow{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  html:not([data-tv]) body:not(.sc-in-setup) .bg-topbar__title .bg-eyebrow{font-size:var(--fs-sm)}   /* "Round 1" on a phone: 14 px (was 12) */
   .bg-topbar__name{line-height:1.25}   /* the serif's descenders (the g of Scattergories) sit inside the clipped line box */
   /* text that sits right on the stage (the scene, no card behind it) keeps its contrast while a light beam passes behind it; the motifs fade
      out over it (BGUI.stage hush) */

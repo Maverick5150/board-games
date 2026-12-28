@@ -585,7 +585,7 @@
       var F = [2.1, 2, 1.9, 1.8, 1.7, 1.6, 1.5, 1.4, 1.3, 1.2, 1.1, 1, .9, .8], list = [], k, p;
       function fl(f, pass) { return (pass ? Math.min(1.3334, f * .86) : 1.3334).toFixed(4) + "rem"; }
       /* up to six score columns (six players, or Triple Yahtzee for two) the two-page card: the rows twice as tall; four to six columns get a wider card and try narrower columns */
-      var two = cells <= 6, many = cells >= 4, CW = many ? ["2.6em", "2.4em", "2.2em", "2em"] : [NC > 1 ? "2.5em" : { 1: "4.2em", 2: "3em", 3: "2.5em" }[n] || "2.5em"], q;
+      var two = cells <= 6, many = cells >= 4, CW = many ? ["2.6em", "2.4em", "2.2em", "2em"].concat(cells >= 6 && NC > 1 ? ["1.9em", "1.85em"] : []) : [NC > 1 ? "2.5em" : { 1: "4.2em", 2: "3em", 3: "2.5em" }[n] || "2.5em"], q;   // Triple for two: narrower columns keep the box names 16 px (as yahtzee/game.js)
       for (p = 0; p < 2; p++) for (k = two ? 0 : 3; k < F.length; k++) {
         if (p === 0 && F[k] < 1.3 || p === 1 && F[k] * .86 >= 1.3334) continue;
         if (two) {
