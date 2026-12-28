@@ -123,7 +123,7 @@ export function createBrawl(o){
       for(const b of PL.blows){ const u=T-b.t; if(u<-0.5||u>1.6) continue; if(b.who===r){ if(!b.air) push-=(b.kind==="hook"||b.kind==="over"||b.kind==="upper"||b.kind==="body"?0.17:0.07)*drive(b,u);   /* (a hook or an overhand is thrown from close: he steps in, the arm still bent when it lands) */ if(b.land===0&&!b.air) push-=0.30*sst(-0.05,0.30,u)*(1-sst(0.55,1.2,u)); } else if(b.land===1||b.land===2) push+=(0.22+0.20*b.pw)*knock(u); else if(b.land===3) push+=0.07*knock(u); }
       for(const w of PL.shove){ const u=T-w.t; if(u<-0.3||u>1.8) continue; if(w.who===r) push-=0.12*sst(-0.25,0.05,u)*(1-sst(0.2,0.7,u)); else push+=0.75*sst(0.0,0.62,u)*(1-sst(0.75,1.4,u)); }
       tx+=ux*sgS*push; tz+=uz*sgS*push;
-      for(const w of PL.hold){ const e=sst(w.t0,w.t0+0.3,T)*(1-sst(w.t1-0.25,w.t1+0.1,T)); if(e>0){ tx+=-uz*sgS*0.09*e; tz+=ux*sgS*0.09*e; } }   /* (in the clinch their heads go side by side, cheek by cheek, never face into face) */
+      for(const w of PL.hold){ const e=sst(w.t0,w.t0+0.3,T)*(1-sst(w.t1-0.25,w.t1+0.1,T)); if(e>0){ tx+=-uz*sgS*0.12*e; tz+=ux*sgS*0.12*e; } }   /* (in the clinch each head goes past the other's, over his shoulder: from the side two heads, crossed, never one lump) */
       { const L=lockOf(r); if(L&&L.k!==r&&LKE>0){ const sd=PL.lead[L.k]?1:-1; tx+=-uz*sd*sgS*0.34*LKE; tz+=ux*sd*sgS*0.34*LKE; } }   /* (held in a headlock: pulled in beside the other man's hip: his head under the arm, beside the chest, never in it) */
       /* led off */
       if(T>PL.tWalk){ const e=k===manOf(0)?S.eA:S.eB, dist=ledDist(T-PL.tWalk); tx+=Math.cos(e)*dist; tz+=Math.sin(e)*dist; walkDir=e; } }
@@ -154,7 +154,7 @@ export function createBrawl(o){
         /* the other man's punch: it lands, he covers, or he slips it */
         const hs=b.hand?1:-1;   /* (his left / right hand: it comes in on this man's right / left) */
         if(b.land===1){ const s=snap(u)*(0.70+0.40*b.pw);
-          if(b.kind==="hook"||b.kind==="over"){ hY+=-hs*0.80*s; hR+=-hs*0.26*s; cY+=-hs*0.22*s; cLean-=0.10*s; }
+          if(b.kind==="hook"||b.kind==="over"){ hY+=-hs*0.80*s; hR+=-hs*0.42*s; hP-=0.18*s; cY+=-hs*0.38*s; cLean-=0.22*s; cSide+=-hs*0.10*s; crouch+=0.05*Math.abs(s); }   /* (the head whips round and up, the shoulders go with it, the knees dip) */
           else if(b.kind==="upper"){ hP-=0.55*s; cLean-=0.16*s; }
           else if(b.kind==="jab"){ hP-=0.30*s; hY+=-hs*0.10*s; cLean-=0.06*s; }
           else if(b.kind!=="down"&&b.kind!=="air"){ hP-=0.45*s; hY+=-hs*0.16*s; cLean-=0.14*s; }
@@ -175,7 +175,7 @@ export function createBrawl(o){
     /* the headlock: the man who has it leans over the other, the man held is bent double, his head under the arm */
     { const L=lockOf(r); if(L){ if(L.k===r){ const ck=Math.max(0,Math.sin(T*5.7)); cLean+=(0.55+0.06*ck)*LKE; crouch+=0.12*LKE; cY+=-st*(0.35+0.10*ck)*LKE; }   /* (bent over his man, cranking the neck in jerks) */ else { cLean+=1.05*LKE; lean+=0.42*LKE; crouch+=0.17*LKE; hP+=0.50*LKE; hY+=0; } } }
     /* the clinch: the man held has his head pulled down, bent at the waist; the man holding leans on him */
-    for(const w of PL.hold){ const e=sst(w.t0,w.t0+0.3,T)*(1-sst(w.t1-0.25,w.t1+0.1,T)); if(e<=0) continue; if(w.who===r){ cLean+=0.10*e; } else { hP+=0.32*e; cLean+=0.22*e; lean+=0.06*e; crouch+=0.03*e; } }
+    for(const w of PL.hold){ const e=sst(w.t0,w.t0+0.3,T)*(1-sst(w.t1-0.25,w.t1+0.1,T)); if(e<=0) continue; if(w.who===r){ cLean+=0.30*e; } else { hP+=0.32*e; cLean+=0.40*e; lean+=0.08*e; crouch+=0.04*e; } }
     /* the covered man: chin down */
     let cov=0; for(const w of PL.cover) if(w.who===r) cov=Math.max(cov,sst(w.t0-0.15,w.t0+0.1,T)*(1-sst(w.t1-0.1,w.t1+0.2,T))); hP+=0.18*cov; crouch+=0.03*cov; cLean+=0.08*cov;
     m.sw=walkDir!=null?1:0;
@@ -327,9 +327,9 @@ export function createBrawl(o){
     let a=lerp(-1.95,-0.95,shoot), b=0; a=lerp(a,-0.30,knees); a=lerp(a,0.30,mount); a=lerp(a,0.0,thrown); b=lerp(0,sg*0.85,thrown);
     L(a,b,TK); let py=TK[1]+lerp(HIP-0.02,0.66,lvl*0.6+0.4*shoot*lvl); py=lerp(py,TK[1]+0.50,knees); py=lerp(py,TK[1]+0.365,mount); py+=0.10*sst(off-0.05,off+0.20,t)*(1-sst(off+0.25,off+0.55,t)); py=lerp(py,TK[1]+0.16,land);
     m.x=TK[0]; m.z=TK[2]; m.f=yawA; m.h=yawA;
-    let fl=lerp(0.08,0.95,lvl); fl=lerp(fl,1.00,knees); fl=lerp(fl,0.54,mount); fl=lerp(fl,1.05,sst(off-0.05,off+0.22,t)); fl=lerp(fl,0.30,sst(off+0.22,off+0.72,t)); const sl=sg*(0.50*sst(off+0.12,off+0.45,t)+0.75*land);   /* (bucked: the hips under him heave, he is pitched forward onto his hands, then rolled off to the side, not through the man below) */
+    let fl=lerp(0.08,0.95,lvl); fl=lerp(fl,1.00,knees); fl=lerp(fl,0.60,mount); fl=lerp(fl,1.05,sst(off-0.05,off+0.22,t)); fl=lerp(fl,0.30,sst(off+0.22,off+0.72,t)); const sl=sg*(0.50*sst(off+0.12,off+0.45,t)+0.75*land);   /* (bucked: the hips under him heave, he is pitched forward onto his hands, then rolled off to the side, not through the man below) */
     /* the punches down: the shoulders turn into each */
-    let dY=0; for(const bl of PL.blows){ if(bl.who!==r||bl.kind!=="down") continue; const d=drive(bl,T-bl.t); dY+=-0.50*d*(bl.hand?1:-1); fl+=0.08*Math.max(0,d); }
+    let dY=0; for(const bl of PL.blows){ if(bl.who!==r||bl.kind!=="down") continue; const d=drive(bl,T-bl.t); dY+=-0.50*d*(bl.hand?1:-1); fl+=0.16*Math.max(0,d); }   /* (his whole upper body drops into each one) */
     C[0]=TK[0]; C[1]=py; C[2]=TK[2]; tilt(C,3,yawA,fl*0.7,sl*0.8); tilt(C,6,yawA+dY,fl,sl);
     headOf(M[manOf(D.bot)].J,BH); tilt(C,9,yawA+0.4*(1-knees)*sg+dY*0.3,0.3+0.6*(1-knees)*lvl+0.42*mount*(1-thrown),sl*0.5);   /* (astride: he looks down at the face he hits) */
     /* the legs: steps as he drives, then down on his knees astride, the shins flat behind; thrown: on his side */
@@ -346,7 +346,7 @@ export function createBrawl(o){
       if(t>off){ const g=sst(off,off+0.18,t), g2=sst(off+0.30,off+0.62,t); L(1.02,hs*0.30,TG); TG[1]+=0.06; L(0.10,sg*0.85+hs*0.35,CK); CK[1]+=0.10;   /* (posted on the dirt past his head, then down to the side he is rolled to) */
         mixArm(m,h,g,lerp(TG[0],CK[0],g2),lerp(TG[1],CK[1],g2),lerp(TG[2],CK[2],g2),-ux*0.3+vx*hs*0.4,0.3,-uz*0.3+vz*hs*0.4,0,-1,0); } }
     for(const bl of PL.blows){ if(bl.who!==r||bl.kind!=="down") continue; const u=T-bl.t, pre=PUNCH.down.pre, post=PUNCH.down.post; if(u<-pre||u>post) continue; const h=bl.hand, hs=h?1:-1;
-      headOf(B.J,BH); TG[0]=BH[0]+vx*hs*0.035; TG[1]=BH[1]+0.155; TG[2]=BH[2]+vz*hs*0.035; cPt(-0.05,0.29,hs*0.21,CK); cPt(0.22,0.20,hs*0.14,GD);   /* (cocked: the fist back by his own ear, the elbow up and out) */ let x,y,z; const sp=0.16;   /* (the wrist a fist above his cheek: the knuckles on it) */
+      headOf(B.J,BH); TG[0]=BH[0]+vx*hs*0.035; TG[1]=BH[1]+0.155; TG[2]=BH[2]+vz*hs*0.035; cPt(-0.08,0.42,hs*0.20,CK); cPt(0.22,0.20,hs*0.14,GD);   /* (cocked: the fist back by his own ear, the elbow up and out) */ let x,y,z; const sp=0.16;   /* (the wrist a fist above his cheek: the knuckles on it) */
       if(u<-sp){ const g=sst(-pre,-sp,u); x=lerp(GD[0],CK[0],g); y=lerp(GD[1],CK[1],g); z=lerp(GD[2],CK[2],g); } else if(u<=0.08){ const g=u>=0?1:Math.pow((u+sp)/sp,1.3); x=lerp(CK[0],TG[0],g); y=lerp(CK[1],TG[1],g)+0.06*Math.sin(PI*g); z=lerp(CK[2],TG[2],g); } else { const g=sst(0.08,post,u); x=lerp(TG[0],GD[0],g); y=lerp(TG[1],GD[1],g); z=lerp(TG[2],GD[2],g); }
       setArm(m,h,x,y,z,vx*hs*0.8,0.4,vz*hs*0.8,TG[0]-x,TG[1]-y,TG[2]-z); }
     for(let h=0;h<2;h++){ const o=12+h*3; C[o]=m.W[h][0]; C[o+1]=m.W[h][1]; C[o+2]=m.W[h][2]; C[18+h*3]=m.E[h][0]; C[19+h*3]=m.E[h][1]; C[20+h*3]=m.E[h][2]; C[24+h*3]=m.H[h][0]; C[25+h*3]=m.H[h][1]; C[26+h*3]=m.H[h][2]; }
@@ -424,13 +424,13 @@ export function createBrawl(o){
     /* the boots: planted while they carry him, a swing forward between (one cycle = two steps); standing: braced, one boot back */
     for(let f=0;f<2;f++){ const sg=f?1:-1; let p=(q.ph2+f*0.5)%1; if(p<0) p+=1; let rel, lift=0, toe=0;
       if(p<beta) rel=stride*beta*(0.5-p/beta); else { const u=(p-beta)/(1-beta); rel=stride*beta*(-0.5+sst(0,1,u)); lift=(0.07+0.12*runK)*Math.sin(PI*u); toe=0.35*Math.sin(PI*u); }
-      const br=act==="pull"?(f===0?0.26:-0.36):act==="wrap"?(f===0?0.20:-0.26):act==="block"?(f===0?0.18:-0.30):0;
+      const br=act==="pull"?(f===0?0.30:-0.16):act==="wrap"?(f===0?0.20:-0.26):act==="block"?(f===0?0.18:-0.30):0;
       const fwd=lerp(br,rel,mv), side=sg*lerp(act==="block"?0.17:0.13,0.10,mv), hd=h+sg*lerp(0.18,0.05,mv);
       const ax=q.x+c*fwd-s*side, az=q.z+s*fwd+c*side, o=30+f*3; C[o]=ax; C[o+1]=gyOf(ax,az)+0.09+lift*mv; C[o+2]=az;
       C[42+f*2]=hd; C[43+f*2]=toe*mv; C[36+f*3]=Math.cos(hd); C[37+f*3]=0.05; C[38+f*3]=Math.sin(hd); }
     /* the hips and the chest: forward at a run (the hips turn with the legs, the shoulders against them), braced and leaning back when he drags */
     let lean=0.05+0.15*runK*mv, crouch=0.02*mv+0.05*runK; const twist=0.16*mv*Math.sin(q.ph2*TAU), bob=(0.012+0.025*runK)*mv*Math.cos(q.ph2*2*TAU);
-    if(act==="ready"){ lean=0.16; crouch=0.06; } else if(act==="wrap"){ lean=0.26; crouch=0.07; } else if(act==="pull"){ lean=-0.20+0.06*Math.sin(T*5.3+j); crouch=0.15; } else if(act==="hold"){ lean=0.0; crouch=0.07; } else if(act==="block"){ lean=0.24+0.04*Math.sin(T*4.1); crouch=0.07; }   /* (the man between them leans into the one he holds back) */
+    if(act==="ready"){ lean=0.16; crouch=0.06; } else if(act==="wrap"){ lean=0.26; crouch=0.07; } else if(act==="pull"){ lean=-0.20+0.06*Math.sin(T*5.3+j); crouch=0.18; }   /* (sitting back over the rear boot, the front leg braced) */ else if(act==="hold"){ lean=0.0; crouch=0.07; } else if(act==="block"){ lean=0.24+0.04*Math.sin(T*4.1); crouch=0.07; }   /* (the man between them leans into the one he holds back) */
     let y=gyOf(q.x,q.z)+HIP+0.025-crouch+bob;   /* (a little taller than a rider in his boots: he stands, he does not squat) */
     if((act==="wrap"||act==="pull")&&tgt){ const J=tgt.Js, tc=Math.cos(tgt.f), ts=Math.sin(tgt.f), px=J[7]-tc*0.25-q.x, pz=J[9]-ts*0.25-q.z, py=J[8]-(y+0.05), fw=px*c+pz*s;   /* (his chest on the rider's back: the lean that puts it there, braced in the legs) */
       const w=sst(q.t-0.1,q.t+0.3,T); lean=lerp(lean,clamp(Math.atan2(fw,Math.max(0.2,py)),-0.30,0.55),w); }

@@ -422,7 +422,7 @@ export function createBrawlLook(THREE,o){
     const D=PL.down; if(D) for(let k=0;k<2;k++) for(let i=0;i<5;i++){ const bk=k===(F.role(0)===D.bot?0:1)?1:0.5; spot(1,k,D.tFall+0.15+0.5*r(),-0.150+0.02*r(),0.02+0.20*r(),(r()-0.5)*0.22,(0.035+0.035*r())*bk,0.012,{col:DIRT,dk:r()}); }
     nSp=SPOTS.length;
     /* (blood soaks into the jersey and into the dirt: darker and dull there, never a bright wet red under the lights; wet only on the glove) */
-    for(let i=0;i<nSp;i++){ const Q=SPOTS[i], P=SP[i], kb=Q.col?1:Q.kind===1?0.88+0.12*(Q.dk||0):Q.kind===3?0.66:1, c=Q.col||BLD, rr=Q.col?0.95:Q.kind===1?0.50:Q.kind===3?0.70:0.38;
+    for(let i=0;i<nSp;i++){ const Q=SPOTS[i], P=SP[i], kb=Q.col?1:Q.kind===1?0.80+0.20*(Q.dk||0):Q.kind===3?0.55:1, c=Q.col||(Q.kind===1||Q.kind===3?BLD2:BLD), rr=Q.col?0.95:Q.kind===1?0.62:Q.kind===3?0.80:0.38;   /* (soaked into the cloth and the dirt: darker and duller than the wet blood on the face) */
       for(let v=0;v<DV;v++){ const e=v===0?1:0.86; colr[(P.s+v)*3]=c[0]*kb*e; colr[(P.s+v)*3+1]=c[1]*kb*e; colr[(P.s+v)*3+2]=c[2]*kb*e; rgh[P.s+v]=rr; } } aC.needsUpdate=true; aR.needsUpdate=true;
     /* the spray off a head (or a body) that is hit: sweat, dirt off the face, blood once he bleeds (thrown away from the fist, falling) */
     SPRAY=[]; for(const w of PL.blows){ const head=w.land===1||w.kind==="down"&&w.land!==3, body=w.land===2; if(!head&&!body) continue; const man=F.role(0)===w.who?1:0, n=head?7:3, bt=BL.find(x=>x.who!==w.who&&x.t<w.t);
