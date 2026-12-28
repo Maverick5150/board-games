@@ -619,7 +619,7 @@ export function createQuality(env){
     pollFence(); applyPending();
     return false;
   };
-  Q.save=function(){ if(source==="url"||source==="guard") return;   /* (guard: r3d-guard.js stepped down for this visit only) */ writeStore({gpu:gpu0.string,tier:tierId,rung:ladder.k,src:source,t:Date.now()}); };
+  Q.save=function(){ if(source==="url"||source==="guard") return;   /* (guard: r3d-guard.js stepped down for this visit only) */ const w=Q.owed&&Q.owed.src!=="guard"?Q.owed:null; writeStore({gpu:gpu0.string,tier:w?w.to:tierId,rung:w?0:ladder.k,src:w?w.src:source,t:Date.now()}); };
 
   /* ---- choosing a tier by hand / by the system ---- */
   /* Q.set(name, src) -> {id, changed, buildChanged}: the run-time flags change at once, the build flags (crowd, textures, particle count ...) with the next race (or at once when the view rebuilds) */
@@ -628,7 +628,7 @@ export function createQuality(env){
     if(String(name).toLowerCase()==="auto"){ id=autoTier; src=autoSource; }   /* "auto" = the system's own choice for this GPU (forgets a manual one) */
     if(!id) throw new Error("no quality '"+name+"' (tiers: "+ORDER.join(", ")+", auto; aliases stick, low, medium)");
     const buildChanged=Q.buildKey(LOcur)!==(TIERS[id].id+(LOcur?"+lo":""));
-    const changed=id!==tierId;
+    const changed=id!==tierId; Q.owed=null;
     if(!phoneOn&&TIERS[id].pieces){ phoneOn=true; phoneW=dev.tv?1280:0; phoneFps=dev.tv?30:targetFps(); }   /* (number 33: a phone or laptop that plays alone gets the phone's cuts when it moves up to HIGH / ULTRA; a TV page draws as the phone does for it) */
     tierId=id; tier=TIERS[id]; source=src||"manual"; Q.source=source; applyAniso(); setRung();
     shadowSizeApplied=0; applyShadowMap();
@@ -639,7 +639,18 @@ export function createQuality(env){
     emit("tier",{id:id,source:source});
     return {id:id,changed:changed,buildChanged:buildChanged};
   };
-  Q.demote=function(why){ const r=ORDER.indexOf(tierId); if(r<0) return null; const id=r===0?"lite":ORDER[r-1]; emit("demote",{from:tierId,to:id,why:why}); const o=Q.set(id,"auto-demote"); Q.pendingBuild=true; return o; };
+  /* (release 144) A STEP DOWN NEVER STANDS IN THE PICTURE. BALANCED -> FIRE TV / LITE (and HIGH -> BALANCED on a laptop) is another light rig and another post chain: every material needs another program,
+     and changed over at once, in the middle of a race or a show, that was ONE frame of 94 seconds on the test laptop (2 to 20 on slow phones). Such a step is OWED now (Q.owed): the view makes the new
+     programs beside the running picture and changes over when they are ready, or the next race, whose world is built anew under its card, pays it (race3d.js: softStep, setRace, prepareWorld).
+     A step that keeps the look (FIRE TV -> LITE on a stick: Q.keepsLook) is made at once, as before. The store names the lower tier from the start: a page opened again begins there. */
+  Q.owed=null; Q.keepsLook=null;
+  Q.stepDown=function(id,src,why){
+    if(Q.owed||!TIERS[id]||id===tierId) return null;
+    if(Q.keepsLook&&!Q.keepsLook(id)){ Q.owed={to:id,src:src,why:why||""}; if(src!=="guard") Q.save(); emit("owed",Q.owed); return Q.owed; }
+    emit("demote",{from:tierId,to:id,why:why}); const o=Q.set(id,src); Q.pendingBuild=true; return o;
+  };
+  Q.payOwed=function(){ const w=Q.owed; if(!w) return null; Q.owed=null; emit("demote",{from:tierId,to:w.to,why:w.why}); const o=Q.set(w.to,w.src); Q.pendingBuild=true; return o; };
+  Q.demote=function(why){ const r=ORDER.indexOf(tierId); if(r<0) return null; return Q.stepDown(r===0?"lite":ORDER[r-1],"auto-demote",why); };
   Q.summary=function(){ const e=eff(); return {tier:tierId,label:TIERS[tierId].label,effective:e.id,source:source,gpu:gpu0.string,gpuClass:gpu0.cls,family:gpu0.family,probeMs:Q.probe?Q.probe.ms:null,
     target:targetFps(),rung:ladder.k,rungs:ladder.n,scale:live.scale,pr:+pr.toFixed(2),prCap:+prCap.toFixed(2),shadows:live.shadows,tv:dev.tv,mobile:dev.mobile,dpr:dev.dpr,lo:LOcur,msaa:!!msaaWanted,
     ladderMean:+(ladder.mean||0).toFixed(1),ladderMed:+(ladder.med||0).toFixed(1),external:ladder.external,why:ladder.why,gpuLate:Q.stats.gpuLate,finishes:Q.stats.finishes,deferred:Q.stats.deferred||0,atCut:Q.stats.atCut||0,frames:frameNo}; };
