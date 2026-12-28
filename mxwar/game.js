@@ -3346,9 +3346,9 @@ function openLineup(go,label){
   else { var t={}; (RG.fin||[]).forEach(function(id){ var m=G.riders[id].bike||"Privateer"; t[m]=(t[m]||0)+1; }); cols.push({label:(RG.races[0]||{}).label||"The gate",ids:RG.fin||[],teams:t,rule:F.finals.kind==="moto"?"the motos, the overall by points":""}); }
   var me=G.humans;
   var html=cols.map(function(col){
-    var sn=lastNames(col.ids.map(function(id){ return {id:id}; }));
+    var sn=lastNames(col.ids.map(function(id){ return {id:id}; })), four=onTV()&&cols.length===1&&col.ids.length>24;   /* (40 riders outdoors: four columns on the TV, else the sheet ran off the screen with its title, where the remote cannot reach) */
     return '<section class="mx-lu__col"><h3 class="mx-lu__h">'+esc(col.label)+' <span>'+plural(col.ids.length,"rider")+(col.rule?" · "+esc(col.rule):"")+"</span></h3>"+
-      '<ol class="mx-lu__l'+(col.ids.length>(onTV()?10:20)?" is-wide":"")+'" style="--lu-rows:'+Math.ceil(col.ids.length/2)+'">'+col.ids.map(function(id,k){ var R=G.riders[id]; return '<li class="'+(me.indexOf(id)>=0?"is-me":"")+'"><span class="mx-lu__g">'+(k+1)+"</span>"+plateHTML(R)+'<span class="mx-lu__n">'+(onTV()&&R.kind!=="human"?esc(sn[id]):nameHTML(R))+'</span><span class="mx-mk mx-lu__mk" style="'+A.mkStyle(R.bike)+'">'+esc(R.bike||"")+"</span></li>"; }).join("")+"</ol></section>";
+      '<ol class="mx-lu__l'+(col.ids.length>(onTV()?10:20)?" is-wide":"")+(four?" is-four":"")+'" style="--lu-rows:'+Math.ceil(col.ids.length/(four?4:2))+'">'+col.ids.map(function(id,k){ var R=G.riders[id]; return '<li class="'+(me.indexOf(id)>=0?"is-me":"")+'"><span class="mx-lu__g">'+(k+1)+"</span>"+plateHTML(R)+'<span class="mx-lu__n">'+(onTV()&&R.kind!=="human"?esc(sn[id]):nameHTML(R))+'</span><span class="mx-mk mx-lu__mk" style="'+A.mkStyle(R.bike)+'">'+esc(R.bike||"")+"</span></li>"; }).join("")+"</ol></section>";
   }).join("");
   var mine=me.map(function(h){ var col=cols.filter(function(x){ return x.ids.indexOf(h)>=0; })[0]; return col?(me.length>1?G.riders[h].name+": ":"You ride ")+col.label:null; }).filter(Boolean);
   var rvs=rivStrip(cols), rvt=!!rvs&&onTV(); $("lineSheet").classList.toggle("has-rv",rvt);   /* brief 95 B: the rivals on this gate; on the TV they take the line that explains the heats */
