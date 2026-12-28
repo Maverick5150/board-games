@@ -3070,7 +3070,7 @@ function resultWords(e,order,me){
   return r;
 }
 function resultWords0(e,order,me){
-  var win=G.riders[order[0]], fin=e.kind==="main"||e.kind==="moto", L=e.label, mine=[];
+  var win=G.riders[order[0]], fin=e.kind==="main"||e.kind==="moto", L=!e.label||/\d$/.test(e.label)?e.label||"":"the "+e.label, mine=[];   /* ("You win the Main Event!", "You win Heat 1!": the article was missing) */
   order.forEach(function(id,i){ if(me.indexOf(id)>=0) mine.push({R:G.riders[id],p:i+1}); });
   if(!mine.length) return {t:win.name+" wins",hot:false};
   if(me.length===1){
