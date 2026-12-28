@@ -121,7 +121,7 @@ function grid(W,H,P,cy,seed,oct){ const gw=(W>>2)+1, gh=(H>>2)+3, g=new Float32A
    Returns a canvas (opaque; above each crest the colour carries on) with userData {W, TH, base, mpp, bands:[{y0, H, ymax, top, tex, li}], cov, CW, CH, foot} */
 export function paintPano(V,key,opt){ const L=landOf(V,key), P=palette(V,L), lo=!!opt.lo, R=opt.R||2000, W=lo?2048:4096, hor=opt.hor, base=-24, hh=Math.max(0.03,V.h[0]*L.k), mpp=TAU*R/W;
   const rnd=rngf(hashS(key+"|pano")), rp=rngf(hashS(key+"|paint")), side=(V.a[3]||-90)*PI/180, kind=V.h[2], sd=hashS(key)%9973;
-  const dirW=kind==="peaks"||kind==="sierra"||V.f==="mount"||V.f==="slope"||V.f==="basin", hazeC=hor, layers=ARCH[L.arch]||ARCH.farm, N=layers.length, RA=PANO.ramp, PD=PANO.pad, oaks=L.x.indexOf("oak")>=0;
+  const dirW=kind==="peaks"||kind==="sierra"||V.f==="mount"||V.f==="slope"||V.f==="basin", hazeC=lo?hor:(g=>mx(hor,[g,g,g],0.40).map(v=>v*0.90))(0.3*hor[0]+0.59*hor[1]+0.11*hor[2]), HK=lo?1:0.74, layers=ARCH[L.arch]||ARCH.farm, N=layers.length, RA=PANO.ramp, PD=PANO.pad, oaks=L.x.indexOf("oak")>=0;
   /* 1. the crests (the hills of before), each band as tall as its hills (a multiple of 4 rows). A mountain or a slope has its hills on one side (am: a fifth as high on the other);
      a basin all round, 0.7 as high on its open side (review 3, round 1: from Pala's gate a flat plain met the sky, the hills of the valley's south side were gone) */
   const lay=[]; let y0=PD;
@@ -129,10 +129,11 @@ export function paintPano(V,key,opt){ const L=landOf(V,key), P=palette(V,L), lo=
     for(let i=0;i<W;i++){ const a=i/W*TAU, cs=Math.cos(a-side), am=V.f==="basin"?0.7+0.3*sstep(-0.7,0.7,cs):dirW?0.2+0.8*sstep(-0.4,0.65,cs):0.7+0.3*cs; let v=Math.max(0,pr[i]); v=kind==="peaks"||ly.tex==="alpine"?Math.pow(v,1.25):Math.pow(v,0.9); top[i]=hl*am*(0.06+0.94*v); }
     const sm=smooth(top,ly.tex==="alpine"||ly.tex==="rockdry"?1:3), K=TEXK[ly.tex]||TEXK.leaf, A=K.wood?14:K.oak?5:4, P1=Math.round(TAU*R/45), P2=Math.round(TAU*R/130), P3=Math.round(TAU*R/360), z1=li*7.3+(sd%97);
     for(let i=0;i<W;i++){ const u=i/W, cl=0.5*pnoise(u*P1,z1,P1)+0.3*pnoise(u*P2,z1+3.1,P2)+0.2*pnoise(u*P3,z1+5.7,P3); top[i]=Math.max(3+li*2,sm[i]+A*(cl-0.5)*2); if(top[i]>tm) tm=top[i]; }   /* (the top rises and falls by groves, 45 to 360 m) */
-    const H=(Math.ceil((tm+RA+14-base)/mpp)+3)&~3, nr=N-1-li;   /* (a multiple of 4 rows) */ lay.push({ly,top,hl,li,H,y0,tex:ly.tex,k:ly.hz*[0.5,0.8,1.1,1.1][nr],kf:[0.5,0.75,1,1][nr],kv:[0.12,0.2,0.26,0.26][nr]}); y0+=H+PD; }   /* (nr: 0 = the nearest layer; the far air of r3d-world.js comes on top of what is painted here) */
+    const H=(Math.ceil((tm+RA+14-base)/mpp)+3)&~3, nr=N-1-li;   /* (a multiple of 4 rows) */ lay.push({ly,top,hl,li,H,y0,tex:ly.tex,k:ly.hz*[0.5,0.8,1.1,1.1][nr]*HK,kf:[0.5,0.75,1,1][nr],kv:[0.12,0.2,0.26,0.26][nr]*HK}); y0+=H+PD; }   /* (nr: 0 = the nearest layer; the far air of r3d-world.js comes on top of what is painted here) */
   const TH=y0, cv=canvas(W,TH), c=cv.getContext("2d"), img=c.createImageData(W,TH), d=img.data, CW=W>>1, CH=TH>>1, cov=new Uint8ClampedArray(CW*CH*4);   /* (review 3, round 1: the cover map at half the picture's size; at a quarter the edge of a wood was an airbrush 50 m wide) */
   const hf=R*hh*0.30, foot=h=>{ const x=h/hf; return x<=0?0.92:x<0.35?0.92-0.47*x/0.35:x<1?0.45*(1-(x-0.35)/0.65):0; };   /* (the air at the foot: the land's far edge melts into the horizon's colour) */
-  const wd=mx(P.leaf,P.dark,0.62), wl=mx(P.leaf,P.leafL,0.30), cd=P.fir, cl=mx(P.firL,P.fir,0.35), ok=mx(P.dark,P.leaf,0.3), shr=mx(P.dark,hx("#646c50"),0.45);
+  const wd=lo?mx(P.leaf,P.dark,0.62):mx(P.leaf,P.dark,0.80).map(v=>v*0.92), wl=lo?mx(P.leaf,P.leafL,0.30):mx(P.leaf,P.dark,0.25),   /* (HK, wd, wl: the phone's tiers: the woods on the hills dark and dull, a third less haze painted over them, and that haze grey, not teal) */
+     cd=P.fir, cl=mx(P.firL,P.fir,0.35), ok=mx(P.dark,P.leaf,0.3), shr=mx(P.dark,hx("#646c50"),0.45);
   /* 2. every texel: the land's colour (woods, firs, open land), the light on the faces, the haze; and the cover map */
   for(const b of lay){ const {top,hl,li,H,tex,k}=b, kF=b.kf, kV=b.kv, dV=0.55*hl+20, K=TEXK[tex]||TEXK.leaf, r0=b.y0, nS=Math.max(2,Math.round(40/mpp)), sl=new Float32Array(W);
     for(let i=0;i<W;i++) sl[i]=clamp((top[(i+nS)%W]-top[(i-nS+W)%W])/(2*nS*mpp)*0.9,-0.5,0.5);   /* (the faces, from the slope over 80 m: broad, no streaks) */
@@ -159,7 +160,7 @@ export function paintPano(V,key,opt){ const L=landOf(V,key), P=palette(V,L), lo=
         else if(oa){ const q=sstep(tho,tho+0.04,a3+0.12*(0.5-f)); col=mx(mx(col,mx(col,P.lush,0.5),clamp((a2-0.45)*2.2,0,0.6)),ok,q*0.85); wB=q; lift=q*K.lift; }   /* (golden grass: green swales, clumps of oaks) */
         else if(K.shrub){ const s=clamp(K.shrub*(0.6+1.4*(a3-0.5)),0,1); col=mx(col,shr,s*0.55); wB=s; lift=s*K.lift; }   /* (chaparral: dark shrubs on the dry slopes) */
         const fl=1+sl[i]*0.40*(1-k*0.55)*Math.exp(-Math.max(0,t0-hc)/(0.8*hl+20)), kk=Math.min(0.95,k+0.10*(1-f)+kV*sstep(0,dV,t0-hc)), kf=foot(hc/kF), p=(p0+i)*4;
-        let R0=col[0]*fl, G0=col[1]*fl, B0=col[2]*fl; R0+=(hazeC[0]-R0)*kk; G0+=(hazeC[1]-G0)*kk; B0+=(hazeC[2]-B0)*kk; R0+=(hazeC[0]-R0)*kf; G0+=(hazeC[1]-G0)*kf; B0+=(hazeC[2]-B0)*kf;
+        let R0=col[0]*fl, G0=col[1]*fl, B0=col[2]*fl; R0+=(hazeC[0]-R0)*kk; G0+=(hazeC[1]-G0)*kk; B0+=(hazeC[2]-B0)*kk; R0+=(hor[0]-R0)*kf; G0+=(hor[1]-G0)*kf; B0+=(hor[2]-B0)*kf;
         d[p]=R0; d[p+1]=G0; d[p+2]=B0; d[p+3]=255;
         if(cr&&(i&1)===1){ const v1=(1-kk*0.7)*(1-kf*0.8)*1.25, q=(((r0+r)>>1)*CW+(i>>1))*4; cov[q]=wB*v1*255; cov[q+1]=wC*v1*255; cov[q+2]=fs*255; cov[q+3]=lift*255; } } }
     /* the rows between the bands: the colour of the band's edge (alpha in panoAlpha) */
@@ -171,7 +172,7 @@ export function paintPano(V,key,opt){ const L=landOf(V,key), P=palette(V,L), lo=
     strokes(c,tex,{W,H,top,Yp,mpp,rnd:rp,P,k,li,hl,lo,dark:haze(P.dark),lite:haze(P.lite),straw:haze(P.straw),grass:haze(P.grass),lush:haze(P.lush)});
     if(li===N-1||li===N-2) extras(c,L.x,{W,H,top,Yp,mpp,rnd:rp,P,k,li,N,hazeC,key,lo,dir:side});
     c.restore(); }
-  cv.userData={W,TH,base,mpp,bands:lay.map(b=>({y0:b.y0,H:b.H,ymax:base+b.H*mpp,top:b.top,tex:b.tex,li:b.li})),cov,CW,CH,foot:mx(P.hill,hazeC,0.5)}; return cv; }
+  cv.userData={W,TH,base,mpp,bands:lay.map(b=>({y0:b.y0,H:b.H,ymax:base+b.H*mpp,top:b.top,tex:b.tex,li:b.li})),cov,CW,CH,foot:mx(P.hill,hor,0.5)}; return cv; }
 
 /* the brush on a layer (clipped to it): rock, snow, fields, fences. Lines only: no round dabs (at a zoomed camera a dab of two texels was a ball) */
 function strokes(c,tex,o){ const {W,H,top,Yp,rnd}=o, sc0=W/4096;
