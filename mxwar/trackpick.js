@@ -125,7 +125,7 @@ function open(o){
     var fin=function(){ nx.classList.add("on"); ov.classList.remove("on"); }; if(!p.src) ov.classList.remove("on"); else if(instant) fin(); else if(nx.complete&&nx.naturalWidth) fin(); else { nx.onload=fin; setTimeout(fin,1500); }   /* (no picture with the game: the stage stays dark until this device's own one comes) */
     /* a round whose sharp picture does not come with the game: the one this device drew before, or (once the chooser has rested on it 1.2 s) drawn now and kept (trackshot.js) */
     var my=++tok, T=MX.TrackShot; if(!p.sharp&&p.sid&&T&&T.sharp){ var up=function(u){ if(!u||my!==tok||done) return; var im=new g.Image(); im.onload=function(){ if(my===tok&&!done){ nx.src=u; fin(); thumb(k,u); } }; im.src=u; };
-      T.kept(p.sid,p.i,p.x).then(function(u){ if(u){ up(u); return; } setTimeout(function(){ if(my!==tok||done) return; T.sharp(p.sid,p.i,function(){ return my===tok&&!done; },p.x).then(up,function(){}); },1200); },function(){}); }
+      T.kept(p.sid,p.i,p.x).then(function(u){ if(u){ up(u); return; } setTimeout(function(){ if(my!==tok||done) return; T.sharp(p.sid,p.i,function(){ return my===tok&&!done; },p.x).then(up,function(){}); },2500); },function(){}); }   /* (only once the eye rests on it: the drawing holds the page a few seconds) */
     $(".mxtp__cnt").textContent=(k+1)+" / "+n; $(".mxtp__t").textContent=it.title; $(".mxtp__sub").textContent=it.sub||"";
     $(".mxtp__facts").innerHTML=(p.facts||[]).map(function(f){ return "<li><b>"+esc(f[0])+"</b><span>"+esc(f[1])+"</span></li>"; }).join("");
     $(".mxtp__cap").textContent=p.cap||"";
