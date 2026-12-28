@@ -1,5 +1,5 @@
 // Offline cache for Sorry! (bump VERSION to force update)
-const VERSION = "sorry-v43";
+const VERSION = "sorry-v44";
 const PREFIX = VERSION.replace(/v[0-9]+$/, "");   // every game shares one origin (one CacheStorage): only ever delete THIS game's old caches
 const ASSETS = ["./", "./index.html", "./brain.js", "./photo.js", "../ui/photo.js", "../ui/tokens.js", "../ui/sorrypawn.js", "../ui/photo/cards/stock-white.webp", "./manifest.webmanifest", "./icon.png", "../sound.js", "../skins.js", "../saves.js", "../names.js", "../records.js",
   "../ui/theme.css", "../ui/ui.js", "../ui/icons.js",

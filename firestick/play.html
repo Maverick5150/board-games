@@ -41,6 +41,9 @@
   .opts{display:grid;gap:.75rem;width:100%;max-width:28rem;margin-top:.375rem;padding:var(--focus-room);margin-inline:calc(-1 * var(--focus-room));width:calc(100% + 2 * var(--focus-room));}
   button.opt{margin:0;white-space:normal;min-height:3.5rem;}
   button.opt.sm{min-height:var(--tap);}
+  button.opt.opt--desc{flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;gap:.25rem;padding-block:.75rem;}
+  .opt-desc{display:block;font:var(--fw-body) var(--fs-sm)/1.35 var(--font-ui);opacity:.88;}
+  button.opt.is-best{box-shadow:0 0 0 3px #ffd36b,inset 0 1px 0 rgba(255,255,255,.45);}
   .opt--seat{color:var(--seat-ink);background:var(--seat);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 22px -12px var(--seat);}
   .seatword{color:var(--seat-text);}
   .ph-status{display:inline-flex;align-items:center;gap:.5rem;}
@@ -869,7 +872,7 @@ function showAsk(o){
   if(o.kind==="manage"){ showManage(o); return; }
   if(o.kind==="trade"){ showTrade(o); return; }
   if(o.kind==="offer"){ showOffer(o); return; }
-  var opts=(o.options||[]).map(function(op,i){ return optHTML(op.label,'data-i="'+i+'"',op.color); }).join("");
+  var opts=(o.options||[]).map(function(op,i){ var h=optHTML(op.label,'data-i="'+i+'"',op.color,op.desc?"opt--desc"+(op.best?" is-best":""):""); return op.desc?h.replace(/<\/button>$/,'<span class="opt-desc">'+(op.best?'<b>Best move.</b> ':'')+esc(op.desc)+'</span></button>'):h; }).join("");   /* an option may say what it does (Sorry!: the solo sheet's words, the best move first) */
   put((o.card?cardHTML(o.card):"")+'<h1 class="title">'+esc(clean(o.title)||"Your turn")+'</h1>'+
     (o.sub?'<p class="sub">'+esc(o.sub)+'</p>':'')+
     '<div class="opts">'+opts+'</div>');
