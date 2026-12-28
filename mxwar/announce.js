@@ -880,6 +880,7 @@ function create(o){
       try{ r.real=RD().realRace(cal,F,kind,r.i)||null; }catch(e){ r.real=null; }
     }
     if(F){ r.olympic=F.overall==="olympic"; r.motos=F.finals?F.finals.races:1; r.tc=!!F.isTC; }
+    if(A.race&&A.race.callLog&&A.race.callLog.length&&A.race.key!==key){ var DL=A.dayLog||(A.dayLog=[]); DL.push({ key:A.race.key, L:A.race.callLog }); if(DL.length>6) DL.shift(); }   /* (what was called live in the races before: the look back says it again over the clip) */
     A.race=r;
     { var bm0=BMM(); if(bm0&&!quiet) bm0.begin(key+"|"+(Gs&&Gs.sid||"")); }   /* number 41: a race: the counter goes on, the shape is drawn */
     if(Gs&&Gs.race&&Gs.rkey===key){ A.R=Gs.race; A.rmap=Gs.rmap?Gs.rmap.slice():(ids?ids.slice():null); }
@@ -4236,7 +4237,8 @@ function create(o){
      Only a call that names the rider of the clip (the passer, the man who fell, the winner) and was made within a second and a half of the moment: the log of the same stretch of the race
      says other men's names over another man's clip. hard = the clip's own end: a line that cannot begin inside the clip is dropped, never carried onto the next one */
   function replayCalls(og,ms,hard){
-    var r=A.race, L=r&&r.callLog||[], lo=(+og.tm||0)-1800, hi=(+og.tm||0)+2200, sel=[], last=null;
+    var r=A.race, L=r&&r.callLog||[]; if(og.key&&(!r||r.key!==og.key)){ L=[]; (A.dayLog||[]).forEach(function(x){ if(x.key===og.key) L=x.L; }); }
+    var lo=(+og.tm||0)-1800, hi=(+og.tm||0)+2200, sel=[], last=null;
     L.forEach(function(x){ if(x.t<lo||x.t>hi||x.pri<2||/^(talk_|color_|idle_|records|engines|midpack|teammates|privateer|runaway|lap_|halfway|show_|quali_|race_intro|lineup|season_|career_|wes_|analyst_|rival_|round_|fan_|pick_|time_up|white_flag|laps_to_go)/.test(x.ev)) return;
       var nm=(x.facts&&x.facts.named)||[]; if(og.aId==null||nm.indexOf(og.aId)<0) return; sel.push(x); });
     sel.sort(function(a,b){ return Math.abs(a.t-og.tm)-Math.abs(b.t-og.tm); }); sel=sel.slice(0,2).sort(function(a,b){ return a.t-b.t; });

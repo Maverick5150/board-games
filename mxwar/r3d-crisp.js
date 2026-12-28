@@ -116,6 +116,9 @@ export function printNew(R,opts){
   PLIVE={t:1,cell:cell,x:c.getContext("2d"),tex:t,slot:[-1,-1,-1,-1,-1,-1],b:new Int32Array(NS)};
   return PLIVE;
 }
+/* the shows replay an earlier race with ITS riders (race3d.js, the cast): a second set stands beside the race's own one, whose print must live on: taken out of the "last race" place before the second set is made, put back after */
+export function printKeep(){ const p=PLIVE; PLIVE=null; return p; }
+export function printBack(p){ PLIVE=p||null; }
 /* every 0.2 s: the six biggest riders on the screen (R.sz, px tall with the bike) over a sixth of the picture's height; one missing rider a step, into a free place or the place of a
    rider no longer among the six (a rider who keeps his place is never redrawn) */
 export function printStep(R,dt,hp){

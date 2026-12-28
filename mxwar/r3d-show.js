@@ -81,9 +81,10 @@ export function createShow(o){
 
   /* A MOMENT SHOWN TWICE DOES NOT LOOK THE SAME (the post-race show, then the pre-race's look back at the same race): the lenses this record's moments were filmed from are remembered (the record, the kind, the time, the place); the next time the
      same moment is asked for (the same kind, within 4 s), a lens within 9 m of an earlier one costs 3: the other side, another height, another distance */
-  const USED=[]; let usedG=null; const usedFor=sp=>{ const g=sp.G||o.tm(); if(g!==usedG){ USED.length=0; usedG=g; } };
-  const taboo=(sp,q)=>{ for(let i=0;i<USED.length;i++){ const u=USED[i]; if(u.k===sp.k&&Math.abs(u.tm-sp.tm)<4000&&Math.hypot(u.x-q.x,u.z-q.z)<9&&Math.abs(u.y-q.y)<4) return 5; } return 0; };
-  const remember=(sp,P)=>{ for(const p of P) if(p.eye&&p.eye.x!=null){ USED.push({k:sp.k,tm:sp.tm,x:p.eye.x,y:p.eye.y,z:p.eye.z}); if(USED.length>80) USED.shift(); } };
+  const tm0=()=>o.tm0?o.tm0():o.tm(), tmOf=sp=>sp&&sp.G&&sp.G.tm||tm0();   /* (tm0: the race the page is in, also while a clip shows the men of another one: race3d.js THE CAST) */
+  const USED=[]; let usedR=0; const RNO=new WeakMap(), raceNo=sp=>{ const t=tmOf(sp); if(!t) return 0; let n=RNO.get(t); if(!n){ n=++usedR; RNO.set(t,n); } return n; };
+  const taboo=(sp,q)=>{ for(let i=0;i<USED.length;i++){ const u=USED[i]; if(u.g===raceNo(sp)&&u.k===sp.k&&Math.abs(u.tm-sp.tm)<4000&&Math.hypot(u.x-q.x,u.z-q.z)<9&&Math.abs(u.y-q.y)<4) return 5; } return 0; };
+  const remember=(sp,P)=>{ for(const p of P) if(p.eye&&p.eye.x!=null){ USED.push({g:raceNo(sp),k:sp.k,tm:sp.tm,x:p.eye.x,y:p.eye.y,z:p.eye.z}); if(USED.length>80) USED.shift(); } };
   /* ---------------- the clip's clock: slow motion round the moment (the race is the model's, only the time it is shown in changes) ---------------- */
   const rateOf=(P,ct)=>{ if(!(P.slow<1)) return 1; const t=ct/1000, a=P.sa, b=P.sb; return 1-(1-P.slow)*sstep(a-0.45,a,t)*(1-sstep(b,b+0.45,t)); };
 
@@ -121,14 +122,16 @@ export function createShow(o){
     const dL=Math.max(3,dh), ay=FR.az; T.set(E.x+Math.cos(ay)*dL,E.y+Math.tan(clamp(FR.ep,-1.2,1.2))*dL,E.z+Math.sin(ay)*dL); RG.fov=clamp(FR.f*R2D,6,60); RG.roll=0; RG.near=0.4; RG.clr=0.7; RG.follow=true; }
 
   /* ---------------- the plans: which passes a kind of moment has ---------------- */
-  const idxOf=seat=>seat==null||seat<0?-1:V.rs.findIndex(r=>r.seat===seat);
+  /* a seat -> the rider's index; G: another race of the day, its own men (they may not be on the track yet while the lens is searched) */
+  const menOf=G=>{ const c=G&&o.cast?o.cast(G):null; return c?c.map((r,i)=>({seat:r.s!=null?r.s:i})):V.rs; };
+  const idxOf=(seat,G)=>seat==null||seat<0?-1:menOf(G).findIndex(r=>r.seat===seat);
   const dist2=(q,P)=>{ let d=0; for(let i=0;i<P.length;i++) d+=Math.hypot(P[i].x-q.x,P[i].z-q.z); return d/Math.max(1,P.length); };
   /* ANY OTHER MOMENT (a pass, the lead, a fall, the holeshot): where the riders were round the moment (the model's walker through o.where), a lens beside that piece of road that sees the first man all the way (a hard rule: a candidate
      with a block, a sign or a pole between it and him loses against any that sees him), low and near, and a second one higher for the second look. A FALL runs from the first wobble until the next riders have passed the place. */
   const frameD=D=>{ const C=V.C, K=Co(), l=K.atD(C,Math.max(0,D),tA); return l.onStart?K.startFrame(C,Math.max(0,D),tB):K.frame(C,l.s,tB); };
   const ptD=(D,lat,h,out)=>{ const C=V.C, K=Co(), l=K.atD(C,Math.max(0,D),tA), onS=l.onStart, sS=l.s, f=onS?K.startFrame(C,Math.max(0,D),tB):K.frame(C,sS,tB), g=onS?(f.y||0):K.ground(C,sS,lat); return out.set(f.x-Math.sin(f.th)*lat,g+h,f.z+Math.cos(f.th)*lat); };
   function passEnd(sp,D0){   /* the time when the men behind (those within 45 m of the place at the moment) have all passed it */
-    let end=sp.tm+3000; const tm=sp.tm; for(const r of V.rs){ if(r.seat===sp.a) continue; const w0=o.where(r.seat,tm,sp.G); if(!w0||w0.D==null||w0.D>D0||D0-w0.D>45) continue;
+    let end=sp.tm+3000; const tm=sp.tm; for(const r of menOf(sp.G)){ if(r.seat===sp.a) continue; const w0=o.where(r.seat,tm,sp.G); if(!w0||w0.D==null||w0.D>D0||D0-w0.D>45) continue;
       for(let t=tm;t<=tm+7000;t+=250){ const w=o.where(r.seat,t,sp.G); if(w&&w.D!=null&&w.D>=D0){ end=Math.max(end,t+700); break; } } }
     return Math.min(end,tm+7000); }
   /* ================= E2 (2026-12-27): THE CAMERA POOL AND THE PLANNER =================
@@ -209,8 +212,7 @@ export function createShow(o){
     return {ok:(t1-f1)>=need&&(!n||h/n>=0.95),from:f1,to:Math.min(to,t1),vis:n?h/n:0}; }
   /* the context of a moment: the riders' places round it (where the model's walker has them), the road there, what stands near it */
   function* planMoment(sp){
-    usedFor(sp);
-    const C=V.C, K=Co(), tm=sp.tm, k=sp.k, L=LET[k]||"P", seats=[sp.a,sp.d].filter(x=>x!=null&&x>=0), subj=seats.map(idxOf).filter(i=>i>=0); if(!subj.length) return false;
+    const C=V.C, K=Co(), tm=sp.tm, k=sp.k, L=LET[k]||"P", seats=[sp.a,sp.d].filter(x=>x!=null&&x>=0), subj=seats.map(s=>idxOf(s,sp.G)).filter(i=>i>=0); if(!subj.length) return false;
     const fall=k==="fall", P1=[], W1=[], PA1=[], PM=[]; let D0=null;
     for(const dt of [-2500,-1700,-1000,-500,0,400,900]){ for(const seat of seats){ const w=o.where(seat,tm+dt,sp.G); if(!w||w.D==null) continue; if(dt===0&&D0==null) D0=w.D; if(dt===0) PM.push(ptD(w.D,0,1,new V3())); P1.push(ptD(w.D,0,fall?0.55:1.1,new V3())); W1.push(dt>=-500&&dt<=400?1.6:0.8); PA1.push(seat===sp.a); } }
     if(D0==null||!P1.length||!PM.length) return false;
@@ -251,7 +253,7 @@ export function createShow(o){
       const Pz={from:from,to:to,sa:tm/1000-0.45,sb:tm/1000+0.55,slow:(real&&n>1)||n===1?1:slowK,subj:subj,lx:mid.x,lz:mid.z,ly:mid.y,fill:cf.fill,fmin:cf.fmin,fmax:cf.fmax,pan:cf.pan,name:pick.d.id,cam:pick.d.id,vis:vis,bucket:bucket,mode:cf.mode,eye:cf.mode==="chase"||cf.mode==="orbit"?null:b,L:L};
       if(cf.mode==="rise"){ const e2=CAMS.safeCam(new V3(b.x,b.y+cf.rise,b.z),0.7); Pz.e2={x:e2.x,y:e2.y,z:e2.z}; }
       if(cf.mode==="orbit"){ Pz.rad=b.rad; Pz.a0=b.a0; Pz.a1=b.a1; Pz.oh=b.oh; }
-      if(cf.mode==="chase"){ Pz.back=cf.back; Pz.up=cf.up; Pz.side=cf.side; Pz.carry=subj[0]; if(cf.pair){ let lowI=subj[0], lowD=1e9, hiD=-1e9; for(const seat of seats){ const w=o.where(seat,tm-1500,sp.G); if(w&&w.D!=null){ if(w.D>hiD) hiD=w.D; if(w.D<lowD){ lowD=w.D; lowI=idxOf(seat); } } } Pz.carry=(lowI>=0&&hiD-lowD<22)?lowI:subj[0]; }   /* (E2: the chase rides with the man behind only when the two are close: a last-lap lead of seconds left the lens on empty dirt) */ const f0=frameD(D0); Pz.h0=f0.th; }
+      if(cf.mode==="chase"){ Pz.back=cf.back; Pz.up=cf.up; Pz.side=cf.side; Pz.carry=subj[0]; if(cf.pair){ let lowI=subj[0], lowD=1e9, hiD=-1e9; for(const seat of seats){ const w=o.where(seat,tm-1500,sp.G); if(w&&w.D!=null){ if(w.D>hiD) hiD=w.D; if(w.D<lowD){ lowD=w.D; lowI=idxOf(seat,sp.G); } } } Pz.carry=(lowI>=0&&hiD-lowD<22)?lowI:subj[0]; }   /* (E2: the chase rides with the man behind only when the two are close: a last-lap lead of seconds left the lens on empty dirt) */ const f0=frameD(D0); Pz.h0=f0.th; }
       P.push(Pz); }
     if(!P.length) return false;
     /* the spans overlap in the race clock (the second pass begins before the moment again): an end that is not after its start is dropped */
@@ -259,27 +261,33 @@ export function createShow(o){
 
   /* ---------------- the clip ---------------- */
   let NX=null;   /* the next clip, its lens being searched while another clip plays (or while the live picture is on): clip() with the same moment takes it over at once */
-  const keyOf=sp=>(sp.k||"")+"|"+(sp.tm|0)+"|"+sp.a+"|"+sp.d;
+  const keyOf=sp=>(sp.k||"")+"|"+(sp.tm|0)+"|"+sp.a+"|"+sp.d+(sp.G&&sp.G.tm!==tm0()?"|r"+raceNo(sp):"");   /* (two races of a day can have the same moment: the race is part of the name) */
   let SEQ=0; const LOG=[];   /* what every pass of every clip showed (a test reads it: V.clipLog()) */
-  const mk=sp=>({sp,res:null,pr:null,key:keyOf(sp),phase:"prep",P:null,pi:0,ct:0,wall:0,rate:1,tm:o.tm(),gen:null,log:[],soon:-1,seq:++SEQ});
-  const can=sp=>!(V.mode!=="race"||o.motion()==="off"||!V.C||!V.world||!(sp&&sp.tm>=0)||!o.tm()||sp.G&&!(o.fits&&o.fits(sp.G)));
+  const mk=sp=>({sp,res:null,pr:null,key:keyOf(sp),phase:"prep",P:null,pi:0,ct:0,wall:0,rate:1,tm:tm0(),gen:null,log:[],soon:-1,seq:++SEQ});
+  /* the race on the track is shown again only while it is on the track; an earlier race of the day (sp.G) also from the gate, before the next race starts: its own riders come for it (race3d.js THE CAST) */
+  const other=sp=>!!(sp&&sp.G&&sp.G.tm&&sp.G.tm!==tm0());
+  const modeOK=sp=>V.mode==="race"||V.mode==="gate"&&other(sp);
+  const can=sp=>!(!modeOK(sp)||o.motion()==="off"||!V.C||!V.world||!(sp&&sp.tm>=0)||!tm0()||sp.G&&!(o.fits&&o.fits(sp.G)));
   function clip(sp){
     if(V.finished) try{ pitsOf(THREE).warm(V); }catch(e){}   /* (the programme: the interview's pits set is built in slices while the race is shown again) */
     try{ wrapAfter(); }catch(e){}
     if(!can(sp)) return Promise.resolve(false); const key=keyOf(sp);
     if(CL) return CL.key===key&&CL.pr?CL.pr:Promise.resolve(false);   /* (a clip that took over by itself at the end of the one before is the one asked for) */
-    let c=NX&&NX.key===key&&NX.tm===o.tm()?NX:null; NX=null; if(!c){ c=mk(sp); c.gen=planOf(c); } if(!c.pr) c.pr=new Promise(res=>{ c.res=res; }); CL=c; return c.pr; }
+    let c=NX&&NX.key===key&&NX.tm===tm0()?NX:null; NX=null; if(!c){ c=mk(sp); c.gen=planOf(c); } if(!c.pr) c.pr=new Promise(res=>{ c.res=res; }); CL=c; return c.pr; }
+  /* take(spec): this clip now, from the one that plays: when its lens is found it takes over in the same frame (no picture of the gate between two clips), else the old one stops first */
+  function take(sp){ const key=keyOf(sp); if(CL&&CL.key===key) return clip(sp); if(CL){ if(CL.phase==="play"&&NX&&NX.key===key&&NX.done&&NX.P&&NX.P.length) finish(true,true); else { const keep=NX&&NX.key===key?NX:null; if(CL.phase==="prep"){ const c=CL; CL=null; try{ c.res&&c.res(false); }catch(e){} } else finish(true,false); NX=keep; } } return clip(sp); }
   /* clipPrep(spec): begin to search the lens of a clip that will be asked for soon; clipReady(spec) -> true when it is found (or none can be) */
-  function prep(sp){ if(!can(sp)) return false; const key=keyOf(sp); if(CL&&CL.key===key||NX&&NX.key===key&&NX.tm===o.tm()) return true; NX=mk(sp); NX.gen=planOf(NX); NX.pr=new Promise(res=>{ NX.res=res; }); return true; }
+  function prep(sp){ if(!can(sp)) return false; const key=keyOf(sp); if(CL&&CL.key===key) return true; if(NX&&NX.key===key&&NX.tm===tm0()){ if(sp.hurry) NX.hurry=true; return true; } NX=mk(sp); NX.hurry=!!sp.hurry; NX.gen=planOf(NX); NX.pr=new Promise(res=>{ NX.res=res; }); return true; }
   const ready=sp=>{ const key=keyOf(sp); return !!(CL&&CL.key===key||NX&&NX.key===key&&NX.done); };
-  function* planOf(c){ const sp=c.sp; usedFor(sp);
+  function* planOf(c){ const sp=c.sp;
     const P=yield* planMoment(sp); c.P=P||null; c.done=true; if(P) remember(sp,P); return P; }   /* (the winner: his own two lenses, like a close finish with one man: the live finish show's cameras have a pole in the middle and a tiny man) */
-  function finish(ok,chain){ if(!CL) return; const c=CL; logPass(); c.phase="done"; if(c.seeked) o.seek(false,c.sp.G); CL=null; ST.n=ST.n;
-    const n=ok&&chain&&NX&&NX.done&&NX.P&&NX.P.length&&NX.tm===o.tm()?NX:null;
-    if(n){ NX=null; CL=n; n.phase="play"; if(!n.pr) n.pr=new Promise(res=>{ n.res=res; }); CAMS.replayCancel("clip"); cut(0); } else if(ok) CAMS.pickShot(true);
+  function finish(ok,chain){ if(!CL) return; const c=CL; logPass(); c.phase="done";
+    const n=ok&&chain&&NX&&NX.done&&NX.P&&NX.P.length&&NX.tm===tm0()&&!(c.sp.hold||NX.sp.wait)?NX:null, same=!!n&&c.seeked&&tmOf(n.sp)===tmOf(c.sp);   /* (the next play of the same race follows at once: its riders stay on the track, nothing is put back in between) */
+    if(c.seeked&&!same) o.seek(false,c.sp.G); CL=null; ST.n=ST.n;
+    if(n){ NX=null; CL=n; n.phase="play"; if(!n.pr) n.pr=new Promise(res=>{ n.res=res; }); CAMS.replayCancel("clip"); cut(0); } else if(ok&&V.mode==="race") CAMS.pickShot(true);
     try{ c.res&&c.res(!!ok); }catch(e){} }
   function logPass(){ const c=CL; if(!c||!c.P||!c.P[c.pi]||c.lg===c.pi||c.phase!=="play") return; c.lg=c.pi; const P=c.P[c.pi], sp=c.sp, e=P.eye||{}; LOG.push({show:c.sp.sh||0,vis:P.vis,k:sp.k,tm:sp.tm|0,a:sp.a,d:sp.d,pass:c.pi,of:c.P.length,cam:P.cam,bucket:P.bucket,mode:P.mode,from:P.from|0,to:P.to|0,slow:P.slow,wall:+c.wall.toFixed(2),pix:ST.szN?+(ST.sz/ST.szN).toFixed(3):0,smin:ST.s0<9?+ST.s0.toFixed(3):0,n:ST.n,small:ST.small,x:e.x!=null?+e.x.toFixed(1):null,z:e.z!=null?+e.z.toFixed(1):null,h:e.y!=null?+e.y.toFixed(1):null}); if(LOG.length>400) LOG.shift(); }
-  function cut(i){ const P=CL.P[i]; if(i>0) logPass(); resetPass(); if(i===0) resetSt(); try{ const S=SHOWMEM(); if(S&&S.memUse&&!CL.sp.G) S.memUse(P.cam,P.bucket,CL.sp.k); }catch(e){} CL.pi=i; CL.ct=P.from; CL.soon=-1; CL.log.push([i,P.name]); o.seek(true,CL.sp.G); CL.seeked=true; FR.on=false;
+  function cut(i){ const P=CL.P[i]; if(i>0) logPass(); resetPass(); if(i===0) resetSt(); try{ const S=SHOWMEM(); if(S&&S.memUse) S.memUse(P.cam,P.bucket,CL.sp.k); }catch(e){} CL.pi=i; CL.ct=P.from; CL.soon=-1; CL.log.push([i,P.name]); o.seek(true,CL.sp.G,CL.sp); CL.seeked=true; FR.on=false;
     CAMS.setShot({type:"show",subj:P.subj[0],pri:99,min:1e9,max:1e9,own:()=>!!CL&&CL.phase==="play",why:"clip",reason:"the show",free:true,rig:rigFrame,cam:null}); }
   /* where the first man really is in the picture the camera drew last (what a test reads: info().fr.ny / nx / pix = the share of the picture's height he stands in) */
   function seenThrough(){ const P=CL.P[CL.pi], ra=P&&V.rs[P.subj[0]], cam=V.cam; if(!ra||!ra.pos||!cam||(ra.gone&&!ra.crash)) return; const m=cam.matrixWorldInverse.elements, Pm=cam.projectionMatrix.elements, p=ra.pos, y0=p.y-0.05;
@@ -287,13 +295,15 @@ export function createShow(o){
     ST.vis=Math.abs(nx)<0.8&&Math.abs(ny)<0.8&&1.75/(2*z/Pm[5])>0.2; ST.nn++; ST.ny+=ny; ST.nx1=Math.max(ST.nx1,Math.abs(nx)); ST.nyLo=Math.min(ST.nyLo,ny); ST.nyHi=Math.max(ST.nyHi,ny); ST.sz+=1.75/(2*z/Pm[5]); ST.szN++; }
   function search(c,ms){ try{ const t0=o.now(); while(o.now()-t0<ms){ const r=c.gen.next(); if(r.done) return true; } }catch(e){ if(GL.console) console.warn("mxwar: the clip's lens",e); c.done=true; c.P=null; return true; } return false; }
   function pre(dt){
-    if(NX&&NX.tm!==o.tm()) NX=null;
-    if(NX&&!NX.done&&V.mode==="race"&&V.world){ search(NX,CL&&CL.phase==="play"?2.5:CL?0:BUDGET); }   /* (the next clip's lens is searched a little every frame while this one plays) */
-    if(!CL) return; if(!(CL.tm===o.tm()||CL.seeked&&CL.sp.G&&o.tm()===CL.sp.G.tm)||V.mode!=="race"||!V.world){ finish(false); return; }
+    if(NX&&NX.tm!==tm0()) NX=null;
+    if(NX&&!NX.done&&(V.mode==="race"||modeOK(NX.sp))&&V.world){ search(NX,CL&&CL.phase==="play"?Math.max(NX.hurry?BUDGET:2.5,Math.min(9,(dt||0)*1000*0.12)):CL?0:BUDGET); }   /* (the next clip's lens is searched a little every frame while this one plays) */
+    if(!CL) return; if(CL.tm!==tm0()||!modeOK(CL.sp)||!V.world){ finish(false); return; }
     if(CL.phase==="prep"){ if(search(CL,BUDGET)){ if(!CL.P||!CL.P.length){ finish(false); return; } CAMS.replayCancel("clip"); CL.phase="play"; cut(0); } return; }
     if(CL.phase!=="play"||!(dt>0)) return;
     seenThrough();
     const P=CL.P[CL.pi]; CL.rate=rateOf(P,CL.ct); CL.ct+=dt*1000*CL.rate; CL.wall+=dt;
+    if(NX&&!NX.done&&CL.pi+1>=CL.P.length&&CL.soon!==CL.pi&&CL.ct>=P.to-420*CL.rate&&(CL.over||0)<1.8&&NX.tm===tm0()&&modeOK(NX.sp)&&!CL.sp.hold&&!NX.sp.wait){   /* (the next play's lens is not found yet: this picture runs on for a moment, never a look at the gate between two plays) */
+      search(NX,12); if(!NX.done){ CL.over=(CL.over||0)+dt; P.to=Math.max(P.to,CL.ct+430*CL.rate); } }
     if(CL.ct>=P.to-160*CL.rate&&CL.soon!==CL.pi){ CL.soon=CL.pi; try{ GL.document&&GL.document.dispatchEvent(new GL.CustomEvent("mxclipcut",{detail:{pass:CL.pi,of:CL.P.length}})); }catch(e){} }   /* (the page's wipe starts a moment before the cut) */
     if(CL.ct>=P.to){ if(CL.pi+1<CL.P.length) cut(CL.pi+1); else finish(true,true); } else if(CL.wall>(CL.sp.maxS||40)) finish(true); }
   const info=()=>CL?{vis:!!ST.vis,k:CL.sp.k||"",key:CL.key,phase:CL.phase,pass:CL.pi,of:CL.P?CL.P.length:0,name:CL.P&&CL.P[CL.pi]?CL.P[CL.pi].name:"",cam:CL.P&&CL.P[CL.pi]?CL.P[CL.pi].cam:"",mode:CL.P&&CL.P[CL.pi]?CL.P[CL.pi].mode:"",ct:Math.round(CL.ct),t:+CL.wall.toFixed(2),rate:+CL.rate.toFixed(2),log:CL.log,fr:{n:ST.n,smin:+ST.s0.toFixed(3),smax:+ST.s1.toFixed(3),smean:ST.n?+(ST.sm/ST.n).toFixed(3):0,xmax:+ST.x1.toFixed(3),small:ST.small,edge:ST.edge,ny:ST.nn?+(ST.ny/ST.nn).toFixed(2):0,nyLo:ST.nn?+ST.nyLo.toFixed(2):0,nyHi:ST.nn?+ST.nyHi.toFixed(2):0,nx:+ST.nx1.toFixed(2),pix:ST.szN?+(ST.sz/ST.szN).toFixed(3):0}}:null;
@@ -315,5 +325,5 @@ export function createShow(o){
   function wrapAfter(){ const w=V.world; if(!w||afW===w||typeof w.after!=="function") return; afW=w; const orig=w.after;
     w.after=function(cam,tgt,shot,way){ if(CL&&CL.phase==="play"&&shot&&shot.why==="clip"){ clipClear(cam.position); return; } if(standHid||clrC) clipClearEnd(); return orig.call(this,cam,tgt,shot,way); }; }
   function resetSt(){ ST.ny=0; ST.nn=0; ST.nx1=0; ST.nyLo=9; ST.nyHi=-9; ST.sz=0; ST.szN=0; ST.n=0; ST.s0=9; ST.s1=0; ST.sm=0; ST.x1=0; ST.xm=0; ST.small=0; ST.edge=0; }
-  return {get on(){ return !!CL&&CL.phase==="play"; },get fin(){ return false; },get ct(){ return CL?CL.ct:0; },pre,sample,clip,prep,ready,resetSt,stop:why=>{ NX=null; if(!CL) return false; if(CL.phase==="prep"){ const c=CL; CL=null; try{ c.res&&c.res(false); }catch(e){} return true; } finish(true,false); return true; },info,seen,log:(clr)=>{ const r=LOG.slice(); if(clr) LOG.length=0; return r; },plan:(sp)=>{ if(!can(sp)) return null; const c=mk(sp); c.gen=planOf(c); let g=0; while(!c.done&&g++<20000){ try{ c.gen.next(); }catch(e){ return null; } } return c.P?c.P.map(p=>({cam:p.cam,bucket:p.bucket,mode:p.mode,from:p.from|0,to:p.to|0,slow:p.slow})):null; }};
+  return {get on(){ return !!CL&&CL.phase==="play"; },get fin(){ return false; },get ct(){ return CL?CL.ct:0; },pre,sample,clip,take,key:keyOf,prep,ready,resetSt,stop:why=>{ NX=null; if(!CL) return false; if(CL.phase==="prep"){ const c=CL; CL=null; try{ c.res&&c.res(false); }catch(e){} return true; } finish(true,false); return true; },info,seen,log:(clr)=>{ const r=LOG.slice(); if(clr) LOG.length=0; return r; },plan:(sp)=>{ if(!can(sp)) return null; const c=mk(sp); c.gen=planOf(c); let g=0; while(!c.done&&g++<20000){ try{ c.gen.next(); }catch(e){ return null; } } return c.P?c.P.map(p=>({cam:p.cam,bucket:p.bucket,mode:p.mode,from:p.from|0,to:p.to|0,slow:p.slow})):null; }};
 }

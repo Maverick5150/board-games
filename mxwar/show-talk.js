@@ -15,8 +15,9 @@ function winTight(K){ try{ var w=K&&K.rows; return !!(w&&w.length>1&&w[0].laps==
 
 /* the announcer's spec of one segment: {ph, k, ms, now, ...facts}; null = nothing is said over it */
 function spec(seg,n,kind,tNow){
-  var pre=kind==="pre", sp={ph:pre?"pre":"post",ms:seg.ms,now:tNow}, m=seg.m||null, ids=seg.ids||[], K=last(), Mx=K&&K.moments?K.moments:[];
+  var pre=kind==="pre", sp={ph:pre?"pre":"post",ms:seg.ms,now:tNow}, m=seg.m||null, ids=seg.ids||[], K=seg.K||last(), Mx=K&&K.moments?K.moments:[];
   if(seg.talk){ sp.talk=seg.talk; sp.k="talk"; sp.ph=pre?"pre":"post"; return sp; }
+  if(seg.say){ for(var sk in seg.say) sp[sk]=seg.say[sk]; return sp; }   /* (a clip with words of its own: the man to watch in his best play of today) */
   if(pre&&seg.back&&seg.k==="clip"&&m){ sp.ph="post"; pre=false; }   /* (a clip of the look back is told like the post-race show's) */
   else if(pre&&seg.back&&seg.k==="photo") return null;
   if(pre){
@@ -45,8 +46,9 @@ function spec(seg,n,kind,tNow){
     if(mk==="finish"&&m.k==="near"&&m.cut) sp.spot=true;
     sp.clip=1; sp.mk=m.k; var Rr=K&&K.R; if(sp.aId==null&&Rr&&m.a>=0&&Rr.r[m.a]) sp.aId=Rr.r[m.a].id; if(sp.dId==null&&Rr&&m.d>=0&&Rr.r[m.d]) sp.dId=Rr.r[m.d].id;
     if(m.k==="lastlap"){ sp.ldId=Rr&&m.ld>=0&&Rr.r[m.ld]?Rr.r[m.ld].id:null; sp.sdId=Rr&&m.sd>=0&&Rr.r[m.sd]?Rr.r[m.sd].id:null; sp.lgap=m.lgap; }
-    if(m.t0!=null&&m.tm!=null) sp.orig={ t0:m.t0, t1:m.t1, tm:m.tm, aId:sp.aId, dId:sp.dId, k:m.k };   /* N5: the original live call of this moment is said again over the clip (announce.js replayCalls) */
-    if(seg.title) sp.first={ ph:"post", k:"open", unseen:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&!x.seen; }), close:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&x.gap!=null&&x.gap<0.5; }), ms:seg.ms, now:tNow };
+    if(m.t0!=null&&m.tm!=null) sp.orig={ t0:m.t0, t1:m.t1, tm:m.tm, aId:sp.aId, dId:sp.dId, k:m.k, key:seg.K?seg.K.key:null };   /* N5: the original live call of this moment is said again over the clip (announce.js replayCalls) */
+    if(seg.title&&seg.back) sp.first=seg.first?{ ph:"pre", k:"back", ms:seg.ms, now:tNow }:{ ph:"pre", k:"bridge", ms:seg.ms, now:tNow };
+    else if(seg.title) sp.first={ ph:"post", k:"open", unseen:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&!x.seen; }), close:Mx.some(function(x){ return (x.k==="finish"||x.k==="near")&&x.gap!=null&&x.gap<0.5; }), ms:seg.ms, now:tNow };
     return sp;
   }
   if(seg.k==="points"){ sp.k="points"; var rw=seg.rows||[]; if(rw[0]) sp.redId=rw[0].id; if(rw[1]) sp.secondId=rw[1].id; return sp; }
@@ -71,7 +73,7 @@ function plan(kind,G,segs,info){
       var a2=act("THE SEASON","The story so far","What the season has been","crowd",scene(seed+"|2"),["story_lead","story_second","series_defending","career","story_second#2","series_defendingIn","series_mostTitles","story_second#3","story_second#4"],"game");
       var a7=act("THE MEN TO WATCH","Riders with a story","This season, this track","rider",scene(seed+"|7"),["place","place2","place3","place4","place5"],"game");
       var a3=act("THE QUALIFYING","Who was fast today","The sheet","gate",scene(seed+"|3"),["quali_open","quali_story","quali_story#2","quali_you","quali_story#3","quali_story#4","quali_you#2"],"game");
-      var a4=act("THE PICKS","The picks","Wes and Hutch","gate",scene(seed+"|4"),["wes_pick","analyst_pick","career#2"],"game");
+      var a4=act("THE PICKS","The picks","Adam and Eric","gate",scene(seed+"|4"),["wes_pick","analyst_pick","career#2"],"game");
       var a5=act("THE RIVALS","Old scores","Who has a bill to settle","venue",scene(seed+"|5"),["rival_c","rival_a"],"game");
       var ip=find(segs,"THE PLACE"), ic=find(segs,"THE CROWD");
       if(ip>=0){ segs[ip].talk=a1.talk; segs[ip].min=2500; } if(ic>=0){ segs[ic].talk=a2.talk; segs[ic].min=2500; }
