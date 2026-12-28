@@ -17,6 +17,7 @@ import {BIKE,createBike,colorBike,poseBike,hideBike,cullBike,plateGeo,drawPlate,
 import {cullOff,viewFrustum,sphereOut,cullEach,instancesIn} from "./r3d-cull.js";   /* (the Fire TV budget: a bike or a rider wholly outside the picture is not drawn) */
 import {SEAT_BD} from "./r3d-rider-seat.js";
 import {buildRider,NB} from "./r3d-rider-model.js";
+import {helmWords} from "./r3d-helmet.js";   /* the helmet team: the words on the helmets */
 export {NB};   /* (brief 72: the cams' lite replay ring copies NB*12 floats a rider from R.bones) */
 import {newRig,poseRide,poseBody,poseKick,poseJoints,jointsOf,workStep,blendStart,blendStep} from "./r3d-rider-pose.js";
 export {jointsOf};   /* (number 8: how he is drawn now, for the fall that starts from it: race3d.js) */
@@ -197,6 +198,7 @@ export function createRiders(list,opts){
   const boneData=new Float32Array(n*NB*12), boneTex=new THREE.DataTexture(boneData,NB*3,n,THREE.RGBAFormat,THREE.FloatType);
   boneTex.minFilter=boneTex.magFilter=THREE.NearestFilter; boneTex.generateMipmaps=false; boneTex.needsUpdate=true;
   const U={uBones:{value:boneTex},uTime:{value:0},uHelmOff:{value:new Float32Array(64)}}, G={gear:{value:GT},gearL:{value:Math.log2(GT.image.width/1024)},num:{value:A.tex},numG:{value:new THREE.Vector3(1/A.cols,1/A.rows,128*aScale*(A.PS||1))}};
+  G.words={value:helmWords(THREE,opts.year)}; G.helmY={value:+opts.year||0};   /* the helmets' words: eight of the game's own sponsor names (r3d-helmet.js) */
   G.gearH={value:fineNone()}; G.gearHR={value:new THREE.Vector3(-1,-1,-1)};   /* (the faces package, 19e: the close riders' finer outfit, see fineStep) */
   clothSheet(G,lo||(opts.texMax||2048)<=512);   /* (G.cloth, G.clothG: the sheet arrives a moment later; the FIRE TV tier keeps half of it) */
   const hiModel=buildRider(1,lo), loModel=buildRider(0);   /* (milestone 2: the near rider is 5,500 triangles on the physically based tiers; the FIRE TV tier / Reduce effects build the lite one, 4,100, about the old cost) */

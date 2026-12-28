@@ -105,7 +105,8 @@
   .un-game{display:flex; flex-direction:column; align-items:center; padding:0 var(--gutter) 1.25rem}
   body.un-in-setup .un-game{display:none !important}
   #uctrl{width:min(100%,600px)}
-  .un-tip{width:min(100%,600px); margin:.25rem 0 0; text-align:center; font:var(--fw-body) var(--fs-micro)/1.5 var(--font-ui)}
+  .un-tip{width:min(100%,600px); margin:.25rem 0 0; text-align:center; font:var(--fw-body) var(--fs-sm)/1.5 var(--font-ui)}
+  body:not(.un-in-setup) .bg-topbar__title .bg-eyebrow{font-size:var(--fs-sm)}   /* the round over the name: 14 px on a phone */
   html:not([data-tv]) .un-hints{display:none}
 
   /* ---------- sheets: the round table (#roundBox), the hand-off (#handoff) ---------- */

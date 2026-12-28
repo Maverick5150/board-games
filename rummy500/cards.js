@@ -183,6 +183,8 @@ var CSS=[
 ".tz .empty{align-self:center;padding:2px 4px;font:600 14px/1.3 "+FU+";color:#bfe3cc;opacity:.8}",
 ".tz .meld{--cw:var(--mcw,32px);padding:calc(var(--mcw,32px)*.1) calc(var(--mcw,32px)*.2) calc(var(--mcw,32px)*.1) calc(var(--mcw,32px)*.16);margin:calc(var(--mcw,32px)*.07);border-radius:calc(var(--mcw,32px)*.28)}",
 ".tz .meld .pc{margin-left:calc(var(--mcw,32px)*-.4)}.tz .meld .pc:first-child{margin-left:0}",
+/* the cards of the melds are small: their rank and suit in the corner are a quarter bigger than on a hand card (the 60 % of each card that shows still holds a "10") */
+".tz .meld .pc .tl b,.tz .meld .pc .tr b,.tz .lo-grp .pc .tl b,.tz .lo-grp .pc .tr b{font-size:calc("+CW+"*.38)}.tz .meld .pc .pp,.tz .lo-grp .pc .pp{width:calc("+CW+"*.24);height:calc("+CW+"*.24)}",
 ".tz .lo-grp{--cw:var(--mcw,32px);padding:calc(var(--mcw,32px)*.1) calc(var(--mcw,32px)*.2) calc(var(--mcw,32px)*.08) calc(var(--mcw,32px)*.16);margin:calc(var(--mcw,32px)*.07);border-radius:calc(var(--mcw,32px)*.28)}",
 ".tz .lo-grp .pc{margin-left:calc(var(--mcw,32px)*-.4)}.tz .lo-grp .pc:first-child{margin-left:0}",
 ".tz .lo-txt{margin-top:2px}",
@@ -313,7 +315,7 @@ function seatSide(n,seat,viewer){ return seatSides(n).side[(seat-(viewer||0)+n)%
    width, the widest a group may grow (vh) before its footnote wraps, and the shape (the TV sets --mcw / --lgw and data-gm from it, so the lines counted here are the
    lines drawn). A zone that fits none of them gets the smallest ("p" at 2.6) */
 function fitZone(items,w,h){
-  var CPV=1.2, EX=3.1, LH=2.8, PV=1.5, wl=Math.max(12,Math.min(40,w-2));   /* vh per footnote / pill character, side padding+border+margin, one footnote line */
+  var CPV=1.64, EX=3.1, LH=3.8, PV=2.1, wl=Math.max(12,Math.min(40,w-2));   /* vh per footnote / pill character, side padding+border+margin, one footnote line (the footnote is 2.6 vh, the pill 2.8 vh) */
   function height(cw,gm){
     var x=0,hh=0,tot=0;
     for(var i=0;i<items.length;i++){
@@ -322,7 +324,7 @@ function fitZone(items,w,h){
         var pw=it.pill*PV+2.4, tw=(it.cap+1)*CPV+pw;
         if(gm==="u"){ wid=Math.max(cwid,Math.min(tw+EX,wl)); ht+=Math.ceil(tw/Math.max(wid-EX,1))*LH+.4; }
         else if(gm==="s"){ var room=Math.max(wl-cwid-.6,8); wid=cwid+.6+Math.min(tw,room); ht=Math.max(ht,Math.ceil(tw/room)*LH+2.4); }
-        else if(gm==="b") wid=cwid+.6+it.chips*4.6+pw;
+        else if(gm==="b") wid=cwid+.6+it.chips*6.4+pw;
         else wid=cwid+.6+pw;
       }
       if(x>0&&x+wid>w-1){ tot+=hh; x=0; hh=0; }
@@ -331,7 +333,7 @@ function fitZone(items,w,h){
     return tot+hh;
   }
   var gms=["u","s","b","p"], MIN={u:3.6,s:3.4,b:3.2,p:2.6}, cw, g;   /* the first shape that keeps the cards at least this big wins: the footnote is the point, so it is dropped only when the cards would get smaller */
-  for(g=0;g<4;g++) for(cw=7.6;cw>=MIN[gms[g]]-.001;cw-=.2) if(height(cw,gms[g])<=h-3) return {cw:Math.round(cw*10)/10,wl:Math.round(wl*10)/10,gm:gms[g]};
+  for(g=0;g<4;g++) for(cw=11;cw>=MIN[gms[g]]-.001;cw-=.2) if(height(cw,gms[g])<=h-4) return {cw:Math.round(cw*10)/10,wl:Math.round(wl*10)/10,gm:gms[g]};
   return {cw:2.6,wl:Math.round(wl*10)/10,gm:"p"};
 }
 function fitCw(melds,w,h){ return fitZone(melds.map(function(m){ return {n:m.cards.length}; }),w,h).cw; }
@@ -360,7 +362,7 @@ function gridParts(t,mode){
   var h=t.has, lr=!!(h.l||h.r), tall=(h.l||0)>1||(h.r||0)>1||t.n>=7, tr, areas, cols;
   if(mode==="tv"){
     if(!lr){ areas='"t" "p" "b"'; cols="minmax(0,1fr)"; tr=(h.t?"minmax(0,1fr)":"0")+" auto "+(h.b?"minmax(0,1fr)":"0"); }
-    else { areas=tall?'"l t r" "l p r" "l b r"':'"t t t" "l p r" "b b b"'; cols="minmax(0,.8fr) minmax(0,1.9fr) minmax(0,.8fr)";
+    else { areas=tall?'"l t r" "l p r" "l b r"':'"t t t" "l p r" "b b b"'; cols="minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr)";   /* the side zones: 29 % of the width each (23 % before: too narrow for two melds on the TV) */
       tr=(h.t?"minmax(0,.8fr)":"0")+" minmax(0,"+(tall?"1.6":"1.3")+"fr) "+(h.b?"minmax(0,.8fr)":"0"); }
   } else if(mode==="side"){
     areas='"t t p" "l r p" "b b p"'; cols="minmax(0,1fr) minmax(0,1fr) auto";
@@ -394,15 +396,19 @@ function fitZones(root,o){
     if(c&&c.k===key){ shape(c.t); z.style.setProperty("--mcw",c.cw+"px"); z.classList.toggle("scroll",c.sc); continue; }
     var fits=function(cw){ z.style.setProperty("--mcw",cw+"px"); return z.scrollHeight<=z.clientHeight&&z.scrollWidth<=z.clientWidth; };
     z.classList.remove("scroll");
-    var SH=box.querySelector(".lo-grp")?["","g1","g2","g3"]:[""], best=lo0, t=0;
+    var SH=box.querySelector(".lo-grp")?["","g1","g2","g3"]:[""], res=[], t=0, top=0, pick=null;
     for(t=0;t<SH.length;t++){
-      shape(SH[t]); var lo=(t>0&&t===SH.length-1)?Math.floor(lo0*.8):lo0, hi=hi0;   /* the last shape may go a little under the smallest card size: better a small card than a scrolled-off one */
-      if(fits(hi)) best=hi; else { while(hi-lo>1){ var mid=(lo+hi)>>1; if(fits(mid)) lo=mid; else hi=mid; } best=lo; }
-      if(fits(best)) break;
+      shape(SH[t]); var lo=(t>0&&t===SH.length-1)?Math.floor(lo0*.8):lo0, hi=hi0, b;   /* the last shape may go a little under the smallest card size: better a small card than a scrolled-off one */
+      if(fits(hi)) b=hi; else { while(hi-lo>1){ var mid=(lo+hi)>>1; if(fits(mid)) lo=mid; else hi=mid; } b=lo; }
+      var ok=fits(b); res.push({t:SH[t],cw:b,ok:ok}); if(ok&&b>top) top=b;
+      if(ok&&b>=hi0) break;   /* the biggest cards already: a tighter shape cannot do better */
     }
-    if(t>=SH.length) t=SH.length-1;   /* nothing fits: the tightest shape at the smallest cards, scrolling */
-    var sc=!fits(best); z.classList.toggle("scroll",sc);
-    zc[seat]={k:key,cw:best,sc:sc,t:SH[t]};
+    /* the first (wordiest) shape whose cards are at least 85 % of the biggest any shape allows: a footnote never costs the zone's cards more than that.
+       Nothing fits: the tightest shape at the smallest cards, scrolling */
+    for(t=0;t<res.length&&!pick;t++) if(res[t].ok&&res[t].cw>=top*.85) pick=res[t];
+    if(!pick) pick=res[res.length-1];
+    shape(pick.t); var best=pick.cw, sc=!fits(best); z.classList.toggle("scroll",sc);
+    zc[seat]={k:key,cw:best,sc:sc,t:pick.t};
   }
 }
 /* the order of a hand after the card with this id moves one place (dir -1 left, +1 right) in the order it is shown in; null when it is at that end already */

@@ -112,7 +112,8 @@
   .rm-game{display:flex; flex-direction:column; align-items:center; padding:0 var(--gutter) 1.25rem}
   body.rm-in-setup .rm-game{display:none !important}
   #legend{width:min(100%,600px); padding:.875rem 0 .5rem}
-  #legend .bg-token{font-size:var(--fs-micro)}
+  #legend .bg-token{font-size:var(--fs-sm)}
+  #legend .bg-player__meta{font-size:var(--fs-sm)}   /* points and cards: 14 px on a phone, 16 on the TV */
   /* the table: the game's own meld rows and piles (cards.js), in the theme's felt; skins.js gives it the Luxe gold frame */
   /* job 43: the table is a seat table. #meldsArea holds one zone per player (cards.js tableHTML) and is transparent to the grid, so the zones, the
      piles strip (#pilesRow) and the viewer's own zone sit in the areas t / l / r / p / b that renderTable() sets for the screen */
@@ -121,7 +122,7 @@
   #rtable[data-n="5"], #rtable[data-n="6"], #rtable[data-n="7"], #rtable[data-n="8"]{--tbl-h:28rem}
   #meldsArea{display:contents}
   #pilesRow{grid-area:p; display:flex; gap:10px; align-items:center; min-width:0; margin-top:4px; padding:8px 6px 10px; border-top:1px solid rgba(230,201,143,.26)}
-  #stock{--cw:58px; flex:none; text-align:center; font:var(--fw-ui-strong) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-2)}
+  #stock{--cw:58px; flex:none; text-align:center; font:var(--fw-ui-strong) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-2)}
   #stock .pc{display:block; margin:0 auto calc(var(--focus-room) + .125rem)}   /* the "N left" label sits clear of the focused card's ring (it reaches .4375rem) */
   #stock .pc.dead{opacity:.35}
   #stock .pc.dead .mid{font-size:calc(var(--cw,54px)*.22); letter-spacing:.02em}
@@ -129,13 +130,13 @@
   #dscBtn[hidden]{display:none}
   #pilesRow .dscbtn{margin-left:0}
   #discard .pc{margin-left:-27px} #discard .pc:first-child{margin-left:0}
-  #discard .none{font:var(--fw-body) var(--fs-micro)/1.3 var(--font-ui); color:var(--text-2)}
+  #discard .none{font:var(--fw-body) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-2)}
   /* the status line: whose turn, in a lit card ringed in that player's seat colour */
   .rm-status{display:flex; align-items:center; justify-content:center; gap:.5rem; width:min(100%,600px); min-height:calc(1.3em + 1.25rem); margin:.5rem 0 .25rem; padding:.625rem .875rem;
     font:var(--fw-ui) var(--fs-md)/1.3 var(--font-ui); text-align:center; color:var(--text-1)}
   .rm-status[data-seat]{box-shadow:var(--panel-edge), inset 0 0 0 1.5px var(--seat-ring), var(--elev-2)}
   .rm-status .dot{flex:none; width:.75rem; height:.75rem; border-radius:50%; box-shadow:0 0 0 2px var(--ink-1), 0 0 0 3px rgba(255,255,255,.18)}
-  .rm-log{width:min(100%,600px); min-height:5.8em; margin:.25rem 0; text-align:center; font:var(--fw-body) var(--fs-micro)/1.45 var(--font-ui); color:var(--text-2)}
+  .rm-log{width:min(100%,600px); min-height:5.8em; margin:.25rem 0; text-align:center; font:var(--fw-body) var(--fs-sm)/1.45 var(--font-ui); color:var(--text-2)}
   .rm-actions{display:flex; flex-wrap:wrap; gap:.5rem; justify-content:center; width:min(100%,600px); min-height:var(--tap); margin:.375rem 0}
   .rm-actions .bg-btn{padding:0 .875rem}
   #hand{--cw:58px; display:flex; flex-wrap:wrap; justify-content:center; width:min(100%,600px); min-height:96px; padding:20px 22px 8px 4px; gap:8px 0}
@@ -143,7 +144,8 @@
   #hand .rm-wait{padding:30px 0; font:var(--fw-body) var(--fs-sm)/1.3 var(--font-ui); color:var(--text-2)}
   /* the move arrows sit under the hand, under the selected card (a band of its own, so nothing shifts when a card is selected) */
   #hmove{width:min(100%,600px); margin:0}
-  .rm-tip{width:min(100%,600px); margin:.25rem 0 0; text-align:center; font:var(--fw-body) var(--fs-micro)/1.5 var(--font-ui)}
+  .rm-tip{width:min(100%,600px); margin:.25rem 0 0; text-align:center; font:var(--fw-body) var(--fs-sm)/1.5 var(--font-ui)}
+  body:not(.rm-in-setup) .bg-topbar__title .bg-eyebrow{font-size:var(--fs-sm)}   /* the round over the name: 14 px on a phone */
   html:not([data-tv]) .rm-hints{display:none}
   @media(min-width:520px){#hand{--cw:62px}#stock{--cw:66px}#discard{--cw:52px}#discard .pc{margin-left:-28px}}
   /* the D-pad ring on the cards, the piles and the meld a card fits (TV); the focused card is drawn over its neighbours (no lift: a
@@ -207,6 +209,9 @@
   html:not(.rm-luxe) #handoff.show{z-index:80}
 
   /* ---------- TV (html[data-tv], 1rem = 24px at 1080p) ---------- */
+  /* the words on the TV at the table: the theme's 16 px scale (its tight 10.5 px scale for this page could not be read from a sofa). The setup page keeps the
+     tight scale: at 16 px its version names ("Standard 500 Rummy") no longer fit their cards */
+  html[data-tv][data-game="rummy500"] body:not(.rm-in-setup){--fs-micro:1.3334rem; --fs-xs:1.3334rem; --fs-sm:1.3334rem; --fs-md:1.375rem; --fs-lg:1.5rem; --fs-xl:1.75rem; --fs-2xl:2.1rem; --fs-3xl:2.7rem; --fs-4xl:3.4rem; --fs-5xl:4.4rem}
   html[data-tv] .rm-setup{display:grid; grid-template-columns:minmax(0,32rem) minmax(0,34rem); column-gap:3.5rem; justify-content:center; align-items:start; width:auto; padding:0 var(--gutter) 2rem}
   html[data-tv] .rm-col{display:block; min-width:0}
   html[data-tv] .rm-hero{margin:1.5rem 0 0; border-radius:var(--r-xl)}
@@ -259,7 +264,7 @@
   html[data-tv] .tz .empty{font-size:var(--fs-micro)}
   html[data-tv] .tzact{right:.5rem; bottom:.35rem}
   html[data-tv] #pilesRow{flex:none; gap:1rem; margin-top:0; padding:.5rem .5rem .25rem}
-  html[data-tv] #stock{--cw:3.6rem}
+  html[data-tv] #stock{--cw:4.4rem}
   html[data-tv] #dscBtn{margin-left:.25rem}
   html[data-tv] #hmove{grid-area:hmove; width:auto; min-height:2.75rem; margin:0 0 .25rem}
   html[data-tv] .hmv .hmvb{min-height:2.75rem; min-width:3.5rem}
@@ -267,10 +272,10 @@
      (+ .625rem at the bottom), all the free felt there is up to the row's line, the stock and the felt's edge, so the glow fades out
      before the clip and draws no box. The negative margins keep the box where it was: neither the cards nor the row move (step 4
      review: the ring was cut 1.5 px on the left and bottom, the glow cut into a rectangle) */
-  html[data-tv] #discard{--cw:3.6rem; --rm-room:calc(var(--focus-room) + .75rem); min-height:0; overflow:hidden;
+  html[data-tv] #discard{--cw:4.4rem; --rm-room:calc(var(--focus-room) + .75rem); min-height:0; overflow:hidden;
     padding:var(--rm-room) var(--rm-room) calc(var(--focus-room) + .625rem) var(--rm-room);
     margin:calc(1rem - var(--rm-room)) calc(.75rem - var(--rm-room)) calc(-.25rem - var(--focus-room)) calc(.375rem - var(--rm-room))}
-  html[data-tv] #discard .pc{margin-left:-1.9rem} html[data-tv] #discard .pc:first-child{margin-left:0}
+  html[data-tv] #discard .pc{margin-left:calc(var(--dstep,2.1rem) - var(--cw))} html[data-tv] #discard .pc:first-child{margin-left:0}
   html[data-tv] #legend{grid-area:strip; display:grid; grid-template-columns:1fr 1fr; width:auto; padding:.25rem 0 .5rem; overflow:visible}
   html[data-tv] #legend.bg-players--scroll > .bg-player{width:auto; padding:.25rem .6rem .25rem .3rem}
   html[data-tv] #legend.bg-players--scroll .bg-token{width:2rem; height:2rem}
@@ -278,13 +283,14 @@
      text), so it never covers the first glyph of the score (step 4 review: it covered 3.6 px of "0 pts" / the minus of "-5 pts") */
   html[data-tv] #legend.bg-players--scroll .bg-player__cpu{left:1.6rem}
   html[data-tv] #legend.bg-players--scroll::after{content:none}
+  html[data-tv] #legend .bg-player__meta{white-space:normal}   /* "0 pts · 7 cards" takes a second line beside the TURN badge instead of an ellipsis */
   html[data-tv] .rm-status{grid-area:status; width:auto; margin:.375rem 0 0; justify-content:flex-start; text-align:left}
   html[data-tv] .rm-actions{grid-area:actions; width:auto; justify-content:flex-start; gap:1.5rem; margin:1.25rem 0 0}
   html[data-tv] .rm-log{grid-area:log; align-self:stretch; width:auto; min-height:0; overflow:hidden; margin:1rem 0 0; text-align:left}
   html[data-tv] .rm-hints{grid-area:hints; align-self:end; justify-content:flex-start; margin:0 0 1rem}
   html[data-tv] .rm-hints.is-held{visibility:hidden}   /* a sheet that must be answered is up: Back is held, so the bar promises nothing */
   html[data-tv] #hand{grid-area:hand; --cw:4.2rem; width:auto; min-height:0; justify-content:flex-start; padding:1.25rem 1.5rem .375rem .5rem}
-  html[data-tv] #hand .pc{margin-right:-1rem}
+  html[data-tv] #hand .pc{margin-right:calc(var(--cw) * -.24)}
   html[data-tv] .rm-tip{display:none}
   /* TV toasts in game sit in the right-hand column (over the log at worst), never on the table */
   html[data-tv] body:not(.rm-in-setup) .bg-toast{left:calc(100vw - var(--gutter) - 13.5rem); max-width:26rem}
@@ -305,8 +311,8 @@
     html:not([data-tv]) #pilesRow{margin-top:2px; padding:2px 4px 4px; gap:8px}
     html:not([data-tv]) #stock{--cw:42px}
     html:not([data-tv]) #stock .pc{margin-bottom:.25rem}
-    html:not([data-tv]) #discard{--cw:42px; min-height:0; padding:12px 6px 4px 4px}
-    html:not([data-tv]) #discard .pc{margin-left:-23px} html:not([data-tv]) #discard .pc:first-child{margin-left:0}
+    html:not([data-tv]) #discard{--cw:48px; min-height:0; padding:12px 6px 4px 4px}
+    html:not([data-tv]) #discard .pc{margin-left:-26px} html:not([data-tv]) #discard .pc:first-child{margin-left:0}
     html:not([data-tv]) #legend{padding:.375rem 0 .25rem}
     html:not([data-tv]) .rm-status{margin:.25rem 0 .125rem; padding:.5rem .75rem}
     html:not([data-tv]) .rm-actions{gap:.375rem; margin:.25rem 0}
@@ -316,8 +322,8 @@
     html:not([data-tv]) #legend .bg-token{width:2rem; height:2rem}
     html:not([data-tv]) #legend .bg-player__cpu{left:1.5rem}
     html:not([data-tv]) .rm-actions .bg-btn > svg{display:none}   /* four short labels fit one row at 390 px without their icons */
-    html:not([data-tv]) #hand{--cw:52px; padding-top:16px}
-    html:not([data-tv]) #hand .pc{margin-right:-15px}
+    html:not([data-tv]) #hand{--cw:58px; padding-top:16px}
+    html:not([data-tv]) #hand .pc{margin-right:-16px}
   }
 
   /* ---------- phone sideways (step 11): a short landscape screen (a phone on its side; not the TV, not a tablet) gets the TV's table
@@ -1012,7 +1018,7 @@ function renderStrip(){
     if(B&&B.ambient&&B.ambient.remove) old.forEach(c=>B.ambient.remove(c));
     ui.strip=key; ui.meta={}; ui.turnKey="";
   }
-  G.players.forEach((p,i)=>{ const n=p.hand.length, m=G.scores[GM.unitOf(G,i)]+" pts · "+n+(n===1?" card":" cards");
+  G.players.forEach((p,i)=>{ const n=p.hand.length, m=G.scores[GM.unitOf(G,i)]+"\u00a0pts · "+n+(n===1?"\u00a0card":"\u00a0cards");   // a line breaks between the two, never inside one
     if(ui.meta[i]!==m){ ui.meta[i]=m; const c=el.children[i]; if(c) c.querySelector(".bg-player__meta").textContent=m; } });
   if(G.roundOver){ if(ui.turnKey!=="over"){ ui.turnKey="over"; el.querySelectorAll(".is-turn, .is-pulse").forEach(c=>c.classList.remove("is-turn","is-pulse")); } return; }
   const tk=gen+":"+G.round+":"+G.turn;
@@ -1059,6 +1065,7 @@ function render(){
   // stock + discard
   put($("stock"),UI.backHTML({label:G.stock.length?"":"EMPTY",cls:G.stock.length?"":"dead",attrs:'id="stockCard"'+tvAttrs("The stock")})+`${G.stock.length} left`);
   if(put($("discard"),G.discard.length?G.discard.map((c,i)=>UI.cardHTML(c,{cls:(pileFrom!=null&&i>=pileFrom?"pf ":"")+(flashCards[c.id]?"flash":""),attrs:`data-i="${i}"`+tvAttrs(R.cardLabel(c))})).join(""):`<span class="none">Discard pile is empty</span>`)) $("discard").scrollLeft=1e5;   // the newest card in view (only when the pile changed: the scroll forces a layout)
+  fitDiscardTV();
   // hand
   const vh=viewerHand(), hd=$("hand");
   if(vh&&(vh.hand.length||G.roundOver)){ const sp=sortPref(vh), cards=UI.sortHand(vh.hand,sp.mode,sp.order);
@@ -1071,6 +1078,7 @@ function render(){
     if(flip){ cards.forEach((c,i)=>hd.children[i].classList.toggle("sel",sel.has(c.id))); keep(hd,k); }
     else if(!same(hd,k)){ hd._rids=ids; hd.innerHTML=cards.map(c=>UI.cardHTML(c,{cls:(sel.has(c.id)?"sel ":""),style:UI.drawnStyle(drawnAt,c.id),attrs:onTV()?tvAttrs(R.cardLabel(c)).trim():undefined})).join(""); keep(hd,k); } }
   else { hd._rids=null; put(hd,`<div class="rm-wait" data-stage-text>${G.roundOver?"":vh?(vh===p?"You have no cards — draw, then discard to go out":"You have no cards. Next turn: draw, then discard to go out."):esc(p.name)+" is playing…"}</div>`); }   // vh with no cards = a floating player (goOutFloat): nothing to show but what comes next
+  fitHandTV();
   renderMoveBar(vh);
   // status
   const st=$("status");
@@ -1086,6 +1094,7 @@ function render(){
     put(st,`${dotHTML(p.id)}<span>${t}</span>`);
   }
   put($("log"),logLines.map(esc).join("<br>"));
+  if(onTV()){ const lg=$("log"); let k=0; while(lg.scrollHeight>lg.clientHeight+1&&k<logLines.length-1){ k++; lg.innerHTML=logLines.slice(k).map(esc).join("<br>"); } }   // the newest line is never cut
   renderActions(human);
   barTitle();
   if(tvOn()) tvKeep(fk);
@@ -1094,7 +1103,30 @@ function render(){
    exactly one card is selected), and the two move arrows under the selected card of the hand ---- */
 function tableMode(){ return onTV()?"tv":(phoneSideways()?"side":"phone"); }
 function viewSeat(){ const vh=viewerHand(); if(vh){ const i=G.players.indexOf(vh); if(i>=0) ui.vseat=i; } return ui.vseat<G.players.length?ui.vseat:0; }
-function fitTable(){ const tv=onTV(), side=phoneSideways(); if(!G||setupShown()) return; UI.fitZones($("meldsArea"),{max:tv?2.7:2.5,min:tv?1.4:(side?1.5:1.7)}); }
+/* the TV: the discard pile's fan closes up as it grows (each card shows 2.1 rem of itself, down to 1.5 rem), so a longer pile fits the row's end */
+function fitDiscardTV(){
+  const ds=$("discard"), row=$("pilesRow"), n=G?G.discard.length:0;
+  if(!onTV()||n<2||!row.clientWidth){ if(ds.style.getPropertyValue("--dstep")) ds.style.removeProperty("--dstep"); return; }
+  const rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||12, cs=getComputedStyle(row), gap=parseFloat(cs.columnGap)||0, b=$("dscBtn"), dc=getComputedStyle(ds);
+  const inner=row.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-$("stock").getBoundingClientRect().width-gap-(b&&!b.hidden?b.getBoundingClientRect().width+gap+(parseFloat(getComputedStyle(b).marginLeft)||0):0);
+  const fan=inner-parseFloat(dc.paddingLeft)-parseFloat(dc.paddingRight)-parseFloat(dc.marginLeft)-parseFloat(dc.marginRight)-2, cw=4.4*rem;
+  const step=Math.floor(Math.max(1.5*rem,Math.min(2.1*rem,(fan-cw)/(n-1))));   // 1.5 rem still shows a whole "10"; a longer pile scrolls, newest card in view (as before)
+  if(ds.style.getPropertyValue("--dstep")!==step+"px") ds.style.setProperty("--dstep",step+"px");
+}
+/* the TV: the hand's cards as big as the hand's width allows on one line (4.2 rem before; up to 5.6 rem now), on two lines only when one line would make them smaller
+   than 3.6 rem, and smaller again until the page's last row is on the screen */
+function fitHandTV(){
+  const hd=$("hand"), n=hd?hd.querySelectorAll(".pc").length:0;
+  if(!onTV()||!n||hd.clientWidth<60){ if(hd&&hd.style.getPropertyValue("--cw")) hd.style.removeProperty("--cw"); return; }
+  const cs=getComputedStyle(hd), W=hd.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight), rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||12;
+  const key=n+":"+Math.round(W)+":"+innerHeight, lim=innerHeight-2, low=()=>{ const b=$("hmove"); return Math.max(hd.getBoundingClientRect().bottom,b?b.getBoundingClientRect().bottom:0)<=lim; };
+  if(hd._fitK===key&&low()) return;
+  let cw=Math.min(5.6*rem,W/(.76*n));
+  if(cw<3.6*rem) cw=Math.min(5.6*rem,W/(.76*Math.ceil(n/2)));
+  for(let k=0;k<14;k++){ hd.style.setProperty("--cw",Math.floor(cw)+"px"); if(low()||cw<=2.8*rem) break; cw=Math.max(2.8*rem,cw*.93); }
+  hd._fitK=key;
+}
+function fitTable(){ const tv=onTV(), side=phoneSideways(); if(!G||setupShown()) return; UI.fitZones($("meldsArea"),{max:tv?4.6:3.4,min:tv?1.4:(side?1.5:1.7)}); }   // as big as a zone allows (TV up to 55 px, phone 54 px)
 // the zones are fitted again whenever the table's size changes (a turned phone, a resized window, the Menu closing); the answer is cached per zone, so this is cheap
 if(window.ResizeObserver){ let q=0; new ResizeObserver(()=>{ if(q) return; q=requestAnimationFrame(()=>{ q=0; fitTable(); }); }).observe($("rtable")); }
 function selMeld(){   // the selected cards as a meld, when they are one (the same test as the old Meld button)
