@@ -75,7 +75,7 @@ const AP_FS_COLOR=`
   vec3 dPx=dFdx(P), dPy=dFdy(P), dEx=dFdx(-vViewPosition), dEy=dFdy(-vViewPosition); float mpp=sqrt(max(length(dPx)*length(dPy),1e-12)), dd=clamp(mpp*210.0,1.0,8.0);   /* metres of the rest pose a pixel -> px of the atlas a pixel */
   vec3 c=vc, C1=T, C2=A.xyz, C3=vApC; int lay=sty&15, hel=(sty>>4)&15, bt=(sty>>8)&3, hp=(sty>>10)&3; float az=abs(P.z);
   vec3 HA=hp==0?C1:(hp==1?C2:C3), HB=hp==0?C2:C1, HC=hp==2?C2:C3; float dk=1.0-smoothstep(0.02,0.09,max(max(vc.r,vc.g),vc.b));   /* (the modelled dark parts stay: vents, the padding, the sole) */
-  bool nh=fract(part)>0.1;   /* (team H1: the new helmet's parts are painted here, by distance formulas in the shell's own frame: designs in the rider's three colours, a mirror lens, a patterned strap) */
+  bool nh=abs(part-floor(part+0.5))>0.1;   /* (the join: a whole part number can come out of the interpolation as 3.9999998, and fract() of it is not under 0.1: single pixels of boots and trousers took the helmet's paint, a white snow; the distance to the nearest whole number is 0 or 0.25) */   /* (team H1: the new helmet's parts are painted here, by distance formulas in the shell's own frame: designs in the rider's three colours, a mirror lens, a patterned strap) */
   if(nh){
 ${HELM_FS_PAINT}
   } else {
