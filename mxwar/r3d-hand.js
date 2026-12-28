@@ -385,3 +385,15 @@ export function micSpot(J,hx,hz,out){
   const hx0=nx+MQ[9]*0.004+MQ[10]*0.08, hy0=ny+MQ[12]*0.004+MQ[13]*0.08, hz0=nz+MQ[15]*0.004+MQ[16]*0.08; qMat(J,14,MQ,0);   /* (the head's joint, then the head's own turn) */
   const sd=(hx-hx0)*MQ[2]+(hz-hz0)*MQ[8]<0?-1:1, a=MIC[0], b=MIC[1], c=MIC[2]*sd;
   out[0]=hx0+MQ[0]*a+MQ[1]*b+MQ[2]*c; out[1]=hy0+MQ[3]*a+MQ[4]*b+MQ[5]*c; out[2]=hz0+MQ[6]*a+MQ[7]*b+MQ[8]*c; return out; }
+
+/* ---------------- THE FIST FIGHT (r3d-brawl.js): what each hand of a fighter does, read from his drawn joints (J, poseJoints' layout) ----------------
+   Fists while they are up (the guard, the punches, the cover, a fistful of jersey, a chin bar to pull), open hands when the arms go out wide ("come on then"), a flat palm on the dirt when he goes down,
+   a loose hand when the arm hangs. A small margin keeps a hand from flicking between two of them. (i: the rider, gy: the ground under him.) */
+const FT=["RELAX","FIST","OPEN","FLAT"], FK=new Int8Array(256);
+export function handsOfFight(i,J,gy,o){
+  if(!J){ o[0]=o[1]="RELAX"; o[2]=o[3]=null; o[4]=o[5]=0; return o; }
+  const x=J[10], y=J[11], z=J[12], w=J[13], fx=1-2*(y*y+z*z), fy=2*(x*y+w*z), fz=2*(x*z-w*y), ux=2*(x*y-w*z), uy=1-2*(x*x+z*z), uz=2*(y*z+w*x), rx=2*(x*z+w*y), ry=2*(y*z-w*x), rz=1-2*(x*x+y*y);
+  for(let h=0;h<2;h++){ const k=h?30:21, sd=h?1:-1, dx=J[k]-J[7], dy=J[k+1]-J[8], dz=J[k+2]-J[9], f=dx*fx+dy*fy+dz*fz, u=dx*ux+dy*uy+dz*uz, s=(dx*rx+dy*ry+dz*rz)*sd, ti=(i&127)*2+h, was=FK[ti], m=0.03;
+    let want=J[k+1]-gy<0.16+(was===3?m:0)?3:s>0.40-(was===2?m:0)&&u<0.25?2:(u>0.12-(was===1?m:0)||f>0.24-(was===1?m:0))?1:(u<-0.02+(was===0?m:0)&&f<0.20+(was===0?m:0))?0:1;
+    FK[ti]=want; o[h]=FT[want]; }
+  o[2]=o[3]=null; o[4]=o[5]=0; return o; }
