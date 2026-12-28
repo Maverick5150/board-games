@@ -112,14 +112,16 @@ export function createShow(o){
     const ra=V.rs[P.subj[0]], pa=ra&&ra.pos&&(!ra.gone||ra.crash)?ra.pos:null, as=asp(); let az, ep, dh, size=0;
     eyeOf(P,dt,snap,E,pa);
     if(pa){ const dx=pa.x-E.x, dz=pa.z-E.z; dh=Math.max(1.5,Math.hypot(dx,dz)); az=Math.atan2(dz,dx); const d3=Math.hypot(dh,pa.y-0.05-E.y), hA=1.75/d3;
-      const v=Math.max(clamp(hA/P.fill,P.fmin*PI/180,P.fmax*PI/180),hA/0.5), Hf=2*Math.atan(Math.tan(v/2)*as); let sh2=0;
+      let v=Math.max(clamp(hA/P.fill,P.fmin*PI/180,P.fmax*PI/180),hA/0.5); let sh2=0;
       const rb=P.subj.length>1?V.rs[P.subj[1]]:null, pb=rb&&rb.pos&&(!rb.gone||rb.crash)?rb.pos:null;
+      if(as<1){ const wA=2.3/d3, ab=pb?Math.abs(wr(Math.atan2(pb.z-E.z,pb.x-E.x)-az)):0, need=Math.min(1.6,(ab+wA)*1.2); v=Math.min(Math.max(v,2*Math.atan(Math.tan(need/2)/as)),75*PI/180); }   /* (a phone held upright: the picture is narrow, so the lens widens until the man and his bike, and the other man of the play, fit across it whole) */
+      const Hf=2*Math.atan(Math.tan(v/2)*as);
       if(pb){ const off=wr(Math.atan2(pb.z-E.z,pb.x-E.x)-az); sh2=clamp(off*0.5,-0.13*Hf,0.13*Hf); }
       az+=sh2; ep=Math.atan2(pa.y-0.05-E.y,dh)-0.08*v; size=hA/v;
       if(snap||!FR.on||FR.pass!==CL.pi){ FR.az=az; FR.ep=ep; FR.f=v; FR.on=true; FR.pass=CL.pi; FR.zd=0; } else if(dt>0){ FR.az=wrf(FR.az,az,P.pan,dt); FR.ep=fol(FR.ep,ep,P.pan*1.6,dt); { const dv=v-FR.f; let vt=v; if(Math.abs(dv)>0.003){ const s=dv<0?1:-1; if(FR.zd===0) FR.zd=s; else if(s!==FR.zd) vt=FR.f; } FR.f=fol(FR.f,vt,P.pan*3,dt); } }   /* (E2: inside one shot the lens never zooms in and then out: it drifts one way or stands still) */
       if(dt>0&&CL.phase==="play"){ const Hc=2*Math.atan(Math.tan(FR.f/2)*as), sz=hA/FR.f, xo=Math.abs(wr(Math.atan2(pa.z-E.z,pa.x-E.x)-FR.az))/Hc; ST.n++; ST.sm+=sz; ST.s0=Math.min(ST.s0,sz); ST.s1=Math.max(ST.s1,sz); ST.xm+=xo; ST.x1=Math.max(ST.x1,xo); if(sz<0.25) ST.small++; if(xo>1/6) ST.edge++; } }
     else { dh=Math.max(3,Math.hypot(P.lx-E.x,P.lz-E.z)); const a2=Math.atan2(P.lz-E.z,P.lx-E.x), e2=Math.atan2(P.ly+0.8-E.y,dh); if(!FR.on||FR.pass!==CL.pi){ FR.az=a2; FR.ep=e2; FR.f=0.5; FR.on=true; FR.pass=CL.pi; } else { FR.az=a2; FR.ep=e2; } }
-    const dL=Math.max(3,dh), ay=FR.az; T.set(E.x+Math.cos(ay)*dL,E.y+Math.tan(clamp(FR.ep,-1.2,1.2))*dL,E.z+Math.sin(ay)*dL); RG.fov=clamp(FR.f*R2D,6,60); RG.roll=0; RG.near=0.4; RG.clr=0.7; RG.follow=true; }
+    const dL=Math.max(3,dh), ay=FR.az; T.set(E.x+Math.cos(ay)*dL,E.y+Math.tan(clamp(FR.ep,-1.2,1.2))*dL,E.z+Math.sin(ay)*dL); RG.fov=clamp(FR.f*R2D,6,as<1?75:60); RG.roll=0; RG.near=0.4; RG.clr=0.7; RG.follow=true; }
 
   /* ---------------- the plans: which passes a kind of moment has ---------------- */
   /* a seat -> the rider's index; G: another race of the day, its own men (they may not be on the track yet while the lens is searched) */
