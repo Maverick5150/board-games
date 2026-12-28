@@ -63,7 +63,8 @@ ASSETS.push("./injury.js", "./words-9.js");   // number 9: injuries (the model a
 ASSETS.push("./rivals.js");   // brief 95 B: the rivalries (the model and every word)
 ASSETS.push("./boothclips.js", "./announce-rec.js", "./booth-memory.js");   // number 28: the recorded announcers' player (the packs in audio/booth/ are cached when used, by the audio branch below)
 ASSETS.push("./fightclock.js");   // N4: the clock of men who are not racing (FIGHT in the timing)
-ASSETS.push("./fights.js", "./words-11.js", "./r3d-fight.js");   // number 11: a fight after the flag and the security
+ASSETS.push("./fights.js", "./words-11.js");   // number 11: a fight after the flag and the security
+ASSETS.push("./r3d-brawl-plan.js", "./r3d-brawl.js", "./r3d-brawl-cam.js", "./r3d-brawl-look.js");   // the fist fight, second version: its order, the two bodies and the security, its hand-held camera, the heads, helmets and blood
 ASSETS.push("../firestick/mxdraw.html", "../firestick/games/mxwar-remote.js");   // number 32: a phone draws the race for the TV
 ASSETS.push("./r3d-people.js", "./r3d-people-near.js", "./r3d-near-sets.js", "./r3d-folk-sets.js");   // the people: the crowd studio's ninety (r3d-people.js, crowd-atlas.js)
 ASSETS.push("./trackpick.js");   // the track chooser (its pictures, art/tracks/, are fetched when a chooser opens and kept by the worker as they come: not listed here)
