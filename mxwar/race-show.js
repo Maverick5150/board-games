@@ -57,7 +57,7 @@ function facts(G,Kp){
   var hsx=-1; for(i=0;i<R.n;i++) if(R.r[i]&&hum[R.r[i].id]){ hsx=i; break; }
   if(hsx>=0){ var Rm=tm.r[hsx], row=null; for(i=0;i<rows.length;i++) if(rows[i].s===hsx){ row=rows[i]; row.place=i+1; break; }
     f.you=hsx; f.youUp=!!(Rm&&Rm.hold&&Rm.hold.some(function(h){ return !(Rm.dnf&&Rm.dnf.why==="crash"&&Rm.dnf.t<=h[1]+50); }));
-    if(row){ f.youTop=!row.dnf&&row.place<=5; f.youLow=row.dnf||row.place>n*2/3; } }
+    if(row){ f.youTop=!row.dnf&&row.place<=5; f.youPod=!row.dnf&&row.place<=3; f.youLow=row.dnf||row.place>n*2/3; } }
   var M=Kp.moments||[]; f.lastPass=null; if(f.tl!=null) M.forEach(function(m){ if((m.k==="pass"||m.k==="lead")&&m.tm>=f.tl&&m.tm<=w.t+300&&(!f.lastPass||m.place<f.lastPass.place)) f.lastPass=m; });
   f.out=null; for(i=0;i<R.n;i++){ var r=tm.r[i]; if(r&&r.dnf&&r.dnf.why==="crash"){ f.out=i; break; } }
   f.fall=null; M.forEach(function(m){ if(m.k==="fall"&&m.out&&!f.fall) f.fall=m; });
@@ -68,7 +68,7 @@ function convs(G,Kp){
   var f=facts(G,Kp), M=Kp&&Kp.moments||[], out=[], used={}, Mm=mem();
   Mm.conv.slice(-4).forEach(function(a){ (a||[]).forEach(function(x){ used[x]=1; }); });
   function mOf(fn){ for(var i=M.length-1;i>=0;i--) if(fn(M[i])) return M[i]; return null; }
-  var want={ close:f.close, wire:f.wire, back:f.back&&!f.wire, youup:f.youUp, youtop:f.youTop, youlow:f.youLow&&!f.youTop, lastpass:!!f.lastPass, out:f.out!=null };
+  var want={ close:f.close, wire:f.wire, back:f.back&&!f.wire, youup:f.youUp, youtop:f.youTop&&!f.youPod, youlow:f.youLow&&!f.youTop, lastpass:!!f.lastPass, out:f.out!=null };
   CONV.forEach(function(c){ if(!want[c.g]||used[c.g]||out.length>=2) return;
     var n=0; for(var i=0;i<c.L.length;i++){ if(!recorded(c.L[i][0],c.L[i][1])) break; n++; } if(n<2) return;
     var m=null; if(c.g==="close"||c.g==="wire"||c.g==="back") m=mOf(function(x){ return x.a===f.winner&&(x.k==="pass"||x.k==="lead"||x.k==="holeshot"); })||mOf(function(x){ return x.k==="finish"||x.k==="win"; });
