@@ -2689,7 +2689,7 @@
         if (o.countdown && first && !reduced()) {
           var left = Math.max(5, Math.round(dl(o.countdown) / 1000));
           var tick = function () { var sm = first.querySelector("small"); if (sm) sm.textContent = (first.getAttribute("data-sub") ? first.getAttribute("data-sub") + " · " : "") + "in\u00a0" + left + "\u00a0s"; };   /* (the button never breaks "in 88 s" over two lines) */
-          tick();
+          tick(); fitPanel();   /* (2026-12-29: "in 20 s" makes the first button wider, the second one goes to a row of its own and the lists have less room: they are fitted again, the heats of Houston showed 7 and a half rows of 10) */
           panelT = setInterval(function () { if (!H.live() || panelRes !== res) { stopCountdown(); return; } if (document.hidden) return; left--;
             if (left <= 0 && left > -10 && o.hold && o.hold()) { var sm = first.querySelector("small"); if (sm) sm.textContent = first.getAttribute("data-sub") || ""; return; }   /* fix61: its time is up, but a line is still to be said over it (10 s at most) */
             tick(); if (left <= 0) { stopCountdown(); first.click(); } }, 1000);
