@@ -126,7 +126,9 @@ function create(o){
     var got=null;
     if(line.units&&recOn()) try{ MX.BoothClips.warm(line); }catch(e){}   /* number 28: the packs of this line are loaded while it waits in the queue */
     if(line.seg!=null){ segWait=line; line.segT=now(); }
-    var w0=now(), wmax=line.pri>0?600:Math.min(2600,Math.max(600,(line.est||1500)*2.4)); function go(){ if(done) return;   /* E1 (v131): the picture leads: a line that is not an interruption waits (0.6 s at most) until the camera has gone to what it is about (E2: a TV shot runs 3.5 s, r3d-cams.js MIN_SHOT: a talk line, which is news of no second, up to 2.6 s; a call of what happens now no longer than before) */
+    var sn0=segNow();
+    var w0=now(), wmax=line.pri>0?600:Math.min(2600,Math.max(600,(line.est||1500)*2.4)); function go(){ if(done) return;
+      if(segNow()!==(line.seg!=null?line.seg:sn0)){ setTimeout(fin,0); return; }   /* (2026-12-29: a line that waited for the camera while a show's picture came on (or went on to the next one) is not said over it: the fantasy result was heard over the winner's card) */   /* E1 (v131): the picture leads: a line that is not an interruption waits (0.6 s at most) until the camera has gone to what it is about (E2: a TV shot runs 3.5 s, r3d-cams.js MIN_SHOT: a talk line, which is news of no second, up to 2.6 s; a call of what happens now no longer than before) */
       var shw=!!(MX.RaceShow&&MX.RaceShow.on&&MX.RaceShow.on()&&MX.RaceShow.lineReady); if(shw) wmax=2400;   /* (2026-12-28: a line of a show waits for the man it names to be in the picture: race-show.js) */
       if(!line.interrupt&&(shw||typeof o.cutReady==="function")&&now()-w0<wmax){ var ok=true; try{ ok=shw?MX.RaceShow.lineReady(line):o.cutReady(line.id); }catch(e){ ok=true; } if(ok==="drop"){ setTimeout(fin,0); return; } if(!ok){ setTimeout(go,40); return; } }
       if(typeof line.still==="function"){ var st=true; try{ st=line.still()!==false; }catch(e){} if(!st){ setTimeout(fin,0); return; } }   /* (2026-12-28) a line that waited for the camera is still true (announce.js line.still) */
