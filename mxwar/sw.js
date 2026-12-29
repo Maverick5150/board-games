@@ -70,6 +70,7 @@ ASSETS.push("./racecraft.js");   // number 39: racecraft and the form of the day
 ASSETS.push("./causes.js");   // brief 98: why a rider goes down (the model, the picture and the words read it)
 ASSETS.push("./injury.js", "./words-9.js");   // number 9: injuries (the model and the words)
 ASSETS.push("./rivals.js");   // brief 95 B: the rivalries (the model and every word)
+ASSETS.push("./lips.js");   // the reporter's lips: which sound of her sentence is heard when (interview-ui.js)
 ASSETS.push("./boothclips.js", "./announce-rec.js", "./booth-memory.js");   // number 28: the recorded announcers' player (the packs in audio/booth/ are cached when used, by the audio branch below)
 ASSETS.push("./exchanges-28.js", "./exchanges.js", "./callflow.js", "./joins.js");   // Adam and Eric together: the texts of the whole exchanges and their player (said only once recorded), the flow of the call, and the joins inside a sentence
 ASSETS.push("./fightclock.js");   // N4: the clock of men who are not racing (FIGHT in the timing)
