@@ -77,6 +77,7 @@ var RX={
   up:/\b(got (back )?up|get (back )?up|got back on|back on the bike|picked (it|the bike|myself) up|stood up|remount\w*)\b/i,
   track:/\b(ruts?|whoops|rough|bumpy|holes?)\b/i,
   weather:/\b(mud|muddy|rain|raining|wet|sand|sandy|dusty|hard.?pack|slick)\b/i,
+  shade:/\b(shade|patch of grass|in the sun|sunburn\w*)\b/i,
   last:/\b(last|final) (lap|corner|turn|straight|stretch|jump)\b|\bto the (flag|line)\b|\bat the end\b|\bnear the end\b/i,
   clean:/\b(clean|tidy|straight|steady|smooth)\b|threw nothing away|kept (it|my lines)|kept to my lines/i,
   pack:/\bbar-to-bar\b|\belbows\b|\bnobody (gives|waves|hands)\b|\bno gifts?\b|\bgift\b|\bfought for (every|each)\b|\bin my business\b|\bbumping\b|\bscraps?\b/i,
@@ -99,6 +100,7 @@ function fits(t,rk,m,c){
   if((X.crash||X.up)&&rk!=="fall"&&!falls) return false;
   if(X.track&&!(m.rough||m.anyRut||m.anyWhoops)) return false;
   if(X.weather) return false;
+  if(X.shade&&m.stadium) return false;   /* (nobody looks for shade or a patch of grass in a stadium at night) */
   if(X.broke&&!m.dnf) return false;
   if(X.clean&&falls&&rk!=="fall") return false;   /* (a man who went down does not say he kept it clean, steady or straight) */
   if(X.pack&&m.alone&&/^(mid|p45|p6)$/.test(rk)) return false;   /* (a man who rode alone does not tell a pack fight) */

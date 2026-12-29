@@ -1192,7 +1192,7 @@ function create(o){
     if(ctx.onlyYou) P=P.filter(function(tp){ return tp.tags.indexOf("you")>=0; });
     if(ctx.ban){ var pbn=P.filter(function(tp){ return !ctx.ban.test(tp.text); }); if(!pbn.length) return null; P=pbn; }   /* N5: a line the moment cannot back (a pass over a clip with no pass in it) is never said */
     if(ctx.showT&&A.longCur){ var lr=A.longRing[A.longCur]||{}, ln=A.longNo[A.longCur]|0, pl=P.filter(function(tp){ var u=lr[tp.id]; return u==null||ln-u>4; }); if(pl.length) P=pl; else if(/^(color_|talk_|idle_|show_bridge|show_game_story)/.test(ev)) return null; }   /* (2026-12-28: a long show says no talk sentence of the four long shows of its kind before it: the talk is left out instead) */
-    if(ctx.showT){ var wins=[8,4,2,1], wi, pw; for(wi=0;wi<wins.length;wi++){ pw=P.filter(function(tp){ var u=A.showRing[tp.id]; return u==null||A.showNo-u>wins[wi]; }); if(pw.length){ P=pw; break; } } }   /* N5: the shows do not say a sentence of the last shows while another one fits (the longest window first) */
+    if(ctx.showT){ var wins=[8,4,2,1,0], wi, pw=[]; for(wi=0;wi<wins.length;wi++){ pw=P.filter(function(tp){ var u=A.showRing[tp.id]; return u==null||A.showNo-u>wins[wi]; }); if(pw.length){ P=pw; break; } } if(!pw.length&&role==="A") return null; }   /* (2026-12-29: 0 = this very show: "was fast in that part of the track, and it showed" came twice in one show; when Eric has said them all, the picture speaks) */   /* N5: the shows do not say a sentence of the last shows while another one fits (the longest window first) */
     if(ctx.must) P=P.filter(function(tp){ return tp.tags.indexOf(ctx.must)>=0; });   /* mxann4: a memory line only from the templates of its variant (they state its claims) */
     if(!P.length) return null;
     if(ctx.only){ var po=P.filter(function(tp){ return tp.tags.indexOf(ctx.only)>=0; }); if(po.length) P=po; }   /* a line that must say it (the home rider passed): those lines first */
@@ -4246,6 +4246,7 @@ function create(o){
       if(rk==="crash"&&info.why){ t["w-"+info.why]=1; c.facts.why=info.why; if(info.by!=null&&info.by>=0) whoWith(c,info.by,false); if(chance(0.85)) c.only="w-"+info.why; }   /* (brief 98: the replay shows why) */
       if(rk==="crash"){ if(info.out||(row&&row.out)) t.out=1; else if(row&&row.live&&p>0&&!row.down&&p!==info.place){ sl.now=ordV(p); t.now=1; } }
       if(rk==="finish"&&info.place>0&&info.place!==1){ delete t.place; delete sl.place; }
+      if(rk==="manual") c.ban=/take a good look|keep your eyes on this/i;   /* (2026-12-29: "Let's take a look at that." "Take a good look at this one.": he says who and where, or nothing) */
       c.story={kind:"replay",riders:[s].concat(t.by?[info.by]:[]),section:sec?sec.type:null};
       return c; }});
   }
@@ -4373,7 +4374,7 @@ function create(o){
     var pfc={}; mk("pfact","talk_place","C",function(tu){ var id=tu&&tu.id; if(!id) return function(){ return null; }; return pfc[id]||(pfc[id]=showPlaceCtx(id)); });   /* a fact of this real place by its id (the lap from the air over its hill): Adam tells it, the same fact's second turn is Eric's answer */
     put("go","show_pre_go","C",showCtx("show_pre_go","pre","go",{},{})); put("gstory","show_game_story","C",plainShowCtx("show_game_story")); put("gpicks","show_game_picks","C",plainShowCtx("show_game_picks"));
     mk("tech","color_technique","A",techShowCtx); mk("crowd","idle_filler","C",function(){ return crowdShowCtx(); }); mk("hist","talk_history","A",function(tu){ return histShowCtx(tu.id); }); mk("conv","show_conv","C",function(tu){ return convShowCtx(tu.g,tu.i); });
-    ["lead","pole","you","rival"].forEach(function(k){ mk("pre_"+k,"show_pre_"+k,"C",function(tu){ var f=showCtx("show_pre_"+k,"pre",k,{},tu); return k!=="lead"||(Gs&&Gs.results&&Gs.results.length)?f:function(){ var c=f(); if(c) c.ban=/lately|has the form|comes in hot|of the moment|talking about|confidence|every time|momentum|looks sharp|riding like/i; return c; }; }); });   /* (no race of this season yet: nobody "has the form") */
+    ["lead","pole","you","rival"].forEach(function(k){ mk("pre_"+k,"show_pre_"+k,"C",function(tu){ var f0=showCtx("show_pre_"+k,"pre",k,{},tu), f=k==="lead"&&tu&&tu.ask?function(){ var c=f0(), hh=null; if(c){ try{ hh=histShowCtx(tu.aId)(); }catch(e){ hh=null; } if(hh) c.tags.ask=1; } return c; }:f0; return k!=="lead"||(Gs&&Gs.results&&Gs.results.length)?f:function(){ var c=f(); if(c) c.ban=/lately|has the form|comes in hot|of the moment|talking about|confidence|every time|momentum|looks sharp|riding like/i; return c; }; }); });   /* (no race of this season yet: nobody "has the form") */
     return S;
   }
   /* the long pre-game: a fact of this real place (places.js) told once a season like every place fact; asked again after it was told, Eric's answer (its "then" fact, or his own line of the same fact) */
@@ -4464,7 +4465,8 @@ function create(o){
     if(it){ it.showT=1; if(hard!=null){ it.hard=hard; it.exp=Math.min(it.exp,hard); } }
     var long3=ph==="post"&&it&&(seg.orig||lastlap)&&(+seg.ms||0)>=7000;
     if(long3){   /* N5: a long clip is not quiet in its second half: more turns of the conversation, each only if it can still begin inside the clip */
-      var it3=q(ev,{role:rpl?"C":"A",ttl:3,pri:2,rank:40,stg:2,post:true,followP:0,delay:300,budget:false,due:A.now+Math.round((+seg.ms||8000)*0.5),ctx:mkc(),showT:1}); if(it3){ it3.showT=1; it3.extra=1; if(hard!=null){ it3.hard=hard; it3.exp=Math.min(it3.exp,hard); } }
+      var noC=!!rpl&&/^show_post_(win|finish)$/.test(ev);   /* (2026-12-29: his call of the flag was just heard again: "Webb takes the win! Webb gets the win, and deserves it.") */
+      var it3=q(ev,{role:rpl&&!noC?"C":"A",ttl:3,pri:2,rank:40,stg:2,post:true,followP:0,delay:300,budget:false,due:A.now+Math.round((+seg.ms||8000)*0.5),ctx:mkc(),showT:1}); if(it3){ it3.showT=1; it3.extra=1; if(hard!=null){ it3.hard=hard; it3.exp=Math.min(it3.exp,hard); } }
       if((+seg.ms||0)>=11000){ var it4=q(ev,{role:rpl?"A":"C",ttl:3,pri:2,rank:40,stg:2,post:true,followP:0,delay:300,budget:false,due:A.now+Math.round((+seg.ms||8000)*0.74),ctx:mkc(),showT:1}); if(it4){ it4.showT=1; it4.extra=1; if(hard!=null){ it4.hard=hard; it4.exp=Math.min(it4.exp,hard); } } } }
     tick(A.now);
     return !!(it||rpl);
@@ -4481,6 +4483,8 @@ function create(o){
     if(cut){ c.done=true; c.end=A.now; b.until=A.now; b.lastEnd=A.now; resolveAfter(c.id); }
     return cut;
   }
+  /* (2026-12-29) a show is about to start: the live talk begins nothing new, but the sentence on the air is said to its end (booth.js lineOut) */
+  function showHold(now,ms){ if(now!=null) A.now=now; if(!EV.show_bridge) return false; A.showUntil=Math.max(A.showUntil||0,A.now+(+ms||6000)+2500); dropQ(function(x){ return !/^show_/.test(x.ev)&&!x.showT; }); return true; }
   function showOff(now){ if(now!=null) A.now=now; A.showUntil=0; A.segN=(A.segN|0)+1; dropQ(function(x){ return x.seg!=null; }); }   /* (the show's picture is gone: its lines not said yet go with it) */
   function showCut(now){ if(now!=null) A.now=now; dropQ(function(x){ return !!x.showT&&x.hard!=null; }); }   /* (2026-12-28: a play ended before its time: what was waiting to be said over it goes, never over the next play) */
   function showStop(now){
@@ -4531,7 +4535,7 @@ function create(o){
      (the tests). */
   var warned=false;
   function safe(f,def){ return function(){ try{ return f.apply(null,arguments); }catch(e){ if(o.debug) throw e; if(!warned){ warned=true; try{ if(g.console&&g.console.warn) g.console.warn("announce.js:",e&&e.message); }catch(x){} } return def; } }; }
-  return {feed:safe(feed),tick:safe(tick),phase:safe(phase),shown:safe(shown),shot:safe(shot),show:safe(showTalk,false),showCut:safe(showCut),showNew:safe(showNew,0),callsBetween:safe(function(t0,t1){ var r=A.race, L=r&&r.callLog||[]; return L.filter(function(x){ return x.t>=t0&&x.t<=t1; }).map(function(x){ return {t:x.t,ev:x.ev,role:x.role,text:x.out.text}; }); },[]),showProbe:safe(function(){ var S=showSubs(), out={}, k, ok; for(k in S){ ok=null; try{ ok=!!S[k].ctx(); }catch(e){ ok="ERR "+e.message; } out[k]=ok; } out._memOn=memOn(); out._ri=memRi(); out._rdone=!!A.rdone; return out; },{}),showBegin:safe(showBegin,false),showOff:safe(showOff),segNo:safe(function(){ return A.segN|0; },0),segDue:safe(function(ms){ var n=A.segN|0, t=A.now+(ms|0); for(var k=0;k<A.q.length;k++){ var x=A.q[k]; if(x.seg===n&&x.due<=t&&x.exp>A.now) return true; } return false; },false),showStop:safe(showStop,false),lineDone:safe(lineDone),lineStart:safe(lineStart),story:safe(story,null),upcoming:safe(upcoming,[]),setTrack:safe(setTrack),
+  return {feed:safe(feed),tick:safe(tick),phase:safe(phase),shown:safe(shown),shot:safe(shot),show:safe(showTalk,false),showCut:safe(showCut),showNew:safe(showNew,0),callsBetween:safe(function(t0,t1){ var r=A.race, L=r&&r.callLog||[]; return L.filter(function(x){ return x.t>=t0&&x.t<=t1; }).map(function(x){ return {t:x.t,ev:x.ev,role:x.role,text:x.out.text}; }); },[]),showProbe:safe(function(){ var S=showSubs(), out={}, k, ok; for(k in S){ ok=null; try{ ok=!!S[k].ctx(); }catch(e){ ok="ERR "+e.message; } out[k]=ok; } out._memOn=memOn(); out._ri=memRi(); out._rdone=!!A.rdone; return out; },{}),showBegin:safe(showBegin,false),showHold:safe(showHold,false),showOff:safe(showOff),segNo:safe(function(){ return A.segN|0; },0),segDue:safe(function(ms){ var n=A.segN|0, t=A.now+(ms|0); for(var k=0;k<A.q.length;k++){ var x=A.q[k]; if(x.seg===n&&x.due<=t&&x.exp>A.now) return true; } return false; },false),showStop:safe(showStop,false),lineDone:safe(lineDone),lineStart:safe(lineStart),story:safe(story,null),upcoming:safe(upcoming,[]),setTrack:safe(setTrack),
     state:safe(state,null),restore:safe(restore),set:safe(set),reset:safe(reset),leave:safe(leave,true),liveLine:safe(liveLine,false),pause:safe(pause),resume:safe(resume),
     history:function(){ return A.hist.slice(); },queue:function(){ return A.q.map(function(x){ return {ev:x.ev,pri:x.pri,due:x.due,exp:x.exp,after:x.after}; }); },
     clockLeft:safe(clockLeft,null),   /* the seconds left on the race clock as the announcer knows them (a test compares it with the clock on the screen) */
