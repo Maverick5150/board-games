@@ -170,6 +170,10 @@ function run(kind,G,api){
   });
 }
 
+/* (2026-12-28) the show's caption follows the voice at once: one listener for the page, it calls the show that is on (after the booth has marked the line: a microtask) */
+var capFn=null, capOn=false;
+function capHook(){ if(capOn) return; var V=g.BGVoice; if(!V||!V.onCaption) return; capOn=true; V.onCaption(function(){ var f=capFn; if(f) Promise.resolve().then(function(){ try{ f(); }catch(e){} }); }); }
+
 function start(kind,G,api,segs,resolve){
   var el=mount(kind,api), V=api.V||null, i=-1, T=0, born=Date.now(), over=false, kp=MX.Show.last(), slotOn=false;
   var order=null; try{ var lr=G.last; if(kind==="post"&&lr&&lr.order){ order=lr.order.slice(0,6); order.label="FINAL"; } }catch(e){}
@@ -215,7 +219,7 @@ function start(kind,G,api,segs,resolve){
   function onCut(ev){ var d=ev&&ev.detail||{}, nx=segs[i+1], i0=i; if(QC&&segs[i]&&segs[i].k==="clip"){ QC(); if(i!==i0||over){ if(!over) wipe("is-soft"); return; } } if(segs[i]&&segs[i].k!=="clip"){ if(RL.on&&!(d.pass+1<d.of)) wipe("is-soft"); return; } wipe(d.pass+1<d.of||!(nx&&nx.k==="clip")?"is-cut":"is-soft"); }   /* (2026-12-28: a hard cut between two shots of a play, a soft dip of 0.4 s between two plays, under a card too) */
   doc.addEventListener("mxclipcut",onCut);
   function end(why){
-    if(over) return; over=true; clearTimeout(T); clearInterval(capT); st=null;
+    if(over) return; over=true; clearTimeout(T); clearInterval(capT); if(capFn===myCap) capFn=null; st=null;
     try{ if(V&&V.clipStop) V.clipStop(); }catch(e){} try{ if(V&&V.showOver) V.showOver(); }catch(e){}
     if(slotOn){ try{ var nwi=MX.InterviewUI&&MX.InterviewUI.NOW; if(nwi&&nwi.skip) nwi.skip(); }catch(e){} slotOn=false; }   /* (N5: Skip during the interview slot ends the interview too) */
     try{ if(MX.RaceShow) MX.RaceShow.off(V); }catch(e){}
@@ -233,7 +237,9 @@ function start(kind,G,api,segs,resolve){
   g.addEventListener("keydown",onKey,true); el.addEventListener("click",onTap,true);
   el.addEventListener("touchend",function(e){ e.preventDefault(); onTap(e); },{passive:false});
 
-  var inGame=false, capT=setInterval(function(){ try{ var sl=$("mxsSlo"); if(sl&&V&&V.clipInfo){ var ci1=V.clipInfo(); sl.classList.toggle("is-on",!!(ci1&&ci1.phase==="play"&&ci1.rate<0.8&&segs[i]&&segs[i].k==="clip")); } }catch(e){} try{ var cp=$("mxsCap"); if(!cp) return; var b=doc.querySelector("#capBand .bgv-cap.is-on, #mxpCap .bgv-cap.is-on"), w=b&&b.querySelector(".bgv-cap__who"), t=b&&b.querySelector(".bgv-cap__text"), v=t?((w?w.textContent+": ":"")+t.textContent).replace(/\s+/g," ").trim():""; if(cp.textContent!==v) cp.textContent=v; }catch(e){} },250);
+  var inGame=false, capT=setInterval(capNow,250);   /* (and at once on every caption and every new picture: picture and words change together) */
+  capHook(); var myCap=function(){ if(!over) capNow(); }; capFn=myCap;
+  function capNow(){ try{ var sl=$("mxsSlo"); if(sl&&V&&V.clipInfo){ var ci1=V.clipInfo(); sl.classList.toggle("is-on",!!(ci1&&ci1.phase==="play"&&ci1.rate<0.8&&segs[i]&&segs[i].k==="clip")); } }catch(e){} try{ var cp=$("mxsCap"); if(!cp) return; var b=doc.querySelector("#capBand .bgv-cap.is-on, #mxpCap .bgv-cap.is-on"), w=b&&b.querySelector(".bgv-cap__who"), t=b&&b.querySelector(".bgv-cap__text"), v=t?((w?w.textContent+": ":"")+t.textContent).replace(/\s+/g," ").trim():""; try{ var TKc=MX.ShowTalk; if(v&&TKc&&TKc.capOK&&!TKc.capOK()) v=""; }catch(e){} if(cp.textContent!==v) cp.textContent=v; }catch(e){} }   /* (the owner: the caption of a line of the picture before is never shown over this one, booth.js) */
   function show(seg){
     if(seg.ph==="game") inGame=true; else if(seg.ph==="back"||seg.ph==="fwd"||seg.ph==="race") inGame=false;
     var main=$("mxsMain"), lt=$("mxsLt"), still=$("mxsStill"), tag=$("mxsTag");
@@ -279,7 +285,7 @@ function start(kind,G,api,segs,resolve){
     takeClip(specOf(seg),mine,function(){ if(on||!mine()) return; on=true; LOST=0; clearTimeout(T);
       T=setTimeout(function(){ try{ if(mine()&&V.clipStop) V.clipStop(); }catch(x){} fwd(); },(seg.ms||4000)+14000);   /* (a clip that never ends) */
       mark(); show(seg); if(!took&&i>0&&segs[i-1].k!=="clip") wipe("is-soft");
-      if(api.seg) try{ api.seg(seg,i,segs.length); }catch(e){}
+      if(api.seg) try{ api.seg(seg,i,segs.length); }catch(e){} capNow();
       /* (2026-12-28: when nobody has spoken for a while and nobody will in the next moment, the play ends on its next cut: never a silence over 4 s) */
       var TK=MX.ShowTalk; if(TK&&TK.quiet){ var lastSpk=Date.now(), pq=-1, myQC=null, qt=function(ms){ try{ return TK.quiet(ms); }catch(e){ return true; } },
           cutQ=function(force){ if(done||!mine()){ if(QC===myQC) QC=null; return; } if(!qt(1600)){ lastSpk=Date.now(); return; } if(Date.now()-lastSpk<(force?2600:1300)) return; if(QC===myQC) QC=null; STAT.mute=(STAT.mute|0)+1; try{ if(V.clipStop) V.clipStop(); }catch(x){} fwd(); },
@@ -309,13 +315,13 @@ function start(kind,G,api,segs,resolve){
     if(!$("mxsLt")){ end("gone"); return; }   /* (the programme's screen was taken away under it: it ends, never a dead timer) */
     mark(); show(seg); if(seg.k==="clip"?!(V&&V.clipTake):!RL.on) prepFrom(seg.k==='clip'?i+1:i);
     if(!took&&seg.k==='clip'&&i>0&&segs[i-1].k!=='clip') wipe('is-go');
-    if(!saidDone&&api.seg) try{ said=api.seg(seg,i,segs.length); }catch(e){}
+    if(!saidDone&&api.seg) try{ said=api.seg(seg,i,segs.length); }catch(e){} capNow();
     var hold=seg.ms||4000;
     if(said===false&&hold>3000&&seg.k!=="photo"&&seg.k!=="clip"){ hold=RL.on?4500:3000; }   /* (nobody says a word over it: at most 3 s, never a silence longer) */
-    if(seg.k==="photo"){ setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },350); T=setTimeout(next,hold); return; }
+    if(seg.k==="photo"){ setTimeout(function(){ if(!over&&i>=0&&segs[i]===seg) showLower(seg); },350); T=setTimeout(nextTalk,hold); return; }
     if(seg.k==="clip"||(seg.k==="next"&&seg.m&&V&&V.clip)){
       var played=false, settled=false, tgo=null;
-      var fallback=function(){ if(settled||over||segs[i]!==seg) return; settled=true; if(!seg.lt){ T=setTimeout(next,hold); return; } el.classList.add("is-still"); $("mxsStill").innerHTML=stillHTML(seg.G||G,seg); if(seg.lt) showLower(seg); T=setTimeout(next,hold); };
+      var fallback=function(){ if(settled||over||segs[i]!==seg) return; settled=true; if(!seg.lt){ T=setTimeout(nextTalk,hold); return; } el.classList.add("is-still"); $("mxsStill").innerHTML=stillHTML(seg.G||G,seg); if(seg.lt) showLower(seg); T=setTimeout(nextTalk,hold); };
       if(V&&V.clip){
         var p=null; try{ p=V.clipTake?takeClip(specOf(seg),function(){ return !over&&segs[i]===seg; },function(){ prepFrom(i+1); }):V.clip(specOf(seg)); }catch(e){ p=null; }
         if(p&&p.then&&kind==="post"&&!V.clipTake&&!seg.back&&MX.Photos&&V.photo&&V.clipInfo){ var shot=false, iv=setInterval(function(){ if(over||settled||shot||i<0||segs[i]!==seg){ clearInterval(iv); return; } var ci=null; try{ ci=V.clipInfo(); }catch(e){} if(ci&&ci.phase==="play"&&ci.vis&&ci.ct>=seg.m.tm-80&&ci.ct<=seg.m.tm+2600){ shot=true; clearInterval(iv); MX.Photos.grab(V,{who:seg.lt&&seg.lt.name,k:seg.m.k,cap:seg.lt&&seg.lt.l2}); } },100); }   /* (number 14-pre: a still of the clip at its best moment) */
@@ -328,9 +334,11 @@ function start(kind,G,api,segs,resolve){
     /* N5: a segment that carries a conversation (seg.talk) lasts until the turns are said: at least seg.min, at most seg.max (show-talk.js hold), then the next picture; Skip ends it at any moment */
     var idleFn=MX.ShowTalk&&MX.ShowTalk.idle;
     if(seg.talk&&said!==false&&idleFn&&MX.ShowTalk.hold){ var hd=MX.ShowTalk.hold(seg), t0=Date.now();
-      (function poll(){ if(over||segs[i]!==seg) return; var el0=Date.now()-t0, idle=true; try{ idle=idleFn(); }catch(e){ idle=true; } if(el0>=hd.max||(el0>=hd.min&&idle)) next(); else T=setTimeout(poll,250); })(); return; }
-    T=setTimeout(next,hold);
+      (function poll(){ if(over||segs[i]!==seg) return; var el0=Date.now()-t0, idle=true; try{ idle=idleFn(); }catch(e){ idle=true; } if(el0>=hd.max||(el0>=hd.min&&idle)) nextTalk(el0>=hd.max); else T=setTimeout(poll,250); })(); return; }
+    T=setTimeout(nextTalk,hold);
   }
+  /* (the owner: picture and words change together: a card stays while its own line is said (6 s at most) or about to come (3 s)) */
+  function nextTalk(air){ var t0=Date.now(), tW=0, tA=0, tL=t0, sg0=segs[i]; (function w(){ if(over||segs[i]!==sg0) return; var tk=0, t=Date.now(); try{ tk=MX.ShowTalk&&MX.ShowTalk.talking?+MX.ShowTalk.talking()||0:0; }catch(e){} if(tk>1) tA+=t-tL; else if(tk) tW+=t-tL; tL=t; if(tk>1?tA<6000:tk&&!air&&tW<3000){ T=setTimeout(w,150); return; } next(); })(); }   /* (air: only a line already being said is waited for) */
   /* the first segment: a beat after the overlay is on */
   var s0=null; for(var q0=0;q0<segs.length;q0++){ if(segs[q0].k==="clip"&&segs[q0].m){ s0=segs[q0]; break; } if(segs[q0].k!=="title") break; }
   if(s0&&V&&V.clipPrep&&V.clipReady&&segs[0]===s0){ el.classList.add("is-clip"); var w0=Date.now();   /* (the picture of the finish stays on the screen while the first clip's lens is searched: never an empty dark card) */ try{ V.clipPrep(specOf(s0)); }catch(e){} (function wt(){ if(over) return; var ok=true; try{ ok=V.clipReady(specOf(s0)); }catch(e){} if(ok||Date.now()-w0>900) next(); else T=setTimeout(wt,40); })(); }

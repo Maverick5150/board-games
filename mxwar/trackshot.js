@@ -15,7 +15,7 @@
 (function(g){
 "use strict";
 var MX=g.MXWar=g.MXWar||{}, doc=g.document;
-var PI=Math.PI, D2R=PI/180, VER="ts7";
+var PI=Math.PI, D2R=PI/180, VER="ts8";
 var BASE=(function(){ try{ var s=doc&&doc.currentScript&&doc.currentScript.src; return s?s.replace(/[^\/]*$/,""):""; }catch(e){ return ""; } })();
 function hashS(s){ var h=2166136261; s=String(s||""); for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } h^=h>>>13; h=Math.imul(h,0x85ebca6b); h^=h>>>16; return h>>>0; }
 function clamp(x,a,b){ return x<a?a:x>b?b:x; }
@@ -31,6 +31,19 @@ function coursePts(V){
   var C=Co.build(L), n=C.x.length, st=Math.max(1,Math.round(2/Math.max(0.05,C.ds||0.5))), P=[], i;
   for(i=0;i<n;i+=st) P.push([C.x[i],(C.y?C.y[i]:0)+(C.F?C.F[i]:0),C.z[i]]);
   var o={P:P,kind:C.kind||L.kind||"stadium",L:C.L}; CCACHE.k=L; CCACHE.v=o; return o;
+}
+/* the course's two edges and its start's, gate and all (course.js: the lap, C.hw its half-width; C.S the start from the gate to where it joins the lap), every 2 m -> [[x, y, z], ...].
+   A low lens (under Atlanta's halo, or at a speedway's one grandstand) sees the near turns large and the start run past it: it fits these, not the middle of the lap */
+function edgePts(V){
+  var L=V&&V.layout&&V.layout.layout, Co=MX.Course; if(!L||!Co||!Co.build) return null; if(CCACHE.ek===L) return CCACHE.ev;
+  var C=Co.build(L), out=[];
+  function side(X,Z,Y,HW,n,st){ var i, a, b; for(i=0;i<n;i+=st){ a=Math.max(0,i-1); b=Math.min(n-1,i+1); var dx=X[b]-X[a], dz=Z[b]-Z[a], l=Math.sqrt(dx*dx+dz*dz)||1, w=(HW?HW[i]:3.75)+0.5, y=Y?Y[i]:0;
+    out.push([X[i]-dz/l*w,y,Z[i]+dx/l*w]); out.push([X[i]+dz/l*w,y,Z[i]-dx/l*w]); } }
+  var st=Math.max(1,Math.round(2/Math.max(0.05,C.ds||0.5))), Yl=null, i;
+  if(C.y||C.F){ Yl=[]; for(i=0;i<C.x.length;i++) Yl.push((C.y?C.y[i]:0)+(C.F?C.F[i]:0)); }
+  side(C.x,C.z,Yl,C.hw,C.x.length,st);
+  if(C.S&&C.S.n) side(C.S.x,C.S.z,C.S.y||null,C.S.hw,C.S.n,st);
+  CCACHE.ek=L; CCACHE.ev=out; return out;
 }
 /* the oriented box round the points: the long axis (ux, uz), its half-lengths a >= b, the centre */
 function obb(P){
@@ -189,7 +202,8 @@ function shot(V,c){
    down most like a camera in the stands (12 to 28 degrees, a field of view of 34 to 62). x = 10 + 3 q + j names it (art/tracks/index.json x); the round's own number widens it a little. */
 var INQ=16, INH=[0.62,0.8,0.96], INL=[0.26,0.36,0.46], INBOX=[-0.93,0.93,-0.93,0.2], INK=4.5;
 /* how much of the picture the steel back of Atlanta's halo fills (r3d-stadium-bowl.js: a ring of screens over the floor, facing in, 48 panels; a lens in the stands sees the near side's back,
-   a dark band across the far stands, unless it is low enough that the ring hangs over the picture) -> 0..1. Each panel's corners in the picture, cut to the picture's edges (clipA) */
+   a dark band across the far stands, unless it is low enough that the ring hangs over the picture) -> 0..1. Each panel's corners in the picture, cut to the picture's edges (clipA).
+   A low lens that takes in the whole course sees a strip of it over the far side's screens, as every seat does: up to 9 % is let through (inLens) */
 function clipA(Q){   /* (the part of a polygon in the picture, -1..1 both ways: its share of the picture) */
   var P2=Q, e, i, ED=[[0,-1,1],[0,1,-1],[1,-1,1],[1,1,-1]];   /* (axis, edge, side: kept where (p[axis] - edge) x side >= 0) */
   for(e=0;e<4;e++){ var ax=ED[e][0], lim=ED[e][1], sd=ED[e][2], out=[];
@@ -222,8 +236,8 @@ function inLens(c,q,j){
   if(!best){ E=[B.cx+dx*tMax,h,B.cz+dz*tMax]; fa=fitAt(c.PS,E,T0,c.asp,c.BOXI,22,90); best={E:E,T:fa.target,fov:fa.fov,tl:tiltOf(E,fa.target)}; bs=5e4; }
   fa=fitAt(c.P,best.E,best.T,c.asp,c.BOXI,18,90); var fov=Math.min(80,fa.fov*c.zoom);   /* (the whole course, then a little wider by the round's number) */
   var r={eye:best.E,target:fa.target,fov:fov,az:ph+PI,pit:tiltOf(best.E,fa.target),fits:fa.fits,over:fa.over,k:q,j:j,t:+tMax.toFixed(0)};
-  r.gl=glare(c.L,r.eye,r.target,r.fov,c.asp); r.bk=(c.BD&&c.BD.length?backOf(c.BD,r.eye,r.target,r.fov,c.asp):0)+(c.HALO?haloOf(c.HALO,r.eye,r.target,r.fov,c.asp):0); r.sky=skyOf(BY,c.DT,rf,r.eye,r.target,r.fov,c.asp);
-  r.g=bs+r.gl*0.6+r.bk*20000+(r.bk>=0.004?1000:0)+r.sky*1500+(r.fits?0:1e5*(1+r.over)); r.good=r.fits&&r.bk<0.004&&r.gl<700&&r.sky<=0.3&&r.pit>=11&&r.pit<=31;   /* (sky: the open end of a ballpark or a horseshoe, or the night over a low bowl: the far stands should fill the top) */
+  r.gl=glare(c.L,r.eye,r.target,r.fov,c.asp); r.bk=c.BD&&c.BD.length?backOf(c.BD,r.eye,r.target,r.fov,c.asp):0; r.hb=c.HALO?haloOf(c.HALO,r.eye,r.target,r.fov,c.asp):0; r.sky=skyOf(BY,c.DT,rf,r.eye,r.target,r.fov,c.asp);
+  r.g=bs+r.gl*0.6+r.bk*20000+(r.bk>=0.004?1000:0)+r.hb*3000+r.sky*(c.TRK?600:1500)+(r.fits?0:1e5*(1+r.over)); r.good=r.fits&&r.bk<0.004&&r.hb<0.09&&r.gl<700&&r.sky<=(c.TRK?0.55:0.3)&&r.pit>=11&&r.pit<=31;   /* (sky: the open end of a ballpark or a horseshoe, or the night over a low bowl: the far stands should fill the top) */
   r.x=10+q*INH.length+j; return r;
 }
 function inside(c,o){
@@ -303,7 +317,7 @@ function aim(V,o){
   var BY=stad&&V.world&&V.world.ctx&&V.world.ctx.bowlY, DT=0, RY=0;
   if(BY){ for(k=0;k<4;k++){ var rm=rimOf(BY,B.cx,B.cz,k<2?(k?1:-1):0,k<2?0:(k>2?1:-1)); if(rm.d>DT) DT=rm.d; if(rm.y>RY) RY=rm.y; } }   /* (the stands' back edge: as far out as the top of the stands is, on any side; RY: their highest top) */
   c.DT=DT; c.RY=RY;
-  if(stad&&BY&&DT>0&&RY>4){ c.BY=BY; c.L=L; c.BD=BD; c.HALO=HALO; c.BOXI=TRK?[-0.93,0.93,-0.93,0.42]:INBOX; c.PS=sub(P,160); c.zoom=1+((h>>>17)%3)*0.05; return inside(c,o); }   /* (a stadium: from inside, above) */
+  if(stad&&BY&&DT>0&&RY>4){ c.BY=BY; c.L=L; c.BD=BD; c.HALO=HALO; c.TRK=TRK; c.BOXI=TRK?[-0.93,0.93,-0.93,0.42]:INBOX; if(TRK||HALO){ c.P=edgePts(V)||P; c.PS=sub(c.P,200); } else c.PS=sub(P,160); c.zoom=1+((h>>>17)%3)*0.05; return inside(c,o); }   /* (a stadium: from inside, above) */
   if(speed||(cp.kind==="hybrid"&&!(BY&&DT>0&&RY>4))){ var FL=(V.layout&&V.layout.layout&&V.layout.layout.floor)||[-150,90,-40,125]; c.L=L; c.PS=sub(P,160); c.zoom=1+((h>>>17)%3)*0.05; c.SC=[(FL[0]+FL[1])/2,(FL[2]+FL[3])/2+40]; return speedway(c,o); }   /* (the speedway: from the infield, low, toward the grandstand) */
   /* o.x 10 and up: one lens of the grid, the same for every round of a place: place q of the 16 round the course (over its first long side and its second, turned -30 to +30
      degrees; the last six over its ends, turned -20 to +20: outdoors from x 40 on; eight more over its corners, from a long side turned 45 or 60 degrees either way: outdoors x 58 to 81, in a stadium x 42 to 57)

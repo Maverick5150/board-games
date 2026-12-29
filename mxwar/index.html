@@ -1260,6 +1260,11 @@
   html[data-tv] body.mx-3d.mx-std .mx-tw{--tw-row:1.9rem; gap:.1rem; align-content:start}
   html[data-tv] body.mx-3d.mx-std .mx-tw.is-two{grid-template-rows:repeat(var(--tw-rows,10),var(--tw-row))}
   html[data-tv] body.mx-3d.mx-std .mx-tw li{grid-template-columns:1.8rem auto minmax(0,1fr) 5rem; line-height:1.4}
+  /* (2026-12-28, the owner: the lower quarter of the big standings stood empty and the race showed through it: the rows share the panel's height, their letters grow with
+     the room a row has (15 px at least, 19 px at most: the three columns of a 40-rider moto keep 15 px), and the panel is not see-through) */
+  html[data-tv] body.mx-3d.mx-std .mx-tower{background:#090c12}
+  html[data-tv] body.mx-3d.mx-std .mx-tw.is-two{grid-template-rows:repeat(var(--tw-rows,10),minmax(var(--tw-row),1fr)); align-content:stretch; --fs-xs:clamp(1.25rem,calc(17rem / var(--tw-rows,10)),1.6rem); --fs-sm:var(--fs-xs); --fs-micro:var(--fs-xs)}
+  html[data-tv] body.mx-3d.mx-std .mx-tw.is-two li{grid-template-columns:1.5em auto minmax(0,1fr) 4.2em}
   html[data-tv] body.mx-3d.mx-std .mx-tw .mx-tw__l, html[data-tv] body.mx-3d.mx-std .mx-tw .mx-tw__c{display:none}
   /* ===== package 14: the boxes on the screen of the 3D race on a TV. The board is 190 x 165 px of the 960 x 540 page (leader, the two in front of you, you, the one behind; the whole list on the Standings button),
      the clock and the laps stand in its head, your card is 190 x 40, one message at a time, no letter under 15 px ===== */

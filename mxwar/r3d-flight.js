@@ -31,20 +31,24 @@ export function createFlight(o){
   const run=(u,T,v,S)=>(u*u*u-2*u*u+u)*T*v+(3*u*u-2*u*u*u)*S;   /* from speed v to a standstill, S metres in T seconds */
 
   /* ---------------- the shots. Each: {k: kind, dur, fov, wave (1 = the people look at the lens), eye(u, out), aim(u, out), init()} (u: 0..1 through the shot; eye and aim write a Vector3) ---------------- */
-  function roadAt(R,s,off,out){ const r=R.at(clamp(s,0,R.L)); return out.set(r[0]-r[3]*off,0,r[1]+r[2]*off); }
+  /* (2026-12-28, the CEO: "going through the campground ... it's really choppy": the road is a table with one row per metre and its at() gives the nearest row: the lens stood still and then jumped a whole metre, six to eleven times
+     a second. Now the place between two rows; and the ground under the lens and under what it looks at is the mean of the ground round it, so no tussock and no rut lifts the picture) */
+  const rowAt=(R,s)=>{ s=clamp(s,0,R.L); const i=Math.min(R.L-1,Math.floor(s)), u=s-i, p=R.at(i), q=R.at(i+1); for(let k=0;k<4;k++) p[k]+=(q[k]-p[k])*u; return p; };
+  const soft=(W,x,z,r)=>{ let h=W.hf(x,z)*2; for(let k=0;k<8;k++){ const c=Math.cos(k*PI/4), s=Math.sin(k*PI/4); h+=W.hf(x+c*r,z+s*r)+W.hf(x+c*r*0.5,z+s*r*0.5); } return h/18; };
+  function roadAt(R,s,off,out){ const r=rowAt(R,s); return out.set(r[0]-r[3]*off,0,r[1]+r[2]*off); }
   function shotWalk(c,rnd,fast){ const R=c.R, W=c.W, v=fast?11:6.5, dur=fast?3.8:3.6, len=Math.min(v*dur,R.L-10), dn=rnd()<0.5?1:-1, s0=3+rnd()*Math.max(1,R.L-len-8), side=rnd()<0.5?1:-1, gl=rnd()<0.5?1:-1, ph=rnd()*6, h0=fast?6.4:1.75, h1=fast?5.0:1.8, sa=u=>dn>0?s0+len*u:s0+len-len*u;
     return {k:fast?"fly":"walk",dur,fov:fast?57:54,wave:1,
-      eye(u,out){ roadAt(R,sa(u),side*(fast?0.4:1.3),out); out.y=W.hf(out.x,out.z)+lerp(h0,h1,u)+(fast?0:Math.sin(u*dur*5.2)*0.035); return out; },
-      aim(u,out){ const la=fast?26:15, g=fast?6*Math.sin(u*2.2+ph):gl*lerp(-9,9,ease(u)); roadAt(R,sa(u)+dn*la,g,out); out.y=W.hf(out.x,out.z)+(fast?1.4:1.55); return out; }}; }
+      eye(u,out){ roadAt(R,sa(u),side*(fast?0.4:1.3),out); out.y=soft(W,out.x,out.z,2.5)+lerp(h0,h1,u)+(fast?0:Math.sin(u*dur*5.2)*0.035); return out; },
+      aim(u,out){ const la=fast?26:15, g=fast?6*Math.sin(u*2.2+ph):gl*lerp(-9,9,ease(u)); roadAt(R,sa(u)+dn*la,g,out); out.y=soft(W,out.x,out.z,4)+(fast?1.4:1.55); return out; }}; }
   function shotFire(c,rnd){ const R=c.R, W=c.W, fr=c.plan.list.filter(p=>p.row===0&&p.s>6&&p.s<R.L-6); if(!fr.length) return null; const p=fr[(rnd()*fr.length)|0], fp=pitchFire(p), dn=rnd()<0.5?1:-1, sg=p.side, dur=3.6, sw=9, bob=rnd()*6;
     return {k:"fire",dur,fov:44,wave:1,
-      eye(u,out){ roadAt(R,p.s-dn*sw+dn*2*sw*u,sg*1.7,out); out.y=W.hf(out.x,out.z)+lerp(1.7,2.15,u); return out; },
+      eye(u,out){ roadAt(R,p.s-dn*sw+dn*2*sw*u,sg*1.7,out); out.y=soft(W,out.x,out.z,2.5)+lerp(1.7,2.15,u); return out; },
       aim(u,out){ out.set(fp[0],0,fp[1]); out.y=W.hf(fp[0],fp[1])+1.0+Math.sin(u*2+bob)*0.12; return out; }}; }
   function shotKids(c,rnd){ const M=c.W.life; if(!M||!M.list.some(m=>m.sp>0&&m.k<2)) return null; const W=c.W; let mi=-1, side=rnd()<0.5?1:-1;
     return {k:"kids",dur:3.4,fov:46,wave:0,
       init(){ let best=-1e9, bi=-1, T=W.uT.value; M.list.forEach((m,i)=>{ if(!m.sp||m.k>1) return; const q=m.ph+T*m.sp/(2*m.len), f=q-Math.floor(q), rem=((f<0.5?0.5:1)-f)*2*m.len/m.sp-(m.k===0?0:1.5); if(rem>best){ best=rem; bi=i; } }); mi=bi; },
-      eye(u,out){ M.at(mi,W.uT.value,o5); const hx=o5[2], hz=o5[3]; const bk=M.list[mi].k===0?2.6:2.0, lt=M.list[mi].k===0?4.4:3.6; out.set(o5[0]-hx*bk-hz*side*lt,0,o5[1]-hz*bk+hx*side*lt);   /* (from the side, a little behind: the card is seen side-on) */ out.y=W.hf(out.x,out.z)+lerp(1.25,1.6,u); return out; },
-      aim(u,out){ M.at(mi,W.uT.value,o5); out.set(o5[0]+o5[2]*1.5,0,o5[1]+o5[3]*1.5); out.y=W.hf(out.x,out.z)+0.65; return out; }}; }
+      eye(u,out){ M.at(mi,W.uT.value,o5); const hx=o5[2], hz=o5[3]; const bk=M.list[mi].k===0?2.6:2.0, lt=M.list[mi].k===0?4.4:3.6; out.set(o5[0]-hx*bk-hz*side*lt,0,o5[1]-hz*bk+hx*side*lt);   /* (from the side, a little behind: the card is seen side-on) */ out.y=soft(W,out.x,out.z,2)+lerp(1.25,1.6,u); return out; },
+      aim(u,out){ M.at(mi,W.uT.value,o5); out.set(o5[0]+o5[2]*1.5,0,o5[1]+o5[3]*1.5); out.y=soft(W,out.x,out.z,1.5)+0.65; return out; }}; }
   function shotFans(c,rnd){ const W=c.W, SI=W.site0, cr=SI&&SI.crowd||[]; if(!cr.length||!W.frame||!W.Lm) return null; const g=c.g; let list=cr.map(q=>{ const P=q.p, cx=P.reduce((s,t)=>s+t[0],0)/P.length, cz=P.reduce((s,t)=>s+t[1],0)/P.length; return {cx,cz,d:Math.hypot(cx-g.x,cz-g.z)}; }).sort((p,q)=>p.d-q.d); list=list.slice(0,Math.min(3,list.length)); const T=list[(rnd()*list.length)|0], F0=W.frame, tmp={};
     /* the place on the track from which the people can be seen over the dirt: near them, the lens a little up, nothing of the ground standing in the line */
     const seen=(x,z)=>{ const y0=W.hf(x,z)+1.9, y1=W.hf(T.cx,T.cz)+1.5, n=18; for(let k=1;k<n;k++){ const q=k/n, px=x+(T.cx-x)*q, pz=z+(T.cz-z)*q; if(y0+(y1-y0)*q<W.hf(px,pz)+0.25) return false; } return true; };
@@ -59,8 +63,8 @@ export function createFlight(o){
     else { for(let z=W.z0;z<=W.z1;z+=24) for(let x=W.x0;x<=W.x1;x+=24){ const h=W.hf(x,z), d=Math.hypot(x-cx,z-cz); if(d>70&&d<330&&h>hb){ hb=h; fx=x; fz=z; } } }
     let dx=fx-cx, dz=fz-cz, dl=Math.hypot(dx,dz); if(dl<20){ const g=c.g; dx=g.x-cx+1; dz=g.z-cz; dl=Math.hypot(dx,dz)||1; } dx/=dl; dz/=dl; const sd=rnd()<0.5?1:-1, back=Math.min(110,dl*0.5+60), dur=3.9, up=view==="peaks"?18:view==="sand"?14:22;
     return {k:"land",dur,fov:view==="peaks"?46:50,wave:1,
-      eye(u,out){ const px=cx-dx*back-dz*sd*(30-60*u*0.5), pz=cz-dz*back+dx*sd*(30-60*u*0.5); out.set(px+dx*60*u,0,pz+dz*60*u); out.y=W.hf(out.x,out.z)+lerp(4,up,ease(u)); return out; },
-      aim(u,out){ out.set(lerp(cx,fx,0.55+0.35*u),0,lerp(cz,fz,0.55+0.35*u)); out.y=Math.max(W.hf(out.x,out.z),hm)+lerp(2,view==="peaks"?36:12,ease(u)); return out; }}; }
+      eye(u,out){ const px=cx-dx*back-dz*sd*(30-60*u*0.5), pz=cz-dz*back+dx*sd*(30-60*u*0.5); out.set(px+dx*60*u,0,pz+dz*60*u); out.y=soft(W,out.x,out.z,9)+lerp(4,up,ease(u)); return out; },
+      aim(u,out){ out.set(lerp(cx,fx,0.55+0.35*u),0,lerp(cz,fz,0.55+0.35*u)); out.y=Math.max(soft(W,out.x,out.z,12),hm)+lerp(2,view==="peaks"?36:12,ease(u)); return out; }}; }
   /* the last shot: down on the gate's own picture from behind it (the way over the track for a place with no camp) */
   function shotGate(c,over){ const W=c.W, e=c.e, g=c.g, th=g.th||0, fx=Math.cos(th), fz=Math.sin(th), back=over?150:74, v3=(x,z,h)=>new THREE.Vector3(x,W.hf(x,z)+h,z);
     const hx=c.t.x-e.x, hz=c.t.z-e.z, hl=Math.hypot(hx,hz)||1, bx=-hx/hl, bz=-hz/hl, side=c.side;

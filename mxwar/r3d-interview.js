@@ -11,6 +11,7 @@
 import {createMan} from "./r3d-iv-man.js";
 import {handsOfMan,HK_EXT,micSpot} from "./r3d-hand.js";   /* (2026-12-28: the hands that are hands: on his hip, pointing, a fist, on his chest) */
 import {makeStatic} from "./r3d-iv-folk.js";
+import {ivTruck} from "./r3d-iv-truck.js";   /* (2026-12-28: the team's truck) */
 import {createIvCrew,dress,hex,jacket,lin} from "./r3d-iv-crew.js";
 const PI=Math.PI;
 function hash(s){ let h=2166136261; s=String(s); for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
@@ -76,16 +77,16 @@ export function createInterview(env){
   function seatsFor(AV,MEN,EY){ const y0=gyF(anchor.x,anchor.z), HD=[[0.07,0.11,0.17,0.27,1.62],[0.47,0.72,0.13,0.22,1.66]], C=[], L=SEE.map((s,k)=>{ const e=EY[k], da=s[0]-e[0], db=s[1]-e[1], l=Math.hypot(da,db); return {e:e,d:[da/l,db/l],w:s[2],n:s[3],air:s[4],h:s[5]}; });
     const at=(l,a,b)=>{ const va=a-l.e[0], vb=b-l.e[1], z=va*l.d[0]+vb*l.d[1]; return z<0.3?null:[(va*l.d[1]-vb*l.d[0])/(z*l.w),1/(z*l.w),z]; }; for(const l of L){ l.f=HD.map(h=>at(l,h[0],h[1])); l.m=MEN.map(m=>at(l,m[0],m[1])); }
     for(let a=-0.75;a>=-6.0;a-=0.25) for(let b=-4.5;b<=4.5;b+=0.25){ if(a>-1.5&&Math.abs(b)<2.4||!occFree(a,b,0.34)||OCC.some(o=>o[3]-o[2]>3.5&&o[1]>a&&o[1]<0.4&&b>o[2]&&b<o[3])||!AV.every(q=>Math.hypot(a-q[0],b-q[1])>0.34+q[2])) continue; const gp=wp(a,b), gd=gyF(gp[0],gp[1])-y0; if(gd>0.30||gd<-0.30) continue;
-      const S=[]; let sc=-0.10*Math.abs(a+3.4)-0.5*Math.abs(gd), bad=0;
+      const S=[]; let sc=-0.10*Math.abs(a+3.4)-0.5*Math.abs(gd), bad=0, mid=0;
       for(const l of L){ const q=at(l,a,b); let v=0; if(q&&Math.abs(q[0])-0.25*q[1]<1){ if(l.f[0]&&q[2]<l.f[0][2]+0.9) bad+=9; const s=0.25*q[1], e=0.10*q[1]; v=clamp((1-Math.abs(q[0])+s)/(2*s),0,1); if(v<0.95) v*=0.25;
           for(let k=0;k<2;k++){ const h=HD[k], f=l.f[k]; if(!f||f[2]>q[2]) continue; const g=Math.abs(q[0]-f[0]); if(g+e<h[2]*f[1]*0.55){ v=0; bad+=((1.80+gd-l.h)*f[2]<(h[4]-l.h)*q[2]?0.12:l===L[2]?0.40:1)*l.n; }   /* (right behind a head: unseen, or, on rising ground, a cap that looks out over it) */
             else if(g<h[2]*f[1]+e+l.air){ const c=(h[2]*f[1]+e+l.air-g)/(e+l.air); bad+=l.n*Math.min(1,c*c); v*=1-Math.min(1,c); } else v*=clamp((g+s-h[3]*f[1])/(2*s),0,1); }
-          if(l===L[3]){ if(v>0&&(q[0]-l.f[0][0])*(q[0]-l.f[1][0])<0){ v=0; bad+=0.4*l.n; } }
+          if(l===L[3]){ if(v>0&&(q[0]-l.f[0][0])*(q[0]-l.f[1][0])<0){ v=0; mid=0.4*l.n; } }
           for(const f of l.m){ if(!f||f[2]>q[2]) continue; v*=clamp((Math.abs(q[0]-f[0])+s-0.27*f[1])/(2*s),0,1); } }
         S.push(v,q?q[0]:9,q?0.27*q[1]:0); sc+=l.n*v; }
-      C.push({p:[a,b],S:S,sc:sc-2.2*bad}); }
+      C.push({p:[a,b],S:S,sc:sc-2.2*(bad+mid),mid:2.2*mid});   /* (between the two in the two-shot: not the mechanic's place, but the manager may stand there, further back) */ }
     let m=null; for(const c of C) if(!m||c.sc>m.sc) m=c; if(!m||m.sc<0.4) return [null,null];
-    let g=null, gs=0.2; for(const c of C){ if(Math.hypot(c.p[0]-m.p[0],c.p[1]-m.p[1])<1.1) continue; let s=c.sc; for(let k=0;k<L.length;k++){ const v=c.S[k*3], w=m.S[k*3]; if(v>0&&w>0){ s-=0.45*L[k].n*v; if(Math.abs(c.S[k*3+1]-m.S[k*3+1])<c.S[k*3+2]+m.S[k*3+2]) s-=L[k].n; } } if(s>gs){ gs=s; g=c; } }
+    let g=null, gs=0.2; for(const c of C){ if(Math.hypot(c.p[0]-m.p[0],c.p[1]-m.p[1])<1.1) continue; let s=c.sc+c.mid; for(let k=0;k<L.length;k++){ const v=c.S[k*3], w=m.S[k*3]; if(v>0&&w>0){ s-=0.45*L[k].n*v; if(Math.abs(c.S[k*3+1]-m.S[k*3+1])<c.S[k*3+2]+m.S[k*3+2]) s-=L[k].n; } } if(s>gs){ gs=s; g=c; } }
     return [m.p,g?g.p:null]; }
   function walkLanes(AV){ const blk=OCC.slice(); for(const q of AV) blk.push([q[0]-q[2],q[0]+q[2],q[1]-q[2],q[1]+q[2]]); const cand=[], M2=0.42, BW=6.5;
     for(let i=0;i<=52;i++){ const a=-2.8-i*0.1, iv=[]; for(const o of blk){ if(a>o[0]-M2&&a<o[1]+M2) iv.push([o[2]-M2,o[3]+M2]); } iv.sort((x,y)=>x[0]-y[0]);
@@ -109,7 +110,7 @@ export function createInterview(env){
     const yawAlong=faceYaw();
     const ad=[0x58606c,0x2d3a52,0x6a665c,0x3a4a3a,0x6a2f2f,0x2e5a7a];   /* the boards: plain colours (no marks of any company) */
     const fence=(b0,b1,a,h)=>{ const n=Math.max(2,Math.round(Math.abs(b1-b0)/1.5)); for(let k=0;k<n;k++){ const b=lerp(b0,b1,(k+0.5)/n), c=ad[(k*3+(hash(sp.id)&7))%ad.length]; boxAt(a,b,0.06,0.62,Math.abs(b1-b0)/n*0.96,0.30,c,yawAlong); cylAt(a,lerp(b0,b1,k/n),0.04,0.04,h||1.15,0,0x30343b,6); } boxAt(a,(b0+b1)/2,0.07,0.06,Math.abs(b1-b0),(h||1.15)-0.05,0x9aa0a8,yawAlong); };
-    const KINDS=["post","team","photo","crew"], face=Math.atan2(E1[1],E1[0]);
+    const KINDS=["post","team","photo","crew"], face=Math.atan2(E1[1],E1[0]); let trk=null;
     const crowd=(a,b0,b1,n,rows)=>{ for(let k=0;k<n;k++){ const aa=a-(rows?Math.floor(rnd()*rows)*0.9:0)-rnd()*0.3, b=clearB(aa,lerp(b0,b1,(k+rnd()*0.6)/n),EY0,HD0,0.9877,0.25); if(b==null) continue; const p=P(aa,b), dk=KINDS[(rnd()*4)|0], lk=dress(dk,rnd,LKS.slice(-5)); LKS.push(lk);
       const tn=rnd(); occBox(p[0],p[2],0.28,0.28,0); const q=CR.add({x:p[0],y:p[1],z:p[2],th:face+(rnd()-0.5)*0.7+(tn<0.14?1.25:tn<0.28?-1.25:0),c:jacket(JACKETS,(rnd()*JACKETS.length)|0,lk),lk:lk,b:(rnd()*4)|0,jk:rnd()<0.6?1:0,wt:(rnd()-0.5)*1.6,ph:rnd()*6.28,w:0.7+rnd()*0.6,item:dk==="photo"?10:0,fl:0}); const f={p:q,ph:rnd()*6.28,kind:(rnd()*5)|0,no:FANS.length,cam:dk==="photo"}, last=FANS[f.no-1]; if(last&&f.kind>=last.kind) f.kind++; FANS.push(f); } };
     const tyres=(a,b,n,h)=>{ h=h||0.30; for(let k=0;k<n;k++){ const y=k*h, c=k&1?0x2e2e2f:0x272728; cylAt(a,b,0.33,0.33,h-0.08,y+0.04,c,12); cylAt(a,b,0.295,0.295,0.04,y,0x18181a,12); cylAt(a,b,0.295,0.295,0.04,y+h-0.04,0x18181a,12); } cylAt(a,b,0.185,0.185,0.012,n*h-0.035,0x0a0a0b,10); };   /* (a stack of tyres: each with its tread, the rounded shoulders between them and the hole on top; plain black cylinders read as a black slab) */
@@ -118,21 +119,14 @@ export function createInterview(env){
     if(nm==="finish"){ fence(-6,6,-3.4,1.15); flagPole(-6,-5,0xc8372d); flagPole(-6.5,4.5,0x2d6a3c);
       const p0=wp(-4.6,-4.2), p1=wp(-4.6,4.2); const q=[p0,p1]; q.forEach((p,k)=>S.cyl(p[0],gyF(p[0],p[1])+2.6,p[1],0.12,0.12,5.2,0x2a2d33,8)); const m=wp(-4.6,0); S.box(m[0],gyF(m[0],m[1])+5.0,m[1],0.35,0.7,8.6,0x1f2128,yawAlong); for(let k=0;k<10;k++){ const b=-4.0+k*0.8, pp=wp(-4.43,b); S.box(pp[0],gyF(pp[0],pp[1])+5.0,pp[1],0.02,0.34,0.38,(k&1)?0xf2f2f2:0x111111,yawAlong); } crowd(-3.9,-5.5,5.5,9,2); }   /* (the people last: they stand clear of the gantry's legs and the flags) */
     else if(nm==="podium"){ boxAt(-3.2,0,1.6,0.52,2.0,0,0xcfd2d6,yawAlong); boxAt(-3.2,-2.0,1.6,0.38,2.0,0,0xb9bec6,yawAlong); boxAt(-3.2,2.0,1.6,0.28,2.0,0,0xa7acb4,yawAlong); boxAt(-4.3,0,0.1,1.25,7.0,0,0x2b3444,yawAlong); boxAt(-4.25,0,0.06,0.22,7.0,1.0,team,yawAlong);   /* (a low wall behind the steps: the people and the stands show over it) */ flagPole(-4.6,-3.6,team); flagPole(-4.6,3.6,0xd8d2c4); crowd(-6.0,-6,6,10,3); fence(-7,7,-5.2,1.1); }
-    else if(nm==="truck"){ const col=team, bx=-6.2; boxAt(bx,0,7.5,2.7,2.5,0.55,0x8c929c,yawAlong+PI/2); boxAt(bx,0,7.52,0.5,2.52,1.7,col,yawAlong+PI/2); boxAt(bx-0.0,-4.7,2.2,2.0,2.4,0.5,0x7a808a,yawAlong+PI/2); boxAt(bx+1.2,3.6,0.12,2.3,2.0,0.6,0x5e646e,yawAlong+PI/2);
-      for(const bb of [-3.2,2.8]) for(const sd of [-1.26,1.26]){ const q=wp(bx+sd,bb); S.box(q[0],gyF(q[0],q[1])+0.5,q[1],1.0,1.0,0.32,0x16171a,yawAlong); } boxAt(-3.4,3.3,0.5,1.0,1.2,0,0x6a5a46,yawAlong); boxAt(-3.3,-1.8,0.6,0.55,0.6,0,0xb83a2c,yawAlong); tyres(-2.6,3.0,2,0.34);
-      /* the side of the team truck (not a plain wall): an awning on poles, the roller door with its ribs, the team stripe, a row of tyres and tuff blocks */
-      { const aw=bx+1.25+0.02; boxAt(aw+0.55,-0.4,1.1,0.06,5.2,2.34,0xe7e4da,yawAlong); for(let k=0;k<9;k++) boxAt(aw+0.55,-0.4-2.4+k*0.6,1.12,0.062,0.3,2.345,(k&1)?col:0xf2f2ee,yawAlong);
-        for(const bb of [-2.9,2.1]) cylAt(aw+1.05,bb,0.03,0.03,2.35,0,0xc2c6cc,6); boxAt(aw+0.01,0.3,0.03,1.75,3.4,0.45,0x5e646e,yawAlong); for(let k=0;k<12;k++) boxAt(aw+0.03,-1.35+k*0.25,0.02,1.75,0.025,0.45,0x7b818b,yawAlong);
-        boxAt(aw+0.01,-3.1,0.03,0.9,0.9,0.9,0x2c3038,yawAlong); boxAt(aw+0.02,4.1-0.4,0.02,0.9,1.1,0.7,0xd9dde3,yawAlong);
-        tyres(aw+0.5,3.4,4,0.34); }
-      fence(-9,5,-10.4,1.1); }
+    else if(nm==="truck") trk=ivTruck({S:S,boxAt:boxAt,cylAt:cylAt,wp:wp,gyF:gyF,yawAlong:yawAlong,team:team,tyres:tyres,fence:fence,lo:!!env.lo||!!(env.q&&(env.q()||{}).lo)});   /* (2026-12-28: the team's truck with its panels, doors, awning and paint: r3d-iv-truck.js; the Fire TV keeps the plain one) */
     else if(nm==="fence"){ fence(-5,7,-3.0,1.15); crowd(-3.5,-5,7,9,2); crowd(-5.0,-7,8,6,2);   /* (15 people: the stands behind them are full too, and every one of them costs) */ flagPole(-7,-6,team); }   /* (no dark board over their heads: the stands show) */
     else if(nm==="tent"){ const col=team, a=-4.6; for(const [da,db] of [[-1.7,-2.2],[-1.7,2.2],[1.7,-2.2],[1.7,2.2]]) cylAt(a+da,db,0.05,0.05,2.3,0,0xc2c6cc,6); const q=wp(a,0), top=gyF(q[0],q[1])+2.3; S.box(q[0],top+0.04,q[1],3.6,0.08,4.6,col,yawAlong); S.box(q[0],top+0.28,q[1],2.4,0.5,3.4,col,yawAlong); boxAt(a-1.0,0,0.9,0.9,2.4,0,0x7a7f86,yawAlong); for(const y of [0.30,0.52,0.70]) boxAt(a-0.548,0,0.012,0.016,2.3,y,0x3c4047,yawAlong); for(const b of [-0.6,0.6]) boxAt(a-0.54,b,0.03,0.025,0.30,0.79,0xc9ccd1,yawAlong); boxAt(a-1.0,0,0.92,0.035,2.42,0.90,0x2b2e33,yawAlong);   /* (a tool chest: its drawers, handles and the rubber mat on top) */
       boxAt(a-1.4,-1.6,0.5,1.1,0.8,0,0x3b3f46,yawAlong); for(const y of [0.36,0.62,0.86]) boxAt(a-1.143,-1.6,0.012,0.014,0.74,y,0x23262b,yawAlong); boxAt(a-1.0,-3.0,0.6,0.6,0.7,0,0xb83a2c,yawAlong); boxAt(a-0.695,-3.0,0.012,0.02,0.66,0.46,0x6e2219,yawAlong); boxAt(a-1.0,-3.0,0.06,0.05,0.34,0.70,0x1c1c1e,yawAlong); tyres(a+0.6,-1.8,3,0.34); crowd(-9,-6,6,8,2); }
     else if(nm==="bike"){ boxAt(-3.2,0,0.9,0.5,5.0,0,0x2a2d33,yawAlong); boxAt(-3.0,1.6,0.6,0.5,0.9,0,0x6a5a46,yawAlong); tyres(-3.4,-2.0,2,0.26); crowd(-8,-8,8,9,3); fence(-10,10,-7.4,1.1); }
     else if(nm==="start"){ for(const tq of [[-3.4,-3.6,3],[-4.4,3.9,4],[-6.2,-1.4,2]]) tyres(tq[0],tq[1],tq[2]); crowd(-7.5,-7,7,10,3); flagPole(-5,4.5,team); }
     else { crowd(-8,-7,7,10,3); flagPole(-6.4,-4,0xc8372d); fence(-10,10,-4.8,1.1); }
-    statics=S.mesh(); statics.renderOrder=1; scene.add(statics); own.push(S);
+    statics=S.mesh(); statics.renderOrder=1; scene.add(statics); own.push(S); if(trk){ trk.attach(statics); own.push(trk); }
     return rnd;
   }
   /* ---------------- start / stop ---------------- */
@@ -235,7 +229,7 @@ export function createInterview(env){
         m.goal(1,lerp(0.26,hx,go),lerp(0.02,hz,go),lerp(-0.12,hy-SHY,go)+0.006*Math.sin(t*1.7)); m.goal(0,0.05,-0.30,-0.45); m.step(dt,t); RP.J=m.J; }
       /* HER: a figure loaded from a file by the lead (I.reporterObj = {root, update(dt,t,st)?, hand?}); root faces +x; she stands at repS, turned to him */
       const LD=I.reporterObj; if(LD&&LD.root){ if(!LD.root.parent) scene.add(LD.root); LD.root.position.set(repS.x,ry,repS.z); LD.root.rotation.y=-hd; LD.root.visible=true;
-        if(LD.update) try{ { const q=LST; q.ask=I.ask; q.level=I.askLv; q.talk=I.talk; q.air=key==="booth"?1:key==="lens"?2:0; q.go=I.lastGo; q.mouth[0]=mxw; q.mouth[1]=myw; q.mouth[2]=mzw; micSpot(M.J,repS.x,repS.z,q.mic);   /* (r3d-hand.js: the microphone's ball 13 cm in front of his drawn chin bar, never in it) */ q.nod=0.5+0.5*Math.sin(t*0.9); q.lens=-E1[0]*sh+E1[1]*ch; q.shade=I.shared; q.key=key; q.tone=tone; LD.update(dt,t,q); } }catch(e){} HER.on=!!(LD.joints&&LD.joints(HER.P)); }
+        if(LD.update) try{ { const q=LST; q.ask=I.ask; q.level=I.askLv; q.talk=I.talk; q.air=key==="booth"?1:key==="lens"?2:0; q.go=I.lastGo; q.mouth[0]=mxw; q.mouth[1]=myw; q.mouth[2]=mzw; micSpot(M.J,repS.x,repS.z,q.mic);   /* (r3d-hand.js: the microphone's ball 13 cm in front of his drawn chin bar, never in it) */ q.nod=0.5+0.5*Math.sin(t*0.9); q.lens=-E1[0]*sh+E1[1]*ch; q.shade=I.shared; q.key=key; q.tone=tone; q.film=I.film||0; q.wet=I.wet||0; LD.update(dt,t,q); } }catch(e){} HER.on=!!(LD.joints&&LD.joints(HER.P)); }
       /* the microphone: on the hand of the forearm that is drawn */
       if(mic){ let hxw=0, hyw=0, hzw=0, dX=0, dY=0, dZ=0, on=true;
         if(rc){ RP.m.handAt(1,_h); hxw=_h[0]; hyw=_h[1]; hzw=_h[2]; dX=mxw-hxw; dY=myw-hyw; dZ=mzw-hzw; const dl=Math.hypot(dX,dY,dZ)||1; dX/=dl; dY/=dl; dZ/=dl; }
@@ -243,7 +237,7 @@ export function createInterview(env){
           hxw=lerp(ox,mxw-ch*0.14,g2); hyw=lerp(oy,myw-0.03,g2); hzw=lerp(oz,mzw-sh*0.14,g2); dX=mxw-hxw; dY=myw-hyw; dZ=mzw-hzw; const dl=Math.hypot(dX,dY,dZ)||1; dX/=dl; dY/=dl; dZ/=dl; }
         else on=false; mic.visible=on;   /* (a reporter with a microphone of her own in her hand: the stage's is not drawn) */ if(on){ mic.position.set(hxw+dX*0.01,hyw+dY*0.01+0.01,hzw+dZ*0.01); mic.lookAt(hxw+dX,hyw+dY+0.01,hzw+dZ); } } }
     /* the mechanic watches him, arms folded; the crew walk by; the fans wave */
-    if(PEO&&PEO.update){ const q=PST; q.rider[0]=_hd[0]; q.rider[1]=_hd[1]; q.rider[2]=_hd[2]; q.lady[0]=repS.x; q.lady[1]=gyF(repS.x,repS.z)+1.54; q.lady[2]=repS.z; q.talk=I.talk; q.ask=I.ask; PEO.update(dt,t,q); }
+    if(PEO&&PEO.update){ const q=PST; q.rider[0]=_hd[0]; q.rider[1]=_hd[1]; q.rider[2]=_hd[2]; q.lady[0]=repS.x; q.lady[1]=gyF(repS.x,repS.z)+1.54; q.lady[2]=repS.z; q.talk=I.talk; q.ask=I.ask; q.film=I.film||0; q.wet=I.wet||0; PEO.update(dt,t,q); }
     if(MECH){ MECH.hy=0.25*Math.sin(t*0.4+MECH.ph); MECH.lean=0.02*Math.sin(t*0.6+MECH.ph); }
     for(const w of WALK){ const L=w.b1-w.b0, per=L*14/12, tt=t*w.sp*0.8+w.ph+(w.dir>0?0:per*0.5); let b, dr=w.dir; if(w.pp){ const ph=(tt%(2*per))/per; dr=ph<1?1:-1; b=ph<1?w.b0+L*ph:w.b1-L*(ph-1); } else { const wrap=(tt%per)/per; b=w.dir>0?w.b0+L*wrap:w.b1-L*wrap; }
       const p=wp(w.a,b), q=w.p; q.x=p[0]; q.z=p[1]; q.y=gyF(p[0],p[1]); q.th=Math.atan2(dr>0?RR[1]*camSide:-RR[1]*camSide,dr>0?RR[0]*camSide:-RR[0]*camSide); q.v=1.4*w.sp; q.gait=t*w.sp*4.2+w.ph; const s=Math.sin(q.gait); q.aP=0.1-0.55*s; q.bP=0.1+0.55*s; q.aE=0.3; q.bE=0.3; q.hy=0.3*Math.sin(t*0.5+w.ph); }

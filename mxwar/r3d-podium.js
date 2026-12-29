@@ -66,7 +66,7 @@ function stageGeo(){
   G.box(-DW/2,DW/2,DECK-0.035,DECK-0.005,DD/2,DD/2+0.012,[2.4,2.1,1.6],0,0); for(let k=0;k<3;k++){ const b=BLK[ORDER[k]], m=k===0?[1.6,1.1,0.3]:k===1?[1.3,1.35,1.45]:[1.3,0.75,0.4]; G.box(b.x-b.w/2,b.x+b.w/2,DECK+b.h-0.03,DECK+b.h,0.72,0.735,m,0,0); }   /* (a lit edge along the deck, a metal edge on each block) */
   for(let k=0;k<3;k++){ const b=BLK[ORDER[k]]; G.box(b.x-b.w/2,b.x+b.w/2,DECK,DECK+b.h,-0.72,0.72,blk,0,0,U(0,k*341,256,k*341+341,384));   /* (the face: the number, the name) */
     if(b.h>0.6) G.box(b.x-0.45,b.x+0.45,DECK,DECK+b.h*0.5,-1.15,-0.72,trim,0,0);   /* the step up at its back */
-    const px=b.x+(k===0?-0.52:k===1?0.56:-0.56), pz=0.98; { const g0=G.P.length/3; G.box(px-0.21,px+0.21,DECK+0.02,DECK+0.36,pz-0.012,pz+0.012,[1,1,1],0,0,U(0,k*170,384,k*170+170,512)); for(let i=g0;i<G.P.length/3;i++){ const y=G.P[i*3+1]-DECK, z=G.P[i*3+2]; G.P[i*3+2]=z-y*0.30; } } }   /* his plate, leaning back */
+    const px=b.x+(k===0?-0.52:k===1?0.56:-0.56), pz=0.98; } /* (2026-12-28: no number plate at the foot of his block any more: it stood in front of the first letters of his name; his number is on his shirt) */
   /* the backdrop on its feet, and the truss over it */
   G.box(-4.3,4.3,0.25,4.45,BZ-0.06,BZ,[1,1,1],0,0,U(0,0,0,1024,256)); G.box(-4.3,4.3,0,0.25,BZ-0.06,BZ,deck,0,0);
   for(const x of [-4.4,4.4]){ G.box(x-0.09,x+0.09,0,5.2,BZ-0.25,BZ-0.07,steel,0,0); }
@@ -85,7 +85,7 @@ function airMesh(lo,nph){
 float h1(float n){ return fract(sin(n)*43758.5453); }
 void main(){ float k=aB.w; mat3 mT=transpose(mat3(modelMatrix)); vec3 p=aA.xyz, R=mT*vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), U=mT*vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); bool off=false; vU=vec3(position.xy,0.0); vK=k; vS=vec2(aB.z,0.0); vF=1.0;   /* (all in the stage's own space) */
   if(k<0.5){ /* a drop: aA = place, its age in .w; aB = velocity; one in three is foam (a soft puff that grows as it goes) */ vec3 v=aB.xyz; float sp=length(v); off=aA.w<0.0; vS=vec2(h1(aA.x*13.1+aA.z*7.7),aA.w);
-    if(fract(float(gl_InstanceID)*0.6180339)<0.40){ vU.z=1.0; p+=(R*position.x+U*(position.y*2.0-1.0))*(0.018+0.11*clamp(aA.w*1.3,0.0,1.0)); vF=smoothstep(3.0,6.0,-(modelViewMatrix*vec4(aA.xyz,1.0)).z); }   /* (foam near the lens fades: no blobs over the picture) */
+    if(fract(float(gl_InstanceID)*0.6180339)<0.10){ vU.z=1.0; p+=(R*position.x+U*(position.y*2.0-1.0))*(0.010+0.024*clamp(aA.w*1.3,0.0,1.0)); vF=smoothstep(3.0,6.0,-(modelViewMatrix*vec4(aA.xyz,1.0)).z); }   /* (foam near the lens fades: no blobs over the picture) */
     else { vec3 e=normalize((modelViewMatrix*vec4(v,0.0)).xyz+vec3(0.0001)); vec3 al=R*e.x+U*e.y, ac=R*(-e.y)+U*e.x; float L=clamp(sp*0.036,0.03,0.42); p+=al*((position.y-0.5)*L)+ac*(position.x*0.011); } }
   else if(k<1.5){ /* a piece of paper: falls from aA (start time in aB.x), fluttering, turning */ float t=uT-aB.x, s=aB.z; off=t<0.0; float y=aA.y-t*(0.9+0.5*h1(s)); off=off||y<aA.w; p=vec3(aA.x+sin(t*2.1+s*9.0)*0.35,y,aA.z+cos(t*1.7+s*5.0)*0.35);
     float a=t*(5.0+4.0*h1(s*3.0))+s*6.0; vec3 ax=normalize(vec3(cos(a),sin(a*0.7),sin(a))); vec3 by=normalize(cross(ax,vec3(0.3,1.0,0.2))); p+=ax*(position.x*0.03)+by*((position.y-0.5)*0.06); vS=vec2(dot(normalize(cross(ax,by)),normalize((inverse(modelMatrix)*vec4(cameraPosition,1.0)).xyz-p)),s); }
@@ -96,11 +96,11 @@ void main(){ float k=aB.w; mat3 mT=transpose(mat3(modelMatrix)); vec3 p=aA.xyz, 
     fragmentShader:`uniform float uT; uniform float uLit; varying vec3 vU; varying float vK; varying vec2 vS; varying float vF;
 #include <common>
 void main(){ vec3 col=vec3(0.0); float f=0.0, a=0.0;
-  if(vK<0.5){ if(vU.z>0.5){ float r=length(vec2(vU.x,vU.y*2.0-1.0)); f=pow(max(0.0,1.0-r),1.5)*(1.0-smoothstep(0.35,1.1,vS.y))*vF; col=vec3(0.95,0.93,0.85)*1.1; a=f*0.26; }
+  if(vK<0.5){ if(vU.z>0.5){ float r=length(vec2(vU.x,vU.y*2.0-1.0)); f=pow(max(0.0,1.0-r),1.5)*(1.0-smoothstep(0.35,1.1,vS.y))*vF; col=vec3(0.95,0.93,0.85)*1.0; a=f*0.16; }
     else { float w=1.0-abs(vU.x), e=smoothstep(0.0,0.3,vU.y)*smoothstep(1.0,0.6,vU.y), tw=step(0.88,fract(vS.x*7.0+uT*3.0)); f=w*e*(1.0-smoothstep(0.7,1.25,vS.y)); col=mix(vec3(0.95,0.90,0.70)*0.9,vec3(1.0,0.98,0.92)*4.0,tw); a=f*0.45; } }
   else if(vK<1.5){ float s=abs(vS.x); f=1.0; vec3 base=fract(vS.y*3.7)<0.65?vec3(0.95,0.68,0.24):vec3(0.86,0.87,0.90); col=base*(0.35+0.75*s)+base*pow(s,24.0)*3.0; a=1.0; }
   else if(vK<3.5){ float r=length(vec2(vU.x,vU.y*2.0-1.0)); f=vS.x*(pow(max(0.0,1.0-r),3.0)+0.6*pow(max(0.0,1.0-abs(vU.y*2.0-1.0)*9.0),2.0)*max(0.0,1.0-abs(vU.x))); col=vec3(1.0,0.98,0.95)*3.0; a=0.0; }
-  else if(vK<4.5){ float r=length(vec2(vU.x,vU.y*2.0-1.0)); f=pow(max(0.0,1.0-r),2.4)*vS.x; col=vec3(1.0,0.93,0.80)*2.0; a=0.0; }
+  else if(vK<4.5){ float r=length(vec2(vU.x,vU.y*2.0-1.0)); f=pow(max(0.0,1.0-r),2.4)*vS.x; col=vec3(1.0,0.93,0.80)*1.0; a=0.0; }
   else { float r=length(vec2(vU.x,vU.y*2.0-1.0)); f=(1.0-smoothstep(0.25,1.0,r))*vS.x; col=vec3(0.0); a=f; }
   if(f<0.004) discard;
   gl_FragColor=vec4(col,1.0);
@@ -133,12 +133,12 @@ export function createPodium(o){
 
   function show(G,res){
     try{ if(!V.C||!V.world||!V.scene) return 0; hide(); const sp=spec(G,res); if(!sp.riders[0]) return 0; const q=V.opts||{}, lo=!!q.lo, st=site(), grp=new THREE.Group(); grp.name="mx-podium"; grp.position.set(st.x,st.y,st.z); grp.rotation.y=st.yaw; grp.updateMatrixWorld(true);
-      const gl=(x,z)=>{ q1.set(x,0,z); grp.localToWorld(q1); let y=-0.16; try{ y=Math.max(CAMS.dirtTop?CAMS.dirtTop(q1.x,q1.z):-1e9,V.world.ctx&&V.world.ctx.hf?V.world.ctx.hf(q1.x,q1.z):-1e9,V.C.kind==="stadium"?-0.16:-1e9); }catch(e){} return y-st.y; };
-      /* the people in front, backs to the lens: a loose crowd 8.5 to 10.5 m out (their heads stay under the men's feet in the picture), new people every round */
-      const R=rngf(4117+(res.ri|0)*31), fans=[], nr=lo?11:14, nf=lo?24:40;
+      const gl=(x,z)=>{ q1.set(x,0,z); grp.localToWorld(q1); let y=-0.16; try{ y=Math.max(CAMS.dirtTop?CAMS.dirtTop(q1.x,q1.z):-1e9,V.world.ctx&&V.world.ctx.hf?V.world.ctx.hf(q1.x,q1.z):-1e9,V.C.kind==="stadium"?-0.16:-1e9); }catch(e){} return clamp(y-st.y,-0.45,0.10); };
+      /* the people in front, backs to the lens: a loose crowd 8.5 to 10.5 m out (only heads, shoulders and phones are in the picture, dark against the stage; their ground is the stage's own, never a jump beside it: clamp), new people every round */
+      const R=rngf(4117+(res.ri|0)*31), fans=[], nr=lo?11:14, nf=lo?22:40;
       for(let row=0;row<4&&fans.length<nf;row++){ const z0=8.5+row*0.64; for(let i=0;i<nr&&fans.length<nf;i++){ const x=(i-(nr-1)/2)*0.63+(row&1?0.31:0)+(R()-0.5)*0.34, z=z0+(R()-0.5)*0.30; if(R()<0.12) continue; fans.push({x,y:gl(x,z),z,yaw:PI+(R()-0.5)*0.5,seed:(res.ri|0)*977+row*31+i}); } }
       /* the three on their blocks and the people: one skinned mesh (r3d-podium-men.js); the gear's atlas is the riders' own (the same size on this tier: nothing more to load) */
-      const men=createMen({riders:sp.riders.map(r=>r&&{name:r.name,num:r.num,color:r.color}),year:G.year,lo,gearScale:(q.texMax||2048)<=1024||lo?1:2,fans,places:[0,1,2].map(k=>{ const b=BLK[ORDER[k]]; return {x:b.x,y:DECK+b.h,z:0.05,yaw:0}; })});
+      const men=createMen({dark:V.C.kind==="stadium",riders:sp.riders.map(r=>r&&{name:r.name,num:r.num,color:r.color}),year:G.year,lo,gearScale:(q.texMax||2048)<=1024||lo?1:2,fans,places:[0,1,2].map(k=>{ const b=BLK[ORDER[k]]; return {x:b.x,y:DECK+b.h,z:0.05,yaw:0}; })});
       const map=tex(paintAtlas(sp,men.wear),false); map.generateMipmaps=true; map.minFilter=THREE.LinearMipmapLinearFilter; men.mat.map=map; grp.add(men.mesh);
       const UL={uPodLit:{value:0.22}}, mS=new THREE.MeshLambertMaterial({map,vertexColors:true}), stage=new THREE.Mesh(stageGeo(),mS); stage.name="mx-podium-stage"; grp.add(stage);
       mS.onBeforeCompile=sh=>{ sh.uniforms.uPodLit=UL.uPodLit; sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uPodLit;").replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*uPodLit*(0.35+0.65*max(0.0,dot(normalize(vNormal),vec3(0.0,0.30,0.95))));"); };
@@ -149,7 +149,7 @@ export function createPodium(o){
       for(let i=0;i<AIR.nd;i++){ Aa[i*4+1]=-900; Aa[i*4+3]=-1; Ba[i*4+3]=0; }
       for(let i=0;i<NCF;i++) put((R()-0.5)*DW*1.05,5.4+R()*3.2,(R()-0.5)*DD*1.2-0.2,DECK+0.02,1.0+R()*2.4,0,R()*97,1);
       const ph0=k; for(let i=0;i<nph;i++) put(0,-900,0,-1,0,0,R()*90,3);
-      for(let i=0;i<NLMP;i++){ const x=-3.6+i*1.44; put(x,4.80,BZ+0.85,0,0.55,0.85,0,4); put(x,4.80,BZ+0.85,0,1.8,0.22,0,4); }
+      for(let i=0;i<NLMP;i++){ const x=-3.6+i*1.44; put(x,4.80,BZ+0.85,0,0.34,0.55,0,4); put(x,4.80,BZ+0.85,0,1.2,0.10,0,4); }
       put(0,0.9,DD/2+0.6,0,5.2,0.10,0,4);
       const sh0=k; for(let i=0;i<3;i++){ const b=BLK[ORDER[i]]; put(b.x,DECK+b.h+0.006,0.05,0,0.30,0.22,sp.riders[i]?0.6:0,5); }
       AIR.A.needsUpdate=AIR.B.needsUpdate=true; AIR.g.instanceCount=k;
@@ -182,8 +182,8 @@ export function createPodium(o){
     /* the picture */
     if(CAMS&&CAMS.setShot&&!S.cut){ S.cut=true; try{ CAMS.setShot({type:"show",subj:-1,free:true,pri:99,min:1e9,max:1e9,own:()=>!!S,why:"podium",reason:"the podium",rig}); }catch(e){} } }
   /* the lens: a broadcast camera on its riser behind the people, 15 m out and 2.75 m up; it hardly moves (a slow drift), it zooms in from the stage and the people to the three */
-  function rig(dt,snap,E,T,RG,sh){ if(!S) return; const t=S.t, u=sstep(0.6,6.8,t), x=0.25+0.40*Math.sin(t*0.21), y=2.75+0.04*Math.sin(t*0.37), z=15.5-0.5*u, hw=6.4-2.2*u, asp=(V.W||16)/Math.max(1,V.H||9);
-    e1.set(x,y,z); S.grp.localToWorld(e1); E.copy(e1); e2.set(0,2.30+0.22*u,-0.3); S.grp.localToWorld(e2); T.copy(e2);
+  function rig(dt,snap,E,T,RG,sh){ if(!S) return; const t=S.t, u=sstep(0.6,6.8,t), x=0.25+0.40*Math.sin(t*0.21), y=2.92+0.04*Math.sin(t*0.37), z=15.5-0.5*u, hw=6.4-2.2*u, asp=(V.W||16)/Math.max(1,V.H||9);
+    e1.set(x,y,z); S.grp.localToWorld(e1); E.copy(e1); e2.set(0,2.28+0.24*u,-0.3); S.grp.localToWorld(e2); T.copy(e2);
     RG.fov=clamp(2*Math.atan(hw/Math.max(4,z+0.3)/asp)*180/PI,12,44); RG.roll=0; RG.near=0.3; RG.clr=0; RG.follow=true; }
   return {show,hide,frame,get on(){ return !!S; },info:()=>S?{t:+S.t.toFixed(2),at:{x:+S.st.x.toFixed(1),z:+S.st.z.toFixed(1),d:S.st.d,sd:S.st.sd},riders:S.sp.riders.map(r=>r?r.name+" #"+r.num:null),drops:S.AIR.A.array.filter((v,i)=>i%4===3&&v>=0).length,people:S.nph,tris:S.men.tris,woke:S.woke}:null};
 }

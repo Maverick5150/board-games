@@ -279,14 +279,19 @@ export function marksMat(m,look,hi){
 /* ---------------- the rain: one draw call ---------------- */
 export function makeRain(look,tier){
   let M; try{ M=moodOf(look); }catch(e){ return null; } if(!M||!(M.rain>0)) return null;
-  const N=tier==="lo"?300:380, g=new THREE.BufferGeometry(), P=new Float32Array(N*4*3), I=new Uint16Array(N*6), Sd=new Float32Array(N*4*2);
+  const HI=tier!=="lo", N=HI?1500:300, g=new THREE.BufferGeometry(), P=new Float32Array(N*4*3), I=new Uint16Array(N*6), Sd=new Float32Array(N*4*2);
   let s=2166136261>>>0; const rnd=()=>{ s=Math.imul(s^(s>>>15),2246822519)>>>0; s^=s>>>13; s=Math.imul(s,3266489917)>>>0; s^=s>>>16; return (s>>>0)/4294967296; };
   for(let i=0;i<N;i++){ const a=rnd(), b=rnd(), c=rnd(); for(let k=0;k<4;k++){ P[(i*4+k)*3]=a; P[(i*4+k)*3+1]=b; P[(i*4+k)*3+2]=c; Sd[(i*4+k)*2]=k&1; Sd[(i*4+k)*2+1]=k>>1; }
     const o=i*4; I.set([o,o+1,o+2,o+1,o+3,o+2],i*6); }
   g.setAttribute("position",new THREE.BufferAttribute(P,3)); g.setAttribute("aC",new THREE.BufferAttribute(Sd,2)); g.setIndex(new THREE.BufferAttribute(I,1));
-  const U={uT:{value:0},uPx:{value:new THREE.Vector2(960,540)},uK:{value:M.rain},uC:{value:new THREE.Color(M.stadium?0xb8c4dc:0xe6ebf2)}};
+  const U={uT:{value:0},uPx:{value:new THREE.Vector2(960,540)},uK:{value:M.rain},uC:{value:HI?(M.stadium?new THREE.Color(0.36,0.39,0.46):new THREE.Color(0.40,0.43,0.47)):new THREE.Color(M.stadium?0xb8c4dc:0xe6ebf2)}};
   const m=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthTest:false,depthWrite:false,fog:false,side:THREE.DoubleSide,
-    vertexShader:`attribute vec2 aC; uniform float uT; uniform vec2 uPx; varying float vA; varying vec2 vC;
+    vertexShader:HI?`attribute vec2 aC; uniform float uT; uniform vec2 uPx; varying float vA; varying vec2 vC;
+void main(){ float W=uPx.x, H=uPx.y, d=position.z, k=H/1080.0, r=fract(position.x*91.7), nr=step(0.965,d), md=smoothstep(0.45,0.96,d);   /* (three sorts: most of it far off, short, thin and faint; some nearer; one in thirty close to the lens, long and out of focus) */
+  float len=mix(mix(16.0,58.0,md)*(0.7+0.6*r),170.0,nr)*k, wd=max(2.0,mix(mix(2.0,2.9,md),7.0,nr)*k), sp=mix(mix(0.85,1.7,md),2.6,nr)*(0.93+0.14*r);
+  float sl=0.2126+(fract(position.y*57.3)-0.5)*0.075, s=fract(position.y+uT*sp), cy=H*(1.1-1.2*s), cx=(position.x*1.2-0.2)*W+(1.1*H-cy)*sl;
+  vec2 dir=normalize(vec2(sl,-1.0)), nrm=vec2(-dir.y,dir.x), p=vec2(cx,cy)+dir*(aC.y-0.5)*len+nrm*(aC.x-0.5)*wd;
+  vA=mix(mix(0.15,0.27,md)*(0.55+0.9*r),0.07,nr); vC=aC; gl_Position=vec4(p.x/W*2.0-1.0,p.y/H*2.0-1.0,0.0,1.0); }`:`attribute vec2 aC; uniform float uT; uniform vec2 uPx; varying float vA; varying vec2 vC;
 void main(){ float W=uPx.x, H=uPx.y, d=position.z, k=H/540.0, len=mix(26.0,62.0,d)*k, wd=max(1.4,mix(1.2,1.8,d)*k), sp=mix(0.75,1.5,d);
   float s=fract(position.y+uT*sp), cy=H*(1.1-1.2*s), cx=(position.x*1.2-0.2)*W+(1.1*H-cy)*0.2126;   /* slanted 12 degrees: it falls down and to the right */
   vec2 dir=normalize(vec2(0.2126,-1.0)), nrm=vec2(-dir.y,dir.x), p=vec2(cx,cy)+dir*(aC.y-0.5)*len+nrm*(aC.x-0.5)*wd;

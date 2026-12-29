@@ -16,6 +16,9 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 const THREE=THREE_NS;
 import {clamp,sstep} from "./r3d-util.js";
 import {REG,CELL,COLS,ROWS,gearTexture,gearSet} from "./r3d-gear.js";
+import {addModernHelmet} from "./r3d-helmet.js";   /* the helmet he raced in */
+import {HPART,helmPaint} from "./r3d-brawl-look.js";   /* its paint, put in the vertices */
+import {OLD} from "./r3d-olddays.js";
 const PI=Math.PI;
 
 /* ---------------- the skeleton: a body of 1.78 m at rest (x his left, y up, z forward; the arms a little out, the hands fists with the thumb forward) ---------------- */
@@ -29,10 +32,10 @@ const L_TH=dist(RTH,RSH), L_SH=dist(RSH,RFT), L_UA=dist(RUA,RFA), L_FA=dist(RFA,
 const FIST=[0,-0.080,0.006];   /* the fist's middle from the wrist, at rest */
 const MOUTH=0.064;             /* the bottle's mouth from the fist along what it holds */
 const WU=1020/1024, WV=1-508/512;   /* the white texel of the podium's own atlas */
-const K={plain:0,jersey:1,sleeve:2,pants:3,glove:4,boot:5,skin:6,metal:7,glass:8,lens:9,screen:10};
+const K={plain:0,jersey:1,sleeve:2,pants:3,glove:4,boot:5,skin:6,metal:7,glass:8,lens:9,screen:10,shell:11};
 
 /* ---------------- building (once a show: here things may be made): vertices, faces turned outwards, normals smoothed over seams ---------------- */
-function Geo(){ const G={P:[],C:[],U:[],W:[],S:[],I:[],g:[]};
+function Geo(){ const G={P:[],C:[],U:[],W:[],S:[],I:[],g:[],NX:[]};
   G.v=(p,c,uv,w,s,g)=>{ G.P.push(p[0],p[1],p[2]); G.C.push(c[0],c[1],c[2]); G.U.push(uv?uv[0]:WU,uv?uv[1]:WV); G.W.push(w[0],w[1],w[2],w[3]); G.S.push(s[0],s[1],s[2]); G.g.push(g); return G.g.length-1; };
   /* a triangle, turned so that it faces away from o (a point inside the part) */
   G.tri=(a,b,c,o)=>{ const P=G.P, ax=P[a*3], ay=P[a*3+1], az=P[a*3+2], ux=P[b*3]-ax, uy=P[b*3+1]-ay, uz=P[b*3+2]-az, vx=P[c*3]-ax, vy=P[c*3+1]-ay, vz=P[c*3+2]-az, nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
@@ -56,6 +59,7 @@ function Geo(){ const G={P:[],C:[],U:[],W:[],S:[],I:[],g:[]};
     const key=i=>G.g[i]+":"+Math.round(P[i*3]*2e4)+","+Math.round(P[i*3+1]*2e4)+","+Math.round(P[i*3+2]*2e4), m=new Map();
     for(let i=0;i<n;i++){ const k=key(i); let s=m.get(k); if(!s){ s=[0,0,0]; m.set(k,s); } s[0]+=N[i*3]; s[1]+=N[i*3+1]; s[2]+=N[i*3+2]; }
     for(let i=0;i<n;i++){ const s=m.get(key(i)), l=Math.hypot(s[0],s[1],s[2])||1; N[i*3]=s[0]/l; N[i*3+1]=s[1]/l; N[i*3+2]=s[2]/l; }
+    for(const q of G.NX){ N[q[0]*3]=q[1]; N[q[0]*3+1]=q[2]; N[q[0]*3+2]=q[3]; }   /* (the race helmet brings its own normals) */
     const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setAttribute("normal",new THREE.BufferAttribute(N,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(G.C,3));
     g.setAttribute("uv",new THREE.Float32BufferAttribute(G.U,2)); g.setAttribute("aPW",new THREE.Float32BufferAttribute(G.W,4)); g.setAttribute("aPS",new THREE.Float32BufferAttribute(G.S,3)); g.setIndex(I);
     g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1.5,4),16); return g; };
@@ -76,10 +80,20 @@ const LEGF=[[-0.06,0.086,0.094,-0.010],[0.00,0.090,0.097,-0.012],[0.08,0.088,0.0
 const ARM=[[-0.054,0.000,0.000],[-0.047,0.030,0.028],[-0.032,0.050,0.048],[-0.010,0.061,0.057],[0.020,0.064,0.059],[0.070,0.059,0.057],[0.130,0.054,0.054],[0.190,0.051,0.051],[0.240,0.049,0.049],[L_UA,0.048,0.050],[L_UA+0.040,0.052,0.052],[L_UA+0.100,0.050,0.048],[L_UA+0.170,0.045,0.043],[L_UA+0.215,0.043,0.042],[L_UA+0.238,0.046,0.044],[L_UA+0.256,0.041,0.039]];
 const HND=[[0.000,0.041,0.043,0.000],[0.015,0.037,0.042,0.004],[0.040,0.031,0.047,0.006],[0.068,0.036,0.050,0.006],[0.090,0.036,0.046,0.004],[0.104,0.029,0.038,0.002],[0.112,0.012,0.018,0.000],[0.114,0.000,0.000,0.000]];
 const HD=[[1.568,0.000,0.000,0.060],[1.575,0.022,0.018,0.058],[1.590,0.042,0.040,0.044],[1.610,0.058,0.066,0.026],[1.635,0.066,0.086,0.014],[1.660,0.071,0.096,0.008],[1.690,0.075,0.100,0.004],[1.720,0.077,0.100,0.000],[1.750,0.072,0.093,-0.004],[1.772,0.058,0.076,-0.006],[1.786,0.034,0.046,-0.006],[1.792,0.000,0.000,-0.006]];
+const HELM=[[1.560,0.050,0.060,0.040],[1.585,0.080,0.105,0.050],[1.620,0.098,0.130,0.035],[1.665,0.108,0.142,0.018],[1.715,0.110,0.142,0.005],[1.765,0.100,0.126,-0.002],[1.805,0.075,0.094,-0.004],[1.830,0.040,0.052,-0.005],[1.842,0.000,0.000,-0.005]];
 const CAP=[[1.700,0.0835,0.1065,0.003],[1.718,0.0845,0.107,0.003],[1.745,0.0815,0.102,-0.001],[1.770,0.0715,0.088,-0.004],[1.790,0.050,0.062,-0.006],[1.802,0.024,0.030,-0.006],[1.806,0.000,0.000,-0.006]];
 const BEANIE=[[1.668,0.0815,0.1035,-0.006],[1.690,0.0835,0.106,-0.006],[1.700,0.0820,0.104,-0.006],[1.735,0.0825,0.104,-0.008],[1.775,0.072,0.090,-0.010],[1.805,0.052,0.064,-0.010],[1.822,0.024,0.030,-0.010],[1.826,0.000,0.000,-0.010]];
 const HAIRS=[[1.640,0.0790,0.1010,-0.010],[1.690,0.0800,0.1030,-0.004],[1.730,0.0805,0.1035,0.000],[1.760,0.0760,0.0960,-0.004],[1.782,0.0620,0.0790,-0.006],[1.797,0.0380,0.0500,-0.006],[1.802,0.000,0.000,-0.006]];
 const pick=(A,ix)=>ix.map(i=>A[i]), TORF=pick(TOR,[0,2,4,6,7,8,9,10,11,13]), PEVF=pick(PEV,[0,2,3,4,5,6,8]), ARMF=pick(ARM,[0,2,4,6,8,9,11,13,15]), HNDF=pick(HND,[0,2,4,6,7]), HDF=pick(HD,[0,2,3,5,7,9,10,11]);
+/* THE HELMET HE RACED IN (2026-12-28: the three wore a smooth ball with a dark band): the helmet team's shape (r3d-helmet.js: the long shell, the pointed chin bar, the peak, the goggles with their strap), its paint
+   put in the vertices (r3d-brawl-look.js helmPaint: the design and the colours he wears on the track), all of it on the head bone. The module's frame is x forward, y up, z his right. */
+const HCY=1.690, HCZ=0.004;
+function raceHelmet(G,k,PT,lo){ const b=k*NB+HED, W=[b,b,0], NO=[], B={n:0,part:0,base:0,I:[],NO,vert:(p,col,sk,at)=>{ const x=p[0], y=p[1], z=p[2], az=Math.abs(z), pt=Math.floor(B.part), dk=!!(at&&at[0]===2), m=col||WHITE; let c, kd=K.plain;
+      if(pt===HPART.LENS){ c=PT.lens; kd=K.lens; } else if(pt===HPART.STRAP) c=PT.strap; else if(pt===HPART.FRAME) c=dk?[0.030,0.030,0.034]:PT.frame; else if(pt===HPART.GEAR) c=[0.16,0.165,0.18]; else if(dk) c=[0.016,0.017,0.020];
+      else if(pt===HPART.TRIM){ c=PT.peak(x,y,az); kd=K.shell; } else { const q=PT.shell(x,y,az); c=[q[0]*m[0],q[1]*m[1],q[2]*m[2]]; kd=K.shell; }
+      const id=G.v([-z,HCY+y,HCZ+x],c,null,[0,0,k,kd],W,k*40+21); if(!B.n) B.base=id; return B.n++; }};
+  addModernHelmet(B,lo?1:2,{PART:HPART,BN:{HEAD:4},COL:{dark:[0.015,0.016,0.020]},HC:[0,0,0]});
+  for(const i of B.I) G.I.push(B.base+i); for(const q of NO) G.NX.push([B.base+q[0],-q[3],q[2],q[1]]); }
 function buildMan(G,k,o,lo){
   const B=b=>k*NB+b, f=k, fan=!!o.fan, n1=fan?6:(lo?10:16), nT=fan?6:(lo?8:12), lay=o.lay|0, sd=o.shape, g0=k*40, CL=(c,a)=>[c[0]*a,c[1]*a,c[2]*a], skin=o.skin, hair=o.hair;
   /* THE JERSEY (two halves: the front and the back are two regions of the atlas) or HIS SHIRT; the shoulders' tops go a little with the arms */
@@ -123,11 +137,17 @@ function buildMan(G,k,o,lo){
   }
   /* THE NECK AND HEAD: skin; a rider's cap (his team's colour) with its bill and his sunglasses; a person's hair, cap (sometimes turned round) or beanie */
   G.sweep([[1.465,0.060,0.058,-0.006],[1.52,0.056,0.055,-0.002],[1.57,0.054,0.052,0.006],[1.615,0.052,0.050,0.012]].map(r=>({c:[0,r[0],r[3]],X:[1,0,0],Z:[0,0,1],a:r[1],b:r[2]})),nT,0,2*PI,(i,t,p)=>[shade(skin,0.86),null,[0,0,f,K.skin],p[1]<1.52?[B(CHS),B(NCK),sstep(1.47,1.52,p[1])]:[B(NCK),B(HED),sstep(1.56,1.61,p[1])]],g0+18);
-  G.sweep((fan?HDF:HD).map(r=>({c:[0,r[0],r[3]],X:[1,0,0],Z:[0,0,1],a:r[1],b:r[2],p:2.2})),fan?7:n1,0,2*PI,(i,t,p)=>{ const bk=Math.sin(t)<0.15, hr=bk&&p[1]>1.635||p[1]>(fan?1.755:1.712), jaw=p[1]<1.64&&Math.sin(t)>-0.2?o.stub:1;
+  if(fan) G.sweep(HDF.map(r=>({c:[0,r[0],r[3]],X:[1,0,0],Z:[0,0,1],a:r[1],b:r[2],p:2.2})),7,0,2*PI,(i,t,p)=>{ const bk=Math.sin(t)<0.15, hr=bk&&p[1]>1.635||p[1]>1.755, jaw=p[1]<1.64&&Math.sin(t)>-0.2?o.stub:1;
     return [hr?hair:shade(skin,jaw),null,[0,0,f,hr?K.plain:K.skin],[B(HED),B(HED),0]]; },g0+19);
-  if(!fan) for(const s of [-1,1]) G.sweep([[1.640,0.004,0.016],[1.660,0.011,0.026],[1.688,0.010,0.022],[1.700,0.000,0.000]].map(r=>({c:[s*0.073,r[0],-0.008],X:[1,0,0],Z:[0,0,1],a:r[1],b:r[2]})),6,0,2*PI,()=>[shade(skin,0.9),null,[0,0,f,K.skin],[B(HED),B(HED),0]],g0+20);
-  if(!fan) G.sweep([[1.646,0.012,0.010],[1.664,0.009,0.011],[1.684,0.006,0.007]].map(r=>({c:[0,r[0],0.097],X:[1,0,0],Z:[0,0,1],a:r[1],b:r[2]})),6,0,2*PI,()=>[skin,null,[0,0,f,K.skin],[B(HED),B(HED),0]],g0+20);
-  const hw=fan?o.hw:1, back=hw===2?-1:1;
+  if(false) for(const s of [-1,1]) G.sweep([[1.640,0.004,0.016],[1.660,0.011,0.026],[1.688,0.010,0.022],[1.700,0.000,0.000]].map(r=>({c:[s*0.073,r[0],-0.008],X:[1,0,0],Z:[0,0,1],a:r[1],b:r[2]})),6,0,2*PI,()=>[shade(skin,0.9),null,[0,0,f,K.skin],[B(HED),B(HED),0]],g0+20);
+  if(false) G.sweep([[1.646,0.012,0.010],[1.664,0.009,0.011],[1.684,0.006,0.007]].map(r=>({c:[0,r[0],0.097],X:[1,0,0],Z:[0,0,1],a:r[1],b:r[2]})),6,0,2*PI,()=>[skin,null,[0,0,f,K.skin],[B(HED),B(HED),0]],g0+20);
+  /* THE MAN'S HELMET (2026-12-28: a real rider's face is never invented: he keeps his helmet and goggles on, the shell in his team's colour, a long chin bar with a dark opening, one dark mirror lens) */
+  if(!fan&&o.helm) raceHelmet(G,k,o.helm,lo);
+  else if(!fan) G.sweep(HELM.map(r=>({c:[0,r[0],r[3]],X:[1,0,0],Z:[0,0,1],a:r[1],b:r[2],p:2.2})),n1,0,2*PI,(i,t,p)=>{ const fr=Math.sin(t)>0.22, ax=Math.abs(p[0]);
+    if(fr&&p[1]>1.664&&p[1]<1.732&&ax<0.104) return [[0.028,0.030,0.038],null,[0,0,f,K.lens],[B(HED),B(HED),0]];
+    if(fr&&p[1]<1.662&&p[1]>1.59&&ax<0.052&&Math.sin(t)>0.6) return [[0.025,0.025,0.03],null,[0,0,f,K.plain],[B(HED),B(HED),0]];
+    return [p[1]<1.60?shade(o.cap,0.7):o.cap,null,[0,0,f,K.plain],[B(HED),B(HED),0]]; },g0+21);
+  const hw=fan?o.hw:-1, back=hw===2?-1:1;
   if(hw===1||hw===2){ const cap=o.cap, capU=shade(o.cap,0.45);
     G.sweep(CAP.map(r=>({c:[0,r[0],r[3]],X:[1,0,0],Z:[0,0,1],a:r[1],b:r[2],p:2.2})),fan?7:n1,0,2*PI,(i)=>[i===0?shade(cap,0.6):cap,null,[0,0,f,K.plain],[B(HED),B(HED),0]],g0+21);
     const nu=lo||fan?4:6, nw=fan?1:3, tp=[], bt=[], bill=(u,w,d)=>[0.086*u*(1-0.18*w),1.712-0.010*w-0.012*u*u+d,back*(0.096+0.074*w-0.020*u*u)];
@@ -136,8 +156,8 @@ function buildMan(G,k,o,lo){
     for(let j=0;j<nw;j++) for(let i=0;i<nu;i++){ const a=j*row+i, b=a+1, c=a+row+1, d=a+row; G.tri(tp[a],tp[b],tp[c],o2); G.tri(tp[a],tp[c],tp[d],o2); G.tri(bt[a],bt[b],bt[c],o1); G.tri(bt[a],bt[c],bt[d],o1); }
     for(let i=0;i<nu;i++){ const a=nw*row+i; G.tri(tp[a],tp[a+1],bt[a+1],[0,1.70,back*0.10]); G.tri(tp[a],bt[a+1],bt[a],[0,1.70,back*0.10]); } }
   else if(hw===3) G.sweep(BEANIE.map(r=>({c:[0,r[0],r[3]],X:[1,0,0],Z:[0,0,1],a:r[1],b:r[2],p:2.2})),7,0,2*PI,(i)=>[i<3?shade(o.cap,0.8):o.cap,null,[0,0,f,K.plain],[B(HED),B(HED),0]],g0+21);
-  else G.sweep(HAIRS.map(r=>({c:[0,r[0],r[3]],X:[1,0,0],Z:[0,0,1],a:r[1]*o.hv,b:r[2]*o.hv,p:2.2})),7,0,2*PI,(i,t,p)=>{ const face=Math.sin(t)>0.2&&p[1]<1.738; return [face?skin:hair,null,[0,0,f,face?K.skin:K.plain],[B(HED),B(HED),0]]; },g0+21);
-  if(!fan){ const lens=[0.03,0.032,0.04], nn=lo?6:10, R=[]; for(let j=0;j<2;j++){ const y=1.677+j*0.024, row=[]; for(let i=0;i<=nn;i++){ const a=-1.15+2.3*i/nn, x=Math.sin(a)*0.0805, z=0.004+Math.cos(a)*0.1035; row.push(G.v([x,y,z],lens,null,[0,0,f,K.lens],[B(HED),B(HED),0],g0+24)); } R.push(row); }
+  else if(fan) G.sweep(HAIRS.map(r=>({c:[0,r[0],r[3]],X:[1,0,0],Z:[0,0,1],a:r[1]*o.hv,b:r[2]*o.hv,p:2.2})),7,0,2*PI,(i,t,p)=>{ const face=Math.sin(t)>0.2&&p[1]<1.738; return [face?skin:hair,null,[0,0,f,face?K.skin:K.plain],[B(HED),B(HED),0]]; },g0+21);
+  if(false){ const lens=[0.03,0.032,0.04], nn=lo?6:10, R=[]; for(let j=0;j<2;j++){ const y=1.677+j*0.024, row=[]; for(let i=0;i<=nn;i++){ const a=-1.15+2.3*i/nn, x=Math.sin(a)*0.0805, z=0.004+Math.cos(a)*0.1035; row.push(G.v([x,y,z],lens,null,[0,0,f,K.lens],[B(HED),B(HED),0],g0+24)); } R.push(row); }
     for(let i=0;i<nn;i++) G.tri(R[0][i],R[0][i+1],R[1][i+1],[0,1.69,0]), G.tri(R[0][i],R[1][i+1],R[1][i],[0,1.69,0]); }
   /* WHAT HE HOLDS: built standing up (y along it, the grip at 0), then laid into his fist: its axis goes along the grip (the thumb's way), its front down the fingers */
   const hold=(HA,fn)=>{ const W0=JB[HA], fc=add(W0,FIST); fn(p=>[fc[0]+p[0],fc[1]-p[2],fc[2]+p[1]],B(HA)); };
@@ -162,7 +182,7 @@ const VS_SKIN=`mat4 pmA=pmBone(aPS.x), pmB=pmBone(aPS.y); vec3 objectNormal=norm
 #ifdef USE_TANGENT
 vec3 objectTangent=vec3(tangent.xyz);
 #endif`;
-const FS_HEAD=`uniform sampler2D uGear; uniform vec4 uNum; uniform vec3 uKey; uniform float uPodLit; uniform float uFanLit; varying vec4 vPW; varying vec3 vC1; varying vec3 vC2; varying vec3 vC3; varying vec2 vPN;`;
+const FS_HEAD=`uniform sampler2D uGear; uniform vec4 uNum; uniform vec3 uKey; uniform float uPodLit; uniform float uFanLit; uniform float uFanDim; varying vec4 vPW; varying vec3 vC1; varying vec3 vC2; varying vec3 vC3; varying vec2 vPN;`;
 /* after color_fragment: the gear's weights in his colours (the vertex colour is the cloth's own shade), the number on his chest from the podium's atlas */
 const FS_GEAR=`{ float kd=vPW.w;
   if(kd>0.5&&kd<5.5){ vec4 g=texture2D(uGear,vPW.xy); vec3 c=(vC1*g.r+vC2*g.g+vC3*g.b)*0.84+vec3(0.70,0.71,0.73)*g.a+vec3(0.0085);
@@ -171,22 +191,23 @@ const FS_GEAR=`{ float kd=vPW.w;
     if(kd<1.5){ vec2 q=(vPN-uNum.xy)/uNum.zw; if(q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0){ float f=floor(vPW.z+0.5); vec4 t=texture2D(map,vec2((512.0+f*170.0+q.x*170.0)/1024.0,1.0-(384.0+(1.0-q.y)*128.0)/512.0)); diffuseColor.rgb=mix(diffuseColor.rgb,t.rgb*0.9,t.a); } }
 #endif
   }
-  if(kd>6.5) diffuseColor.rgb*=kd<7.5?0.30:(kd<9.5?0.55:0.2); }`;
+  if(kd>6.5&&kd<10.5) diffuseColor.rgb*=kd<7.5?0.30:(kd<9.5?0.55:0.2); }`;
 /* after emissivemap_fragment: the stage's lamps (front, above: the riders), the metal's and the glass's shine (a studio of lamps reflected), the skin's warmth, the screens */
-const FS_LIT=`{ float kd=vPW.w; vec3 nV=normal, vV=normalize(vViewPosition); float l=max(0.0,dot(nV,uKey)), fan=step(2.5,vPW.z);
+const FS_LIT=`{ float kd=vPW.w; vec3 nV=normal, vV=normalize(vViewPosition); float l=max(0.0,dot(nV,uKey)), fan=step(2.5,vPW.z); diffuseColor.rgb*=mix(1.0,uFanDim,fan);
   totalEmissiveRadiance+=diffuseColor.rgb*mix(uPodLit*(0.22+0.78*l),uFanLit*(0.35+0.65*pow(1.0-max(0.0,dot(nV,vV)),2.0)),fan);
-  if(kd>6.5&&kd<9.5){ vec3 r=reflect(-vV,nV); float up=r.y, band=smoothstep(0.55,0.9,up)*(0.6+0.4*sin(r.x*9.0+1.3)*sin(r.x*9.0+1.3)), hz=exp(-pow((up-0.08)*7.0,2.0))*0.35, fr=pow(1.0-max(0.0,dot(nV,vV)),3.0), sp=pow(max(0.0,dot(r,uKey)),48.0);
+  if((kd>6.5&&kd<9.5)||kd>10.5){ vec3 r=reflect(-vV,nV); float up=r.y, band=smoothstep(0.55,0.9,up)*(0.6+0.4*sin(r.x*9.0+1.3)*sin(r.x*9.0+1.3)), hz=exp(-pow((up-0.08)*7.0,2.0))*0.35, fr=pow(1.0-max(0.0,dot(nV,vV)),3.0), sp=pow(max(0.0,dot(r,uKey)),48.0);
     vec3 env=vec3(0.02)+vec3(1.0,0.96,0.88)*(band*1.6+hz)+vec3(1.0)*sp*3.0;
-    if(kd<7.5) totalEmissiveRadiance+=vColor*env*1.1+vColor*fr*0.4;
+    if(kd>10.5) totalEmissiveRadiance+=env*(0.030+0.26*fr)+vec3(1.0)*sp*0.45;   /* (the painted shell: a hard gloss) */
+    else if(kd<7.5) totalEmissiveRadiance+=vColor*env*1.1+vColor*fr*0.4;
     else if(kd<8.5) totalEmissiveRadiance+=env*(0.03+0.30*fr)*vec3(0.75,0.9,0.8)+vec3(1.0)*sp*1.2;
-    else totalEmissiveRadiance+=env*vec3(0.55,0.65,0.85)*(0.18+0.5*fr); }
+    else totalEmissiveRadiance+=env*mix(vec3(0.55,0.65,0.85),vColor*3.2,step(0.07,max(vColor.r,max(vColor.g,vColor.b))))*(0.18+0.5*fr); }
   if(kd>5.5&&kd<6.5) totalEmissiveRadiance+=diffuseColor.rgb*vec3(0.06,0.025,0.015);
-  if(kd>9.5) totalEmissiveRadiance+=vColor*0.5; }`;
+  if(kd>9.5&&kd<10.5) totalEmissiveRadiance+=vColor*0.5; }`;
 
 /* ---------------- who they are, from a name or a seat (the same man looks the same every time) ---------------- */
 const hsh=s=>{ let h=2166136261; s=String(s); for(let i=0;i<s.length;i++) h=Math.imul(h^s.charCodeAt(i),16777619)>>>0; h^=h>>>13; h=Math.imul(h,1540483477)>>>0; return (h^h>>>15)>>>0; };
 const SKIN=["#d7a58a","#c99376","#b98264","#e0b49a","#a8714f","#cf9f86","#8f5e43","#c08a6a","#6e4632","#e3bca2"], HAIR=["#2a1d14","#3b2a1e","#151110","#6b5a4a","#4a3526","#8a6a44","#1c1612","#a08766"];
-const TOPS=["#1c1d21","#2a2d33","#3b3f46","#1f2a3d","#4a3b2c","#3c4a2f","#5a1f22","#6b6f75","#2e3f5c","#8a8d91","#cfcfcc","#24344f","#2b2b2e","#5b4a3a"], PANTS=["#1d2738","#232323","#3a3a3a","#4a4234","#263248","#2f2f33","#1f2c44"];
+const TOPS=["#1c1d21","#2a2d33","#3b3f46","#1f2a3d","#4a3b2c","#3c4a2f","#5a1f22","#6b6f75","#2e3f5c","#8a8d91","#cfcfcc","#24344f","#2b2b2e","#5b4a3a"], FTOPS=TOPS.filter(c=>!/^#(8a8d91|cfcfcc|6b6f75)$/.test(c)), PANTS=["#1d2738","#232323","#3a3a3a","#4a4234","#263248","#2f2f33","#1f2c44"];
 const SHOES=["#d9d9d6","#1b1b1d","#5a5d62","#2b2b2e","#8c8f94"], CAPS=["#151517","#1e2b45","#7a1c1c","#cfcfcf","#2d3b2a","#3a2a1e","#16233a"];
 
 export function createMen(o){
@@ -198,10 +219,11 @@ export function createMen(o){
     const C=w.c.map(c=>new THREE.Color(c[0],c[1],c[2])), m=new THREE.Color(0.0116,0.0103,0.0103), e=bt===0?new THREE.Color(0.030,0.028,0.028):bt===1?new THREE.Color(0.052,0.052,0.056):(bt===2?new THREE.Color(0.02,0.02,0.02).lerp(C[2],0.30):new THREE.Color(0.02,0.02,0.02).lerp(C[1],0.30));
     [C[0],C[1],C[2],sw?C[1]:C[0],sw?C[0]:C[1],C[2],m,e,C[2]].forEach((c,i)=>PC[k*9+i].copy(c));
     const capC=(h>>>3)%3===0?[0.85,0.85,0.86]:(h>>>3)%3===1?[0.03,0.03,0.035]:[C[0].r,C[0].g,C[0].b];
-    buildMan(G,k,{lay:w.lay,skin:hexL(SKIN[h%8]),hair:hexL(HAIR[(h>>>5)%7]),stub:0.86+0.12*((h>>>9)%4)/3,cap:capC,metal:k===0?[1.0,0.70,0.22]:k===1?[0.80,0.82,0.86]:[0.74,0.42,0.20],tsc:k===0?1.12:k===1?1.0:0.94,
+    const helm=(OLD.cur()||{}).open?null:helmPaint(w.sty,w.c[0],w.c[1],w.c[2],yr);   /* (the open-face years keep the plain one) */
+    buildMan(G,k,{helm,lay:w.lay,skin:hexL(SKIN[h%8]),hair:hexL(HAIR[(h>>>5)%7]),stub:0.86+0.12*((h>>>9)%4)/3,cap:capC,metal:k===0?[1.0,0.70,0.22]:k===1?[0.80,0.82,0.86]:[0.74,0.42,0.20],tsc:k===0?1.12:k===1?1.0:0.94,
       shape:{sh:0.97+0.07*((h>>>12)%5)/4,bulk:0.96+0.08*((h>>>15)%5)/4,belly:0.97+0.06*((h>>>18)%3)/2,chest:0.98+0.05*((h>>>20)%3)/2,arm:0.97+0.06*((h>>>22)%3)/2}},lo);
-    FIG.push({k,h,fan:false,style:(h>>>24)%3,scale:0.955+0.075*((h>>>26)%5)/4,energy:0.75+0.25*((h>>>28)%4)/3,lean:(h>>>14)&1?1:-1,pl:o.places[k]}); }
-  fans.forEach((fn,i)=>{ const k=3+i, h=hsh("fan|"+(fn.seed|0)+"|"+i), pick=(a,sh)=>a[(h>>>sh)%a.length], top=hexL(pick(TOPS,2)), hood=((h>>>6)&3)===0, hwq=(h>>>8)%10, hw=hwq<4?0:hwq<7?1:hwq<9?2:3;
+    FIG.push({k,h,fan:false,helm:!!helm,style:(h>>>24)%3,scale:0.955+0.075*((h>>>26)%5)/4,energy:0.75+0.25*((h>>>28)%4)/3,lean:(h>>>14)&1?1:-1,pl:o.places[k]}); }
+  fans.forEach((fn,i)=>{ const k=3+i, h=hsh("fan|"+(fn.seed|0)+"|"+i), pick=(a,sh)=>a[(h>>>sh)%a.length], top=hexL(pick(FTOPS,2)), hood=((h>>>6)&3)===0, hwq=(h>>>8)%10, hw=hwq<4?0:hwq<7?1:hwq<9?2:3;
     const type=((h>>>12)%20), ty=type<9?0:type<12?1:type<15?3:type<17?2:type<19?4:5;   /* 0 films, 1 films high, 2 a fist, 3 claps, 4 watches, 5 both arms up */
     buildMan(G,k,{fan:true,skin:hexL(pick(SKIN,16)),hair:hexL(pick(HAIR,19)),stub:0.95,hv:0.98+0.04*((h>>>22)&1),top,top2:shade(top,0.9),hood,pants:hexL(pick(PANTS,23)),shoe:hexL(pick(SHOES,26)),sole:((h>>>27)&1)?[0.8,0.8,0.78]:[0.06,0.06,0.06],
       sleeve:hood||((h>>>28)&1)?9:0.19,hw,cap:hexL(pick(CAPS,29)),phone:ty<2?(((h>>>30)&1)&&ty===0?2:1):0,scr:[[0.16,0.24,0.50],[0.40,0.30,0.18],[0.14,0.18,0.30],[0.30,0.34,0.52]][(h>>>4)&3],
@@ -212,12 +234,12 @@ export function createMen(o){
   const NBT=NF*NB, TW=Math.min(NBT*3,1023), TH=Math.ceil(NBT*3/TW), bd=new Float32Array(TW*TH*4), bt=new THREE.DataTexture(bd,TW,TH,THREE.RGBAFormat,THREE.FloatType); bt.minFilter=bt.magFilter=THREE.NearestFilter; bt.generateMipmaps=false; bt.needsUpdate=true;
   for(let i=0;i<NBT;i++){ bd[i*12]=1; bd[i*12+5]=1; bd[i*12+10]=1; }
   const gear=gearTexture(yr,o.gearScale||1);
-  Object.assign(U,{uBone:{value:bt},uPC:{value:PC},uGear:{value:gear},uNum:{value:new THREE.Vector4(-0.098,1.225,0.196,0.150)},uKey:{value:new THREE.Vector3(0,0.5,0.86)},uPodLit:{value:0.2},uFanLit:{value:0.12}});
+  Object.assign(U,{uBone:{value:bt},uPC:{value:PC},uGear:{value:gear},uNum:{value:new THREE.Vector4(-0.098,1.225,0.196,0.150)},uKey:{value:new THREE.Vector3(0,0.5,0.86)},uPodLit:{value:0.2},uFanLit:{value:0.10},uFanDim:{value:o.dark?0.34:0.55}});
   const mat=new THREE.MeshLambertMaterial({vertexColors:true,map:o.map||null});
   mat.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U);
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+VS_HEAD).replace("#include <beginnormal_vertex>",VS_SKIN).replace("#include <begin_vertex>","vec3 transformed=mix((pmA*vec4(position,1.0)).xyz,(pmB*vec4(position,1.0)).xyz,aPS.z);");
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\n"+FS_HEAD).replace("#include <map_fragment>","").replace("#include <color_fragment>","#include <color_fragment>\n"+FS_GEAR).replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+FS_LIT); };
-  mat.customProgramCacheKey=()=>"mx-podium-men3";
+  mat.customProgramCacheKey=()=>"mx-podium-men4";
   const mesh=new THREE.Mesh(geo,mat); mesh.name="mx-podium-men"; mesh.frustumCulled=false;
 
   /* ---------------- the pose: nothing is made here, every vector and turn is one of these, written in place ---------------- */
@@ -248,20 +270,20 @@ export function createMen(o){
   const ph=(t,a,b)=>sstep(a,b,t);
   /* the plan: where the hands go in the chest's frame (origin at the chest joint) with the axis of what they hold and the elbow's pole; the turn, the lean and the bounce of the body */
   const P={pL:V(),aL:V(),poL:V(),pR:V(),aR:V(),poR:V(),up:0,shake:0,spray:0,drink:0,yaw:0,bob:0,look:0,nod:0}, w1=V(), w2=V(), w3=V();
-  const C_REST=[0.11,0.00,0.28], C_HIP=[0.27,-0.36,0.10], C_SIDE=[-0.24,-0.43,0.08], C_VUP=[-0.10,0.78,0.12], A_REST=[0.05,1,0.25], A_SIDE=[0.1,0.45,0.89], A_UP=[0,1,0.2], A_SPRAY=[0,0.62,1], A_DRINK=[0.05,-0.42,-0.9];
+  const C_REST=[0.11,0.00,0.28], C_HIP=[0.27,-0.36,0.10], C_SIDE=[-0.24,-0.43,0.08], C_VUP=[-0.10,0.78,0.12], C_VUPH=[-0.25,0.75,0.12], A_REST=[0.05,1,0.25], A_SIDE=[0.1,0.45,0.89], A_UP=[0,1,0.2], A_SPRAY=[0,0.62,1], A_DRINK=[0.05,-0.42,-0.9];
   const PO_REST=[0.9,-0.6,-0.4], PO_UPW=[1,0.15,0.35], PO_UPO=[1,-0.4,0.1], PO_SIDE=[-0.3,-1,-0.6], PO_V=[-1,0.2,0.3], PO_SH=[-0.8,-1,-0.1], PO_SP=[-0.7,-1,0], PO_DR=[-1,-0.4,0.4];
   function planRider(M,t){ const s=M.style, en=M.energy, k=M.k, d=k===0?0:k===1?0.35:0.65;
     const up=ph(t,0.55+d,1.35+d)*(1-ph(t,2.35+d*0.5,2.9+d*0.5)), pump=up*ph(t,1.5+d,1.7+d)*Math.sin((t-1.5-d)*7.5)*0.05*en, two=k===0&&s===1?up:0;
-    const shake=ph(t,2.45+d*0.4,2.75+d*0.4)*(1-ph(t,3.15+d*0.3,3.35+d*0.3)), spray=ph(t,3.15+d*0.3,3.45+d*0.3)*(1-ph(t,k===0?6.15:6.9,k===0?6.45:7.2)), drink=k===0?ph(t,6.2,6.6):0;
+    const shake=ph(t,2.45+d*0.4,2.75+d*0.4)*(1-ph(t,3.15+d*0.3,3.35+d*0.3)), spray=ph(t,3.15+d*0.3,3.45+d*0.3)*(1-ph(t,k===0?6.15:6.9,k===0?6.45:7.2)), drink=k===0&&!M.helm?ph(t,6.2,6.6):0, cheer=k===0&&M.helm?ph(t,6.3,6.9):0, VU=M.helm?C_VUPH:C_VUP;   /* (a man in his helmet does not drink: the bottle goes up beside the trophy, clear of the shell) */
     M.spray=spray*(drink>0.5?0:1);
     /* the trophy: at his chest, up (the winner over his head, the others up and out to the side), then down to his hip while the bottle works */
-    if(k===0) vset(w1,0.06,0.80+pump,0.10); else vset(w1,0.30,0.62+pump*0.6,0.10);
+    if(k===0) vset(w1,M.helm?0.22:0.06,(M.helm?0.77:0.80)+pump,0.10); else vset(w1,0.30,0.62+pump*0.6,0.10);
     vmix(P.pL,C_REST,w1,up); vmix(P.pL,P.pL,C_HIP,ph(t,2.35+d*0.5,2.9+d*0.5));
     if(k===0) vset(w2,0.06,1,0.08); else vset(w2,0.25,1,0.10); vmix(P.aL,A_REST,w2,up); vnrm(P.aL,P.aL); vmix(P.poL,PO_REST,k===0?PO_UPW:PO_UPO,up); vnrm(P.poL,P.poL);
     /* the bottle: at his side (the winner's V: up with the trophy), shaken in front of the chest, sprayed forward and up along his look, to the mouth */
-    vmix(P.pR,C_SIDE,C_VUP,two); vset(w1,-0.05,0.02+Math.sin(t*41)*0.055*shake*en,0.33); vmix(P.pR,P.pR,w1,shake); vset(w1,-0.24,0.20+0.06*Math.sin(t*2.3+k),0.44); vmix(P.pR,P.pR,w1,spray); vset(w1,-0.01,0.36,0.19); vmix(P.pR,P.pR,w1,drink);
-    vmix(P.aR,A_SIDE,A_UP,two); vnrm(P.aR,P.aR); vset(w1,0.12,0.95+0.15*Math.sin(t*41),0.25); vmix(P.aR,P.aR,w1,shake); vnrm(P.aR,P.aR); vmix(P.aR,P.aR,A_SPRAY,spray); vnrm(P.aR,P.aR); vmix(P.aR,P.aR,A_DRINK,drink); vnrm(P.aR,P.aR);
-    vmix(P.poR,PO_SIDE,PO_V,two); vmix(P.poR,P.poR,PO_SH,shake); vmix(P.poR,P.poR,PO_SP,spray); vmix(P.poR,P.poR,PO_DR,drink); vnrm(P.poR,P.poR);
+    vmix(P.pR,C_SIDE,VU,two); vset(w1,-0.05,0.02+Math.sin(t*41)*0.055*shake*en,0.33); vmix(P.pR,P.pR,w1,shake); vset(w1,-0.24,0.20+0.06*Math.sin(t*2.3+k),0.44); vmix(P.pR,P.pR,w1,spray); vset(w1,-0.01,0.36,0.19); vmix(P.pR,P.pR,w1,drink); vmix(P.pR,P.pR,VU,cheer);
+    vmix(P.aR,A_SIDE,A_UP,two); vnrm(P.aR,P.aR); vset(w1,0.12,0.95+0.15*Math.sin(t*41),0.25); vmix(P.aR,P.aR,w1,shake); vnrm(P.aR,P.aR); vmix(P.aR,P.aR,A_SPRAY,spray); vnrm(P.aR,P.aR); vmix(P.aR,P.aR,A_DRINK,drink); vnrm(P.aR,P.aR); vmix(P.aR,P.aR,A_UP,cheer); vnrm(P.aR,P.aR);
+    vmix(P.poR,PO_SIDE,PO_V,two); vmix(P.poR,P.poR,PO_SH,shake); vmix(P.poR,P.poR,PO_SP,spray); vmix(P.poR,P.poR,PO_DR,drink); vmix(P.poR,P.poR,PO_V,cheer); vnrm(P.poR,P.poR);
     P.up=up; P.shake=shake; P.spray=spray; P.drink=drink;
     /* where he turns while he sprays: the winner over the people and to each side, the others at him; the knees with the shaking */
     P.yaw=k===0?spray*Math.sin((t-3.3)*0.55*PI)*0.55:spray*((k===1?0.71:-0.71)+0.25*Math.sin((t-3.3)*1.7+k)); P.yaw+=0.06*Math.sin(t*0.7+k*2.1);

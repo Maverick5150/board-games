@@ -421,7 +421,7 @@ function create0(host,hooks){
   /* two rows on the gate (gateRows): the front row are the riders who get away first, in the race's own start order (a race not yet dropped: looked up once on a copy of it, a few ms; the race itself is not touched), so nobody in the
      second row has to come through the first and the picture and the timing table agree from the drop. Inside the front row they stand by their gate picks (as in every other race: the start order across it is a mixed one); behind each
      of them stands somebody who gets away at least a dozen places after him, so the second row never closes up on the first */
-  function rowsByStart(G0){ if(!GRID||GRID.rows<2||!slOn()) return; let o=null;
+  function rowsByStart(G0,on){ if(!GRID||GRID.rows<2||!(on||slOn())) return; let o=null;   /* (on: G0 has the gate start, when it is not the race on the track yet) */
     try{ let g=G0; if(!(g.tm.start&&g.tm.start.ord)){ g=JSON.parse(JSON.stringify(G0)); MX.Race.apply(g,{t:"drop"}); let n=0; while(!(g.tm.start&&g.tm.start.ord)&&n++<40) MX.Race.step(g); } o=g.tm.start&&g.tm.start.ord; }catch(e){ o=null; }
     if(!o||o.length!==N) return; const lat=GRID.lat.slice(), back=GRID.back.slice().sort((a,b)=>a-b), per=GRID.back.filter(b=>!b).length;
     if(per<1) return; const sl=lat.filter((l,k)=>!GRID.back[k]).sort((a,b)=>(Math.abs(a)-Math.abs(b))||(b-a)), at=[]; o.slice(0,per).sort((a,b)=>a-b).forEach((st,q)=>{ at[o.indexOf(st)]=sl[q]; });
@@ -805,7 +805,10 @@ function create0(host,hooks){
   /* a new race, the drop, another world: the show is over, the race's own riders are back and the spare set goes */
   function castStop(why){ if(castT){ clearTimeout(castT); castT=0; } if(!HOMES&&!CAST) return; try{ if(HOMES&&SHOW) SHOW.stop(why||"race"); }catch(e){} if(HOMES){ try{ clipSeek(false); }catch(e){} castBack(); } castDrop(); }
   /* N1: a replay that begins in the first seconds after the gate, before the picture cuts to it: the plan the field rode those seconds by (r3d-zip.js ahead), thought out in small bites by the men of that race; true: it is there, or there is nothing to do */
-  function startSoon(sp,ms){ try{ const G=sp.G||liveG(); if(!C||!G||sp.only&&sp.only.length) return true; const live=G===liveG(), its=!!CAST&&CAST.G===G; if(!live&&(!its||CAST.GRID&&CAST.GRID.rows>=2&&!CAST.rows)) return true; const go=()=>ZP.ahead(G,ms/1000,3)&&LAY.soon(ZP.soon());
+  function startSoon(sp,ms){ try{ const G=sp.G||liveG(); if(!C||!G||sp.only&&sp.only.length) return true; const live=G===liveG(); let its=!!CAST&&CAST.G===G;
+      if(!live&&!its&&!HOMES&&castOf(G)&&castMake(G)) its=!!CAST&&CAST.G===G;   /* (2026-12-28, the owner: a replay of a start keeps the distances the race had: another race's riders are made now, as the cut would make them, and the plan their start was ridden by is thought out before the clip runs) */
+      if(!live&&its&&!HOMES&&CAST.GRID&&CAST.GRID.rows>=2&&!CAST.rows){ const was=setNow(); setPut(CAST); try{ CAST.rows=true; rowsByStart(G,!!(G.tm&&G.tm.lc)); } finally{ setPut(was); } }   /* (two rows: placed by the start order now, as the cut would, so the plan is made for the rows they will stand in) */
+      if(!live&&(!its||CAST.GRID&&CAST.GRID.rows>=2&&!CAST.rows)) return true; const go=()=>ZP.ahead(G,ms/1000,3)&&LAY.soon(ZP.soon());
       const s=live?HOMES:HOMES&&HOMES.G===G?null:CAST; if(!s) return go(); const was=setNow(); setPut(s); try{ return go(); } finally{ setPut(was); } }catch(e){ return true; } }
   V.showOver=function(){ try{ castStop("show"); }catch(e){} };   /* (show-ui.js: a show has ended) */
   function liveOn(G){ LIVE={G:G,walk:walkOf(G),clock:()=>0,ct:-1,rate:1,yk:-1,yw:[],ord:null}; const L=G.tm&&G.tm.rv; rvOf=null; if(L&&L.length){ rvOf={}; L.forEach(x=>{ rvOf[x[0]+"|"+x[1]]=x[2]; }); } }
@@ -1356,6 +1359,7 @@ function create0(host,hooks){
     // [/hook:relod]
     if(CAMS.shot){ if(world.ctx.skyMesh) world.ctx.skyMesh.position.copy(cam.position); if(LOOK.shadows) LOOK.fitShadow(cam,CAMS.target); }   /* the sky follows the lens; the shadow box follows the action */
     phonePieces();   /* number 33 */
+    if(INTV&&INTV.on){ const M=look&&look.mood, P=LOOK.post; INTV.wet=M&&M.rain>0?M.wet||0:0; INTV.film=P&&P.phone&&P.flags&&P.flags.tone==="race"?1:0; }   /* (the light on Victoria fits the weather and the picture's film: r3d-lady-b.js) */
     LOOK.face=ladyWant&&ivOn();   /* (the reporter's face fills the picture: no grainy corner shading on her skin) */ LOOK.frame(cam,CAMS.target,dt,tw,subjectDist());   /* the camera-relative lights (rim, kick) and the depth of field's focus (r3d-look.js) */
     tags();
     // [hook:sound]
