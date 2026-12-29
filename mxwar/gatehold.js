@@ -117,12 +117,12 @@
     if (!key || p.getAttribute("data-ph") === key) return; p.setAttribute("data-ph", key);
     var old = p.querySelector(".gh-ph"), img = new Image(), d = document.createElement("div");
     d.className = "gh-ph"; img.alt = ""; img.decoding = "async"; img.onload = function () { if (p.getAttribute("data-ph") !== key) return; if (old && old.parentNode) old.parentNode.removeChild(old); var n = p.querySelector(".gh-n"); p.insertBefore(d, n); void d.offsetWidth; d.classList.add("is-on"); };
-    img.onerror = function () { }; d.appendChild(img); img.src = BASE + "art/hold/" + key + ".webp?g=152"; }
+    img.onerror = function () { }; d.appendChild(img); img.src = BASE + "art/hold/" + key + ".webp?g=193"; }
   var CACHE = {};
   function idOf(c, ctx) { return (c.venue || "") + "|" + (c.date || "") + "|" + (ctx && ctx.series || ""); }
   G.GateHold = {
     /* warm(c, ctx): chooses and fetches the round's picture before the 3D world's build begins (which keeps the page's thread busy): cal() then has it at once */
-    warm: function (c, ctx) { c = c || {}; if (!ctx || !ctx.series) return; var id = idOf(c, ctx); if (id in CACHE) return; CACHE[id] = ""; pickKey(c, ctx, function (k) { CACHE[id] = k; if (k) { var i = new Image(); i.src = BASE + "art/hold/" + k + ".webp?g=152"; } }); },
+    warm: function (c, ctx) { c = c || {}; if (!ctx || !ctx.series) return; var id = idOf(c, ctx); if (id in CACHE) return; CACHE[id] = ""; pickKey(c, ctx, function (k) { CACHE[id] = k; if (k) { var i = new Image(); i.src = BASE + "art/hold/" + k + ".webp?g=193"; } }); },
     paint: function (host, title, sub, day) {
       if (!host) return; css();
       var key = day ? "day|" + (title || "") : "night", p = host.querySelector(".gh-p");

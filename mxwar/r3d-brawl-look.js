@@ -123,7 +123,7 @@ function helmGeo(cA,cB,cG,pt){   /* (pt(x, y, z, part): the colour the rider's o
 /* THE HELMET THAT COMES OFF, as he wore it: the helmet team's shape (r3d-helmet.js addModernHelmet, the Fire TV tier, about 1,500 triangles), its colours put in the vertices here (the team's shader
    paints the worn one): the shell in his first colour, the lower front and the chin bar in the second with a dark line between, the peak in the second with a dark underside, a strap and goggle frame, a mirror lens.
    Its normals are the helmet team's own (hard edges between patches). The seasons of the open-face helmet keep helmGeo below. */
-const HPART={JERSEY:0,SLEEVE:1,GLOVE:2,PANTS:3,BOOT:4,GEAR:5,SHELL:6,TRIM:7,STRAP:8,LENS:9,CHIN:10,FRAME:11};   /* (r3d-rider-model.js PART) */
+export const HPART={JERSEY:0,SLEEVE:1,GLOVE:2,PANTS:3,BOOT:4,GEAR:5,SHELL:6,TRIM:7,STRAP:8,LENS:9,CHIN:10,FRAME:11};   /* (r3d-rider-model.js PART) */
 /* its paint: the helmet team's (r3d-helmet.js HELM_FS_PAINT, the shader that paints the worn one) for each vertex, the big areas only: the shell's design (one of six, chosen by the same hash of his style and colours),
    the vents' black scoops, the eye port; the peak's colours; the strap's mean; the goggle frame; the lens's coating. (Thin pinstripes and the woven strap are finer than a vertex here: left out, never speckled.) */
 const f32=Math.fround, fr=x=>x-Math.floor(x), mixc=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t], St=d=>sst(-0.0015,0.0015,d), lumc=c=>0.3*c[0]+0.6*c[1]+0.1*c[2];
@@ -131,7 +131,7 @@ const satc=c=>{ const mx=Math.max(c[0],c[1],c[2]); return mx>1e-4?(mx-Math.min(c
 function apH(x,y,z){ const qx=((x|0)+32768)>>>0, qy=((y|0)+32768)>>>0, qz=((z|0)+32768)>>>0; let h=(Math.imul(qx,1597334677)^Math.imul(qy,3812015801|0)^Math.imul(qz,2798796415|0))>>>0;   /* (r3d-rider-apparel.js apH, bit for bit) */
   h^=h>>>15; h=Math.imul(h,2246822519|0)>>>0; h^=h>>>13; h=Math.imul(h,3266489917|0)>>>0; h^=h>>>16; return (h&16777215)*5.9604645e-8; }
 const LOUD=[[1.0,0.80,0.02],[0.20,1.0,0.10],[1.0,0.30,0.01],[0.05,0.70,1.0],[1.0,0.06,0.40]], LENSM=[[0.56,0.085,0.002],[0.004,0.050,0.47],[0.42,0.015,0.25],[0.05,0.020,0.48],[0.58,0.04,0.012],[0.006,0.25,0.003],[0.015,0.11,0.40]], LANY=[0,0,4,4,1,2,3,5,6,0];
-function helmPaint(sty,C1,C2,C3,year){
+export function helmPaint(sty,C1,C2,C3,year){
   const c1=C1.map(f32), c2=C2.map(f32), c3=C3.map(f32), hp=(sty>>10)&3, hel=(sty>>4)&15, HA=hp===0?c1:hp===1?c2:c3, HB=hp===0?c2:c1, HC=hp===2?c2:c3;
   const hr=apH(sty&4095,Math.floor(f32(c1[0]*255))+256*Math.floor(f32(c1[1]*255)),Math.floor(f32(c2[2]*255))+256*Math.floor(f32(c3[0]*255))), hr2=fr(hr*7.31+0.13), hr3=fr(hr*13.7+0.41), hr5=fr(hr*5.83+0.29);
   const e80=year>1977.5&&year<1990, fluo=!(year>0.5)||year>1985.5; let dsn=e80?(hr<0.45?5:(hr<0.75?3:0)):Math.floor(hr*6); if(!e80&&dsn===5) dsn=Math.floor(hr3*5);

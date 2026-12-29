@@ -70,7 +70,9 @@ export function speedwayStands(THREE,root,ctx,E){
       const rf=keepAt-keepW/2+(k+0.5+j)/nL*keepW, two=rr>0.72, sp=two?dRf(PR.roof[2],rf,2.8):0;
       for(const o2 of two?[-sp,sp]:[0]){ const p=at(PR.roof[2],rf+o2); bank(p[0],PR.roof[3]-2.0-(two?0.4:0),p[1],two?bw*0.8:bw,cx,cz,m); } }
     for(const c of cams) LS.push({x:c[0],y:41.0,z:c[1],s:1.1,r:1.0,g:0.12,b:0.08,k:0,a:0.5});   /* (the red tally lights of the cameras) */ }
-  const lamps=list=>{ if(gm) return gm; (list||[]).forEach(g=>bank(g[0],g[1],g[2],Math.max(2.5,g[3]*0.3),cx,cz-40)); if(!LS.length) return null;
+  /* a light tower of the infield: a glow at each of its floodlights (g[4], r3d-world.js), one soft halo round the head; no star and no cone of haze: against the open sky they stood beside the mast like a white sail */
+  const tower=g=>{ const n=g[4].length; for(const p of g[4]) LS.push({x:p[0],y:p[1],z:p[2],s:1.9,r:1.0,g:0.95,b:0.86,k:0,a:0.34}); LS.push({x:g[0],y:g[1],z:g[2],s:34,r:LC[0],g:LC[1],b:LC[2],k:BLM?0:6,a:BLM?0.012:0.045},{x:g[0],y:g[1],z:g[2],s:13,r:1.0,g:0.95,b:0.88,k:0,a:(BLM?0.018:0.05)*Math.min(1.2,n/8)}); };
+  const lamps=list=>{ if(gm) return gm; (list||[]).forEach(g=>g[4]?tower(g):bank(g[0],g[1],g[2],Math.max(2.5,g[3]*0.3),cx,cz-40)); if(!LS.length) return null;
     gm=glowSprites(glowBake(),LS,U); gm.name="mx-glows"; root.add(gm); ctx.glowMesh=gm; return gm; };
   const frame=(dt,tw,cam,T,lap,len,num,RST,Li,done)=>{ CR.frame(dt,tw,T,lap,len,RST,Li,done); U.uTime.value=tw%3600; };
   return {frame:frame,crowd:crowdObjs,lamps:lamps};

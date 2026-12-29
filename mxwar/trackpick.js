@@ -188,7 +188,7 @@ function years(o){
         pic:function(){ var q=null, kq=0, k, q1, n=tw?s.rounds:1, f=[["Opens at",X.o||"\u2014"],["Rounds",String(s.rounds)],["Champion",s.champion||"\u2014"]];
           for(k=0;k<n;k++){ q1=pic(s.id,k); if(!q1) continue; if(!q||(!q.src&&q1.src)){ q=q1; kq=k; } if(q1.real){ q=q1; kq=k; break; } }   /* (class2: a smaller class's first round whose twin's course is traced, else its first with a twin) */
           if(!q) return {src:"",facts:f,cap:"",rd:X.t}; var rw=kq?"round "+(kq+1):"the opening round";
-          return {src:q.src,small:q.small,sharp:q.sharp,sid:q.sid,i:q.i,x:q.x,facts:f,rd:X.t,cap:q.real?"The real "+(q.place||X.o||"opening")+" track of "+s.year+", "+rw+", photographed from the air in the game.":(q.place||X.o||"The opening round")+", "+s.year+": "+rw+"'s track as the game builds it."}; }}; });
+          return {src:q.src,small:q.small,sharp:q.sharp,sid:q.sid,i:q.i,x:q.x,facts:f,rd:X.t,cap:q.real?"The real "+(q.place||X.o||"opening")+" track of "+s.year+", "+rw+", photographed "+(q.kind===CK.s||q.kind===CK.d?"from the stands":q.kind===CK.h?"from the infield":"from the air")+" in the game.":(q.place||X.o||"The opening round")+", "+s.year+": "+rw+"'s track as the game builds it."}; }}; });
     open({items:items,start:start,eyebrow:o.eyebrow||"Choose the year",pickLabel:o.pickLabel||"Race this season",onPick:o.onPick,onClose:o.onClose,refocus:o.refocus}); return true; });
 }
 MX.TrackPick={fill:fill,ready:ready,info:info,rounds:rounds,years:years,close:function(){ if(OPEN) OPEN.close(true); },isOpen:function(){ return !!OPEN; },dir:DIR};

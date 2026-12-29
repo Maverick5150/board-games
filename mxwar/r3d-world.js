@@ -202,6 +202,57 @@ export function flagTex(kind){
 
 /* (outdoors - the land, the trees, the people, the fences, the horizon and the sky of every national - is r3d-outdoor.js: brief 112) */
 
+/* the infield's grass from near by (2026-12-29; it was one smooth yellow-green felt that met the dirt in a hard line): lush and dry patches, blades that show within some 25 m, bare sand here and there; along the
+   track the grass is worn away in ragged patches before the dirt's own edge comes (a picture of the course, drawn once: wide strokes over narrow ones) */
+function infieldGrass(m,C,B,lo){
+  const n=lo?256:512, cv=canvas(n,n), x=cv.getContext("2d"), kx=n/B[2], kz=n/B[3]; x.fillStyle="#000"; x.fillRect(0,0,n,n); x.lineJoin=x.lineCap="round";
+  const run=(X,Z,HW,N,closed)=>{ const st=Math.max(1,Math.round(2/C.ds)); for(let k=0;k<8;k++){ x.beginPath(); for(let i=0;i<N;i+=st){ const a=(X[i]-B[0])*kx, b=(Z[i]-B[1])*kz; if(i) x.lineTo(a,b); else x.moveTo(a,b); } if(closed) x.closePath(); x.lineWidth=(2*HW[0]+0.5+(7-k)*1.5)*(kx+kz)/2; x.strokeStyle="rgba(255,255,255,0.27)"; x.stroke(); } };
+  run(C.x,C.z,C.hw,C.N,true); if(C.S&&C.S.n) run(C.S.x,C.S.z,C.S.hw,C.S.n,false);
+  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.NoColorSpace; t.flipY=false; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
+  const U={uWear:{value:t},uWB:{value:new THREE.Vector4(B[0],B[1],1/B[2],1/B[3])}};
+  m.customProgramCacheKey=()=>"infield"+(lo?1:0);
+  m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U);
+    sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec2 vIG;").replace("#include <begin_vertex>","#include <begin_vertex>\nvIG=(modelMatrix*vec4(position,1.0)).xz;");
+    /* the TV's own setting: the same colours from three looks into the lawn's picture, no noise to reckon */
+    if(lo){ sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nvarying vec2 vIG; uniform sampler2D uWear; uniform vec4 uWB;").replace("#include <color_fragment>",`#include <color_fragment>
+{ vec2 p=vIG; float a=clamp((texture2D(map,p*0.0061).g-0.62)*2.6,0.0,1.0), b=clamp((texture2D(map,p*0.047+0.3).g-0.62)*2.6,0.0,1.0), lv=dot(diffuseColor.rgb,vec3(0.3,0.6,0.1))/0.185;
+  vec3 g=mix(vec3(0.074,0.112,0.031),vec3(0.165,0.142,0.066),smoothstep(0.30,0.80,a*0.6+b*0.4))*(0.35+0.70*lv);
+  vec2 w=(p-uWB.xy)*uWB.zw; float we=(w.x>0.0&&w.x<1.0&&w.y>0.0&&w.y<1.0)?texture2D(uWear,w).r:0.0;
+  diffuseColor.rgb=mix(g,vec3(0.205,0.140,0.086)*(0.60+0.45*b),smoothstep(0.62,0.82,we*0.80+(b-0.5)*0.42)); }`); return; }
+    sh.fragmentShader=sh.fragmentShader.replace("#include <common>",`#include <common>
+varying vec2 vIG; uniform sampler2D uWear; uniform vec4 uWB;
+float igH(vec2 p){ p=fract(p*vec2(0.1031,0.1137)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
+float igN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(igH(i),igH(i+vec2(1.0,0.0)),f.x),mix(igH(i+vec2(0.0,1.0)),igH(i+vec2(1.0,1.0)),f.x),f.y); }`).replace("#include <color_fragment>",`#include <color_fragment>
+{ vec2 p=vIG; float fw=max(length(dFdx(p)),length(dFdy(p))), a=igN(p*0.055+3.1), b=igN(p*0.31), c=igN(p*1.7), near=clamp(1.0-fw*9.0,0.0,1.0), mid=clamp(1.0-fw*2.2,0.0,1.0);
+  float bl=mix(0.5,igN(vec2(p.x*26.0+b*3.0,p.y*9.0))*0.62+igN(p*37.0)*0.38,near), cl=mix(0.5,c*0.6+igN(p*4.3)*0.4,mid);
+  float lv=dot(diffuseColor.rgb,vec3(0.3,0.6,0.1))/0.185, dry=smoothstep(0.42,0.78,a*0.62+b*0.38+(cl-0.5)*0.35);
+  vec3 g=mix(vec3(0.074,0.112,0.031),vec3(0.165,0.142,0.066),dry)*(0.62+0.38*lv)*(0.50+0.62*cl)*(0.42+1.16*bl);
+  vec2 w=(p-uWB.xy)*uWB.zw; float we=(w.x>0.0&&w.x<1.0&&w.y>0.0&&w.y<1.0)?texture2D(uWear,w).r:0.0;
+  float bare=smoothstep(0.66,0.84,we*0.80+(cl-0.5)*0.52+(b-0.5)*0.30+(bl-0.5)*0.12+smoothstep(0.80,0.92,a)*0.30);
+  diffuseColor.rgb=mix(g,vec3(0.205,0.140,0.086)*(0.62+0.45*cl)*(0.72+0.56*bl),bare); }`); };
+}
+/* ---------------- the cabbage palms of the speedway's infield (2026-12-29: they were seven green cones on a stick): a thin trunk that leans and bends a little, ringed by its old leaves, and a round
+   crown: young leaves standing up, the full ones arching out, the old brown ones hanging. A leaf is a folded strip that sinks under its own weight, its fingers cut out of a small picture; lit as one ball, not as flat paper ---------------- */
+function palmTree(lo){
+  const P=[],N=[],U=[],K=[], H=9.4, R=rngf(77), tri=(a,b,c)=>{ for(const v of [a,b,c]){ P.push(v[0],v[1],v[2]); N.push(v[3],v[4],v[5]); U.push(v[6],v[7]); K.push(v[8],v[9],v[10]); } }, nrm=(x,y,z)=>{ const l=Math.hypot(x,y,z)||1; return [x/l,y/l,z/l]; };
+  const bx=t=>0.55*t*t, bz=t=>-0.22*Math.sin(t*2.2), G=lo?6:9, n=lo?6:9, c0=lin("#6e5a45"), c1=lin("#8d7a62");
+  const ring=k=>{ const t=k/n, r=0.30-0.10*Math.min(1,t*1.6)+(t>0.86?0.10*(t-0.86)/0.14:0)+(k===0?0.10:0), m=k%2?0.82:1, o=[]; for(let i=0;i<=G;i++){ const a=i/G*Math.PI*2, c=Math.cos(a), s=Math.sin(a), q=nrm(c,0.05,s); o.push([bx(t)+c*r,H*t,bz(t)+s*r,q[0],q[1],q[2],0.03,0.02,(c0[0]+(c1[0]-c0[0])*t)*m,(c0[1]+(c1[1]-c0[1])*t)*m,(c0[2]+(c1[2]-c0[2])*t)*m]); } return o; };
+  for(let k=0;k<n;k++){ const A=ring(k), B=ring(k+1); for(let i=0;i<G;i++){ tri(A[i],B[i],B[i+1]); tri(A[i],B[i+1],A[i+1]); } }
+  /* the crown: [leaves, how steep they start, how far they sink, length, colour] from the top down */
+  const cx=bx(1), cy=H+0.05, cz=bz(1), TI=lo?[[4,1.15,1.1,2.3,"#7fa04a"],[6,0.62,1.35,2.9,"#5f8a3a"],[5,0.05,1.2,2.8,"#4c7431"],[3,-0.55,0.7,2.1,"#74663f"]]:[[6,1.22,1.0,2.2,"#86a850"],[9,0.80,1.30,2.8,"#6a953f"],[10,0.34,1.40,3.1,"#567f35"],[8,-0.12,1.15,2.8,"#476c2e"],[6,-0.70,0.65,2.1,"#796b47"]], sg=lo?3:5;
+  TI.forEach((T,q)=>{ const col=lin(T[4]); for(let i=0;i<T[0];i++){ const a=(i+0.5*(q%2)+(R()-0.5)*0.55)/T[0]*Math.PI*2, e0=T[1]+(R()-0.5)*0.24, L=T[3]*(0.88+R()*0.26), dr=T[2]*(0.85+R()*0.3), W=0.62*(0.9+R()*0.2), v=0.86+R()*0.28, ca=Math.cos(a), sa=Math.sin(a), PT=[]; let x=0.12, y=0;
+      for(let k=0;k<=sg;k++){ const t=k/sg, e=e0-dr*t*t*0.9-dr*0.12*t; if(k){ x+=Math.cos(e)*L/sg; y+=Math.sin(e)*L/sg; } const w=W*Math.pow(Math.sin(Math.PI*(0.10+0.86*t)),0.75), f=0.34*w, sh=0.42+0.58*Math.min(1,t*1.7), O=[];
+        for(const sd of [-1,0,1]){ const X=cx+ca*x-sa*sd*w, Y=cy+y-(sd?f:0), Z=cz+sa*x+ca*sd*w, m=nrm(X-cx,(Y-cy)*0.9+1.1,Z-cz), g=v*sh*(sd?1:0.92); O.push([X,Y,Z,m[0],m[1],m[2],0.5+sd*0.47,0.04+0.94*t,col[0]*g,col[1]*g,col[2]*g]); } PT.push(O); }
+      for(let k=0;k<sg;k++) for(let d=0;d<2;d++){ const A=PT[k][d],B=PT[k][d+1],C2=PT[k+1][d],D=PT[k+1][d+1]; tri(A,C2,D); tri(A,D,B); } } });
+  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); g.setAttribute("normal",new THREE.Float32BufferAttribute(N,3)); g.setAttribute("uv",new THREE.Float32BufferAttribute(U,2)); g.setAttribute("color",new THREE.Float32BufferAttribute(K,3)); return g;
+}
+/* the leaf's picture: the rib from the foot (below) to the tip, its fingers slanting out to both sides, each a thin blade; the lower left corner is full (the trunk's own piece of it) */
+function palmMat(lo){
+  const w=lo?64:128, h=lo?128:256, cv=canvas(w,h), x=cv.getContext("2d"), R=rngf(9); x.clearRect(0,0,w,h); x.fillStyle="#fff"; x.fillRect(0,h*0.955,w*0.09,h*0.045); x.fillRect(w*0.475,h*0.02,w*0.05,h*0.96);
+  const nf=lo?15:26; for(const sd of [-1,1]) for(let i=0;i<nf;i++){ const t=(i+0.3)/nf, y0=h*(0.93-0.90*t), l=w*0.47*(0.72+0.28*Math.sin(Math.PI*Math.min(1,t*1.1+0.1))), up=h*(0.07+0.05*t), b=h/nf*0.62*(1-0.25*t), v=208+R()*47|0; x.fillStyle="rgb("+v+","+v+","+v+")"; x.beginPath(); x.moveTo(w/2,y0+b/2); x.quadraticCurveTo(w/2+sd*l*0.55,y0-up*0.35+b*0.45,w/2+sd*l,y0-up); x.quadraticCurveTo(w/2+sd*l*0.5,y0-up*0.55-b*0.45,w/2,y0-b/2); x.fill(); }
+  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=lo?1:4; t.generateMipmaps=true; t.minFilter=THREE.LinearMipmapLinearFilter;
+  return new THREE.MeshLambertMaterial({vertexColors:true,map:t,alphaTest:0.32,side:THREE.DoubleSide});
+}
 /* ---------------- the speedway infield (Daytona-style): flat sandy infield, the banked oval, a grandstand, light towers, palms, a lake ---------------- */
 function speedway(C,look,q,root,ctx){
   const [x0,x1,z0,z1]=C.layout.floor||[-150,90,-40,125], cx=(x0+x1)/2, cz=(z0+z1)/2;
@@ -230,20 +281,25 @@ function speedway(C,look,q,root,ctx){
   for(let i=0;i<P.count;i++){ const x=P.getX(i), z=P.getZ(i); P.setY(i,hf(x,z)-0.15); const n=fbm(x/50,z/50,3); const c=mixc(g1,g2,n*0.8); cl[i*3]=c[0]; cl[i*3+1]=c[1]; cl[i*3+2]=c[2]; }
   g.setAttribute("color",new THREE.BufferAttribute(cl,3)); g.computeVertexNormals();
   const gt=grassTex(q.lo); gt.repeat.set(W/12,D/12);
-  { const ig=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:gt,vertexColors:true})); ig.receiveShadow=true; root.add(ig); }
+  { const mt=new THREE.MeshLambertMaterial({map:gt,vertexColors:true}); infieldGrass(mt,C,[x0-60,z0-60,x1-x0+120,z1-z0+120],!!q.lo); const ig=new THREE.Mesh(g,mt); ig.receiveShadow=true; root.add(ig); }
   /* the lake (north of the track) */
   const lake=new THREE.Mesh(new THREE.CircleGeometry(160,40),new THREE.MeshLambertMaterial({color:0x0a1a2c,emissive:0x02060c}));
   lake.rotation.x=-Math.PI/2; lake.scale.set(1.6,1,1); lake.position.set(cx+60,0.02,cz-220); root.add(lake);
   /* palms and light towers round the track */
   const R=rngf(4242), palms=[], towers=[];
   for(let k=0;k<400&&palms.length<(q.lo?30:70)-(EX?5:0);k++){ const x=cx+(R()-0.5)*520, z=cz+(R()-0.5)*360; if(!clear(C,x,z,12)||EX&&(EX.near(x,z)<7||EX.yard(x,z))) continue; palms.push([x,z,0.8+R()*0.6]); }
-  const palm=merge([xf(paint(new THREE.CylinderGeometry(0.22,0.34,9,6),lin("#6b5238")),0,4.5,0)].concat([0,1,2,3,4,5,6].map(i=>{ const g2=paint(new THREE.ConeGeometry(0.7,4.2,4),lin("#3c6b2c")); g2.rotateZ(Math.PI/2.2); g2.translate(2.0,0,0); g2.rotateY(i/7*Math.PI*2); g2.translate(0,9,0); return g2; })));
-  const pm=new THREE.InstancedMesh(palm,new THREE.MeshLambertMaterial({vertexColors:true}),palms.length), M=new THREE.Matrix4(), Q=new THREE.Quaternion(), V=new THREE.Vector3(), S=new THREE.Vector3();
+  const palm=palmTree(!!q.lo), pm=new THREE.InstancedMesh(palm,palmMat(!!q.lo),palms.length), M=new THREE.Matrix4(), Q=new THREE.Quaternion(), V=new THREE.Vector3(), S=new THREE.Vector3();
   palms.forEach((p,i)=>{ Q.setFromAxisAngle(new THREE.Vector3(0,1,0),p[0]); V.set(p[0],0,p[1]); S.set(p[2],p[2],p[2]); M.compose(V,Q,S); pm.setMatrixAt(i,M); }); pm.instanceMatrix.needsUpdate=true; root.add(pm);
   const glows=[];
-  for(let i=0;i<10;i++){ const a=i/10*Math.PI*2, x=cx+Math.cos(a)*150, z=cz+Math.sin(a)*95; if(!clear(C,x,z,8)||EX&&(EX.near(x,z)<6||EX.yard(x,z))) continue; towers.push([x,z]); glows.push([x,31,z,10]); }
-  const tg=paint(new THREE.CylinderGeometry(0.35,0.5,30,6),lin("#3a3c44")); tg.translate(0,15,0);
-  const tm=new THREE.InstancedMesh(tg,new THREE.MeshLambertMaterial({vertexColors:true}),Math.max(1,towers.length)); towers.forEach((t,i)=>{ M.makeTranslation(t[0],0,t[1]); tm.setMatrixAt(i,M); }); tm.instanceMatrix.needsUpdate=true; root.add(tm);
+  for(let i=0;i<10;i++){ const a=i/10*Math.PI*2, x=cx+Math.cos(a)*150, z=cz+Math.sin(a)*95; if(!clear(C,x,z,8)||EX&&(EX.near(x,z)<6||EX.yard(x,z))) continue; towers.push([x,z]); }
+  /* a light tower (2026-12-29: a stick with one ball of light and a white sail of haze beside it): a tapered mast with its rungs' box, two cross beams and two rows of floodlights, tilted down to the track, their
+     glass bright at night; every lamp has its own glow (r3d-stadium-speedway.js tower) */
+  const LCOL=q.lo?4:6, LROW=[29.5,30.9], dark=lin("#33363d"), glass=look.night!==false?[5.2,4.9,4.3]:[0.72,0.76,0.80], bx=(w,h,d,c)=>paint(new THREE.BoxGeometry(w,h,d),c), PT=[paint(new THREE.CylinderGeometry(0.20,0.46,31.4,q.lo?6:10).translate(0,15.7,0),lin("#4a4d56"))], HD=[];
+  for(const y of LROW){ PT.push(bx(LCOL*1.12+0.3,0.14,0.14,dark).translate(0,y,0.28)); for(let c=0;c<LCOL;c++){ const X=(c-(LCOL-1)/2)*1.12; PT.push(bx(0.92,0.80,0.34,dark).rotateX(0.42).translate(X,y+0.05,0.52),bx(0.78,0.66,0.05,glass).rotateX(0.42).translate(X,y-0.03,0.70)); HD.push([X,y-0.05,0.86]); } }
+  if(!q.lo) PT.push(bx(LCOL*1.12+0.5,0.06,0.9,dark).translate(0,28.7,0.1),bx(LCOL*1.12+0.5,0.05,0.05,dark).translate(0,29.6,-0.34));
+  const tg=merge(PT), tAt=t=>Math.atan2(cx-t[0],cz-t[1]);
+  for(const t of towers){ const a=tAt(t), ca=Math.cos(a), sa=Math.sin(a); glows.push([t[0],30.2,t[1],10,HD.map(p=>[t[0]+p[0]*ca+p[2]*sa,p[1],t[1]-p[0]*sa+p[2]*ca])]); }
+  const tm=new THREE.InstancedMesh(tg,new THREE.MeshLambertMaterial({vertexColors:true}),Math.max(1,towers.length)); towers.forEach((t,i)=>{ M.makeRotationY(tAt(t)).setPosition(t[0],0,t[1]); tm.setMatrixAt(i,M); }); tm.instanceMatrix.needsUpdate=true; root.add(tm);
   { const PD=stadiumPits(root,{C,look,lo:!!q.lo,rank:q.rank|0,plane:[cx,cz+40,W,D,nx,nz],geo:g,hf,free:(x,z,r)=>clear(C,x,z,r)&&!(EX&&(EX.near(x,z)<r+2||EX.yard(x,z)))&&!palms.some(p=>Math.hypot(p[0]-x,p[1]-z)<r+1.2)&&!towers.some(t=>Math.hypot(t[0]-x,t[1]-z)<r+1.5)}); if(PD) ctx.paddock=PD; }   /* (2026-12-27: the teams' trucks, motorhomes and pop-ups on the infield, r3d-paddock.js) */
   /* stadium-style lights along the far grandstand roof */
   if(look.night!==false) ST.lamps(glows);   /* (package 11: the towers' lamps as the stadium's, with the grandstand's in one draw call) */   /* (number 29: Daytona ran in the early afternoon until 2003 and under the lights from 2004: no glow in the day) */

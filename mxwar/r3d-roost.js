@@ -90,6 +90,9 @@ export const LUMP_VS=[
 
 export const LUMP_FS=[
 "uniform float uGain;",
+"#ifdef FAN_HI",
+"uniform vec2 uFl;",
+"#endif",
 "varying vec4 vC; varying vec4 vQ; varying vec2 vRot; varying vec3 vL0; varying vec3 vLx; varying vec3 vLy; varying vec3 vLz; varying vec3 vG;",
 "#include <common>",
 "#include <fog_pars_fragment>",
@@ -108,7 +111,11 @@ export const LUMP_FS=[
 "  vec2 q=d/max(edge,0.6); float z=sqrt(max(0.0,1.0-min(1.0,dot(q,q))));",
 "  vec2 b=vec2(sin(q.x*5.1+sd*13.0)+0.6*sin(q.y*8.3+sd*5.0),sin(q.y*4.7+sd*7.0)+0.6*sin(q.x*7.9+sd*11.0))*0.16*(1.0-kind);",   /* knobs and facets of a crumbling lump */
 "  vec3 n=normalize(vec3(q+b,z+0.15));",
-"  vec3 L=clamp(vL0+n.x*vLx+n.y*vLy+n.z*vLz,vG*0.30,vG*1.6);",                                         /* the ground's own soil under the same lamps: a lit side and a dark side, never black, never glowing, whatever the venue */
+"  #ifdef FAN_HI",
+"  vec3 L=clamp(vL0+n.x*vLx+n.y*vLy+n.z*vLz,vG*uFl.x,vG*uFl.y);",
+"  #else",
+"  vec3 L=clamp(vL0+n.x*vLx+n.y*vLy+n.z*vLz,vG*0.30,vG*1.6);",
+"  #endif",                                         /* the ground's own soil under the same lamps: a lit side and a dark side, never black, never glowing, whatever the venue */
 "  vec3 col=vC.rgb*L*RECIPROCAL_PI*(kind>0.5?1.0:uGain)*(0.55+0.45*z);",                  /* a rough lump: its edge is in its own shade; uGain: the ground's own gain (the track shader brightens its dark albedo) */
 "  #if NUM_DIR_LIGHTS > 0",
 "  { vec3 h=normalize(directionalLights[0].direction+vec3(0.0,0.0,1.0)); col+=directionalLights[0].color*pow(max(0.0,dot(n,h)),kind>0.5?24.0:30.0)*(kind>0.5?0.20:0.07*vQ.z); }",   /* wet mud: the lamp's small hard glint; a drop of water: a brighter one */
@@ -186,10 +193,12 @@ export function createRoost(K){
   const aP=new THREE.BufferAttribute(lP,4).setUsage(THREE.DynamicDrawUsage), aV=new THREE.BufferAttribute(lV,4).setUsage(THREE.DynamicDrawUsage),
     aS=new THREE.BufferAttribute(lS,4).setUsage(THREE.DynamicDrawUsage), aK=new THREE.BufferAttribute(lK,4).setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute("position",aP); geo.setAttribute("aP",aP); geo.setAttribute("aV",aV); geo.setAttribute("aS",aS); geo.setAttribute("aK",aK);   /* (position: the draw's count; the shader reads aP) */
-  const mat=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.lights,THREE.UniformsLib.fog,{uTime:{value:0},uH:{value:720},uMinPx:{value:F.minPx},uMaxPx:{value:F.maxPx},uCap:{value:0.045},uGain:{value:(T.cGain||1)*(stadium?1.55:1.45)*tune("gain")}}]),
-    vertexShader:LUMP_VS,fragmentShader:LUMP_FS,lights:true,fog:true,transparent:true,depthWrite:!!T.depth,depthTest:true,defines:T.depth?{LUMP_DEPTH:1}:{},
+  const G0=(T.cGain||1)*(stadium?(T.pbr?2.3:1.55):T.pbr?1.45*(1+0.45*WETK):1.45)*tune("gain");   /* (the phone's tiers in a stadium and on a wet day: against the ground right behind them the lumps were black shot, a tenth to a quarter of its light) */
+  const mat=new THREE.ShaderMaterial({uniforms:THREE.UniformsUtils.merge([THREE.UniformsLib.lights,THREE.UniformsLib.fog,{uTime:{value:0},uH:{value:720},uMinPx:{value:F.minPx},uMaxPx:{value:F.maxPx},uCap:{value:0.045},uGain:{value:G0}}]),
+    vertexShader:LUMP_VS,fragmentShader:LUMP_FS,lights:true,fog:true,transparent:true,depthWrite:!!T.depth,depthTest:true,defines:Object.assign({},T.depth?{LUMP_DEPTH:1}:{},T.pbr?{FAN_HI:1}:{}),
     /* (the crumb mask of r3d-spray.js: the colour blends, a render target's alpha becomes 1 - the lump's coverage, so the post chain's motion blur leaves the lumps alone) */
     blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor});
+  if(T.pbr) mat.uniforms.uFl={value:stadium?new THREE.Vector2(0.48,1.4):new THREE.Vector2(0.30+0.16*WETK,1.6-0.2*WETK)};   /* (the phone's tiers) the darkest and the brightest side of a lump, against the light on the level ground */
   const pts=new THREE.Points(geo,mat); pts.frustumCulled=false; pts.renderOrder=3.6; pts.name="fx-fan";
   const _v2=new THREE.Vector2(); const targetH=r=>{ const rt=r.getRenderTarget(); return rt?rt.height:r.getDrawingBufferSize(_v2).y; };
   pts.onBeforeRender=function(r){ mat.blendDstAlpha=r.getRenderTarget()?THREE.OneMinusSrcAlphaFactor:THREE.OneFactor; mat.uniforms.uH.value=targetH(r); };
@@ -361,7 +370,7 @@ export function createRoost(K){
     pts.visible=!quiet&&liveL>0; if(rg) rg.visible=!quiet&&liveR>0;   /* (no draw call while nothing flies) */
   };
   R.quiet=function(on){ quiet=!!on; if(on){ pts.visible=false; if(rg) rg.visible=false; } };
-  R.gain=function(k){ mat.uniforms.uGain.value=(T.cGain||1)*(stadium?1.55:1.45)*tune("gain")*k; };   /* (r3d-fx.js: the ground's light outdoors) */
+  R.gain=function(k){ mat.uniforms.uGain.value=G0*k; };   /* (r3d-fx.js: the ground's light outdoors) */
   R.stats=function(){ return {fan:liveL,fanPool:NL,rings:liveR,ringPool:NR,fanReg:+PSF.toFixed(2),soil:soil,pud:PUD}; };
   R.hash=function(){ let a=0; for(let k=0;k<NL*4;k++) a+=(lP[k]>-1e5?lP[k]:0)*(1+(k%5))+lV[k]*(1+(k%3))+lS[k]; return {fan:+a.toFixed(3),live:liveL,rings:liveR}; };
   /* tests: the pool field and whether a point is in the water */

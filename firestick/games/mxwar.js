@@ -403,6 +403,11 @@
     Q + ".mxp-suc > span:not(.mxp-tok){display:flex;align-items:center;gap:.35rem;min-width:0;font:var(--fw-ui) var(--fs-micro)/1.2 var(--font-ui);color:var(--text-2);white-space:nowrap;overflow:hidden}",
     Q + ".mxp-teams{display:flex;flex-wrap:wrap;gap:.35rem .5rem;margin:.1rem 0 0}",
     Q + ".mxp-cnt{font:var(--fw-ui-strong) var(--fs-micro)/1 var(--font-ui);color:var(--text-1)}",
+    /* (2026-12-28, the owner: the riders' list of the sign-up bigger, no big empty room under it: the cards share the panel's height, about 125 px at most, and their
+       letters grow with the room a card has, 15 px at least) */
+    Q + ".mxp-su{height:min(100%,calc(var(--rows,1) * 10.4rem));grid-template-rows:repeat(var(--rows,1),minmax(0,1fr));align-content:stretch;--su-f:clamp(1.25rem,calc(4.4rem / var(--rows,1)),2rem);--fs-sm:var(--su-f);--fs-md:calc(var(--su-f) * 1.1);--fs-micro:max(1.25rem,calc(var(--su-f) * .85))}",
+    Q + ".mxp-su .mxp-suc{align-content:center;padding:.4rem 1rem;column-gap:calc(var(--su-f) * .6)}",
+    Q + ".mxp-su .mxp-tok{width:calc(var(--su-f) * 2.2);height:calc(var(--su-f) * 2.2)}",
     /* the heat line-up before the round's first gate (as mxwar/game.js openLineup): a column per heat, its team counts, its riders */
     Q + ".mxp-lu{display:grid;grid-template-columns:repeat(var(--lu-cols,2),minmax(0,1fr));gap:.6rem 1.5rem;height:100%}",
     Q + ".mxp-lu__col{display:flex;flex-direction:column;gap:.35rem;min-width:0;min-height:0}",
@@ -2840,7 +2845,7 @@
     async function podiumPanel(sm) {   /* sm: the small class's podium: its own championship's top five, then "Now the 250s" */
       ui.pendRound = null; stats.podiums++;
       var res = G.results[G.results.length - 1]; if (!res) return;
-      var p3 = MX.Pod3D ? MX.Pod3D.show(G, res) : 0; if (p3 > 0) await wait(reduced() ? Math.min(p3, 2500) : p3);   /* (2026-12-27: the 3D podium first: mxwar/r3d-podium.js) */
+      var p3 = MX.Pod3D ? MX.Pod3D.show(G, res) : 0; if (p3 > 0) { await Promise.race([wait(reduced() ? Math.min(p3, 2500) : p3), new Promise(function (r) { MX.Pod3D.skip(r); })]); MX.Pod3D.skip(null); }   /* (Skip: OK or a key ends it at once) */   /* (2026-12-27: the 3D podium first: mxwar/r3d-podium.js) */
       var c = G.cal[res.ri], L = S.standings(G), top = L.length ? L[0].pts : 0;
       /* [bcast] the podium's music (Megasong's finish) plays instead of the old fanfare when the package is on */ if (!(BCM && BCM.plays())) H.sfx("win"); /* [/bcast] */
       var B = BG(); if (B && B.celebrate && !reduced()) try { B.celebrate(); } catch (e) { }
@@ -3044,16 +3049,15 @@
     function renderSignup() {
       if (ui.ph !== "signup") return;
       suHint(); var box = $("mxpSu"); if (!box) return;
-      box.style.setProperty("--cols", String(n > 12 ? 4 : n > 6 ? 3 : n > 2 ? 2 : Math.max(1, n)));
+      var cols = n > 12 ? 4 : n > 6 ? 3 : n > 2 ? 2 : Math.max(1, n); box.style.setProperty("--cols", String(cols)); box.style.setProperty("--rows", String(Math.max(1, Math.ceil(n / cols))));   /* (rows: the cards share the panel's height) */
       box.innerHTML = ui.picks.map(function (p, j) {
         var c = SEATS[j].color, cpu = !H.isPhone(c), tok = esc((p.name.trim().charAt(0) || "?").toUpperCase());
         return '<div class="mxp-suc' + (p.ready ? " is-ready" : "") + '" style="' + H.seatStyle(hex(j)) + '"><span class="mxp-tok" aria-hidden="true">' + tok + "</span><b>" + esc(p.name) + (cpu ? cpuIco() : "") + "</b>" +
           "<span>" + (p.ready ? '<span class="mx-pl" style="' + A.mkStyle(p.bike) + '">' + p.num + "</span>" : "") + (p.bike && p.ready ? '<span class="mx-mk" style="' + A.mkStyle(p.bike) + '">' + esc(p.bike) + "</span>" : "") + (p.ready ? "" : cpu ? "Computer" : H.isAway(c) ? "Away: picked for them" : "Choosing" + (ui.suLeft != null ? " · " + ui.suLeft + " s" : "...")) + "</span></div>";
       }).join("");
-      var t = $("mxpTeams"); if (t) { var cnt = {}; ui.picks.forEach(function (p) { if (p.bike && p.ready) cnt[p.bike] = (cnt[p.bike] || 0) + 1; });   /* (a team shows once it is chosen: the phone may start on another one, the one its rider chose last time) */ t.innerHTML = Object.keys(cnt).map(function (b) { return '<span class="mx-mk" style="' + A.mkStyle(b) + '">' + esc(b) + '</span><span class="mxp-cnt">' + cnt[b] + "</span>"; }).join(" "); }
     }
     async function signup() {
-      var si = seasonInfo(cfg.sid), makes = makesOf(D), taken = {};
+      var makes = makesOf(D), taken = {};
       D.riders.forEach(function (r) { if (r.num != null && r.ns !== "a" && !taken[r.num]) taken[r.num] = r.name + (r.bike ? " (" + r.bike + ")" : ""); });
       ui.su = { year: D.year, series: SHORTS[D.series] + (D.tier ? " " + D.cls : ""), makes: makes, taken: taken };
       ui.picks = SEATS.map(function (s, j) { return { name: H.name(s.color), num: null, bike: makes[j % makes.length], ready: false, err: "" }; });
@@ -3082,8 +3086,8 @@
       }
       var phonesN = SEATS.filter(function (s) { return H.isPhone(s.color); }).length;
       var pr = panel({ kind: "signup", ph: "signup", eyebrow: D.year + " " + LONG[D.series] + " · " + D.cls + " · sign-up", title: "Riders, pick your number and team",
-        sub: esc("On your phones: a team (the makes of " + D.year + ") and a number free that season (the real riders keep theirs). Then the season's real riders fill the gate" + (si ? ": " + si.riders + " of them" : "") + "."),
-        body: '<div class="mxp-su" id="mxpSu"></div><p class="mxp-teams" id="mxpTeams"></p>', buttons: [{ id: "go", label: "Start the season", sub: phonesN ? "It starts by itself when every rider is ready" : "" }],
+        sub: esc("On your phones: a " + D.year + " team and a free number."),   /* (2026-12-28, the owner: one short line instead of a paragraph, no counters per team) */
+        body: '<div class="mxp-su" id="mxpSu"></div>', buttons: [{ id: "go", label: "Start the season", sub: phonesN ? "It starts by itself when every rider is ready" : "" }],
         hint: "Players: pick your number and team on your phones", info: { kind: "signup" } });
       var suEnd = Date.now() + (window.__mxpSuTO || 90000), suIv = setInterval(function () { if (done || ui.ph !== "signup") { clearInterval(suIv); return; } var l = Math.max(0, Math.ceil((suEnd - Date.now()) / 1000)); if (l !== ui.suLeft) { ui.suLeft = l; renderSignup(); } }, 1000);   /* (the audit: a phone that never answers kept "Choosing on the phone..." with no end in sight: the seconds that are left show) */
       renderSignup();
@@ -3120,15 +3124,18 @@
        ready; every phone shows the whole list and makes its picks in secret (api.view({fan: ...}): the way the camera and Next season already go); after the podium the points of the round and the season's
        table. All of it lives in the season (G.ql, G.fan): the autosave keeps it, and a phone that comes back gets its screen again. The long list goes to a phone ONCE a round, then only its key (a phone
        without the list asks for it): every phone's keep-alive makes the TV push to all of them. A season without the two options shows nothing of this. */
-    var qSent = {}, fanSaveT = 0;   /* qSent: seat colour -> the key of the qualifying list that phone was sent */
+    var qSent = {}, fanSaveT = 0, qSeen = "";   /* qSent: seat colour -> the key of the qualifying list that phone was sent; qSeen: the round whose qualifying was on the screen */
     function qOn() { return !!(G && MX.Quali && MX.Quali.on(G)); }
     function fOn() { return !!(qOn() && MX.Fantasy && MX.Fantasy.on(G)); }
     function dayW() { return G.series === "mx" ? "today" : "tonight"; }
     function finalW(ri) { try { var F = S.calFormat(G, G.cal[ri]).finals; return F.races > 1 ? "the overall of the " + (F.races === 2 ? "two " : F.races === 3 ? "three " : "") + (F.kind === "moto" ? "motos" : "Mains") : F.kind === "moto" ? "the moto" : "the " + (F.label || "Main Event"); } catch (e) { return "the final"; } }   /* what the picks count for (the solo page's words: game.js finalWords) */
     function missW(ri) { try { var F = S.calFormat(G, G.cal[ri]).finals; return F.kind === "moto" ? "not in the motos" : F.races > 1 ? "not in the Mains" : "not in the " + (F.label || "Main Event"); } catch (e) { return "not in the final"; } }
-    function qualiDue() { return qOn() && lineupDue() && !!MX.Quali.ensure(G); }   /* before the round's first race only */
-    function roundButtons(nx) { if (dayDue() || !qualiDue()) return nx.buttons.slice(); var c = G.cal[G.ri]; return [{ id: "watch", label: "Next: " + MX.Quali.ensure(G).title, sub: (c.city || c.venue) + ", then " + nx.nx.label }]; }
-    function roundNext(nx) { var c = nx.nx.round, dd = dayDue(); if (dd) return (c.city || c.venue) + " · " + dd.cls + " " + dd.label + ", then the " + dayBig(); return (c.city || c.venue) + " · " + (qualiDue() ? MX.Quali.ensure(G).title : nx.nx.label); }
+    function qualiDue() { return qOn() && lineupDue() && qSeen !== G.sid + "|" + G.ri && !!MX.Quali.ensure(G); }   /* before the round's first race only (qSeen: shown in the morning already, qualiStep) */
+    function morning(dd) { try { return !!(dd && DAY.D && DAY.D.morning && DAY.D.morning(dd) && qualiDue()); } catch (e) { return false; } }   /* a new race day: the big class's qualifying before the day's first small race (raceday.js D.morning) */
+    function roundButtons(nx) { var dd = dayDue(), mo = morning(dd); if (dd && !mo || !qualiDue()) return nx.buttons.slice(); var c = G.cal[G.ri], t = MX.Quali.ensure(G).title, b = [{ id: "watch", label: "Next: " + t, sub: (c.city || c.venue) + ", then " + (dd ? "the " + dd.cls + " " + dd.label : nx.nx.label) }];
+      if (mo) nx.buttons.forEach(function (x) { if (x.id === "sim") b.push({ id: "sim", label: x.label, sub: t + " first, then the " + dd.nick + " race is decided at once" }); });   /* (the morning: the small race can still be decided at once, after the qualifying) */
+      return b; }
+    function roundNext(nx) { var c = nx.nx.round, dd = dayDue(); if (dd) return (c.city || c.venue) + " · " + (morning(dd) ? MX.Quali.ensure(G).title + ", then the " : "") + dd.cls + " " + dd.label + ", then the " + dayBig(); return (c.city || c.venue) + " · " + (qualiDue() ? MX.Quali.ensure(G).title : nx.nx.label); }
     function fanBegin() {
       var Q = MX.Quali.ensure(G), F = fOn() ? MX.Fantasy.ensure(G) : null; if (F && (F.locked || F.res)) F = null;
       var f = ui.fan = { ri: G.ri, key: [G.sid, MX.Quali.seedOf(G), G.ri].join("|"), q: Q, f: F, open: !!F, ready: [], seq: [], ses: [], allIn: null, wire: null }; qSent = {};
@@ -3365,7 +3372,7 @@
             setTimeout(function () { var h = document.querySelector("#mxpPanel .mxp-ph"); if (!h || !MX.TrackPick || h.querySelector(".mxp-pic")) return; var im = document.createElement("img"); im.className = "mxp-pic"; h.appendChild(im); MX.TrackPick.fill(im, G.sid, G.ri, false, G.cal.length); }, 0);   /* the next round's photograph beside the heading (mxwar/trackpick.js) */
             for (;;) {
             ch = await panel({ kind: "season", eyebrow: G.year + " " + LONG[G.series] + " · " + G.cls, title: G.one ? "One race: " + oneNm() : plural(cl.length, "round") + ", " + G.roster.length + " real riders",
-              sub: esc((G.one ? "" : "Round 1: ") + (cl[0].city || cl[0].venue) + (cl[0].date ? ", " + fmtDate(cl[0].date) : "") + ". " + (dayW() === "today" ? "Today" : "Tonight") + ": " + progWords(G.round.F) + "." + (dayDue() ? " First: the " + dayDue().cls + " " + dayDue().label + "." : "") + carryTxt()),
+              sub: esc((G.one ? "" : "Round 1: ") + (cl[0].city || cl[0].venue) + (cl[0].date ? ", " + fmtDate(cl[0].date) : "") + ". " + (dayW() === "today" ? "Today" : "Tonight") + ": " + progWords(G.round.F) + "." + (dayDue() ? " First: " + (morning(dayDue()) ? MX.Quali.ensure(G).title.toLowerCase() + ", then " : "") + "the " + dayDue().cls + " " + dayDue().label + "." : "") + carryTxt()),
               body: rivWith('<ol class="mxp-res"' + (rvS0 ? ' data-cols="2"' : "") + ' aria-label="The calendar">' + cl.map(function (c, i) { return '<li><span class="mxp-rp">' + (G.one ? G.ri + 1 : i + 1) + '</span><span class="mxp-rn">' + esc(c.city || c.venue) + '</span><span class="mxp-rx">' + esc(c.date ? fmtDate(c.date) : "") + (c.title || G.one ? "" : " · no points") + "</span></li>"; }).join("") + "</ol>", rvS0),   /* (the city and the date, as on the solo TV page: "City · Stadium" was cut with "..." in 9 of 17 rows; the stadium is named when its race comes up) */
               buttons: bt0, countdown: 20000, info: { kind: "season", title: G.year + " " + SHORTS[G.series] + (G.tier ? " " + G.cls : ""), next: roundNext(nx0) } });
             if (ch !== "riv" || !H.live()) break;
@@ -3375,6 +3382,7 @@
         if (!H.live()) return;
         if (ch !== "sim") ch = "watch";
         if (dayOn()) { try { await DAY.D.sync(); } catch (e) { } if (!H.live()) return; }   /* (the smaller class's rounds that lie before this race, quietly: a round with no twin in the big class's calendar) */
+        if (morning(dayDue())) { await qualiStep(); if (!H.live()) return; qSeen = G.sid + "|" + G.ri; }   /* (2026-12-28, the owner: "in real life both classes practise in the morning": on a race day made from now on the big class's qualifying and picks come before the day's first small race) */
         if (dayDue()) { var smallSim = ch === "sim"; ch = "watch"; await dayRun(smallSim); if (!H.live()) return; if (DAY.off) H.toast("On with the " + dayBig() + "."); }   /* the small class's race first (a Moto 2 too): watched, or decided at once with "Go to the 250s" */
         if (lineupDue()) { if (!straight) await qualiStep(); straight = false; if (!H.live()) return;   /* fix49: qualifying and the picks before the round's first line-up */
           var lc = await lineupPanel(ch); if (!H.live()) return; if (lc === "sim" || lc === "watch") ch = lc; }

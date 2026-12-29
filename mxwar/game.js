@@ -1112,7 +1112,7 @@ function renderSeason(){
     setBtn(go,ui.goSim?"Sim to results":nx.humanIn||final?"To the gate":"Watch",ui.goSim?"":"play");
     sim.textContent="Sim to results"; sim.hidden=nx.humanIn||ui.goSim;   /* mxlaps: any race you are not in (the Main too) can be simmed */
     if(qlDue()){ setBtn(go,"To qualifying","play"); sim.hidden=true; }   /* fix49: a new round begins with its qualifying */
-    if(dd){ ui.goSim=false; setBtn(go,"To the gate","play"); sim.textContent="Go to the "+MX.Day.nick(G).many; sim.hidden=false; }   /* the smaller class races first: To the gate = its race on the screen, the second button = its race at once */
+    if(dd){ ui.goSim=false; setBtn(go,dayMorning(dd)?"To qualifying":"To the gate","play"); sim.textContent="Go to the "+MX.Day.nick(G).many; sim.hidden=false; }   /* the smaller class races first: To the gate = its race on the screen, the second button = its race at once */
     else if(ui.home){ sim.hidden=true; }
   }
   fanSeason();   /* fix49: today's fastest, the two buttons, the fantasy table */
@@ -1169,7 +1169,7 @@ function dayAttach(saved){
     return ok; });
 }
 function dayDueNow(){ if(!DAY||ui.home||ui.dayOff||!G||G.over||G.tier||!DAY.ready) return null; try{ return DAY.due(); }catch(e){ return null; } }
-function dayLine(d){ var b=MX.Day.nick(G); return (d.first?(G.series==="mx"?"Today: ":"Tonight: "):"Next: ")+"the "+dayRace(d)+", then the "+b.many+"."; }
+function dayLine(d){ var b=MX.Day.nick(G), mo=dayMorning(d); return (d.first?(G.series==="mx"?"Today: ":"Tonight: "):"Next: ")+(mo?(G.year<2007?"timed practice":"qualifying")+", ":"")+"the "+dayRace(d)+", then the "+b.many+"."; }   /* ("Today: qualifying, the 250 Moto 1, then the 450s.": a new race day begins with the big class's qualifying) */
 function dayRace(d){ return dayClsOf(d)+" "+d.label; }
 function dayClsOf(d){ return d.cls+(d.sd&&d.k==="w"?" and East":""); }   /* "125 West", "125 West and East" (the showdown, raced by the West season) */   /* "125 West Main Event" */
 function dayCls(){ return ui.home&&ui.dayCls?ui.dayCls+" ":""; }   /* (a small race on the screen: its class before the race's name, "125 West Main Event results") */
@@ -1219,13 +1219,13 @@ function goClick(){
   try{ if(MX.GateHold&&MX.GateHold.warm&&!ui.goSim&&want3D()){ var wc=G.cal[Math.min(G.ri,G.cal.length-1)]; MX.GateHold.warm(wc,{series:G.series,year:G.year,round:wc.n||(G.ri+1)}); } }catch(e){}   /* (the round's loading picture is chosen and fetched while the line-up card is still up) */
   if(G.over){ openWin(); return; }
   if(ui.home){ enterRace(); return; }
-  var dd=dayDueNow(); if(dd){ dayGo(dd,false); return; }   /* the smaller class races before the qualifying and the picks */
+  var dd=dayDueNow(); if(dd){ if(dayMorning(dd)){ preMorning(goClick); return; } dayGo(dd,false); return; }   /* the smaller class races before the big class's line-up; on a new race day its qualifying and the picks come first, in the morning */
   if(lineupDue()){ var t=$("goBtn").textContent.trim(); if(qlOn()) t=goWord(); preRound(ui.goSim?simNow:enterRace,t||"To the gate"); return; }
   if(ui.goSim){ simNow(); return; }
   enterRace();
 }
 $("goBtn").addEventListener("click",goClick);
-$("simBtn").addEventListener("click",function(){ if(!G||busy||ui.dayWait||G.over||ui.home) return; var dd=dayDueNow(); if(dd){ daySkip(dd); return; } if(lineupDue()){ preRound(simNow,"Sim to results"); return; } simNow(); });
+$("simBtn").addEventListener("click",function(){ if(!G||busy||ui.dayWait||G.over||ui.home) return; var dd=dayDueNow(); if(dd){ if(dayMorning(dd)){ preMorning(function(){ var d2=dayDueNow(); if(d2) daySkip(d2); else goClick(); },true); return; } daySkip(dd); return; } if(lineupDue()){ preRound(simNow,"Sim to results"); return; } simNow(); });   /* (a new race day: the qualifying first, then the small race at once) */
 $("saveBtn").addEventListener("click",function(){ if(!G||G.over) return; var ok=Saves.put(GAME,"save",pack()); toast(ok?"Season saved: Load saved game brings it back":"Couldn't save (storage blocked?)",{icon:"save"}); saveBar.refresh(); });
 $("fullBtn").addEventListener("click",function(){
   var L=S.standings(G), top=L.length?L[0].pts:0;
@@ -1832,7 +1832,7 @@ function flipCard(el,id,ms,zoom){
 }
 function whoHTML(s){ var id=seatId(s), R=G.riders[id]; return plateHTML(R)+'<span class="mx-sn">'+esc(R.name)+"</span>"+(R.kind==="human"&&G.humans.length===1&&!/^you$/i.test(R.name)?' <span class="mx-you">You</span>':""); }
 function focusHuman(){ var hs=raceHumans(); if(!hs.length) return -1; var rc=ui.rc, need=RC.need(rc); if(need.length) return need[0]; var al=hs.filter(function(s){ return !rc.r[s].out; }); return al.length?al[0]:hs[0]; }
-function rcCal(){ var ri=ui.home&&ui.rc&&ui.rc.over&&G.last&&G.last.ri!=null?G.last.ri:Math.min(G.ri,G.cal.length-1); return G.cal[ri]||G.cal[G.cal.length-1]; }   /* (the smaller class's season is already at its next round when its race is over: the city of the race on the screen) */
+function rcCal(){ var ri=ui.rc&&ui.rc.over&&G.last&&G.last.ri!=null?G.last.ri:Math.min(G.ri,G.cal.length-1); return G.cal[ri]||G.cal[G.cal.length-1]; }   /* (a season is already at its next round when the last race of a round is over: the city of the race on the screen, both classes; "SEATTLE" stood over Glendale's podium) */
 function renderRace(){
   var rc=ui.rc; if(!rc||!G) return;
   var c=rcCal(), series=G.series;
@@ -3065,7 +3065,7 @@ function racePoints(e,p){
    so a Fire TV reports its real frame rate just by being played (the view's perf REQUEST 3) */
 function perfChip(simmed){ try{ if(!/[?&]dbg=1/.test(location.search)||simmed||!use3D()||!V3.perfRaces) return ""; var a=V3.perfRaces(), r=a&&a[a.length-1]; if(!r||!(r.fpsAvg>0)||Date.now()-r.when>45*60000) return "";
   var lbl=(V3.qualityLabel&&V3.qualityLabel(r.tier))||String(r.tier||"").toUpperCase(); return '<span class="mx-chip" title="How the 3D race ran on this device">3D: '+Math.round(r.fpsAvg)+" fps, 1% low "+Math.round(r.fps1Low)+", "+esc(String(r.canvas||""))+", "+esc(lbl)+"</span>"; }catch(x){ return ""; } }
-/* mxfix1 (the CEO's results screenshot: "Ricky Glassie wins · you finished 1st"): the results line says a win like a win ("You win Moto 2, Ricky Glassie!"),
+/* mxfix1 (a results screenshot: "<the player's own name> wins · you finished 1st"): the results line says a win like a win ("You win Moto 2, <name>!"),
    a podium like a podium ("You finished 2nd in Moto 2: on the podium!"); other places as before. hot: the line is the person's moment (gold) */
 function resultWords(e,order,me){
   var r=resultWords0(e,order,me);
@@ -3178,7 +3178,7 @@ function podiumHTML(ids,sub){
 function openPodium(){
   var e=ui.pendRound; ui.pendRound=null; annLeave("round");
   var res=G.results[G.results.length-1]; if(!res){ setView("season"); return; }
-  var p3=ui.view==="race"&&MX.Pod3D?MX.Pod3D.show(G,res):0; if(p3>0){ (function later(ms){ setTimeout(function(){ if(!G) return; if(sheetUp()||setupShown()) return later(400); podSheet(res); },ms); })(reduced()?Math.min(p3,2500):p3); return; }   /* (2026-12-27: the 3D podium first: r3d-podium.js) */
+  var p3=ui.view==="race"&&MX.Pod3D?MX.Pod3D.show(G,res):0; if(p3>0){ var shown=false, show=function(){ if(shown||!G) return; if(sheetUp()||setupShown()) return void setTimeout(show,400); shown=true; MX.Pod3D.skip(null); podSheet(res); }; MX.Pod3D.skip(show); setTimeout(show,reduced()?Math.min(p3,2500):p3); return; }   /* (Skip: a key or a touch, r3d-finish.js) */   /* (2026-12-27: the 3D podium first: r3d-podium.js) */
   podSheet(res); }
 function podSheet(res){
   var c=G.cal[res.ri], L=S.standings(G), me=G.humans, top=L.length?L[0].pts:0;
@@ -3391,6 +3391,15 @@ function pickNext(){
   if(!ui.asked||ui.asked.k!==roundKey()) ui.asked={k:roundKey(),s:{}};
   return faPeople(F).filter(function(k){ return !ui.asked.s[k]&&!FA.done(G,k); })[0]||null;
 }
+/* (2026-12-28, the owner: "in real life both classes practise in the morning": on a race day made from now on, raceday.js D.morning, the big class's qualifying and the picks come before the
+   day's first race of the smaller class, not after it; the line-up stays right before the big class's gate) */
+function dayMorning(dd){ try{ return !!(dd&&DAY&&DAY.morning&&DAY.morning(dd)&&qlDue()); }catch(e){ return false; } }   /* (nothing is worked out here: the season card must not know the times before the sheet) */
+function preMorning(go,sim){
+  var dd=dayDueNow(); ui.dayMo=dd&&!sim?dayRace(dd):"";   /* (the sheets' last button names the small race that comes next, not the big class's line-up; sim: that race is decided at once, the line-up is next) */
+  if(qlDue()){ var q=QL.ensure(G); ui.qualSeen=roundKey(); if(q){ if(faOn()) FA.ensure(G); save(); openQuali(function(){ preMorning(go,sim); }); annShow("quali"); return; } }
+  var k=pickNext(); if(k){ openPicks(k,function(){ preMorning(go,sim); }); annShow("picks"); return; }
+  ui.dayMo=""; annShow(""); go();
+}
 /* before the first race of a round: what is still to come, one sheet after the other */
 function preRound(go,label){
   if(qlDue()){ var q=QL.ensure(G); ui.qualSeen=roundKey(); if(q){ if(faOn()) FA.ensure(G); save(); openQuali(function(){ preRound(go,label); }); annShow("quali"); return; } }
@@ -3416,7 +3425,7 @@ function openQuali(go){
   $("qualSheet").innerHTML=sheetHead("Round "+(q.ri+1)+" of "+G.cal.length+" · "+(c.venue||c.city),"qualTitle",q.title+" · "+q.city,"Two sessions, "+sh[0]+" and "+sh[1]+", and the best lap counts: this is how everybody did on this track today.")+
     '<div class="mx-qw"><p class="is-hot"><b>Fastest today:</b> #'+top.plate+" "+esc(top.name)+", "+esc(QL.fmt(top.best))+"</p><p><b>The track:</b> "+esc(q.kind)+"</p>"+(own.length?'<p class="is-hot"><b>'+(me.length>1?"Your riders":"You")+":</b> "+esc(own.join(" · "))+"</p>":"")+"</div>"+
     '<ol class="mx-ql">'+rows+"</ol>"+CAPSTRIP+
-    '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="qualGo" type="button">'+(!go?"Close":k?"Pick the top five":"The line-up")+"</button>"+(go?'<button class="bg-btn bg-btn--ghost bg-btn--lg" id="qualSeason" type="button">Season</button>':"")+"</div>";
+    '<div class="mx-sacts"><button class="bg-btn bg-btn--primary bg-btn--lg" id="qualGo" type="button">'+(!go?"Close":k?"Pick the top five":ui.dayMo?"Next: the "+ui.dayMo:"The line-up")+"</button>"+(go?'<button class="bg-btn bg-btn--ghost bg-btn--lg" id="qualSeason" type="button">Season</button>':"")+"</div>";
   sheetOpen($("qualBox"),{focus:"#qualGo",onClose:function(reason){ if(reason!=="go") backToSeason(); }});
   $("qualGo").addEventListener("click",function(){ if(!go){ sheetClose($("qualBox")); return; } sheetClose($("qualBox"),"go"); go(); });
   if($("qualSeason")) $("qualSeason").addEventListener("click",function(){ sheetClose($("qualBox")); });

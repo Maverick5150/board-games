@@ -40,7 +40,7 @@ export function createLineup(n){
       if(rv>0.03&&st<2) API.stage("side");
       /* a new stage reaches him after his own moment */
       if(m.st!==st){ m.wait-=dt; if(m.wait<=0){ m.st=st; if(st===1){ m.nxt=R(m)<0.36?4:-1; begin(m,i,12); } else if(st===2){ if(g.k&&m.t<m.d-0.3) m.t=m.d-0.3; m.nxt=-1; } } }
-      m.t+=dt; if(m.t>=m.d&&m.st<2){ const a=m.nxt>=0?m.nxt:pick(m,i); m.nxt=-1; begin(m,i,a); }
+      m.tl=(m.tl||0)+dt; m.t+=dt; if(m.t>=m.d&&m.st<2){ const a=m.nxt>=0?m.nxt:pick(m,i); m.nxt=-1; begin(m,i,a); }
       const t=m.t, d=m.d; let hy=0.10*(m.q-0.5), hp=0, ty=0, up=0.25*m.p, low=m.st===1?0.35:0.05, dx=0, fk=0, e=0;
       if(m.st===2){   /* ready */
         hp=0.17+0.10*m.wt[3]*0.6; hy=0.05*Math.sin(t*0.7+i); up=0; low=1; if(g.k){ e=1-sst(d-0.3,d,t); if(t>=d) g.k=0; }
@@ -62,7 +62,8 @@ export function createLineup(n){
       /* the revs: the clutch bites, the front is held on the brake: the bike leans on its forks and creeps a few centimetres */
       if(rv>0){ fk+=1.9*rv; dx+=0.030*rv*(0.4+0.6*m.q); }
       const k=Math.min(1,dt*3.2), kq=Math.min(1,dt*9); m.up+=(up-m.up)*k; m.low+=(low-m.low)*k; m.hy=hy; m.hp=hp; m.ty+=(ty-m.ty)*Math.min(1,dt*5); m.dx+=(m.gap+dx-m.dx)*kq; m.fk=fk+m.dev; m.cl+=((m.st===2?1:0)-m.cl)*Math.min(1,dt*6);
-      m.ln=m.sd*(m.ln0+0.008*Math.sin(t*0.9+i)*(1-m.low)); m.yw=m.yw0*(1-0.5*m.low); m.dab=m.sd; m.fx=m.fx0-(m.dx-m.gap); m.fh=0; m.toe=m.toe0; if(!g.k||m.a===10) e=0; g.e=e; g.t=t; g.s=m.sg; g.rx=0;
+      m.ln=m.sd*(m.ln0+0.008*Math.sin(m.tl*0.9+i)*(1-m.low));   /* (his own clock: t starts again with every little thing he does, and the bike jumped up to 2 cm to the side each time) */
+      m.yw=m.yw0*(1-0.5*m.low); m.dab=m.sd; m.fx=m.fx0-(m.dx-m.gap); m.fh=0; m.toe=m.toe0; if(!g.k||m.a===10) e=0; g.e=e; g.t=t; g.s=m.sg; g.rx=0;
       return m; },
     /* THE DROP. Everybody goes within a tenth of a second, nobody in the same hundredth (m.rt: how much later than the clock he lets the clutch go, drawn as metres behind his place, made good again in the next seconds); the foot is dragged,
        lifted and goes back to its peg; the chest stays over the bars and the elbows up until the first turn comes near (it was a row of men on kitchen chairs); the front wheel is light: a few centimetres at most of them, one in eight has
