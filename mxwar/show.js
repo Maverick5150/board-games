@@ -357,9 +357,10 @@ function post(G,ms,o){
     if(L&&L.length&&!(midR&&Kp.ri<1)) segs.push({ k:"points", ms:long?5200:3000, tag:"STANDINGS", big:(brief?clsOf(G)+" \u00b7 ":"")+(midR?"Points after round "+Kp.ri+"":"Points after round "+(Kp.ri+1)), rows:L.slice(0,5).map(function(r){ return { p:r.place, id:r.id, pts:r.pts, n:nm(G,r.id), plate:pl(G,r.id), d:r.place>1?L[0].pts-r.pts:0 }; }) });
   }
   var nx=null; try{ nx=SN().next(G); }catch(e){ nx=null; }
-  var nxt=tail||(nx&&nx.label?"Next: "+nextWords(G,nx,Kp):"");
+  var dn=twoDay()?dayNext(G,nx):null; if(dn) nx=dn;   /* (a day of two classes: the race that really comes next) */
+  var nxt=tail||(nx&&nx.label?nextWords(G,nx,Kp):"");   /* (the card's own tag says NEXT: it read "NEXT / NEXT: ROUND 2") */
   if(one&&long&&!brief) nxt="";
-  if(brief){ var hm=null; try{ hm=MX.Day.nick(MX.Day.home()); }catch(e){ hm=null; } segs.push({ k:"next", ms:2800, tag:"NEXT", big:"Now the "+(hm&&hm.many||"big class"), small:"", names:null, m:null, nk:"", dayEv:"day_hand" }); }
+  if((brief||isSmall(G)&&twoDay())&&!dn){ var hm=null; try{ hm=MX.Day.nick(MX.Day.home()); }catch(e){ hm=null; } segs.push({ k:"next", ms:2800, tag:"NEXT", big:"Now the "+(hm&&hm.many||"big class"), small:"", names:null, m:null, nk:"", dayEv:"day_hand" }); }
   else if(nxt){ segs.push({ k:"next", ms:names?Math.max(3600,Math.min(5400,2200+names.length*300)):(long?2800:2200), tag:"NEXT", big:nxt, small:"", names:names, m:null, nk:(nx&&nx.label)||"" }); }   /* (nk: the next race's own label, which the booth reads to say what comes next: a place with "Motocross" in its name must not read as a moto) */
   fit(segs,brief?40000:long?(fast?52000:((!G.round||G.round.done)&&!one?(MX.RaceShow&&!shortDay?150000:118000):(MX.ShowFormats?90000:70000))):(fast?36000:(MX.ShowFormats?80000:60000)));   /* (2026-12-28: a play is now 2 to 4 shots; the page holds a show between two races to 60 to 120 s, show-formats.js short) */
   /* N5: the conversation over the pictures (show-talk.js): the result, the interview, the round in the points, the wrap; a fast game (or a day the people skipped) keeps the old short show */
@@ -375,6 +376,9 @@ function nextWords(G,nx,Kp){
   if(nx.round&&G.cal&&G.cal.indexOf(nx.round)!==Kp.ri&&G.cal.indexOf(nx.round)>=0&&w1) return "Round "+(G.cal.indexOf(nx.round)+1)+" \u00b7 "+w1+" \u00b7 "+nx.label;
   return nx.label;
 }
+/* (2026-12-29, the owner: Party's show after the big Main ended on "Next: Round 2 · Houston · Heat 1", and the 125 West Main Event is that night's first race. On a day of two classes the card
+   names the small race due before the big class's next one (raceday.js D.due); after a small race with none due it hands over to the big class, at every game speed) */
+function dayNext(G,nx){ var C=DYM()&&MX.Day.cur, d=null; if(!C||!C.due) return null; try{ d=C.due(); }catch(e){ d=null; } return d&&d.label&&d.G!==G?{ label:d.cls+" "+d.label, round:C.G===G&&nx?nx.round:null }:null; }
 /* ---------------- Show.pre(G, ri, race) ---------------- */
 function qualRow(G,ri,id){ var Q=G.ql&&G.ql[ri]; if(!Q||!Q.rows) return null; for(var i=0;i<Q.rows.length;i++) if(Q.rows[i].id===id) return Q.rows[i]; return null; }
 /* ---- the day: when everybody skips the first two shows of a day the next ones are short (a third of the length) that day ---- */
