@@ -26,7 +26,7 @@ import {createRoost} from "./r3d-roost.js";   /* (the owner's "flying dirt you c
 const THREE=THREE_NS;
 import {canvas,clamp,sstep} from "./r3d-util.js";
 import {soilOf} from "./r3d-track.js";
-import {stadSoil,mudOn} from "./r3d-dirt-light.js";
+import {stadSoil,mudOn,lumpTones,groundU,stadU,ROUGH_SOIL,crumbly} from "./r3d-dirt-light.js";
 import {motionMode,isTV} from "./r3d-quality.js";
 const GL=typeof window!=="undefined"?window:globalThis;
 const TUNE=GL.__fxk=GL.__fxk||{lump:1,lumpS:1,dust:1,card:1,crumb:1,clod:1,wall:1};   /* (tests: the amounts, changed live while looking at the pictures) */
@@ -38,7 +38,7 @@ const TUNE=GL.__fxk=GL.__fxk||{lump:1,lumpS:1,dust:1,card:1,crumb:1,clod:1,wall:
 /* (number 9: no mud on the lens any more (lens 0: the picture stays crystal clear, a brown blot hung in the sky); the crumbs' size on the screen: minPx / maxPx = their least and greatest
    radius in pixels of the drawn picture; their true size is the same on every tier (r3d-spray.js) and the weak tiers no longer blow the lumps up (size / csz / ssz 1)) */
 const TIERS={
-  high:  {n:"high",   marks:900, lay:600, specks:20000, spk:1.30, clods:1100, puffs:520, haze:36, motes:170, lens:0, rock:12, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.34, dustA:1.5, dustCap:0.26, air:0.85, minPx:0.6, maxPx:10, bank:0.20, size:1.0, grit:300},
+  high:  {n:"high",   marks:900, lay:600, specks:20000, spk:1.30, clods:1100, puffs:520, haze:36, motes:170, lens:0, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.34, dustA:1.5, dustCap:0.26, air:0.85, minPx:0.6, maxPx:10, bank:0.20, size:1.0, grit:300},
   medium:{n:"medium", marks:700, lay:300, specks:5000, spk:0.90, clods:560,  puffs:240, haze:14, motes:80,  lens:0, rock:20, rate:0.85, atlas:128, pbr:true,  depth:true,  veil:0.30, dustA:1.3, dustCap:0.22, air:0.7, minPx:0.6, maxPx:9, bank:0.18, size:1.0, grit:160},
   low:   {n:"low",    minS:0.006, marks:200, lay:200, specks:1200, spk:0.55, clods:300,  puffs:64,  haze:0,  motes:0,   lens:0, rock:20,  rate:0.7,  atlas:96,  pbr:false, depth:false, veil:0.24, minPx:0.65, maxPx:8,  bank:0.10, size:1.0, grit:60},
   ultra: {n:"ultra",  marks:1200, lay:600, specks:26000, spk:1.45, clods:1200, puffs:680, haze:44, motes:210, lens:0, rock:20, rate:1.00, atlas:128, pbr:true,  depth:true,  veil:0.36, dustA:1.6, dustCap:0.28, air:0.9, minPx:0.6, maxPx:11, bank:0.20, size:1.0, grit:360},
@@ -100,7 +100,7 @@ function atlasTexture(cell){
 
 /* ---------------- one lump of dirt (number 31): a rounded, irregular clod. 8 corners (12 triangles) on the weak tiers, 12 corners (20 triangles) on the strong ones; every corner is pulled to its own radius and the whole lump is squashed,
    so no two look alike; the normals are half the facet, half the radius: round enough to be soil, with a crisp lit side and a shadow side. Never a pyramid, never a flat tile. The underside is darker (a baked contact shadow) ---------------- */
-function rockGeometry(tris){
+function rockGeometry(tris,soft){   /* (soft: the phone's tiers: no tone of its own for every face, the shoulders rounder: a clod, no cut stone; r3d-dirt-light.js crumbly draws its crumbs) */
   const g0=tris>=20?new THREE.IcosahedronGeometry(1,0):new THREE.BoxGeometry(1,1,1), g=g0.index?g0.toNonIndexed():g0, p=g.attributes.position, seen=new Map();
   for(let i=0;i<p.count;i++){
     const x=p.getX(i), y=p.getY(i), z=p.getZ(i), key=x.toFixed(3)+","+y.toFixed(3)+","+z.toFixed(3), l=Math.hypot(x,y,z)||1;
@@ -110,7 +110,7 @@ function rockGeometry(tris){
   g.computeVertexNormals();
   const nr=g.attributes.normal, col=new Float32Array(p.count*3);
   for(let i=0;i<p.count;i++){ const x=p.getX(i), y=p.getY(i), z=p.getZ(i), l=Math.hypot(x,y,z)||1, nx=nr.getX(i)*0.5+x/l*0.5, ny=nr.getY(i)*0.5+y/l*0.5, nz=nr.getZ(i)*0.5+z/l*0.5, nl=Math.hypot(nx,ny,nz)||1; nr.setXYZ(i,nx/nl,ny/nl,nz/nl); }
-  for(let i=0;i<p.count;i++){ const f=Math.floor(i/3), h=Math.sin(f*91.7+1.3)*43758.5453, tone=(0.8+0.4*(h-Math.floor(h)))*(0.55+0.6*clamp(p.getY(i)/0.7*0.5+0.5,0,1)); col[i*3]=tone; col[i*3+1]=tone*0.97; col[i*3+2]=tone*0.93; }
+  for(let i=0;i<p.count;i++){ const f=Math.floor(i/3), h=Math.sin(f*91.7+1.3)*43758.5453, tone=(soft?1:0.8+0.4*(h-Math.floor(h)))*(0.55+0.6*clamp(p.getY(i)/0.7*0.5+0.5,0,1)); col[i*3]=tone; col[i*3+1]=tone*0.97; col[i*3+2]=tone*0.93; }
   g.setAttribute("color",new THREE.BufferAttribute(col,3)); return g;
 }
 
@@ -219,7 +219,7 @@ export function createFx(opts){
     :soil==="loam"?{clod:[0.07,0.045,0.027],dust:[0.22,0.155,0.1],loose:0.45}:soil==="clay"?{clod:[0.15,0.07,0.034],dust:[0.31,0.19,0.105],loose:0.6}:{clod:[0.19,0.108,0.056],dust:[0.30,0.19,0.10],loose:0.7};
   const mul=(c,k)=>[c[0]*k,c[1]*k,c[2]*k], mix3=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
   /* (number 30 B: THE FLYING DIRT IS THE GROUND'S OWN: moist clumps, the body of the track, a little of its dry crust; the dust is its dry colour, paler and greyer, and in a stadium, where the floor is watered, there is little of it) */
-  const S30=T.pbr?soilOf(look).map(c=>stadium?stadSoil(c):mudOn(c,look)):soilOf(look), grey=c=>{ const l=c[0]*0.3+c[1]*0.59+c[2]*0.11; return mix3(c,[l*1.06,l,l*0.92],0.35); }, WETAIR=stadium?T.air||0.5:1;
+  const S30=T.pbr?soilOf(look).map(c=>stadium?stadSoil(c):mudOn(c,look)):soilOf(look), grey=c=>{ const l=c[0]*0.3+c[1]*0.59+c[2]*0.11; return mix3(c,[l*1.06,l,l*0.92],0.35); }, WETAIR=stadium?T.air||0.5:1, DRYD=T.pbr&&!stadium&&!((look.wet||0)>0.3), DUSTK=DRYD?1.7:1, DUSTO=DRYD?1.2:1;   /* (DUSTK, DUSTO: the phone's tiers on a dry day outdoors: more dust behind a fast wheel, a little thicker) */
   /* the ground's own albedo (r3d-track.js: the palette x GROUND_DK 0.62, a sixth greyer; the TV's stadium clay that much darker again): f = darker (wet) or lighter (dry) */
   const GDK=0.62, dk=(c,f)=>{ const l=0.3*c[0]+0.59*c[1]+0.11*c[2], q=GDK*f*(stadium&&!T.pbr?0.78:1); return [(c[0]*0.84+l*0.16)*q,(c[1]*0.84+l*0.16)*q,(c[2]*0.84+l*0.16)*q]; };
   const COL={wet:mix3(S30[2],S30[1],0.25),mid:mix3(S30[1],S30[0],0.12),dry:mix3(S30[1],S30[0],0.3),dust:grey(dk(S30[0],1.12)),loose:B0.loose};   /* (number 9: the dust is the soil's own colour, dry and a little greyer, not a pale cream) */
@@ -244,10 +244,16 @@ export function createFx(opts){
     cAng=new Float32Array(NC), cSpin=new Float32Array(NC), cRest=new Uint8Array(NC), cAlive=new Uint8Array(NC), cS0=new Float32Array(NC), cL0=new Float32Array(NC), cCs=new Float32Array(NC), cSn=new Float32Array(NC),
     cX0=new Float32Array(NC), cZ0=new Float32Array(NC), cG0=new Float32Array(NC), cMax=new Float32Array(NC), cK=new Float32Array(NC), cBnc=new Uint8Array(NC), cBig=new Uint8Array(NC);
   let bigLive=0;   /* (number 9: the 6 to 8 cm clods in the air now) */
-  const rockG=rockGeometry(T.rock);
+  const rockG=rockGeometry(T.rock,T.pbr);
   /* m2: moist dark dirt. The high tiers: a physically based material (rough 0.55: a wet sheen catches the floodlights), the weak tiers Lambert; no warm emissive floor (it lifted every clod to tan) */
-  const rockM=T.pbr?new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:0.56,metalness:0,envMapIntensity:0.55}):new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,emissive:0x000000});
+  const rockM=T.pbr?new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:0.96-0.26*clamp(+(look.wet||0),0,1),metalness:0,envMapIntensity:0.25}):new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,emissive:0x000000});
   rockM.onBeforeCompile=function(sh){ sh.uniforms.uRH=rhU; sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uRH;").replace("#include <begin_vertex>","#include <begin_vertex>\n#ifdef USE_INSTANCING\n  { float dz=-(modelViewMatrix*instanceMatrix*vec4(0.0,0.0,0.0,1.0)).z; float px=length(instanceMatrix[0].xyz)*uRH*0.5*projectionMatrix[1][1]/max(dz,0.3); transformed*=smoothstep(0.8,1.6,dz)*clamp(1.3/max(px,0.01),1.0,1.3); }   /* (number 9: a far lump is drawn at most 1.3 times its size, never more: the lumps keep their real 1 to 5 cm) */\n#endif");   sh.fragmentShader=sh.fragmentShader.replace("#include <aomap_fragment>","{ vec3 gu=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz), gl=ambientLightColor;\n#if NUM_HEMI_LIGHTS > 0\n gl+=getHemisphereLightIrradiance(hemisphereLights[0],gu);\n#endif\n#if NUM_DIR_LIGHTS > 0\n#pragma unroll_loop_start\nfor(int i=0;i<NUM_DIR_LIGHTS;i++){ gl+=directionalLights[ i ].color*max(0.0,dot(gu,directionalLights[ i ].direction)); }\n#pragma unroll_loop_end\n#endif\n reflectedLight.indirectDiffuse=vec3(0.0); float sl=0.0;\n#if NUM_DIR_LIGHTS > 0\n sl=max(0.0,dot(normal,directionalLights[0].direction));\n#endif\n reflectedLight.directDiffuse=diffuseColor.rgb*RECIPROCAL_PI*gl*("+(T.pbr?"0.40+0.30":"0.58+0.42")+"*dot(normal,gu)+0.45*sl); }"); };   /* (m2: shrink inside 1.6 m of the lens, not 1.1: no clod is ever a blob on the lens) */
+  /* (the PS5 look, the phone's tiers: they were smooth stones, cream where they lay in a shadow and black in the rain: their light was reckoned for a level ground without the shadows. Now the lumps are the ground's own soil,
+     with its gain, in the scene's own light: a lit side, a dark side, dark in a shadow; the facets of the stone rounded by half) */
+  if(T.pbr){ const small=rockM.onBeforeCompile, U=look.trk?groundU(look):stadU(look); rockM.onBeforeCompile=function(sh){ const ao=sh.fragmentShader; small.call(this,sh); sh.fragmentShader=ao; sh.uniforms.uGk=U;
+      sh.vertexShader=sh.vertexShader.replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nobjectNormal=normalize(mix(objectNormal,normalize(position*vec3(1.0,1.6,1.0)+vec3(0.0,1e-4,0.0)),0.72));");
+      sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec2 uGk;").replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=uGk.x;").replace("#include <aomap_fragment>",(look.trk?ROUGH_SOIL:"")+"#include <aomap_fragment>"); crumbly(sh); };
+    rockM.customProgramCacheKey=()=>"mx-fxlump3"+(look.trk?"-o":"-s"); }
   const rhU={value:540}, NL=T.lay||0, LAYP=T.layp||0.4, NCL=NC+NL, rocks=new THREE.InstancedMesh(rockG,rockM,NCL); rocks.frustumCulled=false; rocks.receiveShadow=true; rocks.castShadow=false; rocks.name="fx-clods"; rocks.onBeforeRender=function(r){ rhU.value=targetH(r); };
   rocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage); rocks.setColorAt(0,new THREE.Color(1,1,1)); rocks.instanceColor.setUsage(THREE.DynamicDrawUsage);
   const cm=rocks.instanceMatrix.array, ccol=rocks.instanceColor.array;
@@ -273,7 +279,7 @@ export function createFx(opts){
     cx.putImageData(img,0,0); mkT=new THREE.CanvasTexture(cv); mkT.anisotropy=2;
     mkG=new THREE.BufferGeometry(); mkG.setAttribute("position",new THREE.BufferAttribute(new Float32Array([-0.5,0,-0.5, 0.5,0,-0.5, 0.5,0,0.5, -0.5,0,0.5]),3));
     mkG.setAttribute("normal",new THREE.BufferAttribute(new Float32Array([0,1,0, 0,1,0, 0,1,0, 0,1,0]),3)); mkG.setAttribute("uv",new THREE.BufferAttribute(new Float32Array([0,0, 1,0, 1,1, 0,1]),2)); mkG.setIndex([0,2,1, 0,3,2]);
-    mkM=new THREE.MeshLambertMaterial({map:mkT,transparent:true,opacity:T.mkA||0.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}); marksMat(mkM,look);   /* (weather team: no print on the water, r3d-weather.js) */
+    mkM=new THREE.MeshLambertMaterial({map:mkT,transparent:true,opacity:T.mkA||0.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}); marksMat(mkM,look,T.pbr);   /* (weather team: no print on the water, r3d-weather.js) */
     mk=new THREE.InstancedMesh(mkG,mkM,NM); mk.frustumCulled=false; mk.count=0; mk.renderOrder=1; mk.name="fx-marks";
     mk.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mk.setColorAt(0,new THREE.Color(1,1,1)); mk.instanceColor.setUsage(THREE.DynamicDrawUsage); mm4=mk.instanceMatrix.array; mcol=mk.instanceColor.array;
     grp.add(mk);
@@ -316,7 +322,8 @@ export function createFx(opts){
   const bigR=()=>0.5*(0.06+0.02*rnd());
   let SOILK=1;   /* (the soil of the start straight outdoors is watered, half as light as the lap: r3d-track.js; what the wheels throw up there is that soil) */
   const DUST2=[COL.dust[0]*0.74,COL.dust[1]*0.62,COL.dust[2]*0.48], RAINY=T.pbr&&!!(look.rain||look.mood&&look.mood.rain), WSC=mix3(S30[1],[0.46,0.46,0.47],0.62);   /* (WSC: the spray of a wet day: water with some of the soil in it) */
-  const DAMP=0.56*(1-0.2*WETK), clodC=()=>PF.stone>0&&rnd()<PF.stone?mul(STONE,0.8+0.5*rnd()):mul(mix3(COL.wet,COL.mid,0.35+0.65*rnd()),DAMP*SOILK);   /* (number 31: the colour of the soil under that wheel, damp inside: about a third darker than the top of the ground) */
+  let LTN=null;   /* (the phone's tiers: the lumps' tones, dry, body and moist, of r3d-dirt-light.js: read at the first throw, the track has set its soil by then) */
+  const DAMP=0.56*(1-0.2*WETK), clodC=()=>{ if(PF.stone>0&&rnd()<PF.stone) return mul(STONE,0.8+0.5*rnd()); if(T.pbr){ if(!LTN){ const t=lumpTones(look); if(t) LTN=t.map(c=>[c.r,c.g,c.b]); } if(LTN){ const r=rnd(); return mul(r<0.16?LTN[0]:mix3(LTN[2],LTN[1],rnd()),(0.95+0.25*rnd())*SOILK); } } return mul(mix3(COL.wet,COL.mid,0.35+0.65*rnd()),DAMP*SOILK); };   /* (number 31: the colour of the soil under that wheel, damp inside: about a third darker than the top of the ground) */
 
   /* ================= SPECKS: the crumbs of the throw, ballistic on the GPU (number 9: r3d-spray.js draws them: lumps of soil lit on their own surface, true gravity, drag, one bounce) ================= */
   const NK=Math.max(16,T.specks), kP=new Float32Array(NK*4), kV=new Float32Array(NK*4), kS=new Float32Array(NK*4), kC=new Float32Array(NK*4);
@@ -593,10 +600,10 @@ export function createFx(opts){
         if(rnd()<0.12) grit(st.x+cth*fo+rx*sd*0.12,gF+0.08,st.z+sth*fo+rz*sd*0.12,sp*0.8*(cth*ca+rx*sa),0.5+0.8*rnd(),sp*0.8*(sth*ca+rz*sa),0.09+0.05*rnd(),0.6+0.4*rnd(),0.35+0.2*rnd(),0.16+0.1*rnd(),gC(),gF); } }
     /* the dust off the rear tyre: a rooster tail of puffs in a hollow fan (the line straight behind the bike stays clear for a chase camera), low on the floor, more under power, on the brakes and in sand; the 22 on the gate throw less each */
     const lf=(1-0.62*e.ls)*off, pwD=pw*lf, efD=Math.max(pwD,bm*0.9);   /* (polish: the 22 on the gate throw almost no dust each: together they were a wall of it between the camera and the field) */
-    e.dA+=((1.2+3.5*cruise*loose)*lf+16*pwD*loose+9*bm+6*sand*cruise+6*brake)*PF.dust*dt*PS.p*imp; n=e.dA|0; e.dA-=n; if(n>8) n=8;
+    e.dA+=((1.2+3.5*cruise*loose)*lf*DUSTK+16*pwD*loose+9*bm+6*sand*cruise+6*brake)*(DUSTK>1?Math.max(PF.dust,0.8):PF.dust)*dt*PS.p*imp; n=e.dA|0; e.dA-=n; if(n>8) n=8;
     while(n-->0){ const side=(rnd()<0.5?-1:1)*(0.5+1.4*rnd()), hi=rnd()<0.2*efD?1.8:1, off=0.9+v*dt*rnd(), ox=rx*side*0.2;
       puff(st.x-cth*off+ox,gR+0.08+0.12*rnd(),st.z-sth*off+rz*side*0.2,cth*v*0.12-cth*(0.3+0.8*rnd())+rx*side*0.9-sgn*bm*rx*1.2,(0.08+0.3*rnd())*(hi>1?1.4:1),sth*v*0.12-sth*(0.3+0.8*rnd())+rz*side*0.9-sgn*bm*rz*1.2,
-      (0.5+0.36*rnd()+0.28*efD)*(1-0.4*e.ls),1.05+0.65*rnd()+0.4*efD,1.5+1.0*rnd()+0.4*efD,(0.18+0.13*rnd()+0.15*efD+0.05*sand)*(0.7+0.3*loose)*lf*1.05*WETAIR,cD,0.05,1.4,gR); }   /* (m2: 1.4x bigger, 1.3x faster growing and x1.25 as opaque as the first cut: coverage from size, not opacity; x2.6 opacity drew solid pancakes) */
+      (0.5+0.36*rnd()+0.28*efD)*(1-0.4*e.ls),1.05+0.65*rnd()+0.4*efD,1.5+1.0*rnd()+0.4*efD,(0.18+0.13*rnd()+0.15*efD+0.05*sand)*(0.7+0.3*loose)*lf*1.05*DUSTO*WETAIR,cD,0.05,1.4,gR); }   /* (m2: 1.4x bigger, 1.3x faster growing and x1.25 as opaque as the first cut: coverage from size, not opacity; x2.6 opacity drew solid pancakes) */
     /* (the PS5 look, the phone's tiers) RAIN: the wheels throw up the film of water that lies on everything: a pale grey veil behind the rear tyre, low, falling, gone within a second; thicker the faster he goes */
     if(RAINY&&v>4){ e.wS=(e.wS||0)+(4+17*cruise)*lf*dt*PS.p*imp; n=e.wS|0; e.wS-=n; if(n>3) n=3;
       while(n-->0){ const sd=rnd()-0.5, bk=0.85+v*dt*rnd(), sp=1.0+1.6*rnd();
@@ -661,7 +668,7 @@ export function createFx(opts){
     if(!LIVE){   /* with no ladder (perf's Q.live) the budget adapts by itself: slow frames thin the emission, fast frames bring it back */
       if(dt>0.22){ slowT=0; } else if(dt>0.036){ slowT+=dt; fastT=0; } else if(dt<0.022){ fastT+=dt; slowT=Math.max(0,slowT-dt*0.5); }
       if(slowT>2.0&&FX.budget>0.36){ FX.budget=Math.max(0.35,FX.budget*0.8); slowT=0; } else if(fastT>5&&FX.budget<1&&!FX.pinned){ FX.budget=Math.min(1,FX.budget*1.12); fastT=0; } }
-    if(T.pbr&&!stadium&&look.airK&&look.airK!==airW){ airW=look.airK; km.uniforms.uGain.value=(T.cGain||1)*airW; sm.uniforms.uGain.value=(T.gain||1)*airW; rockM.color.setScalar(airW); RO.gain(airW); }   /* (outdoors on the phone's tiers: the dirt in the air keeps the ground's own light, whatever the view's exposure: r3d-dirt-light.js groundLight) */
+    if(T.pbr&&!stadium&&look.airK&&look.airK!==airW){ airW=look.airK; km.uniforms.uGain.value=(T.cGain||1)*airW; sm.uniforms.uGain.value=(T.gain||1)*airW; RO.gain(airW); }   /* (outdoors on the phone's tiers: the dirt in the air keeps the ground's own light, whatever the view's exposure: r3d-dirt-light.js groundLight) */
     dt=Math.min(dt,0.12); simT+=dt; stepDt=dt; if(mm) mm.uniforms.uT.value=simT; km.uniforms.uTime.value=simT; camNote();
     for(let b=burst.length-1;b>=0;b--){ burst[b][3]-=dt*0.8; if(burst[b][3]<=0) burst.splice(b,1); }
     const sub=dt>0.034?Math.ceil(dt/0.0167):1, h=dt/sub;

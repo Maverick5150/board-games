@@ -21,7 +21,7 @@ const MARKS_M=[PACKED_M,PACKED_M], CRUMB_M=LOOSE_M;   /* (the tiles are built at
 import {createBlocks,shoulderOf} from "./r3d-props.js";
 import {clodTile,clodTileSteps,CLOD_L,POOLL,POOLK,POOL_GLSL} from "./r3d-floor.js";
 import {createRuts} from "./r3d-ruts.js";
-import {groundU,groundRef,sunTurn,ROUGH_SOIL,LUMP_DK,soilRich,stadU,stadSoil,STAD_TINT,mudTint,mudOn} from "./r3d-dirt-light.js";
+import {groundU,groundRef,sunTurn,ROUGH_SOIL,LUMP_DK,soilRich,stadU,stadSoil,STAD_TINT,mudTint,mudOn,crumbly} from "./r3d-dirt-light.js";
 /* (number 20, brief 81: ruts that remember where every bike went; the TV tier's single mesh; race3d.js sets the switch before a world is built, the world key carries it) */
 const RUTS={want:true,gl:null};
 export function setRutsWanted(b){ RUTS.want=!!b; }
@@ -70,7 +70,7 @@ export function padMaps(sk){ return PADMAPS.all||(PADMAPS.all=dirtMaps()); }
    GL_REL: the lumps near the lens stand up. The look ray is followed down through the studio's height field in seven steps (from 6 cm above the ground to 2 cm under it) and meets the lump that hides what is behind it */
 const LUMP_ST=0.80;   /* (a stadium's lumps against the ground they lie on) */
 const UHE={value:new THREE.Vector4(1.0,1.0,1.0,7.0)};   /* (one for the lanes, the start and a stadium's floor: the ladder's switch) */
-const HID=(stad)=>({uHd:{value:stad?new THREE.Vector4(0.88,0.88,0.50,0.44):new THREE.Vector4(0.92,0.88,0.50,1.0)},uHe:UHE,uHf:{value:new THREE.Vector4(0.75,3.0,0,0)},uHc:{value:stad?new THREE.Vector3(...STAD_TINT):new THREE.Vector3(1,1,1)}});
+const HID=(stad)=>({uHd:{value:stad?new THREE.Vector4(0.88,0.88,0.50,0.44):new THREE.Vector4(0.92,0.88,0.50,1.0)},uHe:UHE,uHf:{value:new THREE.Vector4(0.75,3.0,-0.415,0)},uHc:{value:stad?new THREE.Vector3(...STAD_TINT):new THREE.Vector3(1,1,1)}});
 const GL_REL=`uniform vec4 uHd; uniform vec4 uHe; uniform vec4 uHf; uniform vec3 uHc; uniform sampler2D uHt;
 vec2 mxRel(vec2 cu,vec2 sd,float per,vec3 vv,float vd,vec2 dx,vec2 dy){
   float k=uHe.z*(1.0-smoothstep(uHe.w*0.45,uHe.w,vd)); if(k<=0.0) return vec2(0.0);
@@ -138,17 +138,18 @@ uniform sampler2D uPatch; uniform sampler2D uClod; uniform vec4 uKey2; uniform v
 ${GL_REL}`)
       .replace("#include <map_fragment>",`#include <map_fragment>
 vec4 pt=texture2D(uPatch,vFxz/41.0+vec2(0.21,0.63)); float mxVd=length(vViewPosition); vec2 fu=vec2(dot(vFxz,uSd),dot(vFxz,vec2(-uSd.y,uSd.x)))*${(1/LOOSE_M).toFixed(5)}+vec2(0.13,0.41), fx1=dFdx(fu)*uHf.x, fy1=dFdy(fu)*uHf.x;
-fu+=mxRel(fu,uSd,${(1/LOOSE_M).toFixed(5)},vViewPosition,mxVd,fx1,fy1);
+float fL=0.25*log2(max(abs(fx1.x*fy1.y-fx1.y*fy1.x)*max(dot(fx1,fx1),dot(fy1,fy1)),1e-20)*1.0995e12);   /* (the level of the second and third size, read once each: half way between the sharp and the safe one; the slant filter of 8 reads only for the first size) */
+vec4 fC=texture2D(uClod,fu,uHf.z); { vec2 o=mxRel(fu,uSd,${(1/LOOSE_M).toFixed(5)},vViewPosition,mxVd,fx1,fy1); if(o!=vec2(0.0)) fC=textureGrad(uClod,fu+o,fx1,fy1); }   /* (the read with its own steps, the dear one, only where the relief has moved the point) */
 #define MXM(k) vec2(fu.x,-fu.y)*k
-vec4 fC=textureGrad(uClod,fu,fx1,fy1), fD=textureGrad(uClod,MXM(0.7299)+vec2(0.57,0.29),vec2(fx1.x,-fx1.y)*0.7299,vec2(fy1.x,-fy1.y)*0.7299); fD.b=1.0-fD.b;
+vec4 fD=textureLod(uClod,MXM(0.7299)+vec2(0.57,0.29),fL-0.454); fD.b=1.0-fD.b;
 fC=mix(fC,fD,clamp((fD.a-fC.a)*2.5+(pt.g-0.5)*5.0+0.5,0.0,1.0)*smoothstep(0.35*uHe.w,0.9*uHe.w,mxVd+(1.0-min(uHe.z,1.0))*20.0)); fC.gb=0.5+(fC.g-0.5)*uSd+(fC.b-0.5)*vec2(-uSd.y,uSd.x);
 { float damp=smoothstep(0.44,0.62,pt.r), dry=smoothstep(0.52,0.75,pt.g)*(1.0-damp), arc=pt.b*2.0-1.0, fm=fC.r*3.0, fk=uHd.z*smoothstep(uHf.y,uHf.y*3.5,mxVd);
-  if(fk>0.0) fm*=mix(1.0,clamp(textureGrad(uClod,MXM(0.2857)+vec2(0.17,0.63),vec2(fx1.x,-fx1.y)*0.2857,vec2(fy1.x,-fy1.y)*0.2857).r*3.0,0.12,3.2),fk);
+  fm*=mix(1.0,clamp(textureLod(uClod,MXM(0.2857)+vec2(0.17,0.63),fL-1.807).r*3.0,0.12,3.2),fk);
   fm=pow(max(fm,0.0),uHd.x); diffuseColor.rgb*=vec3(1.05,0.985,0.90)*fm*(1.0-(0.12+0.30*uHe.y)*damp)*(1.0+0.10*dry)*(1.0+arc*0.95)*uHd.w*uHc; }`)
       .replace("#include <normal_fragment_maps>",`{ vec2 g=(fC.gb*2.0-1.0)*0.45; normal=normalize(normal-mat3(viewMatrix)*vec3(g.x,0.0,g.y)); }`)
       .replace("#include <aomap_fragment>",GL_KEY2+"\nreflectedLight.indirectDiffuse+=uFill*BRDF_Lambert(material.diffuseColor);");
   };
-  m.customProgramCacheKey=()=>"mx-floor-hi1"; return m;
+  m.customProgramCacheKey=()=>"mx-floor-hi3"; return m;
 }
 
 /* ---------------- the two tiles of dirt as GPU textures (r3d-dirt-tiles.js), painted once a page, in steps ---------------- */
@@ -304,8 +305,8 @@ vec4 mxC=texture2D(uCrumb,vWxz*uTile.z);   /* (the clods' light is baked: a shar
 #else
 vec2 mxCu=vec2(dot(vWxz,uSd),dot(vWxz,vec2(-uSd.y,uSd.x)))*uTile.z;   /* (the same clods outdoors, the tile turned until its baked sun stands where the round's sun stands) */
 #ifdef MX_HI
-float mxVd=length(vViewPosition); vec2 mxDx=dFdx(mxCu)*uHf.x, mxDy=dFdy(mxCu)*uHf.x; if(vMy.x>0.90) mxCu+=mxRel(mxCu,uSd,uTile.z,vViewPosition,mxVd,mxDx,mxDy);
-vec4 mxC=textureGrad(uCrumb,mxCu,mxDx,mxDy);
+float mxVd=length(vViewPosition); vec2 mxDx=dFdx(mxCu)*uHf.x, mxDy=dFdy(mxCu)*uHf.x; float mxLa=0.25*log2(max(abs(mxDx.x*mxDy.y-mxDx.y*mxDy.x)*max(dot(mxDx,mxDx),dot(mxDy,mxDy)),1e-20)*1.0995e12);   /* (the level of the second and third size, read once each: half way between the sharp and the safe one; the slant filter of 8 reads only for the first size) */
+vec4 mxC=texture2D(uCrumb,mxCu,uHf.z); if(vMy.x>0.90){ vec2 o=mxRel(mxCu,uSd,uTile.z,vViewPosition,mxVd,mxDx,mxDy); if(o!=vec2(0.0)) mxC=textureGrad(uCrumb,mxCu+o,mxDx,mxDy); }   /* (the read with its own steps, the dear one, only where the relief has moved the point) */
 #else
 vec4 mxC=texture2D(uCrumb,mxCu);
 #endif
@@ -316,7 +317,7 @@ float mxGv=0.0, mxGd=0.0; vec2 mxGw=vec2(0.0);
 #ifndef MX_SUNT
   vec4 c2=texture2D(uCrumb,vWxz*uTile.z*0.7299+vec2(0.57,0.29)); mxC=mix(mxC,c2,clamp((c2.a-mxC.a)*2.5+vMx.x*2.0+0.5,0.0,1.0));   /* (the floor's two sizes, the higher crown wins) */
 #else
-  vec4 c2=textureGrad(uCrumb,vec2(mxCu.x,-mxCu.y)*0.7299+vec2(0.57,0.29),vec2(mxDx.x,-mxDx.y)*0.7299,vec2(mxDy.x,-mxDy.y)*0.7299); c2.b=1.0-c2.b; mxC=mix(mxC,c2,clamp((c2.a-mxC.a)*2.5+vMx.x*2.0+0.5,0.0,1.0)*smoothstep(0.35*uHe.w,0.9*uHe.w,mxVd+(1.0-min(uHe.z,1.0))*20.0));   /* (not where the relief stands: it is the first size's) */   /* (the second size, mirrored across the sun's own line: other clods, the same light) */
+  vec4 c2=textureLod(uCrumb,vec2(mxCu.x,-mxCu.y)*0.7299+vec2(0.57,0.29),mxLa-0.454); c2.b=1.0-c2.b; mxC=mix(mxC,c2,clamp((c2.a-mxC.a)*2.5+vMx.x*2.0+0.5,0.0,1.0)*smoothstep(0.35*uHe.w,0.9*uHe.w,mxVd+(1.0-min(uHe.z,1.0))*20.0));   /* (not where the relief stands: it is the first size's) */   /* (the second size, mirrored across the sun's own line: other clods, the same light) */
 #endif
   mxGv=w.a<0.995?smoothstep(w.a,w.a+0.07,uWear.x):0.0; mxGd=w.b*mxGv; mxGw=(w.rg*2.0-1.0)*mxGv; }
 #endif
@@ -335,7 +336,7 @@ if(mxSt>0.0){ vec4 cw=texture2D(uCrumb,MXWALL*uTile.z+vec2(0.31,0.77)); mxC=mix(
    Its light is turned into the loose tile's terms for the rest of the shader: r = tone about 0.5, gb = the slopes (a third: the light is in the tile already), a = 0.81 + an eighth of a clod's crown (crowns go loose first) */
 float mxFm=mxC.r*3.0;
 #ifdef MX_HI
-{ float fk=uHd.z*smoothstep(uHf.y,uHf.y*3.5,mxVd); if(fk>0.0) mxFm*=mix(1.0,clamp(textureGrad(uCrumb,vec2(mxCu.x,-mxCu.y)*0.2857+vec2(0.17,0.63),vec2(mxDx.x,-mxDx.y)*0.2857,vec2(mxDy.x,-mxDy.y)*0.2857).r*3.0,0.12,3.2),fk); }   /* (the fists: clods of 10 - 35 cm, lit and shaded as the small ones, where the small ones melt into one tone) */
+{ float fk=uHd.z*smoothstep(uHf.y,uHf.y*3.5,mxVd); mxFm*=mix(1.0,clamp(textureLod(uCrumb,vec2(mxCu.x,-mxCu.y)*0.2857+vec2(0.17,0.63),mxLa-1.807).r*3.0,0.12,3.2),fk); }   /* (the fists: clods of 10 - 35 cm, lit and shaded as the small ones, where the small ones melt into one tone) */
 mxFm=pow(max(mxFm,0.0),uHd.x);
 #else
 #ifdef MX_STAD
@@ -559,12 +560,18 @@ mxWs*=min(1.0,0.35+1.6*uWetK.x);   /* (a dry day: damp earth, no water on it: ha
 reflectedLight.directSpecular*=mix(mix(0.10,0.45,mxWs)*mxAO,1.0,mxPud)*vec3(1.0,0.9,0.76);
 #ifdef MX_STAD
 #define MXENV 0.12
+#define MXENW 0.55
+#define MXFRK 0.10
 #else
+#define MXENW 0.20
 #define MXENV mix(0.03,0.12,min(1.0,2.0*uWetK.x))   /* (dry soil under a blue sky mirrors nothing: the line had a lilac film) */
 #endif
-reflectedLight.indirectSpecular*=mix(mix(MXENV,0.55,mxWs)*mxAO,1.6,mxPud)*vec3(1.0,0.9,0.78);
+reflectedLight.indirectSpecular*=mix(mix(MXENV,MXENW,mxWs)*mxAO,1.0,mxPud)*vec3(1.0,0.9,0.78);
 float mxFr=pow(1.0-clamp(dot(mxNg,normalize(vViewPosition)),0.0,1.0),5.0);
-reflectedLight.indirectSpecular+=uSheen*(mxFr*mxWs*0.10*mxAO);
+#ifndef MXFRK
+#define MXFRK 0.055
+#endif
+reflectedLight.indirectSpecular+=uSheen*(mxFr*mxWs*MXFRK*mxAO);
 `;
 const GL_ROUGH=`float roughnessFactor=mix(clamp(mix(0.97,0.60,mxWet*mxWet)-0.08*mxWr+0.2*mxK,0.5,1.0),0.06,mxPud);\n`;
 
@@ -580,7 +587,7 @@ function dirtMaterial(tier,tiles,look,start){
   const m=hi?new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.95,metalness:0,vertexColors:true,side:THREE.DoubleSide})
             :new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide});
   const k2=KEY2(); if(!night) k2.w=0;
-  const U={uTrack:{value:null},uMarks:{value:tiles.M},uCrumb:{value:tiles.C},uWearT:{value:noWear()},uWetK:{value:new THREE.Vector2(Math.max(0,Math.min(0.5,+(look&&(look.wet||look.rain))||0)),0.85*Math.max(0,Math.min(1,+(look&&(look.puddles||look.rain))||0)))},uTm:{value:new THREE.Vector4(1/500,4,0.125,1)},uSheen:{value:new THREE.Color(sheenOf(look)).multiplyScalar(0.42*(1+1.4*((look&&look.wet)||0)))},uKey2:{value:k2},
+  const U={uTrack:{value:null},uMarks:{value:tiles.M},uCrumb:{value:tiles.C},uWearT:{value:noWear()},uWetK:{value:new THREE.Vector2(Math.max(0,Math.min(0.5,+(look&&(look.wet||look.rain))||0)),0.85*Math.max(0,Math.min(1,+(look&&(look.puddles||look.rain))||0)))},uTm:{value:new THREE.Vector4(1/500,4,0.125,1)},uSheen:{value:new THREE.Color(sheenOf(look,hi)).multiplyScalar(0.42*(1+1.4*((look&&look.wet)||0)))},uKey2:{value:k2},
     uTun:{value:new THREE.Vector4(1.0,0.95,hi?1.25:1.6,night?0.060:0.035)},uTile:{value:new THREE.Vector4(1/MARKS_M[0],8/MARKS_M[1],1/CRUMB_M,1)},uWear:{value:new THREE.Vector4(0,0,dimOf(look,hi),0)},uNight:{value:new THREE.Vector4(1,1,1,1)}};
   { const sd=look&&look.sunDir||[-78,86,36], hl=Math.hypot(sd[0],sd[2])||1, el=Math.atan2(sd[1],hl); U.uLh={value:new THREE.Vector3(sd[0]/hl,sd[2]/hl,(look&&(look.rain||look.wet>0.3)?0.35:1.0)*Math.min(1.6,Math.cos(el)/Math.max(0.2,Math.sin(el))))}; }   /* (z: how hard the key's side light is: under rain clouds a groove's lit wall is a soft one) */   /* (toward the key light, flat; how much a slope turns its light) */
   const clods=String(look&&look.around||"").indexOf("stadium")===0;   /* (difference 1: a stadium's loose dirt is the floor's clod tile, lit by the stadium's key) */
@@ -603,9 +610,9 @@ function dirtMaterial(tier,tiles,look,start){
       .replace("#include <aomap_fragment>",hi?GL_AO_HI:GL_AO_LO);
     if(hi) f=f.replace("#include <lights_fragment_maps>","#include <lights_fragment_maps>\n#ifndef MX_STAD\niblIrradiance*=MXIBL;\n#endif");   /* (part 8: outdoors the sky's light is the hemisphere's; the sky map gave it a second time, blue: the ground at "high" came out pale and grey) */
     if(hi) f=f.replace("#include <roughnessmap_fragment>",GL_ROUGH);
-    sh.fragmentShader=wxFs(f,look).replace("sin(mxPA*0.07*mxPS)","sin(mxPA*0.07+mxPS)");   /* (the water's pools: metres along TIMES metres across gave stripes 5 - 9 cm apart on every wet wall, finer the further round the lap: the ladders and zippers of review 4; r3d-weather.js is the water team's) */
+    sh.fragmentShader=wxFs(f,look,hi).replace("sin(mxPA*0.07*mxPS)","sin(mxPA*0.07+mxPS)");   /* (the water's pools: metres along TIMES metres across gave stripes 5 - 9 cm apart on every wet wall, finer the further round the lap: the ladders and zippers of review 4; r3d-weather.js is the water team's) */
   };
-  m.customProgramCacheKey=()=>"mx-dirt38-"+(look&&look.puddles>0?"w":"")+tier+(start?"-start":"")+(m.defines&&m.defines.MX_RUT?"-ru":"")+(clods?"-cl":"");
+  m.customProgramCacheKey=()=>"mx-dirt39-"+(look&&look.puddles>0?"w":"")+tier+(start?"-start":"")+(m.defines&&m.defines.MX_RUT?"-ru":"")+(clods?"-cl":"");
   return m;
 }
 /* the track-space texture (slopes of the fine detail, cavity, loose mask) from the relief */
@@ -849,7 +856,8 @@ function clodNight(m,fade,look,hi){   /* (look: outdoors the lumps take the grou
   m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U); if(SK) sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec2 uGk;").replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=uGk.x;"); if(GK) sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec2 uGk;").replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=uGk.x;").replace("#include <aomap_fragment>",ROUGH_SOIL+"#include <aomap_fragment>");
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float aRutI;\nattribute float aThr;\nuniform vec4 uNight;\nuniform vec2 uFade;\n")
       .replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed*=smoothstep(aThr,aThr+0.15,uNight.y);\n#ifdef USE_INSTANCING\ntransformed*=1.0-smoothstep(uFade.x,uFade.y,distance((modelMatrix*instanceMatrix*vec4(0.0,0.0,0.0,1.0)).xyz,cameraPosition));\n#endif\n").replace("#include <project_vertex>",CLOD_PROJ).replace("#include <worldpos_vertex>",CLOD_WPOS); };
-  m.customProgramCacheKey=()=>"mx-clod-night"+(fade?"-f":"")+(GK?"-g":"")+(SK?"-s":"");
+  if(hi){ const plain=m.onBeforeCompile; m.onBeforeCompile=sh=>{ plain(sh); crumbly(sh); }; }   /* (the PS5 look: crumbs on every lump, r3d-dirt-light.js) */
+  m.customProgramCacheKey=()=>"mx-clod-night"+(fade?"-f":"")+(GK?"-g":"")+(SK?"-s":"")+(hi?"-c":"");
 }
 /* (number 20, brief 81) THE MEMORY ON THE MESH: r3d-ruts.js keeps what the tyres dug; this puts it on the TV's single mesh. Three things carry it: the vertices' height (aMem, and PM for the wheels: they follow this mesh), a track-space texture (uRuts: the slopes of the
    trench and its lips, how packed and wet, the cavity) that shades it, and nothing else: no draw call, no triangle more. The rows that changed are sent in batches, at most twice a second of the race's time, so a frame never pays for more than a few thousand numbers. */
@@ -980,7 +988,7 @@ function roomBeside(C,x,z,s,skip){
 
 /* ---------------- the track's material and its scene objects ---------------- */
 function tierOf(q){ return q&&q.dirtTier?q.dirtTier:(q&&q.lo?"lo":"hi"); }
-function sheenOf(look){ return look&&(look.night||String(look.around||"").indexOf("stadium")===0)?0xffe9d2:0xdfeaff; }
+function sheenOf(look,hi){ return look&&(look.night||String(look.around||"").indexOf("stadium")===0)?0xffe9d2:hi&&look&&(look.rain||look.mood&&look.mood.rain)?0xe6e2da:0xdfeaff; }   /* (the phone's tiers in the rain: a grey sky's shine, not a blue one: the wet ground was violet) */
 /* the material the track is drawn with -> {mat, dirt (a colour texture for the old callers)} */
 export function trackMaterial(look,q){
   const tier=tierOf(q), t0=RT(), tiles=kindTiles(look,tier), mat=dirtMaterial(tier,tiles,look);

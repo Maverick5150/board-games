@@ -22,7 +22,7 @@ function spec(seg,n,kind,tNow){
   if(pre&&seg.back&&seg.k==="clip"&&m){ sp.ph="post"; pre=false; }   /* (a clip of the look back is told like the post-race show's) */
   else if(pre&&seg.back&&seg.k==="photo") return null;
   if(pre){
-    if(seg.k==="title"){ sp.k=seg.ph==="game"?"game_open":seg.ph==="back"?"back":seg.ph==="fwd"?"forward":n>1?"open":"title"; }
+    if(seg.k==="title"){ if(seg.later===2) return null; sp.k=seg.ph==="game"?"game_open":seg.ph==="back"?"back":seg.ph==="fwd"?"forward":n>1&&!seg.later?"open":"title"; }   /* (later, show.js: no second welcome of the day: the race that is next, or nothing after the pre-game) */
     else if(seg.k==="spot"){
       var tg=String(seg.tag||"");
       if(tg==="POINTS LEADER"){ sp.k="lead"; sp.lead="red"; sp.aId=ids[0]; }

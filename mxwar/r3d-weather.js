@@ -24,7 +24,10 @@ function sunDir(M,stadium){
 const WXR={value:new THREE.Vector2(0,0)};
 /* the phone's tiers: the sky's gain follows the view's exposure (r3d-look.js skyU.uK), so its picture in the water does too: every water's uWxF, set by skyGain() (r3d-track.js, each frame, only when it has changed) */
 const GAINS=[]; let GAINE=1.42; const gainOf=e=>Math.pow(Math.max(0.5,e),-0.55);
-export function skyGain(){ const L=typeof window!=="undefined"&&window.__mxLook, e=L&&L.flags&&L.flags.exposure; if(!(e>0)||e===GAINE) return; GAINE=e; for(const v of GAINS) v.x=gainOf(e); }
+/* (WXQ: the film's own answer for the sky, r3d-look.js skyU.uFilm. In the phone's chain the dome is drawn through it and the water was not: a grey sky lay in every pool as a white sheet, twice as bright as the sky above it) */
+const WXQ=new THREE.Vector3(1,1,1);
+export function skyGain(){ const L=typeof window!=="undefined"&&window.__mxLook; if(!L) return; const w=L._world, sk=w&&w.ctx&&w.ctx.skyMesh, u=sk&&sk.material&&sk.material.userData.skyU; if(u&&u.uFilm) WXQ.copy(u.uFilm.value); else WXQ.set(1,1,1);
+  const e=L.flags&&L.flags.exposure; if(!(e>0)||e===GAINE) return; GAINE=e; for(const v of GAINS) v.x=gainOf(e); }
 /* a wet day's soil, of a dry day's light: rain 0.84, after a shower 0.91, a grey day 0.95; deeper as it darkens (wet earth is #6c4222, not grey: its blue goes, its red stays). The red is lifted only under a cold
    light (the rain's grey sky): an evening's gold sun is warm enough, and lifted it made terracotta (#693b26 for #62442c). A stadium's watered clay: 0.87 and a little browner (it was the dry grey-taupe).
    (the art director asked 0.65: measured on the start straight of Washougal it put the soil at 0.17 and the whole picture at 0.21, under his own goals of 0.20 - 0.28 and 0.24 - 0.41) */
@@ -44,10 +47,13 @@ export function trackU(U,look,hi){
     uWxL:{value:stadium?(dark?new THREE.Vector4(2.4,2.25,1.95,0):new THREE.Vector4(1.1,1.05,0.95,0)):new THREE.Vector4(0,0,0,0)},
     uWxSt:{value:stadium?(dark?new THREE.Vector3(0.042,0.038,0.035):new THREE.Vector3(hor.r*0.35,hor.g*0.35,hor.b*0.35)):new THREE.Vector3(hor.r*0.36,hor.g*0.42,hor.b*0.38)},uWxR:WXR};
   if(M.pano&&(!stadium||M.dusk)){ const T=panoTex(M.pano,!!hi,()=>{}), set=()=>{ V.uWxP.value=T; V.uWxPo.value=1; }; if(T.userData.ok) set(); else T.userData.cb.push(set); }
-  if(hi){ GAINS.push(V.uWxF.value); if(GAINS.length>12) GAINS.shift(); }
+  if(hi){ let w=0; if(!stadium) try{ const vl=window.MXWar.Venues.look(look.venue,look.city,look.state); w=Math.max(0,Math.min(1,+(vl&&vl.row&&vl.row.w)||0)); }catch(e){} if(!stadium) V.uWxF.value.y=w; V.uWxQ={value:WXQ};   /* (outdoors .y = how wooded the place is: the trees behind the track stand in its pools) */ GAINS.push(V.uWxF.value); if(GAINS.length>12) GAINS.shift(); }
   Object.assign(U,V); U.uWxOn={value:1};
 }
 const PARS=`uniform sampler2D uWxP; uniform float uWxPo; uniform vec3 uWxSun; uniform vec3 uWxTop; uniform vec3 uWxHor; uniform vec3 uWxSc; uniform vec3 uWxT; uniform vec4 uWxK; uniform vec3 uWxS; uniform vec4 uWxF; uniform vec4 uWxL; uniform vec3 uWxSt; uniform vec2 uWxR;
+#ifdef WX_HI
+uniform vec3 uWxQ;
+#endif
 vec3 wxSky(vec3 d,float sm){ float el=max(d.y,0.0), sd=max(dot(d,uWxSun),0.0);
   vec3 c=mix(uWxHor,uWxTop,pow(el,0.45));
   c+=uWxSc*uWxK.w*(0.05*pow(sd,4.0)+0.55*pow(sd,48.0)*(1.0+3.0*sm));
@@ -58,19 +64,37 @@ vec3 wxSky(vec3 d,float sm){ float el=max(d.y,0.0), sd=max(dot(d,uWxSun),0.0);
 /* what the water shows in the direction d: the sky as the dome draws it (r3d-sky.js: its gain uK, then SKY_FILM where the picture goes through the film; measured: 0.9 of the sky at the same angle); at its foot a ragged band of far land
    1 to 7 degrees high (a stadium: the stands to 25 degrees, and the lamp banks above them, which no film holds down) */
 vec3 wxMirror(vec3 d){ vec3 c=wxSky(d,0.0); float el=d.y, az=atan(d.x,d.z+1e-6);
-  if(uWxK.z<0.5){ float hz=0.060+0.035*sin(az*2.0+1.3)+0.018*sin(az*5.0+0.4)+0.007*sin(az*17.0+2.0); c=mix(c,uWxSt,smoothstep(hz+0.012,hz-0.006,el)); }
+  if(uWxK.z<0.5){ float hz=0.060+0.035*sin(az*2.0+1.3)+0.018*sin(az*5.0+0.4)+0.007*sin(az*17.0+2.0); c=mix(c,uWxSt,smoothstep(hz+0.012,hz-0.006,el));
+#ifdef WX_HI
+    if(uWxF.y>0.0){ float ht=uWxF.y*(0.150+0.45*(hz-0.060)+0.050*abs(fract(az*9.0+0.3*sin(az*31.0))-0.5)); c=mix(c,uWxSt*vec3(0.40,0.44,0.38),0.88*smoothstep(ht+0.020,ht-0.020,el)); }   /* (the woods behind the track: dark in the water up to 9 degrees, with a ragged top; above them the grey sky: a pool is no white paper) */
+#endif
+    }
   else { float cr=fract(sin(floor(az*57.3)*12.9898+floor(el*90.0)*78.233)*43758.55); c=mix(c,uWxSt*(0.70+0.60*cr),smoothstep(0.46,0.36,el)); }   /* (a stadium: its stands, a crowd in the lamps' light, speckled) */
   c*=uWxF.x;
+#ifdef WX_HI
+  { float L=max(dot(c*uWxQ.z,vec3(0.3,0.6,0.1)),1e-5); c*=uWxQ.x*pow(L,uWxQ.y-1.0); }
+#else
 #ifdef TONE_MAPPING
   { float L=max(dot(c*toneMappingExposure,vec3(0.3,0.6,0.1)),1e-5); c*=0.37658*pow(L,-0.258065); }
 #endif
+#endif
   c*=vec3(0.99,0.985,0.98);
+#ifdef WX_HI
+  c*=0.66;   /* (measured beside the drawn sky at the low angle: the water was half as bright again as what it mirrors) */
+  if(uWxK.z>0.5){ float a=fract(az*1.909859)-0.5, e=el-uWxF.y, lc=abs(cos(a*203.0)), lr=abs(cos(e*126.0)); lc*=lc; lc*=lc; lr*=lr; lr*=lr;
+    c+=uWxL.rgb*(0.60*exp(-a*a*260.0-e*e*400.0)*(0.15+0.85*lc*lc*lr*lr)+0.025*exp(-e*e*20.0)); }   /* (the cloud team's third pass: a bank is eight lamps across and four rows high: a small pool that lay in it whole was a white sticker) */
+#else
   if(uWxK.z>0.5){ float a=fract(az*1.909859)-0.5, e=el-uWxF.y; c+=uWxL.rgb*(0.70*exp(-a*a*260.0-e*e*400.0)+0.025*exp(-e*e*20.0)); }   /* (the lamp banks round the rim, 3 degrees high, which the ripples break into streaks (6 high, a small pool was a white plate), and their glow in the wet air: a faint one, the pools are black between the lamps) */
+#endif
   return c; }
 /* the sky without its clouds, as the film shows it: the sheen of wet soil (a film of water, its picture of the sky blurred) */
 vec3 wxSkyC(vec3 d){ vec3 c=mix(uWxHor,uWxTop,pow(max(d.y,0.0),0.45))*uWxF.x;
+#ifdef WX_HI
+  { float L=max(dot(c*uWxQ.z,vec3(0.3,0.6,0.1)),1e-5); c*=0.66*uWxQ.x*pow(L,uWxQ.y-1.0); }
+#else
 #ifdef TONE_MAPPING
   { float L=max(dot(c*toneMappingExposure,vec3(0.3,0.6,0.1)),1e-5); c*=0.37658*pow(L,-0.258065); }
+#endif
 #endif
   return c; }
 /* the push under a water's edge: up to 0.4 m, most of it slow (a rut drifts 0.3 m over 15 m), a little of it short (7 cm over 3 m, 3 cm over 1.5 m): no edge runs straight, none wriggles */
@@ -96,7 +120,12 @@ vec3 wxWater(vec3 lit,vec3 V,vec3 N,vec2 t,float w,float bk){
   float c=clamp(dot(N2,V),0.0,1.0), q=1.0-smoothstep(0.05,0.75,c), F=mix(0.07+0.93*q*q,0.05+0.75*q*q*q,uWxF.z)*(0.55+0.45*w);   /* (uWxF.z = 1 on the phone's tiers: nearer to real water, dark until the look is flat: a bright sky made its pools white paper) */   /* (a third of the sky looking down, still two fifths at 60 degrees from the zenith (the least the art director allows:
      from above a puddle is dark glass, mud with the sky on it; at three quarters there it was snow), two thirds at 17 degrees over the ground, all of it at a flat look; at its very edge a film over the mud) */
   vec3 sk=mix(lit*0.45,wxMirror(D),smoothstep(0.05,0.11,bk*D.y/max(length(D.xz),1e-3)));   /* (a ray that leaves at a flat angle meets the bank, 8 cm high, before the sky: its face, in its own shade (lit it drew a pale ring)) */
-  return mix(lit*0.17+uWxHor*vec3(0.15,0.10,0.055),sk,F); }   /* (under it the mud, brown and thick: a track's water is not clear, and the prints of the tyres do not show through it) */
+#ifdef WX_HI
+  return mix(lit*0.70+uWxHor*vec3(0.030,0.022,0.015),sk,F);   /* (the cloud team's third pass: the mud under it in the light that falls there, a little darker than the wet ground beside it: dark glass from the tower) */
+#else
+  return mix(lit*0.17+uWxHor*vec3(0.15,0.10,0.055),sk,F);
+#endif
+  }   /* (under it the mud, brown and thick: a track's water is not clear, and the prints of the tyres do not show through it) */
 `;
 /* the water on the dirt: coverage by the lowness of the ground (hollows of the relief, the crumbs' cavity, the floor of a rut, the foot of a face) and long pools in the ruts and wider ones laid by the riding
    line's own coordinates; its edge in metres (each field over its own slope: wxNd), a pixel soft; the rim outside it, 15 cm */
@@ -135,7 +164,11 @@ float mxPup=abs(dot(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),no
 #else
 float mxPup=abs(dot(normalize(vNormal),normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz)));
 #endif
+#ifdef MX_HI
+float mxLev=smoothstep(0.9945,0.9986,mxPup+(mxVn2.x-0.5)*0.004);   /* (the cloud team's third pass: all of it under 3 degrees, none past 6: it lay on the side of a hill, down a berm and on a roller's face; the pools' own noise bends the line where the slope begins) */
+#else
 float mxLev=smoothstep(0.958,0.991,mxPup);   /* (water lies on the level: all of it under 8 degrees, none past 17) */
+#endif
 #ifndef FLAT_SHADED
 { vec3 mxNw=normalize((vec4(vNormal,0.0)*viewMatrix).xyz); vec2 mxNa=dFdx(mxNw.xz), mxNb=dFdy(mxNw.xz); float mxDt=mxJx.x*mxJy.y-mxJx.y*mxJy.x;
   float mxDv=(mxNa.x*mxJy.y-mxNb.x*mxJx.y-mxNa.y*mxJy.x+mxNb.y*mxJx.x)/(abs(mxDt)>1e-9?mxDt:1e-9);   /* (L8: the divergence of the ground's tilt: over 0 where it is domed (a jump's crest, a berm's top), under 0 in a hollow) */
@@ -162,6 +195,9 @@ if(uWetK.x>0.2&&mxPud<0.99){ float wh=(mxC.g-0.5)*1.2+(mxC.b-0.5)*0.8+(mxM.g-0.5
 #ifdef MX_RUT
   wlow=max(wlow,clamp(mxDp*2.0,0.0,1.0));
 #endif
+#ifdef MX_HI
+  wlow*=smoothstep(0.906,0.985,mxPup);   /* (the ruts shine more only where water stays in them: down a jump's face the riders' line was a grey waterfall) */
+#endif
   float wf=(0.35+0.65*max(wlow,mxPrim))*smoothstep(0.2,0.5,uWetK.x)*(1.0-mxPud); vec3 wfS=wxSkyC(reflect(wG,vec3(0.0,1.0,0.0)));
 #ifdef MX_HI
   wf*=0.05+0.27*pow(1.0-wc,3.0); wfS*=vec3(1.0,0.92,0.83);   /* (the PS5 look: mud stays mud: half the sky it held, seen through its own brown; it was pale violet from the side) */
@@ -175,16 +211,22 @@ if(mxPud>0.01||mxPrim>0.01){
   vec2 wt=(mxC.gb-0.5)*0.01*smoothstep(0.03,0.012,mxPm)+vec2(0.004,-0.003)*wr+wxRing(vWxz,mxPm);   /* (the water is never quite still; the crumbs under it tilt it a fifth of what they did) */
   if(uWxK.z>0.5){ vec2 wsd=normalize(wG.xz+vec2(1e-5)), wsp=vec2(dot(vWxz,vec2(-wsd.y,wsd.x))*16.0,dot(vWxz,wsd)*3.5); wt+=wsd*(wxN(wsp)-0.5)*0.045+vec2(-wsd.y,wsd.x)*(wxN(wsp+vec2(5.2,1.3))-0.5)*0.015; }   /* (a stadium: the rain on the pools draws the lamps out in streaks toward the eye, broken; still water held them as white or grey plates) */
   float wq=-dot(mxPn,normalize(wG.xz+vec2(1e-5)));
-  vec3 ww=wxWater(outgoingLight,wV,wN,wt,smoothstep(0.0,0.06,mxPd),1e3);   /* (no far bank: reckoned from the edge's own field it tore a pool into brown stripes and drew a dark rim round every one: art director, verdict 6) */
+  vec3 ww=wxWater(outgoingLight,wV,wN,wt,smoothstep(0.0,
+#ifdef MX_HI
+0.15
+#else
+0.06
+#endif
+,mxPd),1e3);   /* (no far bank: reckoned from the edge's own field it tore a pool into brown stripes and drew a dark rim round every one: art director, verdict 6) */
   ww+=uWxSc*uWxK.w*(1.0-uWxK.y)*wGb*smoothstep(0.15,1.05,wr+(mxC.r-0.5)*0.32)*(0.55+0.9*(1.0-wc))*0.5;
   outgoingLight=mix(outgoingLight,ww,clamp(mxPud+mxPrim*0.10*(1.0-wc),0.0,1.0)); }
 `;
-export function trackFs(f,look){
+export function trackFs(f,look,hi){
   if(!(look&&look.puddles>0)) return f;
   const a="float mxPud=uWetK.y*smoothstep(0.80,0.50,mxT.b*mix(1.0,mxC.a,0.5)+0.12*mxMc);";
   if(f.indexOf(a)<0||f.indexOf("#include <opaque_fragment>")<0||f.indexOf("#include <alphamap_fragment>")<0) return f;
   f=f.replace(/uSheen\*mxPud\*\(fr\*0\.30\+sp\*uTun\.w\*8\.0\+0\.\d+\)/,"uSheen*(mxPud*0.0)");   /* (the sky does the shining now: the old lamp glare in the water is gone (a tenth of it still drew a pale ring where a pixel is half water)) */
-  return f.replace("#include <common>","#include <common>\n"+PARS).replace(a,PUD).replace("#include <alphamap_fragment>",RIM+"#include <alphamap_fragment>").replace("#include <opaque_fragment>",MIR+"#include <opaque_fragment>");
+  return f.replace("#include <common>","#include <common>\n"+(hi?"#define WX_HI\n":"")+PARS).replace(a,PUD).replace("#include <alphamap_fragment>",RIM+"#include <alphamap_fragment>").replace("#include <opaque_fragment>",MIR+"#include <opaque_fragment>");
 }
 
 /* ---------------- the meadow's trodden ground (r3d-out-meadow.js): its puddles, the same water ---------------- */
@@ -204,7 +246,7 @@ export function landFs(f,U){
   if(!U||!U.uWxOn) return f;
   const a="float pn=mxvn(vGx*0.62+vec2(4.0,9.0))", z="totalEmissiveRadiance+=uPud*fz*pd;", i=f.indexOf(a), j=i<0?-1:f.indexOf(z,i);
   if(j<0||f.indexOf("void main() {")<0||f.indexOf("void main() {")>i||f.indexOf("#include <opaque_fragment>",j)<0) return f;
-  return f.slice(0,i).replace("#include <common>","#include <common>\n"+PARS).replace("void main() {","void main() {\n\tfloat wxLp=0.0, wxLd=-1.0, wxLm=1.0; vec2 wxLn=vec2(0.0,1.0);")+LPUD+f.slice(j+z.length).replace("#include <opaque_fragment>",LMIR+"#include <opaque_fragment>");
+  return f.slice(0,i).replace("#include <common>","#include <common>\n"+(U.uWxF.value.z>0.5?"#define WX_HI\n":"")+PARS).replace("void main() {","void main() {\n\tfloat wxLp=0.0, wxLd=-1.0, wxLm=1.0; vec2 wxLn=vec2(0.0,1.0);")+LPUD+f.slice(j+z.length).replace("#include <opaque_fragment>",LMIR+"#include <opaque_fragment>");
 }
 
 /* ---------------- the tyre marks (r3d-fx.js): no print on the water ---------------- */
@@ -218,9 +260,9 @@ const MKVS=`#include <project_vertex>
   vWxzM=(modelMatrix*wxP).xz; }`;
 const MKFS=`#include <alphamap_fragment>
 { vec2 wxP=vWxzM; vec3 wxA=wxNd(wxP*0.30), wxB=wxNd(wxP*0.85+vec2(7.1,3.3)), wxC=wxNd(wxP*3.1+vec2(2.3,8.1));
-  float wxU=abs(dot(normalize(vNormal),normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz))), wxF=((wxA.x-0.5)+(wxB.x-0.5)*0.18-0.27)*2.2+(wxC.x-0.5)*0.30+uWxMk.x-0.02-(1.0-smoothstep(0.958,0.991,wxU))*1.6;
+  float wxU=abs(dot(normalize(vNormal),normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz))), wxF=((wxA.x-0.5)+(wxB.x-0.5)*0.18-0.27)*2.2+(wxC.x-0.5)*0.30+uWxMk.x-0.02-(1.0-WXLEV)*1.6;
   diffuseColor.a*=1.0-smoothstep(-0.05,0.30,wxF); }`;
-export function marksMat(m,look){
+export function marksMat(m,look,hi){
   if(!m||!look||!(look.puddles>0)) return;
   const k=(0.85*Math.max(0,Math.min(1,+look.puddles||0))-0.85)*0.45, U={value:new THREE.Vector2(k,1)};
   m.onBeforeCompile=function(sh){
@@ -229,9 +271,9 @@ export function marksMat(m,look){
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec2 vWxzM;").replace("#include <project_vertex>",MKVS);
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec2 uWxMk; varying vec2 vWxzM;\nfloat wxH(vec2 p){ p=fract(p*vec2(443.897,441.423)); p+=dot(p,p.yx+19.19); return fract((p.x+p.y)*p.x); }\n"+
       "vec3 wxNd(vec2 p){ vec2 i=floor(p), f=p-i, u=f*f*(3.0-2.0*f), du=6.0*f*(1.0-f); float a=wxH(i), b=wxH(i+vec2(1.0,0.0)), c=wxH(i+vec2(0.0,1.0)), d=wxH(i+vec2(1.0,1.0)), k=a-b-c+d;\n"+
-      "  return vec3(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y,du*vec2(b-a+k*u.y,c-a+k*u.x)); }").replace("#include <alphamap_fragment>",MKFS);
+      "  return vec3(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y,du*vec2(b-a+k*u.y,c-a+k*u.x)); }").replace("#include <alphamap_fragment>",MKFS.replace("WXLEV",hi?"smoothstep(0.9945,0.9986,wxU+(wxB.x-0.5)*0.004)":"smoothstep(0.958,0.991,wxU)"));
   };
-  m.customProgramCacheKey=()=>"mx-marks-wx"; m.needsUpdate=true;
+  m.customProgramCacheKey=()=>"mx-marks-wx"+(hi?"2":""); m.needsUpdate=true;
 }
 
 /* ---------------- the rain: one draw call ---------------- */

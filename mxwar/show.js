@@ -537,6 +537,8 @@ function pre(G,ri,race,o){
   /* N5: the conversation over the pictures (show-talk.js): the pre-game of a round is about five minutes of the place, the season, the qualifying, the picks and the rivals; a pre-race show gets its field */
   if(MX.ShowTalk&&MX.ShowTalk.plan&&!fast&&!sh&&!one&&(firstOfRound||!startOfDay)){ try{ MX.ShowTalk.plan("pre",G,segs,{ first:firstOfRound, kind:kind, ri:ri, label:label, where:c.city||c.venue||"", venue:c.venue||c.city||"", race:race, flown:!!o.flown }); }catch(e){} }
   if(!segs.len&&!firstOfRound&&!startOfDay&&MX.ShowFormats&&MX.ShowFormats.short&&!fast&&!sh&&!one) try{ MX.ShowFormats.short(G,segs,"pre",{ label:label }); }catch(e){}   /* (2026-12-28: a show between two races: 60 to 120 s) */
+  /* (the owner: the welcome to the round only before the first race of the day: the title card of a later show says the race that is next; after the pre-game's own welcome it is a quiet title, the gate's card says the race, show-talk.js) */
+  var opened=false; segs.forEach(function(x){ if(!x||x.k!=="title") return; if(x.ph==="game") opened=true; else if(x.ph!=="back"&&x.ph!=="fwd"&&(!firstOfRound||opened)) x.later=opened?2:1; });
   return segs;
 }
 
