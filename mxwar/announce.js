@@ -4166,6 +4166,7 @@ function create(o){
   /* the champion's line (the season's end, and the standings card of its last show) */
   function champLineCtx(ch){
     return function(){ var c=baseCtx(), sl=c.slots, t=c.tags; c.facts.ev="season_champion"; c.facts.rid=ch; c.facts.named=[ch];
+      try{ if(MX.Day&&MX.Day.small&&MX.Day.small(A.G)) sl.series=null; }catch(e){}   /* (2026-12-29: the smaller class's champion is not "the 1998 Supercross champion": that is the big class's title; his line names his class, {cls}) */
       sl.champion=nameRec(ch).full; var sp=splace(ch); if(sp&&sp.wins>=3){ t.wins=1; sl.winsN=cntV(sp.wins,"win","wins"); c.facts.wins=sp.wins; } else if(sp) t.fewwins=1; sl.rounds=numV(A.G.cal.length);
       var pi=personOf(ch), hh=pi!=null?riderHist(pi):null, tn=(hh?hh.titlesSer:0)+1; if(tn>=2){ t.titles=1; sl.titlesN=cntV(tn,"title","titles"); c.facts.titles=tn; } if(rider(ch).kind==="human"){ t.you=1; sl.you=nameRec(ch).full; c.human=true; } c.story={kind:"podium"}; return c; };
   }
