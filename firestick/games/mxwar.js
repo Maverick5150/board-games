@@ -2712,6 +2712,7 @@
         if (cs0.length && over0()) cs0[0].classList.add("is-short");
         if (over0()) { if (cs0.length) cs0[0].classList.remove("is-short"); rs0.style.display = "none"; rs0.parentNode.classList.add("is-alone"); var ol1 = rs0.parentNode.querySelector(".mxp-res[data-cols]"); if (ol1) ol1.setAttribute("data-cols", "3"); } } }   /* (2026-12-29: the first panel of 1999 cut its only rivalry through the sentence, under the long carry-over: a box that cannot hold one card stays away; All rivalries and the phones have it) */   /* (brief 95 B: as many rivalries as fit) */
       Array.prototype.forEach.call(body.querySelectorAll(".mxp-res"), function (ol) {
+        [].slice.call(ol.querySelectorAll("li[data-more]")).forEach(function (x) { ol.removeChild(x); });   /* (the mark of an earlier fit) */
         var rowsN = ol.children.length; if (!rowsN) return;
         var room = (ol.getAttribute("data-room") ? +ol.getAttribute("data-room") * body.clientHeight : body.clientHeight) - 2;
         var acts = $("mxpPanel").querySelector(".mxp-acts"); if (acts) { var ar = acts.getBoundingClientRect(), orr = ol.getBoundingClientRect(); if (ar.height > 1 && ar.top > orr.top) room = Math.min(room, Math.floor(ar.top - orr.top - rem * .9)); }   /* (the buttons sit over the bottom of the body: the rows end above them) */
@@ -2722,7 +2723,8 @@
         rh = clamp(Math.floor((room - (per - 1) * rem * .12) / per), Math.round(rem * 1.35), Math.round(rem * 2));
         var cap = Math.max(3, Math.floor((room + rem * .12) / (rh + rem * .12))), kids = ol.children;   /* (the 15 px rows: a row that would be cut in half under the buttons is left out whole) */
         for (var q = 0; q < kids.length; q++) kids[q].style.display = "";
-        if (per > cap) { per = cap; for (q = per * cols; q < kids.length; q++) kids[q].style.display = "none"; }
+        if (per > cap) { per = cap; var keep = per * cols - 1, nMore = kids.length - keep; for (q = keep; q < kids.length; q++) kids[q].style.display = "none";
+          var mo = document.createElement("li"); mo.className = "is-sep is-more"; mo.setAttribute("data-more", "1"); mo.textContent = "and " + nMore + " more"; ol.appendChild(mo); }   /* (2026-12-29: "16 rounds" over a calendar of 9, and nothing said that 7 more follow: the last place says it) */
         ol.style.setProperty("--cols", String(cols)); ol.style.setProperty("--rows", String(per)); ol.style.setProperty("--rh", rh + "px");
       });
       /* mxfix1: on the results and the podium a name its row would cut takes the condensed face first, then the first name as an initial ("A. Pocorobba Jr.",
