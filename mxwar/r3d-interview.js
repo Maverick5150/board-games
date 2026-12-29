@@ -10,7 +10,7 @@
    env = {THREE, scene, gy(x, z)}. The set is made once in start() (about 6,000 triangles, 12 draw calls) and taken out by stop(). */
 import {createMan} from "./r3d-iv-man.js";
 import {handsOfMan,HK_EXT,micSpot} from "./r3d-hand.js";   /* (2026-12-28: the hands that are hands: on his hip, pointing, a fist, on his chest) */
-import {makeStatic} from "./r3d-iv-folk.js";
+import {makeStatic,prepareBanners} from "./r3d-iv-folk.js";
 import {ivTruck} from "./r3d-iv-truck.js";   /* (2026-12-28: the team's truck) */
 import {createIvCrew,dress,hex,jacket,lin,prepareFans,seatFans,POSES,CAMR,CAMS} from "./r3d-iv-fans.js";
 const PI=Math.PI;
@@ -68,7 +68,7 @@ export function* stageSteps(E){ const {world,C,G,xz,free,sx,sz,pref,wh,L}=E, o={
   if(!best||best.sc>1.6){ xz(cl(wh[0]*L,4,L-3),wh[1][0],o); const b2=yield* anySteps(world,C,G,o.px,o.pz,sx*pref,sz*pref,free); if(b2&&(!best||b2.sc<best.sc)) best=b2; }   /* (its own places are on a slope: a level one near them) */
   return best; }
 export function createInterview(env){
-  const THREE=env.THREE, scene=env.scene, gy0=env.gy||((x,z)=>0); const LITE=env.lite==null?!!env.lo:!!env.lite; prepareFans({lite:LITE}); const CROWD=[]; let RL=null;   /* (RL: the fence behind him: where it runs and how high the ground lies under each of its panels) */
+  const THREE=env.THREE, scene=env.scene, gy0=env.gy||((x,z)=>0); const LITE=env.lite==null?!!env.lo:!!env.lite; prepareFans({lite:LITE}); prepareBanners(); const CROWD=[]; let RL=null;   /* (RL: the fence behind him: where it runs and how high the ground lies under each of its panels) */
   const I={hk:["WAIST","RELAX","hip",null,1,0],handsOf:k=>{ if(k===I.i) return I.hk; for(let q=0;q<I.ext.length;q++) if(I.ext[q].i===k) return HK_EXT; return null; },on:false,i:-1,level:0,talk:0,ask:0,J:null,bikeM:new Float64Array(16),ext:[],x:0,y:0,z:0,kind:"",guests:null,shared:false}, HER={on:false,P:new Float32Array(33)}; let spec=null, t=0, M=null, own=[], grp=null, statics=null, CR=null, bottle=null, mic=null, MECH=null, FANS=[], WALK=[], RP=null, repC=null, repS=null, LKS=[], curShot="close", setup=0, camSide=1, anchor={x:0,z:0}, E1=[1,0], RR=[0,1], gesture=null, gT=0, gD=1, gNext=2.5, gi=0, tone=0, key="", drink=0, lastLevel=0, kick=0, nodT=-9, looks=0, tLook=0, shW=0;
   const out={eye:[0,0,0],target:[0,0,0],fov:30}; I.out=out;
   const V3=()=>new THREE.Vector3(), hv=V3(), wv=V3(), rv=V3(), rq=new THREE.Quaternion();
@@ -131,8 +131,7 @@ export function createInterview(env){
     const cylAt=(a,b,r0,r1,h,y0,c,seg)=>{ const p=P(a,b); S.cyl(p[0],p[1]+y0+h/2,p[2],r0,r1,h,c,seg||10); };
     const faceYaw=()=>-Math.atan2(E1[1],E1[0]);   /* a box's yaw so that its x-axis runs along the lens' axis */
     const yawAlong=faceYaw();
-    const ad=[0x58606c,0x2d3a52,0x6a665c,0x3a4a3a,0x6a2f2f,0x2e5a7a];   /* the boards: plain colours (no marks of any company) */
-    RL=null; const fence=(b0,b1,a,h)=>{ const n=Math.max(2,Math.round(Math.abs(b1-b0)/1.5)), w=Math.abs(b1-b0)/n, mid=k=>lerp(b0,b1,(k+0.5)/n); for(let k=0;k<n;k++){ const b=mid(k), c=ad[(k*3+(hash(sp.id)&7))%ad.length]; boxAt(a,b,0.06,0.62,w*0.96,0.30,c,yawAlong); cylAt(a,lerp(b0,b1,k/n),0.04,0.04,h||1.15,0,0x30343b,6); boxAt(a,b,0.07,0.06,w+0.01,(h||1.15)-0.05,0x9aa0a8,yawAlong); } OCC.push([a-0.035,a+0.035,Math.min(b0,b1),Math.max(b0,b1)]); RL={a:a,level:b=>P(a,mid(clamp(Math.floor((b-b0)/(b1-b0)*n),0,n-1)))[1]}; };   /* (every panel stands on its own ground with its own piece of the rail: who leans on it neither floats nor sinks) */
+    RL=null; const fence=(b0,b1,a,h)=>{ const n=Math.max(2,Math.round(Math.abs(b1-b0)/1.5)), w=Math.abs(b1-b0)/n, mid=k=>lerp(b0,b1,(k+0.5)/n); for(let k=0;k<n;k++){ const b=mid(k), p=P(a,b); S.banner(p[0],p[1]+(h||1.15)-0.42,p[2],0.05,0.70,w*0.975,(k*3+(hash(sp.id)&3))&3,0.93+0.05*((k*5)%3),yawAlong); cylAt(a,lerp(b0,b1,k/n),0.04,0.04,h||1.15,0,0x30343b,6); boxAt(a,b,0.07,0.06,w+0.01,(h||1.15)-0.05,0x3f4349,yawAlong); } OCC.push([a-0.035,a+0.035,Math.min(b0,b1),Math.max(b0,b1)]); RL={a:a,level:b=>P(a,mid(clamp(Math.floor((b-b0)/(b1-b0)*n),0,n-1)))[1]}; };   /* (every panel stands on its own ground with its own piece of the rail: who leans on it neither floats nor sinks) */
     const KINDS=["post","team","photo","crew"], face=Math.atan2(E1[1],E1[0]); let trk=null;
     CROWD.length=0; const crowd=(a,b0,b1,n,rows)=>CROWD.push(hd=>seatFans({crew:CR,heads:hd,list:FANS,rnd:rnd,a:a,b0:b0,b1:b1,n:n,rows:rows,rail:RL&&RL.a-a>0.2&&RL.a-a<1.1?RL.a:null,level:RL&&RL.level,eyes:EY0,th:face,place:P,free:occFree,block:(x,z)=>occBox(x,z,0.24,0.24,0)}));   /* (families, couples, friends, most of them at the rail: r3d-iv-fans.js; they come when it is known where the mechanic and the manager stand, so that nobody hides behind these) */
     const tyres=(a,b,n,h)=>{ h=h||0.30; for(let k=0;k<n;k++){ const y=k*h, c=k&1?0x2e2e2f:0x272728; cylAt(a,b,0.33,0.33,h-0.08,y+0.04,c,12); cylAt(a,b,0.295,0.295,0.04,y,0x18181a,12); cylAt(a,b,0.295,0.295,0.04,y+h-0.04,0x18181a,12); } cylAt(a,b,0.185,0.185,0.012,n*h-0.035,0x0a0a0b,10); };   /* (a stack of tyres: each with its tread, the rounded shoulders between them and the hole on top; plain black cylinders read as a black slab) */
