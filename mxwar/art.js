@@ -178,6 +178,15 @@ function nameForms(n){
   add(raw);
   return out;
 }
+/* (2026-12-29) does a name overflow its box? scrollWidth and clientWidth are whole pixels: "Jeremy McGrath" was 90.38 px wide in a box of 90.23 px, the
+   browser drew "Jeremy McGra..." and both said 90, so the name never took its initial. The text's own width is measured (a layout unit is 1/64 px) */
+function cut(n){
+  if(!n||!(n.clientWidth>0)) return false; if(n.scrollWidth>n.clientWidth+0.5) return true;
+  try{ var d=n.ownerDocument, r=d.createRange(), cs=d.defaultView.getComputedStyle(n), f=function(x){ return parseFloat(cs[x])||0; },
+      pb=f("paddingLeft")+f("paddingRight")+f("borderLeftWidth")+f("borderRightWidth"), w=f("width"), box=w>0?(cs.boxSizing==="border-box"?w:w+pb):0, bw=n.getBoundingClientRect().width, k=box>0&&bw>0?bw/box:1;
+    r.selectNodeContents(n); var cr=r.getClientRects(), L=1e9, R=-1e9, i; for(i=0;i<cr.length;i++) if(cr[i].width>0){ if(cr[i].left<L) L=cr[i].left; if(cr[i].right>R) R=cr[i].right; }   /* (every box of the text and of the marks after it: an empty one is not in the range's own bounding box) */
+    return R>L&&(R-L)/k>(box>0?box:bw)-pb+0.01; }catch(e){ return false; }   /* (in layout pixels: a scaled parent scales both rectangles, not the padding) */
+}
 function shortNames(list){
   list=list||[]; var fm=list.map(nameForms), lv=list.map(function(){ return 0; }), out=fm.map(function(f){ return f[0]||""; }), moved=true, guard=0;
   while(moved&&guard++<16){
@@ -191,6 +200,6 @@ function shortNames(list){
 }
 
 MX.Art={MK:MK,MODERN:MODERN,mk:mk,mkStyle:mkStyle,bike:bike,track:track,gate:gate,flag:flag,wflag:wflag,yflag:yflag,pipIcon:pipIcon,suit:suit,info:info,rankLabel:rankLabel,face:face,cardInner:cardInner,chip:chip,chipRed:chipRed,short:short,
-  shortName:shortName,shortNames:shortNames,initialName:initialName};
+  shortName:shortName,shortNames:shortNames,initialName:initialName,cut:cut};
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.Art;
 })(typeof window!=="undefined"?window:globalThis);

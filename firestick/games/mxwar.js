@@ -2699,6 +2699,8 @@
         }
       });
     }
+    /* (2026-12-29: is a name cut? art.js measures the text to a fraction of a pixel: "Jeremy McGrath" on the fantasy panel was drawn "Jeremy McGra..." and counted as whole) */
+    function cutW(n) { return A.cut ? A.cut(n) : n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 0.5; }
     /* lists in the panel: as many rows as fit (the rows' height from the room), in 1-3 columns */
     function fitPanel() {
       var body = $("mxpPBody"); if (!body) return; var rem = remPx(); fitRiv();   /* (fitRiv, brief 95 B: the rivals' names, before the room under them is measured) */
@@ -2721,9 +2723,9 @@
       /* mxfix1: on the results and the podium a name its row would cut takes the condensed face first, then the first name as an initial ("A. Pocorobba Jr.",
          the whole name in the title), as the phone game's fitCond does; one that still does not fit keeps its ellipsis */
       var kind = $("mxpPanel").getAttribute("data-kind");
-      if (kind === "season" && body.querySelector(".mxp-rvs")) Array.prototype.forEach.call(body.querySelectorAll(".mxp-rn"), function (n) { n.classList.remove("is-cond"); if (n.scrollWidth > n.clientWidth + 0.5) n.classList.add("is-cond"); });   /* (brief 95 B: the calendar beside the rivalries: a long place takes the condensed face) */
+      if (kind === "season" && body.querySelector(".mxp-rvs")) Array.prototype.forEach.call(body.querySelectorAll(".mxp-rn"), function (n) { n.classList.remove("is-cond"); if (cutW(n)) n.classList.add("is-cond"); });   /* (brief 95 B: the calendar beside the rivalries: a long place takes the condensed face) */
       if (kind === "results" || kind === "podium" || kind === "final" || kind === "standings" || kind === "fantasy") Array.prototype.forEach.call(body.querySelectorAll(".mxp-rn"), function (n) {
-        var t = n.firstChild, cut = function () { return n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 0.5; };
+        var t = n.firstChild, cut = function () { return cutW(n); };
         if (t && t.nodeType === 3 && n.hasAttribute("data-full")) { t.nodeValue = n.getAttribute("data-full"); n.removeAttribute("data-full"); n.removeAttribute("title"); }
         n.classList.remove("is-cond"); if (n.parentNode) n.parentNode.classList.remove("is-tight"); if (!cut()) return;
         n.classList.add("is-cond"); if (!cut() || !t || t.nodeType !== 3 || !A.initialName) return;
@@ -2919,7 +2921,7 @@
       var p = $("mxpPanel"), cond = false; if (!p) return;
       var rl = p.querySelector(".mxp-rvl"); if (rl) { var hd = rl.parentNode, rg = document.createRange(), x = 0; Array.prototype.forEach.call(hd.querySelectorAll(".bg-eyebrow,h2"), function (n) { rg.selectNodeContents(n); x = Math.max(x, rg.getBoundingClientRect().right); }); rl.style.left = Math.ceil(x - hd.getBoundingClientRect().left + remPx() * 1.5) + "px"; }   /* the results' sentence: from the end of the title to the right edge */
       Array.prototype.forEach.call(p.querySelectorAll(".mxp-rv"), function (c) {
-        var N = [].slice.call(c.querySelectorAll(".mxp-rv__m > span:last-child")), w = c.querySelector(".mxp-rv__w[data-w]"), W = w ? w.getAttribute("data-w").split("|") : null, cut = function () { return N.some(function (n) { return n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 0.5; }); };
+        var N = [].slice.call(c.querySelectorAll(".mxp-rv__m > span:last-child")), w = c.querySelector(".mxp-rv__w[data-w]"), W = w ? w.getAttribute("data-w").split("|") : null, cut = function () { return N.some(cutW); };
         var t = c.querySelector(".mxp-rv__t"), tall = function () { return t.getBoundingClientRect().height > 2.5 * parseFloat(getComputedStyle(t).lineHeight); };
         if (t) { c.classList.remove("is-run"); t.classList.remove("is-cond"); if (tall()) c.classList.add("is-run"); if (tall()) { t.classList.add("is-cond"); cond = true; } }
         if (w) w.textContent = W[0]; N.forEach(function (n) { n.classList.remove("is-cond"); }); if (!cut()) return;
@@ -3216,7 +3218,7 @@
     function fitNames(again) {
       var p = $("mxpPanel"), cond = false; if (!p || p.hidden) return;
       Array.prototype.forEach.call(p.querySelectorAll("[data-fit]"), function (n) {
-        var full = n.getAttribute("data-fit"), cut = function () { return n.clientWidth > 0 && n.scrollWidth > n.clientWidth + 0.5; }; if (n.textContent !== full) n.textContent = full; n.classList.remove("is-cond"); if (!cut()) return;
+        var full = n.getAttribute("data-fit"), cut = function () { return cutW(n); }; if (n.textContent !== full) n.textContent = full; n.classList.remove("is-cond"); if (!cut()) return;
         n.classList.add("is-cond"); cond = true; if (cut() && A.initialName) n.textContent = A.initialName(full); if (cut() && A.shortName) n.textContent = A.shortName(full);
       });
       if (cond && !again && document.fonts && document.fonts.load) try { if (!document.fonts.check('700 1em "MXW Barlow Condensed"')) document.fonts.load('700 1em "MXW Barlow Condensed"').then(function () { fitNames(true); }, function () { }); } catch (e) { }

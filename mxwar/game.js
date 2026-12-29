@@ -1982,7 +1982,7 @@ function fitNames(tw,on){
   if(!on) return;
   var lis=[].slice.call(tw.children);
   lis.forEach(function(li){ li.classList.remove("is-short"); });
-  lis.forEach(function(li){ var f=li.querySelector(".mx-tw__f"); if(f&&f.clientWidth>0&&f.scrollWidth>f.clientWidth+0.5) TW.short[li.getAttribute("data-s")]=1; });
+  lis.forEach(function(li){ var f=li.querySelector(".mx-tw__f"); if(f&&(A.cut?A.cut(f):f.clientWidth>0&&f.scrollWidth>f.clientWidth+0.5)) TW.short[li.getAttribute("data-s")]=1; });   /* (A.cut: a name a fraction of a pixel too wide is cut too) */
 }
 /* the old tower (a race without a model): the order of the cards */
 function legacyTower(mark){
@@ -3098,7 +3098,7 @@ function fitTV(box){
 }
 function fitCond(root){
   if(!root) return;
-  function cut(n){ return n.clientWidth>0&&n.scrollWidth>n.clientWidth+0.5; }
+  function cut(n){ return A.cut?A.cut(n):n.clientWidth>0&&n.scrollWidth>n.clientWidth+0.5; }   /* (art.js cut: a name a fraction of a pixel too wide was drawn "Jeremy McGra..." and counted as whole) */
   function go(){ [].forEach.call(root.querySelectorAll(".mx-res__n, .mx-st__n"),function(n){
     var t=n.firstChild; if(t&&t.nodeType===3&&n.hasAttribute("data-full")){ t.nodeValue=n.getAttribute("data-full"); n.removeAttribute("data-full"); n.removeAttribute("title"); }
     n.classList.remove("is-cond"); n.classList.remove("is-tight"); if(!cut(n)) return;
@@ -3574,7 +3574,7 @@ function rivStrip(cols){
 }
 /* the TV: the line-up with the rivals stands on one screen: a name, a sentence or a row of team counts that does not fit its line takes the condensed face (more makes than that: a second row) */
 function rivFit(){
-  function cut(n){ return n.clientWidth>0&&n.scrollWidth>n.clientWidth+0.5; }
+  function cut(n){ return A.cut?A.cut(n):n.clientWidth>0&&n.scrollWidth>n.clientWidth+0.5; }   /* (art.js cut: a name a fraction of a pixel too wide was drawn "Jeremy McGra..." and counted as whole) */
   function set(L,sel){ L=[].slice.call(L); L.forEach(function(n){ n.classList.remove("is-cond","is-two"); }); if(L.some(cut)) L.forEach(function(n){ n.classList.add("is-cond"); }); if(sel&&L.some(cut)) L.forEach(function(n){ n.classList.add(sel); }); }
   function go(){ var el=$("lineSheet"); set(el.querySelectorAll(".mx-lu__tm"),"is-two"); [].forEach.call(el.querySelectorAll(".mx-rv__b"),function(b){ set(b.querySelectorAll(".mx-rv__m > span:last-child")); set(b.querySelectorAll(".mx-rv__y")); }); }
   go(); if(window.requestAnimationFrame) requestAnimationFrame(go); condReady(go);
