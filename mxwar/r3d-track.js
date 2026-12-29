@@ -577,6 +577,9 @@ float mxFr=pow(1.0-clamp(dot(mxNg,normalize(vViewPosition)),0.0,1.0),5.0);
 #define MXFRK 0.055
 #endif
 reflectedLight.indirectSpecular+=uSheen*(mxFr*mxWs*MXFRK*mxAO);
+#ifndef MX_STAD
+{ vec3 mxLw=vec3(0.30,0.59,0.11); float mxLd=dot(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,mxLw), mxLq=dot(reflectedLight.directSpecular+reflectedLight.indirectSpecular,mxLw), mxQ=mix(min(1.0,0.30*mxLd/max(mxLq,1e-5)),1.0,mxPud); reflectedLight.directSpecular*=mxQ; reflectedLight.indirectSpecular*=mxQ; }   /* (2026-12-29: seen flat along the ground the packed damp places 30 m ahead mirrored the sky and lay on the track like pale scratched sheets with cut edges: their shine is at most three tenths of the dirt's own light; pools of water keep theirs) */
+#endif
 `;
 const GL_ROUGH=`float roughnessFactor=mix(clamp(mix(0.97,0.60,mxWet*mxWet)-0.08*mxWr+0.2*mxK,0.5,1.0),0.06,mxPud);\n`;
 
@@ -617,7 +620,7 @@ function dirtMaterial(tier,tiles,look,start){
     if(hi) f=f.replace("#include <roughnessmap_fragment>",GL_ROUGH);
     sh.fragmentShader=wxFs(f,look,hi).replace("sin(mxPA*0.07*mxPS)","sin(mxPA*0.07+mxPS)");   /* (the water's pools: metres along TIMES metres across gave stripes 5 - 9 cm apart on every wet wall, finer the further round the lap: the ladders and zippers of review 4; r3d-weather.js is the water team's) */
   };
-  m.customProgramCacheKey=()=>"mx-dirt39-"+(look&&look.puddles>0?"w":"")+tier+(start?"-start":"")+(m.defines&&m.defines.MX_RUT?"-ru":"")+(clods?"-cl":"");
+  m.customProgramCacheKey=()=>"mx-dirt40-"+(look&&look.puddles>0?"w":"")+tier+(start?"-start":"")+(m.defines&&m.defines.MX_RUT?"-ru":"")+(clods?"-cl":"");
   return m;
 }
 /* the track-space texture (slopes of the fine detail, cavity, loose mask) from the relief */
