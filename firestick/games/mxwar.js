@@ -564,7 +564,7 @@
   /* brief 95 B: the rivalries: beside the standings (as many as fit), a panel of their own, the strip of the line-up, the mark in the tower, the chip in the race. Nothing under 14 px on the 960x540 page (1.17rem) */
   var RCSS = [
     Q + ".mxp-rvw{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.12fr);gap:1.4rem;height:100%}",
-    Q + ".mxp-rvw > .mxp-res{min-height:0;overflow:hidden}",
+    Q + ".mxp-rvw > .mxp-res{min-height:0;overflow:hidden}", Q + ".mxp-rvw.is-alone{grid-template-columns:minmax(0,1fr)}",   /* (2026-12-29: the rivalries could not hold one card and stand away: the calendar takes the row) */
     Q + ".mxp-rvs{display:flex;flex-direction:column;gap:.45rem;min-width:0;min-height:0;overflow:hidden}",
     Q + ".mxp-rvs h3{margin:0;font:var(--fw-caps) 1.25rem/1.15 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--gold-200)}",
     /* beside the calendar the card is narrow: the two names have the first line to themselves, the chip stands at the end of the last one */
@@ -2706,8 +2706,8 @@
     function fitPanel() {
       var body = $("mxpPBody"); if (!body) return; var rem = remPx(); fitRiv();   /* (fitRiv, brief 95 B: the rivals' names, before the room under them is measured) */
       if (body.querySelector("[data-lu]")) { fitLineup(); return; }
-      { var rs0 = body.querySelector(".mxp-rvs"); if (rs0) { rs0.style.display = ""; var cs0 = [].slice.call(rs0.querySelectorAll(".mxp-rv")); cs0.forEach(function (x) { x.hidden = false; x.style.display = ""; }); while (cs0.length > 1 && rs0.scrollHeight > rs0.clientHeight + 1) cs0.pop().style.display = "none";
-        if (rs0.scrollHeight > rs0.clientHeight + 1) rs0.style.display = "none"; } }   /* (2026-12-29: the first panel of 1999 cut its only rivalry through the sentence, under the long carry-over: a box that cannot hold one card stays away; All rivalries and the phones have it) */   /* (brief 95 B: as many rivalries as fit) */
+      { var rs0 = body.querySelector(".mxp-rvs"); if (rs0) { rs0.style.display = ""; rs0.parentNode.classList.remove("is-alone"); var cs0 = [].slice.call(rs0.querySelectorAll(".mxp-rv")); cs0.forEach(function (x) { x.hidden = false; x.style.display = ""; }); while (cs0.length > 1 && rs0.scrollHeight > rs0.clientHeight + 1) cs0.pop().style.display = "none";
+        if (rs0.scrollHeight > rs0.clientHeight + 1) { rs0.style.display = "none"; rs0.parentNode.classList.add("is-alone"); } } }   /* (2026-12-29: the first panel of 1999 cut its only rivalry through the sentence, under the long carry-over: a box that cannot hold one card stays away; All rivalries and the phones have it) */   /* (brief 95 B: as many rivalries as fit) */
       Array.prototype.forEach.call(body.querySelectorAll(".mxp-res"), function (ol) {
         var rowsN = ol.children.length; if (!rowsN) return;
         var room = (ol.getAttribute("data-room") ? +ol.getAttribute("data-room") * body.clientHeight : body.clientHeight) - 2;
