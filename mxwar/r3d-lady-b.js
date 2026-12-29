@@ -1708,7 +1708,7 @@ function createPose(THREE,self,bones,hf,P,shadow){
     S.ask+=(ask-S.ask)*Math.min(1,dt*5); S.talk+=(talk-S.talk)*Math.min(1,dt*5); S.lvl+=((ask>0.5?lv:0)-S.lvl)*Math.min(1,dt*(lv>S.lvl?24:13)); const speak=S.lvl;
     /* HER MOUTH NOW: the jaw, wide (+) or round (-), the lips parted over closed teeth, pressed together (m b p), the lower lip at the upper teeth (f v): from the words of her recording (lips.js); with only a loudness they are made up from it */
     const lp=S.lp; { const q=S.lq, o=Math.pow(speak,0.80), k=first?1:Math.min(1,dt*(say?60:24)); if(say) for(let i=0;i<5;i++) q[i]=+st.lips[i]||0; else { q[0]=o; q[1]=o*(0.12+0.72*Math.sin(T*7.1+1.9*Math.sin(T*2.7))); q[2]=o*(0.24+0.16*Math.sin(T*11.3+1)); q[3]=q[4]=0; } for(let i=0;i<5;i++) lp[i]+=(q[i]-lp[i])*k; }
-    const ps=lp[3], j9=lp[0]*(0.85+0.45*sst(0.20,0.60,lp[0])), jaw=(j9>0.9?0.9+0.30*Math.tanh((j9-0.9)/0.30):j9)*(1-0.92*ps), rd=Math.max(0,-lp[1]), wd=Math.max(0,lp[1]), pt=lp[2]*(1-ps), fv=lp[4]*(1-ps), left=st.left!=null&&st.left>=0?+st.left:9;
+    const ps=lp[3], j9=lp[0], jaw=(j9>0.9?0.9+0.30*Math.tanh((j9-0.9)/0.30):j9)*(1-0.92*ps), rd=Math.max(0,-lp[1]), wd=Math.max(0,lp[1]), pt=lp[2]*(1-ps), fv=lp[4]*(1-ps), left=st.left!=null&&st.left>=0?+st.left:9;
     /* THE MATTER: gv = how serious it is (a fall, a race lost: she feels with him), jy = how glad (a win, a fight won) */
     if(st.key!==S.k0||st.tone!==S.t0){ S.k0=st.key; S.t0=st.tone; S.tn=st.tone===2&&/^(l_held|t_)/.test(st.key||"")?3:st.tone|0; }   /* (he held on to his place, or the ground was rough: that is a fight, no bad news) */
     const tn=st.air?0:S.tn, gv=glide(16,tn===2?1:0,1.9,dt), jy=glide(18,tn===1?1:tn===3?0.6:0,1.9,dt), live=1-0.55*gv+0.35*jy;
