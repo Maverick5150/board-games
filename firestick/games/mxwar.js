@@ -3003,10 +3003,12 @@
         ol.innerHTML = ""; ol.style.removeProperty("--rows");
         var room = ol.clientHeight - Math.round(rem * .9), cols = +(ol.getAttribute("data-cols") || 1), per = Math.max(3, Math.floor((room + gap) / (rem * 1.3 + gap)));
         var maxC = cols === 3 ? 5 : cols === 2 ? 3 : 2; while (cols < maxC && col.ids.length > per * cols) cols++; ol.classList.toggle("is-4", cols >= (+ol.getAttribute("data-cols") === 3 ? 4 : 3));   /* (the 15 px rows: forty riders in five columns when four will not hold them) */   /* brief 95 B: forty riders on one gate: four columns without the make's name (the plate has its colour), so every rider is on the screen */
-        var rowsX = capRows(col.ids, per * cols), shown = Math.ceil(rowsX.length / cols);
+        var rowsX = capRows(col.ids, per * cols), nOut = col.ids.length - rowsX.filter(function (x) { return !x.sep; }).length;
+        if (nOut > 0 && rowsX.length < per * cols && !rowsX.some(function (x) { return x.sep; })) rowsX.push({ sep: true, more: nOut });   /* (2026-12-29: "Heat 1 · 20 riders" showed 17 and a free slot: the slot says how many more ride it) */
+        var shown = Math.ceil(rowsX.length / cols);
         var rh = clamp(Math.floor((room - (shown - 1) * gap) / Math.max(1, shown)), Math.round(rem * 1.2), Math.round(rem * 1.9));
         ol.style.setProperty("--cols", String(cols)); ol.style.setProperty("--rows", String(shown)); ol.style.setProperty("--rh", rh + "px");
-        ol.innerHTML = rowsX.map(function (x) { if (x.sep) return '<li class="is-sep" aria-hidden="true">...</li>'; var R = G.riders[x.id]; return resLi(x.id, x.p, ""); }).join("");
+        ol.innerHTML = rowsX.map(function (x) { if (x.sep) return x.more ? '<li class="is-sep is-more">and ' + x.more + " more</li>" : '<li class="is-sep" aria-hidden="true">...</li>'; var R = G.riders[x.id]; return resLi(x.id, x.p, ""); }).join("");
         /* the audit: the surname only (the plate has the team's colour): 15 px names in four columns were cut ("Joey Sa...", "Ma...") */
         try { var sn = A.shortNames ? A.shortNames(col.ids.map(function (id) { return String(G.riders[id].name || ""); })) : null; if (sn) [].forEach.call(ol.querySelectorAll("li"), function (li, i) { var x = rowsX[i], n = li.querySelector(".mxp-rn"); if (!x || x.sep || !n || !n.firstChild || n.firstChild.nodeType !== 3) return; var at = col.ids.indexOf(x.id); if (at >= 0 && sn[at]) n.firstChild.nodeValue = sn[at]; }); } catch (e) { }
       });
