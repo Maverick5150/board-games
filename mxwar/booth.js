@@ -303,6 +303,10 @@ function create(o){
   function segNow(){ try{ return ann&&ann.segNo?ann.segNo():null; }catch(e){ return null; } }
   B.showTalking=function(){ var n=segNow(); if(n==null) return 0; if(onAir&&onAir.seg===n) return 2; if(segOnWay()) return 1; try{ return ann.segDue&&ann.segDue(700)?1:0; }catch(e){ return 0; } };   /* (the picture runs on while its own words are said (2) or about to come (1): r3d-show.js, show-ui.js) */
   B.showCapOK=function(){ var L=onAir||segLast, n=segNow(); return !(L&&L.seg!=null&&n!=null&&L.seg!==n); };   /* (show-ui.js: the caption of a line of the picture before is not shown over this one) */
+  /* (2026-12-29) a show never cuts a sentence of the live call ("Here are the points ..." was cut after half a second): nothing new is begun, the line on the air or on its way is said to its end (ms at most), then the show starts (show-ui.js) */
+  B.lineOut=function(ms){ var t0=Date.now(); ms=+ms||6000; try{ if(ann&&ann.showHold&&on()&&!held&&!quiet) ann.showHold(now(),ms); }catch(e){}
+    return new Promise(function(ok){ (function w(){ var busy=false; try{ busy=!!V&&on()&&!held&&!quiet&&(!!onAir||inflight>0); }catch(e){ busy=false; } if(!busy||Date.now()-t0>=ms) ok(); else setTimeout(w,80); })(); }); };
+  try{ MX.boothLineOut=B.lineOut; }catch(e){}
   B.showSeg=function(seg,i,n,kind){
     try{ if(MX.ShowTalk){ MX.ShowTalk.idle=B.showIdle; MX.ShowTalk.quiet=B.showQuiet; MX.ShowTalk.talking=B.showTalking; MX.ShowTalk.capOK=B.showCapOK; } }catch(e){}
     try{ if(MX.Engine&&MX.Engine.showBed) MX.Engine.showBed(seg&&seg.k==="clip"?0.3:1); }catch(e){}

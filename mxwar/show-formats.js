@@ -62,10 +62,52 @@ var OPEN={
   "youbest":[["C","Here's the best moment of the race for our rider from the couch."]],
   "youworst":[["A","And here's the one to forget. It happens to everybody."]]
 };
+/* 2026-12-29: ADAM AND ERIC TALK about a part of the track, the bikes, the crowd, the gate, while the show before the race flies over it (before: Eric alone, one general sentence after the other).
+   Each talk is recorded in one piece with both men and is only used when all its turns are there; each one comes back after eight rounds at the earliest. */
+var SPOT={
+  "whoops-1":[["C","Look at the size of those whoops. Where do you even put your eyes?"], ["A","At the far end. Look down at the one under you, and you're already late."], ["C","Eyes up. Got it."]],
+  "whoops-2":[["C","Skim them, or jump them?"], ["A","Skim, as long as they're fresh. Once they get cupped out, half the field starts jumping."], ["C","And the other half?"], ["A","Hangs on and hopes."]],
+  "whoops-3":[["C","Everybody loves this part. Everybody in the seats, I mean."], ["A","Yeah, nobody on a bike does. Your legs burn, your arms burn, and the back end does whatever it wants."]],
+  "rhythm-1":[["C","So many ways through a rhythm section. Which one's right?"], ["A","The one you can do every lap. Doing it fast once doesn't win you anything."], ["C","Somebody always finds a quicker one, though."], ["A","Always. And a lap later, everybody's copying it."]],
+  "rhythm-2":[["C","Do they count the jumps in there?"], ["A","No, it's more like a tune in your head. Play one wrong note, and the whole thing falls apart."]],
+  "rhythm-3":[["C","What does a mistake cost in here?"], ["A","Not one jump. All the ones behind it, too."], ["C","That's expensive."]],
+  "triple-1":[["C","How do you know you've got enough speed for that triple?"], ["A","The turn before it tells you. Bad exit, you don't go."], ["C","And if you go anyway?"], ["A","Then you land short, and you remember it for a week."]],
+  "triple-2":[["C","That's a lot of air, from the lip to the landing."], ["A","And it's the calmest second of the whole lap. No bumps, nobody next to you. Then you land."]],
+  "triple-3":[["C","First lap, everybody side by side. Do you still jump it?"], ["A","If the guy next to you does, you do. That's how it works."], ["C","That's not very comforting."], ["A","It's not supposed to be."]],
+  "tabletop-1":[["C","The tabletop looks like the friendly one."], ["A","It is. Come up short, and you just land on top."], ["C","So where's the time in it?"], ["A","Staying low. You can't push the bike forward while it's hanging in the air."]],
+  "tabletop-2":[["C","Somebody's going to throw a big whip off this one."], ["A","In practice, sure. In the race, you want those wheels back on the ground."], ["C","You're no fun, Eric."], ["A","I've heard that."]],
+  "tabletop-3":[["C","Why do so many passes start right here?"], ["A","Because one guy floats it, and the other one stays low. The low one gets to the corner first."]],
+  "big-jump-1":[["C","That thing looks even bigger in person."], ["A","It does. The first time you roll up to it, your stomach knows before you do."], ["C","And the tenth time?"], ["A","You stop thinking about it. That's when it bites."]],
+  "big-jump-2":[["C","What do they see from up there?"], ["A","The landing. Only the landing. The view is for the people in the seats."]],
+  "big-jump-3":[["C","How much of that jump is courage?"], ["A","The first time? All of it. After that, it's just throttle and timing."], ["C","Just, he says."]],
+  "sand-1":[["C","And then there's the sand."], ["A","Sit back, stay on the gas, and don't you dare stop."], ["C","What happens if you stop?"], ["A","You dig a hole, and everybody rides right past it."]],
+  "sand-2":[["C","The lines in there change every single lap."], ["A","That's the fun of it. The good line on lap one is a trench by lap five."]],
+  "sand-3":[["C","Some riders look lost in the sand."], ["A","Because they fight it. Let the bike wiggle, and keep driving. It's harder than it sounds."]],
+  "berm-1":[["C","Inside or outside in this corner?"], ["A","Inside is shorter. Outside keeps your speed. Ask me again on lap five, when they're both ruined."]],
+  "berm-2":[["C","That berm is going to take a beating."], ["A","It'll hold for a while. Then somebody blows a hole in it, and the next guy finds out the hard way."], ["C","Ouch."]],
+  "berm-3":[["C","This is where somebody gets moved over, isn't it?"], ["A","If you leave the door open in here? Yeah. And nobody's going to knock first."]],
+  "finish-1":[["C","And over the finish line jump, the whole place lets you know."], ["A","You hear it right through the helmet. Even over the engine."], ["C","Does it help?"], ["A","On the last lap? Oh, it helps."]],
+  "finish-2":[["C","One more corner, one more jump, and that's a lap."], ["A","Sounds easy. Now do it over and over, with somebody breathing down your neck."]],
+  "finish-3":[["C","This is the last thing they see before the flag."], ["A","And the worst place to look over your shoulder. People have lost races right here doing that."]],
+  "hill-1":[["C","That hill doesn't look so steep on television."], ["A","They never do. Stand at the bottom of it once, and then tell me it's not steep."]],
+  "hill-2":[["C","Going up is one thing. What about coming back down?"], ["A","That's the scary half. Weight back, easy on the front brake, and let it roll."], ["C","Let it roll, he says."]],
+  "start-1":[["C","How much of this gets decided right here at the gate?"], ["A","More than anybody wants to admit. Get out front, and you see the track. Get buried, and all you see is dirt."]],
+  "start-2":[["C","What goes through your head right before that gate drops?"], ["A","Nothing. If you're thinking, you're late."], ["C","Nothing at all?"], ["A","The sound of your engine, maybe. That's it."]],
+  "start-3":[["C","Inside gate, outside gate. Does it really matter?"], ["A","Ask the guy who gets pinched off in the first turn. He'll tell you."], ["C","I'd take the middle."], ["A","Everybody says that."]],
+  "bikes-1":[["C","What's the first thing you'd check on one of these bikes?"], ["A","The suspension. Everybody talks about the engine, but the suspension keeps you on the track."]],
+  "bikes-2":[["C","How much work goes into one of these between races?"], ["A","A lot more than you see. Tires, filter, chain, every bolt checked twice. Nobody wants to lose a race to a loose bolt."]],
+  "bikes-3":[["C","Would you like to take one of these for a lap?"], ["A","One lap, sure. Then I'd like to sit down for about a week."]],
+  "fans-1":[["C","Look at all these people. Somebody saved up all year for that seat."], ["A","And somebody's kid is about to see a real race for the first time. I love that."]],
+  "fans-2":[["C","Can the riders hear them?"], ["A","In the air, when you're off the gas? You hear all of it."]],
+  "fans-3":[["C","What's louder, the bikes or the people?"], ["A","The bikes. But it's closer than you'd think."]] };
+Object.keys(SPOT).forEach(function(k){ OPEN["s-"+k]=SPOT[k]; });
+/* the talk for a kind of spot at this round of this year ([] = none due or none recorded: the old single sentences) */
+function spotTalk(type,ri,year){ var g=[], i, t; for(i=1;i<=9;i++){ if(!SPOT[type+"-"+i]) break; t=openTurns("s-"+type+"-"+i); if(t.length) g.push(t); } if(!g.length) return []; var h=0, s=String(year)+"|"+type; for(i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))%9973; var k=((ri|0)+h)%Math.max(8,g.length); return k<g.length?g[k]:[]; }
 var EVW={ show_conv:[] }, META={ show_conv:{ p:"N", t:"T1", ttl:12 } };
 Object.keys(OPEN).forEach(function(k){ OPEN[k].forEach(function(l,i){ EVW.show_conv.push(l[0]+"|cv-f"+k+"-"+i+"|"+l[1]); }); });
 /* sentences the long shows run out of (2026-12-28): they wait for their recording (recorded bank only: never the computer voice), then they take their turn with the others */
 var MORE={
+  show_pre_lead:[ "C|form ask|{last}, ~tell me about him, Eric.", "C|form ask|{last}, ~what's his story?", "C|form ask|{last}, ~what do you make of him, Eric?", "C|form ask|{last}, ~you've followed him for a while, Eric.", "C|form ask|{last}, ~and what do we know about him?", "C|form ask|{last}, ~where does he fit in, Eric?" ],   /* (2026-12-29: Adam asks, Eric tells the man's story: only when there is one to tell) */
   color_technique:[ "A|sx|In a stadium the track changes every lap. The ruts get deeper, and the lines move.", "A|sx|The tight turns in here reward patience. Square it off, and drive out.", "A|sx|Indoors you can't hide a mistake. Everybody sees it, and it costs you.",
     "A|mx|Outdoors the track gets rough by the middle of the moto. Picking lines is everything.", "A|mx|On a long outdoor lap, the riders who stay loose save their arms for the end.", "A|section:whoops|Through the whoops you want the bike light, and your weight back.",
     "A|section:berm|A good berm lets you carry speed. A bad one throws you wide.", "A|section:rhythm|Rhythm sections are where the smart riders find time.", "A|section:tabletop|The tabletop is a chance to pass. Jump it short, and you lose a bike length.",
@@ -346,7 +388,7 @@ function short(G,segs,kind,info){
   return segs;
 }
 
-MX.ShowFormats={ pre:pre, post:post, short:short, shots:shots, wall:wall, choose:choose, OPEN:OPEN, MORE:MORE, words:words, last:function(kind){ return LAST[kind]||null; }, mem:mem,
+MX.ShowFormats={ spot:spotTalk, pre:pre, post:post, short:short, shots:shots, wall:wall, choose:choose, OPEN:OPEN, MORE:MORE, words:words, last:function(kind){ return LAST[kind]||null; }, mem:mem,
   name:function(id){ return { arrival:"The arrival", track:"The track first", rivals:"Two rivals", title:"Title day", comeback:"The comeback", home:"Your rider", form:"The man in form", order:"The race in order", flag:"From the flag back", three:"Three men, three races", fall:"The fall", unseen:"The battle nobody saw", wire:"Out front", back:"From the back" }[id]||""; } };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.ShowFormats;
 })(typeof window!=="undefined"?window:typeof globalThis!=="undefined"?globalThis:this);

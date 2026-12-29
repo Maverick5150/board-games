@@ -145,16 +145,20 @@ function stillHTML(G,seg){
 }
 
 /* ---------------- run ---------------- */
+var hold=null;   /* a show that waits for the end of the last live sentence */
 function run(kind,G,api){
   api=api||{};
   var SH=MX.Show;
   return new Promise(function(resolve){
     if(!doc||!SH||!G){ resolve("none"); return; }
-    if(st){ resolve("none"); return; }
+    if(st||hold){ resolve("none"); return; }
     var V=api.V||null;
     function go(segs){
       if(!segs||!segs.length){ resolve("none"); return; }
-      start(kind,G,api,segs,resolve);
+      var LO=MX.boothLineOut; if(typeof LO!=="function"){ start(kind,G,api,segs,resolve); return; }
+      /* (2026-12-29) the last sentence of the live call is said to its end before the show begins, 6 s at most; a press meanwhile ends the show as always */
+      var h={done:false}; hold=h; h.end=function(why){ if(h.done) return; h.done=true; clearTimeout(h.to); if(hold===h) hold=null; if(why||st) resolve(why||"none"); else start(kind,G,api,segs,resolve); };
+      h.to=setTimeout(function(){ h.end(); },7000); try{ LO(6000).then(function(){ h.end(); },function(){ h.end(); }); }catch(e){ h.end(); }
     }
     if(kind==="pre"){ var t0=Date.now(), mv=!!(V&&V.clip&&V.clipTake&&V.mode==="gate"), W=function(){ var ok=true, dayOk=true, wm=false; try{ ok=!api.ready||api.ready(); }catch(e){ ok=true; } try{ wm=!!(V&&V.warming&&V.warming()); }catch(e){} mv=!!(V&&V.clip&&V.clipTake&&V.mode==="gate"); try{ dayOk=!SH.prepDay||SH.prepDay(G); if(ok&&mv&&SH.ride) SH.ride(G); }catch(e){ dayOk=true; } if(ok&&!wm&&(dayOk||Date.now()-t0>7000)||Date.now()-t0>(wm||(V&&V.clipTake&&!ok)?90000:14000)) go(SH.pre(G,G.ri,api.race||G.race,{fast:!!api.fast,flown:!!api.flown,mv:mv})); else setTimeout(W,150); }; W(); return; }   /* (the first picture of the 3D view stands before the show starts: never a dark empty screen; a place that is still being built is waited for, 90 s at most, under the page's own card of the track: a show without its moving pictures is no show, 2026-12-27) */
     /* post: the scan of the finished race (started when the flag fell) may still be running: wait for it a few seconds at most, never longer */
@@ -356,8 +360,8 @@ function eatLater(){
 
 /* ShowUI.warm(G, V): the race is over (the page calls it with the scan): the winner's lens is searched while the riders come in, so the show opens on him with no wait */
 function warm(G,V){ try{ var SH=MX.Show; if(!SH||!V||!V.clipPrep) return; var h=SH.head&&SH.head(G); if(h) V.clipPrep({ t0:h.t0, t1:h.t1, tm:h.tm, a:h.a, d:h.d, k:h.k, slow:0, two:true, rec:null, back:0 }); }catch(e){} }
-function active(){ return !!st; }
-function skip(){ if(st) { st.end("skip"); return true; } return false; }
+function active(){ return !!st||!!hold; }
+function skip(){ if(hold){ hold.end("skip"); return true; } if(st) { st.end("skip"); return true; } return false; }
 function reelNow(){ try{ return !!(st&&st.reelNow&&st.reelNow()); }catch(e){ return false; } }
 function now(){ return st?{ kind:st.kind, fmt:st.segs&&st.segs.fmt||"", name:st.segs&&st.segs.fmt&&MX.ShowFormats&&MX.ShowFormats.name?MX.ShowFormats.name(st.segs.fmt):"", i:st.i, n:st.segs?st.segs.length:0 }:null; }   /* (what is on: the phones say it) */
 MX.ShowUI={ stat:{ reel:[] }, warm:warm, run:run, active:active, skip:skip, reelNow:reelNow, now:now, css:CSS };
