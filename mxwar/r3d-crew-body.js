@@ -74,7 +74,7 @@ export function crewBody(lo,card){
     for(let q=0;q<S.I.length;q++) I.push(b0+S.I[q]); }
   /* (the arms, hands, legs and boots: in the skin above) */
   /* in the right hand: the pole and the cloth (they go on along the forearm), or the board */
-  lathe(0,SHZ,[[0.96,0.012,0.012],[-0.50,0.012,0.012]],11,7,{n:3});
+  lathe(0,SHZ,[[0.96,0.012,0.012],[-0.50,0.012,0.012]],11,7,{n:lo?3:6});   /* (2026-12-28: round on the better screens; a three-sided stick in a real hand) */
   { const nx=lo?8:16, ny=lo?2:4, b=P.length/3; for(let a=0;a<=nx;a++) for(let q=0;q<=ny;q++) vert(a/nx,-0.48+q/ny*0.60,SHZ,0,0,1,W,11,3,a/nx,q/ny,a/nx,1-q/ny,R_FLAG); for(let a=0;a<nx;a++) for(let q=0;q<ny;q++){ const e=b+a*(ny+1)+q; I.push(e,e+ny+1,e+1,e+1,e+ny+1,e+ny+2); } }
   { const b=[]; for(const [x,e] of [[0,0],[0.012,0.03]]) for(const q of [[-1,-1],[1,-1],[1,1],[-1,1]]) b.push(vert(x+0.03,0.56+q[1]*(0.24-e),SHZ-0.12+q[0]*(0.30-e),1,0,0,x?[0.62,0.62,0.6]:[0.02,0.02,0.025],11,6)); I.push(b[0],b[1],b[2],b[0],b[2],b[3],b[4],b[5],b[6],b[4],b[6],b[7]); }
   /* the tools: a rake (head, teeth) and a shovel (a blade) on the same pole, the arm hanging: the head on the ground */
@@ -115,7 +115,7 @@ export function kin(lk,i,near){ near=near||[]; const f=lk[0]&15, K=KIN[f]; if(!K
    right hand before the arm moves it (x, y, z from x 0, z SHZ), tilted as the figure's shader tilts it (fTilt), so that a far card's flag leaves the fist as the figure's does */
 export function tallLk(lk){ return lk?HT[lk[0]&15]:1; }
 const PRS=[0,0,0];   /* (one array, written each call: nothing is made anew each frame) */
-export function poleRest(item,aE,y){ const e=Math.min(2.95,Math.max(0,aE)), u=Math.min(1,Math.max(0,(e-1.6)/0.7)), w=item>0.5&&item<9.5?u*u*(3-2*u):0; if(!w){ PRS[0]=0; PRS[1]=y; PRS[2]=0; return PRS; }
+export function poleRest(item,aE,y,hi){ const e=Math.min(2.95,Math.max(0,aE)), u=Math.min(1,Math.max(0,(e-1.6)/0.7)), w=item>0.5&&item<9.5?u*u*(3-2*u):0; if(hi&&item>0.5&&item<9.5){ hi(y,w,PRS); PRS[2]-=SHZ; return PRS; }   /* (hi: r3d-crew-hands.js poleHi, the better screens' pole across the fist) */ if(!w){ PRS[0]=0; PRS[1]=y; PRS[2]=0; return PRS; }
   const d=y-0.80, a=0.72*w, b=-0.34*w, yy=Math.cos(a)*d; PRS[0]=-Math.sin(a)*d; PRS[1]=0.80+Math.cos(b)*yy; PRS[2]=Math.sin(b)*yy; return PRS; }
 
 /* ---------------- the sheet: loaded once a tier, shared by every world (never freed); a 1 x 1 grey stands in until it has come ---------------- */
@@ -127,8 +127,9 @@ export function crewSheet(lo){ const k=lo?"lo":"hi"; let t=SHEET[k]; if(t) retur
 
 /* ---------------- the shader: the joints bend in the vertex shader (as before), the clothes take their colour and their place on the sheet ---------------- */
 const f3=v=>"vec3("+v[0].toFixed(4)+","+v[1].toFixed(4)+","+v[2].toFixed(4)+")", f4=v=>"vec4("+v.map(x=>(+x).toFixed(4)).join(",")+")";
-const VS_PARS=`attribute vec4 aJ; attribute vec3 aU; attribute vec2 aW; attribute vec4 iP; attribute vec4 iL; attribute vec4 iT; attribute vec4 iR; attribute vec4 iQ; attribute vec4 iC; attribute vec4 iD; attribute vec4 iG; uniform float uT; varying vec3 vFl; varying float vAl; varying float vSh; varying vec3 vCU; varying vec3 vC1; varying vec3 vC2;
-vec2 cr2(vec2 v,float a){ float c=cos(a), s=sin(a); return vec2(c*v.x-s*v.y,s*v.x+c*v.y); }
+/* (2026-12-28) the man's numbers (one instance each) and the functions that bend him, shared with his hands near the lens (r3d-crew-hands.js) */
+export const CREW_INST="attribute vec4 iP; attribute vec4 iL; attribute vec4 iT; attribute vec4 iR; attribute vec4 iQ; attribute vec4 iC; attribute vec4 iD; attribute vec4 iG;";
+export const CREW_FN=`vec2 cr2(vec2 v,float a){ float c=cos(a), s=sin(a); return vec2(c*v.x-s*v.y,s*v.x+c*v.y); }
 float legH(float h,float k){ return 0.43*cos(h)+0.41*cos(k-h)+0.09; }
 vec3 skA(vec3 c){ float l=dot(c,vec3(0.2126,0.7152,0.0722)), u=smoothstep(0.16,0.42,l); return max(mix(vec3(l),c,mix(1.08,1.45,u)),0.0)*mix(1.0,0.68,u); }   /* (2026-12-27: pale skin keeps its warmth in the sun, no grey-white mask: a little more colour, light tones a little darker) */
 vec3 skinOf(float f){ ${SKIN.map((c,i)=>(i?"else ":"")+(i<SKIN.length-1?"if(f<"+(i+0.5)+") ":"")+"return "+f3(c)+";").join(" ")} }
@@ -154,13 +155,18 @@ vec3 shapeP(vec3 p,float z,float j,vec4 B){ float bel=B.x, brd=B.y, stp=B.z, fem
   else if(z==4.0&&j<1.5){ vec2 o=vec2(-0.008,0.0); float k=smoothstep(1.46,1.60,p.y); p.xz=o+(p.xz-o)*(1.0+brd*0.08+bel*0.03-fem*0.12); p.x+=stp*0.028*k; p.y-=stp*0.008*k; }
   if(j==2.0||j==12.0){ p.x+=stp*0.028; p.y-=stp*0.008; if(z==4.0&&fem>0.5){ float lw=smoothstep(1.665,1.585,p.y); p.z*=1.0-0.09*lw; p.x-=0.005*lw*smoothstep(0.03,0.09,p.x); } }   /* (her jaw narrower, her chin smaller) */
   return p; }
-vec3 cwP; vec3 cwN;
 vec3 bendArm(vec3 p,float j,float pv){ float R=step(4.5,j), sd=R*2.0-1.0, zs=sd*${SHZ.toFixed(3)}; vec3 a=mix(iQ.xyz,iR.xyz,R); float k=floor(a.z/3.0), E=a.z-3.0*k, tw=k/40.0;
   /* the elbow: a bend of E, in a plane turned by tw about the upper arm (0 forward, pi/2 in across the body, more: behind him): arms folded, hands on the hips, behind the back */
   if(j==4.0||j==6.0||j==11.0){ vec3 e=vec3(0.0,${ELB.toFixed(2)},zs)*pv, q=p-e; q.xz=cr2(q.xz,tw*sd); q.xy=cr2(q.xy,E); q.xz=cr2(q.xz,-tw*sd); p=e+q; }
   vec2 q=cr2(vec2(p.y-${SHO.toFixed(2)}*pv,(p.z-zs*pv)*sd),-a.y); p.y=${SHO.toFixed(2)}*pv+q.x; p.z=zs*pv+q.y*sd; vec2 o2=vec2(0.0,${SHO.toFixed(2)})*pv; p.xy=o2+cr2(p.xy-o2,a.x); return p; }
 /* (2026-12-28) a flag's pole in a fist folded up to the shoulder (elbow past 1.6): it leaves the fist upright, a little back and out, past his ear; on along the forearm it went forward and in, across his face */
-vec3 fTilt(vec3 p,float pv,float w){ vec3 h=vec3(0.0,0.80,${SHZ.toFixed(3)})*pv, q=p-h; q.xy=cr2(q.xy,0.72*w); vec2 r=cr2(q.yz,-0.34*w); return h+vec3(q.x,r); }
+vec3 fTilt(vec3 p,float pv,float w){
+#ifdef MX_HANDS
+  vec3 h=MXH_PG*pv, q=p-h;   /* (on the better screens the pole lies across the fist, r3d-crew-hands.js: it tilts about its grip there) */
+#else
+  vec3 h=vec3(0.0,0.80,${SHZ.toFixed(3)})*pv, q=p-h;
+#endif
+  q.xy=cr2(q.xy,0.72*w); vec2 r=cr2(q.yz,-0.34*w); return h+vec3(q.x,r); }
 vec3 bendTop(vec3 p,float pv){ p.xz=cr2(p.xz,iT.y); vec2 o=vec2(0.0,0.95)*pv; p.xy=o+cr2(p.xy-o,-iT.x); return p; }
 /* (2026-12-27) a point carried by joint j: the leg (hip, knee), the arm (shoulder, elbow) and the head, then the chest's lean and turn (pv 0: a normal) */
 vec3 chainJ(vec3 p,float j,float pv,float af){
@@ -171,6 +177,12 @@ vec3 chainJ(vec3 p,float j,float pv,float af){
   if(j==2.0||j==12.0){ vec2 o=vec2(0.0,1.58)*pv; p.xy=o+cr2(p.xy-o,iT.w); p.xz=cr2(p.xz,iT.z); }
   if((j>0.5&&j<6.5)||j>10.5) p=bendTop(p,pv);
   return p; }
+`;
+const VS_PARS=`attribute vec4 aJ; attribute vec3 aU; attribute vec2 aW; ${CREW_INST} uniform float uT; varying vec3 vFl; varying float vAl; varying float vSh; varying vec3 vCU; varying vec3 vC1; varying vec3 vC2;
+${CREW_FN}vec3 cwP; vec3 cwN;
+#ifdef MX_HANDS
+uniform float uNearH;
+#endif
 void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.y+0.5), kd=floor(iQ.w+0.5); vFl=vec3(0.0); vAl=1.0; vSh=1.0;
   float capT=mod(floor(floor(iG.x+0.5)/16.0),4.0), topV=mod(floor(iG.y+0.5),4.0), fc=mod(floor(iG.x+0.5),16.0); vec4 B=bodyOf(fc);
   /* (2026-12-28) his hair (zone 19, aJ.z: 0 its line .. 1 the crown): fuller or cropped; gone back from the forehead, gone from the top, shaved; a woman's covers the tops of her ears */
@@ -194,16 +206,39 @@ void crewBend(){ vec3 p=position, n=normal; float j=floor(aJ.x+0.5), z=floor(aJ.
     else if(capT>1.5&&capT<2.5){ float f=smoothstep(0.45,1.0,aU.y); p.y-=0.026*f*(1.0-0.7*max(ca,0.0)); p.xz=vec2(0.014,0.0)+(p.xz-vec2(0.014,0.0))*(1.0+0.05*f); p.y+=0.008*(1.0-aU.y); }   /* (a beanie: down over the ears, a little high on the crown) */
     else if(capT>2.5){ vec3 o=vec3(0.014,1.668,0.0); p=o+(p-o)*vec3(1.08,1.07,1.09)+vec3(0.0,0.006,0.0); } }   /* (a hard hat: a shell over the head) */
   /* the camera: at his eye while he shoots (fl 1); between the shots it hangs in his right hand at the waist, the long lens forward (fl 0); and in his hand whenever that arm is not up at his eye (2026-12-28: it stood in the air by his shoulder while he folded his arms) */
-  float lw=0.0; vec3 camP=vec3(0.0), camN=vec3(0.0); if(z==8.0){ lw=max(1.0-clamp(iR.w,0.0,1.0),smoothstep(0.85,0.70,iR.x)); vec3 c=p-vec3(0.20,1.67,0.0); camP=vec3(0.055+c.y,0.80-c.x,0.13+c.z); camN=vec3(n.y,-n.x,n.z); }
+  float lw=0.0; vec3 camP=vec3(0.0), camN=vec3(0.0); if(z==8.0){ lw=max(1.0-clamp(iR.w,0.0,1.0),smoothstep(0.85,0.70,iR.x));
+#ifdef MX_HANDS
+    camP=MXH_CM*p+MXH_CT; camN=MXH_CM*n;   /* (the better screens: it hangs by its side in his real hand, the lens down before him, r3d-crew-hands.js) */
+#else
+    vec3 c=p-vec3(0.20,1.67,0.0); camP=vec3(0.055+c.y,0.80-c.x,0.13+c.z); camN=vec3(n.y,-n.x,n.z);
+#endif
+  }
+#ifdef MX_HANDS
+  if(z==21.0){ p=MXH_QC+MXH_QM*(p-MXH_QO); n=MXH_QM*n; }   /* (the phone across his real palm) */
+#endif
   bool cloth=z==3.0, on=true; if(cloth) on=kd>0.5&&kd<9.5; else if(z==7.0) on=kd>0.5&&kd<9.5||kd>11.5&&kd<13.5; else if(z==6.0) on=kd==11.0; else if(z==8.0) on=kd==10.0; else if(z==10.0) on=kd==12.0; else if(z==12.0) on=kd==13.0; else if(z==21.0) on=kd==14.0; else if(z==18.0) on=topV<1.5; else if(z==9.0) on=capT<0.5||capT>1.5; else if(z==20.0){ float tw=styleOf(fc).w; on=tw>0.5&&tw<1.5; } if(iD.w>1.5&&z!=13.0&&!((cloth||z==7.0)&&kd>0.5&&kd<9.5)) on=false;   /* (a man drawn as a photo card, r3d-crew-cards.js: here only his shadow, and his flag: its pole and its cloth go on live over the card) */
-  if(kd>11.5&&(z==7.0||z==10.0||z==12.0)){ if(z==7.0) p.y=1.38-(0.96-p.y)*1.027; else p.y-=0.12; vec2 g=vec2(0.0,0.82); p.xy=g+cr2(p.xy-g,0.50); n.xy=cr2(n.xy,0.50); }   /* (a rake or a shovel: 1.5 m of handle through his fist, leaning 29 degrees, the head on the ground 45 cm before him, the top behind his shoulder) */
+#ifdef MX_HANDS
+  if(z==16.0&&float(gl_InstanceID)<uNearH) on=false;   /* (2026-12-28: the first uNearH men stand within 12 m of the lens: their hands are real ones, r3d-crew-hands.js, the mitt is left out) */
+#endif
+  if(kd>11.5&&(z==7.0||z==10.0||z==12.0)){ if(z==7.0) p.y=1.38-(0.96-p.y)*1.027; else p.y-=0.12; vec2 g=vec2(0.0,0.82); p.xy=g+cr2(p.xy-g,0.50); n.xy=cr2(n.xy,0.50);
+#ifdef MX_HANDS
+    p+=MXH_RD;   /* (2026-12-28, the better screens: the handle through the middle of the real fist, r3d-crew-hands.js) */
+#endif
+  }
+#ifdef MX_HANDS
+  else if(z==7.0&&kd>0.5&&kd<9.5){ p=MXH_PG+MXH_PR*(p-vec3(0.0,0.80,${SHZ.toFixed(3)})); n=MXH_PR*n; }   /* (the flag's pole across the fist, not on along the forearm through the wrist) */
+#endif   /* (a rake or a shovel: 1.5 m of handle through his fist, leaning 29 degrees, the head on the ground 45 cm before him, the top behind his shoulder) */
   float ftw=kd>0.5&&kd<9.5?smoothstep(1.6,2.3,mod(iR.z,3.0)):0.0; if(z==7.0&&ftw>0.0){ p=fTilt(p,1.0,ftw); n=fTilt(n,0.0,ftw); }
   /* the cloth (60 x 75 cm): flying, two to three waves run along it; held ready (fl under 0.85 .. 1), it hangs from the pole with soft folds (worked out below, after the arm has moved the pole) */
   vec3 pa=vec3(0.0), pb=vec3(0.0), qa=vec3(0.0), qb=vec3(0.0); float zz=0.0, dz=0.0, fy=0.0; float hang=0.0, Lx=0.75, u=aJ.z, fold=0.0, sg=0.0;
   if(cloth){ float a=iR.w, fs=1.0+4.0*(iQ.w-kd), fbg=clamp((fs-1.0)*4.0,0.0,1.0), K1=mix(9.5,14.5,fbg), K2=mix(15.5,23.0,fbg), A=min(1.0,a), w=0.35+0.65*A, ph=uT*7.4-u*K1+aJ.w*2.1+iP.x*3.1, ph2=uT*11.3-u*K2+iP.z*1.7+aJ.w*3.0; Lx=0.75*fs; hang=1.0-smoothstep(0.85,1.0,a);   /* (2026-12-27: one and a half waves along a marshal's flag, not a zigzag of two and a half) */
     zz=(sin(ph)*0.085+sin(ph2)*0.022)*u*w; dz=((-K1*0.085*cos(ph)-K2*0.022*cos(ph2))*u+sin(ph)*0.085+sin(ph2)*0.022)*w/Lx; fy=sin(uT*4.6-u*4.2+iP.x)*0.05*u*a;
     zz*=1.0+1.4*fbg; dz*=1.0+1.4*fbg; fy-=fbg*u*u*(0.06+0.10*(1.0-A))*(1.0-aJ.w); sg=fbg*A*(0.80*sin(uT*6.0-1.57-1.9*u)+0.22*sin(uT*9.7-3.3*u+aJ.w*1.4));   /* (the finish's big checkered flag, r3d-finish.js: deeper waves, and it swings round the pole with the arm: sg, used below) */
-    p.y=-0.48+(p.y+0.48)*fs; pa=vec3(0.0,-0.47+u*0.72,${SHZ.toFixed(3)}); pb=pa+vec3(0.0,0.1,0.0); qa=vec3(0.0,p.y,${SHZ.toFixed(3)}); qb=qa+vec3(0.0,0.1,0.0); p.x=u*Lx; p.z+=zz; p.y+=fy; n=normalize(vec3(-dz,0.0,1.0)); vSh=0.70+0.30*clamp(0.5-0.8*dz,0.0,1.0); vSh*=mix(1.0,(0.80+0.20*cos(sg*2.0))*1.40,fbg); if(iC.w>1.5){ float ex=p.x; p.x=p.z-${SHZ.toFixed(3)}; p.z=${SHZ.toFixed(3)}+ex; n=n.zyx; } vFl=vec3(kd,u,aJ.w); }
+    p.y=-0.48+(p.y+0.48)*fs; pa=vec3(0.0,-0.47+u*0.72,${SHZ.toFixed(3)}); pb=pa+vec3(0.0,0.1,0.0); qa=vec3(0.0,p.y,${SHZ.toFixed(3)}); qb=qa+vec3(0.0,0.1,0.0);
+#ifdef MX_HANDS
+    { vec3 h0=vec3(0.0,0.80,${SHZ.toFixed(3)}); pa=MXH_PG+MXH_PR*(pa-h0); pb=MXH_PG+MXH_PR*(pb-h0); qa=MXH_PG+MXH_PR*(qa-h0); qb=MXH_PG+MXH_PR*(qb-h0); }   /* (along the pole where the fist holds it) */
+#endif
+    p.x=u*Lx; p.z+=zz; p.y+=fy; n=normalize(vec3(-dz,0.0,1.0)); vSh=0.70+0.30*clamp(0.5-0.8*dz,0.0,1.0); vSh*=mix(1.0,(0.80+0.20*cos(sg*2.0))*1.40,fbg); if(iC.w>1.5){ float ex=p.x; p.x=p.z-${SHZ.toFixed(3)}; p.z=${SHZ.toFixed(3)}+ex; n=n.zyx; } vFl=vec3(kd,u,aJ.w); }
   /* the body (every zone but the cloth, the camera and the shadows): a mix of two joints' ways, by the vertex's weight (the skin's elbows, knees, hips, shoulders and neck bend round) */
   if(!cloth&&z!=8.0&&z!=13.0){ float j2=floor(aW.x+0.5), af=z==17.0?smoothstep(0.125,0.05,position.y):0.0; vec3 p1=chainJ(p,j,1.0,af), n1=chainJ(n,j,0.0,af); if(aW.y>0.002){ p=mix(p1,chainJ(p,j2,1.0,af),aW.y); n=normalize(mix(n1,chainJ(n,j2,0.0,af),aW.y)); } else { p=p1; n=n1; } }
   else {
@@ -268,9 +303,10 @@ const VS_COL=`{ float z=floor(aJ.y+0.5), reg=floor(aU.z+0.5), lf=floor(iG.x+0.5)
 /* the crew's shadow (used when the photo cards are baked: the same joints, only the depth) */
 export function crewDepth(U){ const m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
   m.onBeforeCompile=sh=>{ sh.uniforms.uT=U.uT; sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\n"+VS_PARS).replace("#include <begin_vertex>","crewBend();\nvec3 transformed=cwP;"); }; m.customProgramCacheKey=()=>"mx-crew-depth"; return m; }
-export function crewMat(U,q){ const lo=!!(q&&(q.lo||(q.texMax||2048)<=512)), map=crewSheet(lo), RD={value:0};
-  const m=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,transparent:true,forceSinglePass:true});
-  m.onBeforeCompile=sh=>{ sh.uniforms.uT=U.uT; sh.uniforms.uCrewMap={value:map}; sh.uniforms.uRdy=RD;
+/* (2026-12-28) hands: the better screens draw the hands near the lens apart (r3d-crew-hands.js): m.userData.NH.value = how many of the first men have theirs there (their mitts are left out here) */
+export function crewMat(U,q,hands){ const lo=!!(q&&(q.lo||(q.texMax||2048)<=512)), map=crewSheet(lo), RD={value:0}, NH={value:0};
+  const m=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,transparent:true,forceSinglePass:true}); if(hands) m.defines=Object.assign({},hands);   /* (hands: r3d-crew-hands.js GRIP.defs: MX_HANDS and where the fists hold the pole and the handle) */
+  m.onBeforeCompile=sh=>{ sh.uniforms.uT=U.uT; sh.uniforms.uCrewMap={value:map}; sh.uniforms.uRdy=RD; if(hands) sh.uniforms.uNearH=NH;
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nuniform float uRdy;\n"+VS_PARS)
       .replace("#include <color_vertex>","#include <color_vertex>\n"+VS_COL)
       .replace("#include <beginnormal_vertex>","crewBend();\nvec3 objectNormal=cwN;").replace("#include <begin_vertex>","vec3 transformed=cwP;");
@@ -280,4 +316,4 @@ export function crewMat(U,q){ const lo=!!(q&&(q.lo||(q.texMax||2048)<=512)), map
       .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(0.022,0.022,0.021)*tapeW; if(vCU.z>2.5) totalEmissiveRadiance+=vec3(0.46,0.53,0.66)*vCU.x; { vec3 vv=normalize(vViewPosition), up=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz); float rim=pow(1.0-clamp(abs(dot(normal,vv)),0.0,1.0),3.0)*(0.35+0.65*clamp(dot(normal,up)+0.3,0.0,1.0)); totalEmissiveRadiance+=vec3(0.060,0.061,0.064)*rim*(1.0-step(0.5,vFl.x))*vAl; }");   /* (the tape sends the floodlight back toward the lens; a thin rim of light on the edges that face up) */
     lambertPeople(sh);
     const upd=()=>{ RD.value=map.userData.ok?1:0; }; upd(); m.userData.rdy=upd; };
-  m.userData.sheet=map; m.userData.RD=RD; m.customProgramCacheKey=()=>"mx-crew19"; return m; }
+  m.userData.sheet=map; m.userData.RD=RD; m.userData.NH=NH; m.customProgramCacheKey=()=>hands?"mx-crew19h":"mx-crew19"; return m; }
