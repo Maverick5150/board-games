@@ -1743,7 +1743,8 @@
     H.standings(function () {
       if (!G) return [];
       var all = S.standings(G), low = all.slice(16).filter(function (r) { return kOfId(r.id) >= 0; }).slice(0, 6), top = all.slice(0, 16 - low.length).concat(low);   /* (the audit: a person at home who ran 20th or lower was not on the Victory at all) */
-      return top.map(function (r) { var R = G.riders[r.id], k = kOfId(r.id); return { name: "#" + R.plate + " " + (k < 0 && R.name.length > 9 && A.initialName ? A.initialName(R.name) : R.name), color: k >= 0 ? hex(k) : A.mk(R.bike)[0], v: plural(r.pts, "pt"), s: [1000 - r.place], win: r.place === 1, k: r.place }; });
+      var sn = top.length > 10 && A.shortNames ? A.shortNames(top.map(function (r) { return String(G.riders[r.id].name || ""); })) : null;   /* (2026-12-29: sixteen rows in two columns on the TV's Victory cut "#2 J. McGr...", "#5 M. LaRo...": a pro's surname alone, one who shares it keeps more) */
+      return top.map(function (r, i) { var R = G.riders[r.id], k = kOfId(r.id); return { name: "#" + R.plate + " " + (k < 0 && sn && sn[i] ? sn[i] : k < 0 && R.name.length > 9 && A.initialName ? A.initialName(R.name) : R.name), color: k >= 0 ? hex(k) : A.mk(R.bike)[0], v: plural(r.pts, "pt"), s: [1000 - r.place], win: r.place === 1, k: r.place }; });
     });
     /* the record book (brief 107): the host records a game only when it ends (H.over), and its own rows carry the plate ("#77 Ann"), which it takes for computers.
        A season that goes on to the next one never ends there, so each finished season is entered here: the people (a person who is only away too) cpu:false, the table's computers and the pros cpu:true with the
