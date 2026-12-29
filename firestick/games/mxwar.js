@@ -569,7 +569,7 @@
     Q + ".mxp-rvs h3{margin:0;font:var(--fw-caps) 1.25rem/1.15 var(--font-ui);letter-spacing:.06em;text-transform:uppercase;color:var(--gold-200)}",
     /* beside the calendar the card is narrow: the two names have the first line to themselves, the chip stands at the end of the last one */
     Q + ".mxp-rvs .mxp-rv__who{grid-column:1 / -1;flex-wrap:wrap}",
-    Q + ".mxp-rvs .mxp-rv__s{grid-column:1;order:4}", Q + ".mxp-rvs .mxp-rv__w{grid-column:2;order:5;align-self:end}",
+    Q + ".mxp-rvs .mxp-rv__s{grid-column:1;order:4}", Q + ".mxp-rvs .mxp-rv__w{grid-column:2;order:5;align-self:end}", Q + ".mxp-rvs .mxp-rv.is-short > .mxp-rv__s," + Q + ".mxp-rvs .mxp-rv.is-short > .mxp-rv__w{display:none}",
     Q + ".mxp-rvg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem 1.2rem;align-content:start;height:100%}",
     Q + ".mxp-rv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.18rem .7rem;align-items:center;align-content:start;min-width:0;padding:.45rem .8rem .5rem;border-radius:.6rem;background:var(--ink-3);box-shadow:inset 0 0 0 .1rem rgba(231,202,144,.28);font:var(--fw-ui) 1.25rem/1.3 var(--font-ui);color:var(--text-1)}",
     Q + ".mxp-rv.is-me{background:#262038;box-shadow:inset .35rem 0 0 var(--seat,#e7ca90)}",
@@ -2706,8 +2706,11 @@
     function fitPanel() {
       var body = $("mxpPBody"); if (!body) return; var rem = remPx(); fitRiv();   /* (fitRiv, brief 95 B: the rivals' names, before the room under them is measured) */
       if (body.querySelector("[data-lu]")) { fitLineup(); return; }
-      { var rs0 = body.querySelector(".mxp-rvs"); if (rs0) { rs0.style.display = ""; rs0.parentNode.classList.remove("is-alone"); var cs0 = [].slice.call(rs0.querySelectorAll(".mxp-rv")); cs0.forEach(function (x) { x.hidden = false; x.style.display = ""; }); while (cs0.length > 1 && rs0.scrollHeight > rs0.clientHeight + 1) cs0.pop().style.display = "none";
-        if (rs0.scrollHeight > rs0.clientHeight + 1) { rs0.style.display = "none"; rs0.parentNode.classList.add("is-alone"); } } }   /* (2026-12-29: the first panel of 1999 cut its only rivalry through the sentence, under the long carry-over: a box that cannot hold one card stays away; All rivalries and the phones have it) */   /* (brief 95 B: as many rivalries as fit) */
+      { var rs0 = body.querySelector(".mxp-rvs"); if (rs0) { rs0.style.display = ""; rs0.parentNode.classList.remove("is-alone"); var cs0 = [].slice.call(rs0.querySelectorAll(".mxp-rv")); cs0.forEach(function (x) { x.hidden = false; x.style.display = ""; x.classList.remove("is-short"); });
+        var ac0 = $("mxpPanel").querySelector(".mxp-acts"), over0 = function () { if (rs0.scrollHeight > rs0.clientHeight + 1) return true; var a = ac0 ? ac0.getBoundingClientRect() : null, l = cs0[cs0.length - 1], lr = l ? l.getBoundingClientRect() : null; return !!(a && lr && a.height > 1 && a.top > rs0.getBoundingClientRect().top && lr.bottom > a.top - rem * .4); };   /* (2026-12-29: the buttons sit over the bottom of the body: on the rider card they covered the second duel and the first one's last row) */
+        while (cs0.length > 1 && over0()) cs0.pop().style.display = "none";
+        if (cs0.length && over0()) cs0[0].classList.add("is-short");
+        if (over0()) { if (cs0.length) cs0[0].classList.remove("is-short"); rs0.style.display = "none"; rs0.parentNode.classList.add("is-alone"); } } }   /* (2026-12-29: the first panel of 1999 cut its only rivalry through the sentence, under the long carry-over: a box that cannot hold one card stays away; All rivalries and the phones have it) */   /* (brief 95 B: as many rivalries as fit) */
       Array.prototype.forEach.call(body.querySelectorAll(".mxp-res"), function (ol) {
         var rowsN = ol.children.length; if (!rowsN) return;
         var room = (ol.getAttribute("data-room") ? +ol.getAttribute("data-room") * body.clientHeight : body.clientHeight) - 2;
@@ -2940,6 +2943,7 @@
           body: '<div class="mxp-rcw"><div id="mxpCard"></div>' + (RVs.length ? '<section class="mxp-rvs mxp-rcd" aria-label="Duels"><h3>The duels</h3>' + RVs.map(function (P) { return rvCard(P, { brief: 1 }); }).join("") + "</section>" : "") + "</div>",
           buttons: [{ id: "next", label: "Next rider", sub: i + 2 <= n ? G.riders[L[i + 1].id].name : G.riders[L[0].id].name }, { id: "prev", label: "Previous rider" }, { id: "back", label: "Back to the standings" }], countdown: 0, info: { kind: "standings", title: "Rider card", next: "" } });
         MX.RCard.mount($("mxpCard"), { name: R.name, num: R.plate, color: m[0], accent: m[0] === "#f2f4f8" ? "#183a8c" : (m[1] === "#0b0a12" ? "#16161c" : "#f2f2f6"), bike: R.bike, year: G.year, dev: MX.Season.styDev(G, R.name), form: MX.RCard.formOf(G, r.id) }, { w: 800 });
+        fitPanel();   /* (2026-12-29: the panel was fitted before the card stood in it: the card pushed the duels under the buttons, the second one out of sight) */
         ch = await pr; if (ch === "back" || !H.live()) return; i = (i + (ch === "prev" ? n - 1 : 1)) % n;
       }
     }
