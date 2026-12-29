@@ -27,15 +27,18 @@ export const SETUP_NAMES=SETUPS;
 /* WHERE A STAGE MAY STAND (the lead, 2026-12-27). The track as a field of distances (from the edge of its dirt, 1 m cells, worked out once for a track);
    stageFit: whether the stage fits at (x, z) with the lens toward (cx, cz): he, his bike, the reporter, the mechanic, the team mates, their bikes and the lanes of the crew who walk by,
    all clear of the dirt (a tuff block's width more); in a stadium on its floor (5 m inside its edge, the lens too) with at least 16 m of floor behind him before the stands
-   (people there, never a wall in his face), best 26 to 58 m. Returns a cost to add (0: good) or -1 (not here). stageAny: the best place anywhere near (x0, z0), when the set-up's own place has none */
-function trackField(C){ if(C._ivTF) return C._ivTF; const N=C.N|0, M=14, cs=1.0; let x0=1e9, x1=-1e9, z0=1e9, z1=-1e9; for(let i=0;i<N;i++){ const x=C.x[i], z=C.z[i]; if(x<x0) x0=x; if(x>x1) x1=x; if(z<z0) z0=z; if(z>z1) z1=z; }
+   (people there, never a wall in his face), best 26 to 58 m. Returns a cost to add (0: good) or -1 (not here). anySteps: the best place anywhere near (x0, z0), when the set-up's own place has none */
+function* fieldSteps(C){ if(C._ivTF) return C._ivTF; const N=C.N|0, M=14, cs=1.0; let x0=1e9, x1=-1e9, z0=1e9, z1=-1e9; for(let i=0;i<N;i++){ const x=C.x[i], z=C.z[i]; if(x<x0) x0=x; if(x>x1) x1=x; if(z<z0) z0=z; if(z>z1) z1=z; }
   x0-=M+4; z0-=M+4; x1+=M+4; z1+=M+4; const nx=Math.max(2,Math.ceil((x1-x0)/cs)+1), nz=Math.max(2,Math.ceil((z1-z0)/cs)+1), D=new Float32Array(nx*nz).fill(M);
-  for(let i=0;i<N;i+=2){ const x=C.x[i], z=C.z[i], hw=C.hw?C.hw[i]:4, R=hw+M, i0=Math.max(0,Math.floor((x-R-x0)/cs)), i1=Math.min(nx-1,Math.ceil((x+R-x0)/cs)), j0=Math.max(0,Math.floor((z-R-z0)/cs)), j1=Math.min(nz-1,Math.ceil((z+R-z0)/cs));
-    for(let j=j0;j<=j1;j++){ const dz=z0+j*cs-z; for(let k=i0;k<=i1;k++){ const dx=x0+k*cs-x, d=Math.sqrt(dx*dx+dz*dz)-hw, e=j*nx+k; if(d<D[e]) D[e]=d; } } }
+  for(let i=0;i<N;i+=2){ const x=C.x[i], z=C.z[i], hw=C.hw?C.hw[i]:4, R=hw+M, j0=Math.max(0,Math.floor((z-R-z0)/cs)), j1=Math.min(nz-1,Math.ceil((z+R-z0)/cs));
+    for(let j=j0;j<=j1;j++){ const dz=z0+j*cs-z, zz=dz*dz, w=Math.sqrt(Math.max(0,R*R-zz)), i0=Math.max(0,Math.floor((x-w-x0)/cs)), i1=Math.min(nx-1,Math.ceil((x+w-x0)/cs)); for(let k=i0,e=j*nx+i0;k<=i1;k++,e++){ const dx=x0+k*cs-x, d=dx*dx+zz, v=D[e]+hw; if(v>0&&d<v*v) D[e]=Math.sqrt(d)-hw; } }
+    if((i&63)===0) yield; }
   return (C._ivTF={x0:x0,z0:z0,nx:nx,nz:nz,cs:cs,D:D,M:M}); }
+const run=it=>{ let r; do r=it.next(); while(!r.done); return r.value; };
+function trackField(C){ return C._ivTF||run(fieldSteps(C)); }
 function trackDist(T,x,z){ const fx=(x-T.x0)/T.cs, fz=(z-T.z0)/T.cs; if(!(fx>=0&&fz>=0&&fx<T.nx-1&&fz<T.nz-1)) return T.M; const i=fx|0, j=fz|0, u=fx-i, v=fz-j, D=T.D, n=T.nx; return (D[j*n+i]*(1-u)+D[j*n+i+1]*u)*(1-v)+(D[(j+1)*n+i]*(1-u)+D[(j+1)*n+i+1]*u)*v; }
 const FIT_PTS=[[0,0,3.0],[-2.2,1.35,2.0],[0.40,0.66,2.0],[-2.9,2.1,1.6],[-0.9,2.4,1.6],[-0.4,2.6,1.6],[-3.0,3.4,1.6],[-2.5,3.8,1.6],[-3.8,0,1.6],[-3.8,2.5,1.6],[-3.8,5.0,1.2],[-5.6,0,1.4],[-5.6,2.5,1.4],[-5.6,5.0,1.0]];
-export function stageFit(world,C,x,z,cx,cz){ if(!C||!C.x||!C.N) return 0; const T=trackField(C), BY=world&&world.ctx&&world.ctx.bowlY, rx=cz, rz=-cx; let pen=0;
+function stageFit(world,C,x,z,cx,cz){ if(!C||!C.x||!C.N) return 0; const T=trackField(C), BY=world&&world.ctx&&world.ctx.bowlY, rx=cz, rz=-cx; let pen=0;
   for(const p of FIT_PTS) for(const sb of (p[1]?[1,-1]:[1])){ const px=x+cx*p[0]+rx*p[1]*sb, pz=z+cz*p[0]+rz*p[1]*sb, d=trackDist(T,px,pz); if(d<p[2]) return -1; if(d<p[2]+1.5) pen+=(p[2]+1.5-d)*0.25; }
   if(!BY) return pen;
   const b0=BY(x,z); if(!b0||b0.d>-5) return -1; const bc=BY(x+cx*5.6,z+cz*5.6); if(!bc||bc.d>-1) return -1;
@@ -45,10 +48,24 @@ export function stageFit(world,C,x,z,cx,cz){ if(!C||!C.x||!C.N) return 0; const 
 /* how level the ground is for all who stand here (0: a floor): the two of them, their team mates, the mechanic, the fence behind and the lens; ground that rises behind them is a bank for the people, ground that falls away sideways put
    the fence on stairs and a rider's boots at the height of her face (outdoors, 2 m between neighbours) */
 const LEV=[[0.4,0.7,1],[-0.5,2.5,1],[-1.5,3.0,1],[-2.8,2.2,1],[-3.4,0,0.8],[-3.4,4.5,0.6],[-5.6,0,0.4],[-5.6,5.0,0.25],[2.3,0,0.5],[5.4,0,0.25]];
-export function stageLevel(world,x,z,cx,cz){ const GO=world&&world.props&&world.props.ground; if(!GO||!GO.at) return 0; const h0=GO.at(x,z).y; let s=0;
-  for(const p of LEV) for(const b of (p[1]?[p[1],-p[1]]:[0])){ const d=GO.at(x+cx*p[0]+cz*b,z+cz*p[0]-cx*b).y-h0, v=d>0&&p[0]<-3?d*0.5:Math.abs(d); if(v>0.08) s+=(v-0.08)*p[2]; } return s*1.5; }
-export function stageAny(world,C,G,x0,z0,sx,sz,free){ let best=null; for(let r=0;r<=96;r+=4){ const n=r?Math.max(8,Math.round(r*0.9)):1; for(let k=0;k<n;k++){ const an=k/n*Math.PI*2+r*0.37, x=x0+Math.cos(an)*r, z=z0+Math.sin(an)*r;
-    for(let ka=0;ka<8;ka++){ const a2=ka*0.7854+0.2, cx=Math.cos(a2), cz=Math.sin(a2), s0=r*0.03+0.45*(1-(cx*sx+cz*sz)); if(best&&s0>=best.sc) continue; const pen=stageFit(world,C,x,z,cx,cz); if(pen<0||best&&s0+pen>=best.sc||free&&!(free(x,z,2.0,1.4)&&free(x+cx*2.3,z+cz*2.3,0.8,1.0)&&free(x+cx*5.4,z+cz*5.4,0.8,1.0))) continue; const sc=s0+pen+stageLevel(world,x,z,cx,cz); if(!best||sc<best.sc) best={sc:sc,x:x,z:z,y:G?G(x,z):0,cx:cx,cz:cz}; } } if(best&&r>=24&&best.sc<r*0.03) break; }
+function stageLevel(world,x,z,cx,cz,most){ const GO=world&&world.props&&world.props.ground; if(!GO||!GO.at) return 0; const h0=GO.at(x,z).y; let s=0;   /* (most: from this cost on the place has lost: the rest is not asked) */
+  for(const p of LEV) for(const b of (p[1]?[p[1],-p[1]]:[0])){ const d=GO.at(x+cx*p[0]+cz*b,z+cz*p[0]-cx*b).y-h0, v=d>0&&p[0]<-3?d*0.5:Math.abs(d); if(v>0.08&&(s+=(v-0.08)*p[2])*1.5>=most) return s*1.5; } return s*1.5; }
+function* anySteps(world,C,G,x0,z0,sx,sz,free){ let best=null; for(let r=0;r<=96;r+=4){ const n=r?Math.max(8,Math.round(r*0.9)):1; for(let k=0;k<n;k++){ const an=k/n*Math.PI*2+r*0.37, x=x0+Math.cos(an)*r, z=z0+Math.sin(an)*r;
+    for(let ka=0;ka<8;ka++){ const a2=ka*0.7854+0.2, cx=Math.cos(a2), cz=Math.sin(a2), s0=r*0.03+0.45*(1-(cx*sx+cz*sz)); if(best&&s0>=best.sc) continue; const pen=stageFit(world,C,x,z,cx,cz); if(pen<0||best&&s0+pen>=best.sc||free&&!(free(x,z,2.0,1.4)&&free(x+cx*2.3,z+cz*2.3,0.8,1.0)&&free(x+cx*5.4,z+cz*5.4,0.8,1.0))) continue; const sc=s0+pen+stageLevel(world,x,z,cx,cz,best?best.sc-s0-pen+1e-9:1e9); if(!best||sc<best.sc) best={sc:sc,x:x,z:z,y:G?G(x,z):0,cx:cx,cz:cz}; yield; } yield; } if(best&&r>=24&&best.sc<r*0.03) break; }
+  return best; }
+/* THE SEARCH FOR A STAGE'S PLACE, as a row of small steps: the set's own places along the lap (E.wh: where along it, how far beside it), then the best one near them. Its cost is the heights of the ground, worked out where somebody asks
+   for the first time (r3d-props.js groundOf): what needs no height is asked first, and a place that cannot win any more is left at once. race3d.js takes the steps 2 ms at a time while the last lap runs, so nothing stops at the cut to the interview.
+   E: {world, C, G(x,z) height, xz(s,lat,o), free(x,z,m,r), sx, sz (the sun), pref (1: on his face, -1: behind him), wh, L}; returns {sc,x,z,y,cx,cz} or null */
+export function* stageSteps(E){ const {world,C,G,xz,free,sx,sz,pref,wh,L}=E, o={}, cl=(v,a,b)=>Math.max(a,Math.min(b,v)); let best=null; yield* fieldSteps(C);
+  if(G) for(const dd of [0,-9,9,-18,18,-30,30,-45,45]){ const D=cl(wh[0]*L+dd,4,L-3), far=Math.abs(dd)*0.012; for(const sg of [1,-1]) for(const lat of wh[1]){ xz(D,sg*lat,o); const px=o.px, pz=o.pz, y0=o.py; let fl=-1; if(!free(px,pz,2.0,1.4)) continue;
+      for(let ka=0;ka<6;ka++){ const an=ka*1.0472+0.3, cx=Math.cos(an), cz=Math.sin(an), sun=0.45*(1-pref*(cx*sx+cz*sz)), lost=v=>best&&v>=best.sc+1e-9; if(lost(sun+far)) continue;
+        let bad=false; for(const r of [1.2,2.4,3.6,5.6]) if(!bad&&!free(px+cx*r,pz+cz*r,0.8,1.0)) bad=true; if(bad||!free(px+cx*5.4+cz,pz+cz*5.4-cx,0.8,0.6)||!free(px+cx*5.4-cz,pz+cz*5.4+cx,0.8,0.6)) continue;
+        const fit=stageFit(world,C,px,pz,cx,cz);   /* (clear of the dirt; in a stadium on its floor, the stands well behind him) */ if(fit<0||lost(sun+far+fit)) continue;
+        if(fl<0){ fl=0; for(let a=0;a<4;a++){ const h=Math.abs(G(px+Math.cos(a*1.571)*1.8,pz+Math.sin(a*1.571)*1.8)-y0); if(h>fl) fl=h; } } if(fl>0.35) break; if(lost(sun+far+fit+fl*2)) continue;
+        for(const r of [2.0,3.0]){ const h=G(px+cx*r,pz+cz*r)-y0; if(h>0.7||h<-1.2) bad=true; } if(bad) continue;
+        yield; let worst=-9; for(let r=3;r<=12&&worst<=1.6;r+=3) for(let lt=-2;lt<=2;lt+=4){ const h=G(px-cx*r-cz*lt,pz-cz*r+cx*lt)-y0; if(h>worst) worst=h; } if(worst>1.6) continue;   /* (nothing high within 12 m behind him) */
+        let sc=Math.max(0,worst)*0.5+fl*2+sun+far+fit; if(best&&sc>=best.sc) continue; sc+=stageLevel(world,px,pz,cx,cz,best?best.sc-sc+1e-9:1e9); if(!best||sc<best.sc) best={sc:sc,x:px,z:pz,y:y0,cx:cx,cz:cz}; } yield; } }
+  if(!best||best.sc>1.6){ xz(cl(wh[0]*L,4,L-3),wh[1][0],o); const b2=yield* anySteps(world,C,G,o.px,o.pz,sx*pref,sz*pref,free); if(b2&&(!best||b2.sc<best.sc)) best=b2; }   /* (its own places are on a slope: a level one near them) */
   return best; }
 export function createInterview(env){
   const THREE=env.THREE, scene=env.scene, gy0=env.gy||((x,z)=>0); const LITE=env.lite==null?!!env.lo:!!env.lite; prepareFans({lite:LITE}); const CROWD=[]; let RL=null;   /* (RL: the fence behind him: where it runs and how high the ground lies under each of its panels) */

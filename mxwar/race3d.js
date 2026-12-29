@@ -900,7 +900,7 @@ function create0(host,hooks){
   /* a timed race (20 minutes + 1 lap) knows its number of laps only when its clock has run out (beat.js tm.Lf): lenLaps, the estimate the race began with, was 1 to 3 laps short in most of them: the flagger waved the white and the
      chequered flag that much too early, the big screen's lap stood still, no replay came any more. Until it is known there are always two more laps to go; then it is the race's own number */
   function realLaps(){ const tm=LIVE&&LIVE.G&&LIVE.G.tm; if(!tm||tm.v!==4) return; const n=tm.fmt&&tm.Lf==null?Math.max(lenLaps,lapNo+2):tm.L; if(n>0) lenLaps=n; }
-  V.setFlag=function(k){ const end=k==="checkered"&&flag!=="checkered"&&T>6; flag=k||null; if((k==="white"||end)&&MX&&MX.InterviewUI&&MX.InterviewUI.on&&MX.InterviewUI.on()) setTimeout(()=>{ if(V.disposed) return; if(LADY.early&&!ladyP&&ladyVoice()) ladyMake(true).then(()=>mateMake(true)); else mateMake(true); },1500); if(flagger){ flagger.grp.visible=true; flagger.setTex(flagT(flag||"green")); } };
+  V.setFlag=function(k){ const end=k==="checkered"&&flag!=="checkered"&&T>6; flag=k||null; if((k==="white"||end)&&MX&&MX.InterviewUI&&MX.InterviewUI.on&&MX.InterviewUI.on()) setTimeout(()=>{ if(V.disposed) return; stageAhead(); if(LADY.early&&!ladyP&&ladyVoice()) ladyMake(true).then(()=>mateMake(true)); else mateMake(true); },1500); if(flagger){ flagger.grp.visible=true; flagger.setTex(flagT(flag||"green")); } };
   V.setRed=function(seat){ if(seat===redSeat) return; redSeat=seat; list.forEach(r=>r.red=r.s===seat); if(R) atlasRed(R,list); };
   V.setSpeed=function(){ /* real time only (the CEO, 21:10): Game speed never changes the race */ };
   V.lapDone=function(){};
@@ -2081,18 +2081,12 @@ function create0(host,hooks){
   /* E3: the place is chosen by a test, once for a track and a set-up: a flat floor, nothing higher than 1.6 m within 12 m behind him along the lens (and none at the lens), the sun on his face (or, on every fourth, behind him: a rim); the set-up says where along the lap and how far from the track */
   let stageC=null, stageP={};
   const ivFree=(x,z,m,r)=>{ const F=C&&C.layout&&C.layout.floor, P=world&&world.props; if(F&&C.kind!=="outdoor"&&(x<F[0]+m||x>F[1]-m||z<F[2]+m||z>F[3]-m)) return false; return !(P&&P.near&&P.near(x,z,r,nearO)>0); };   /* (the tester: inside the stadium floor and clear of the coloured blocks: he stood behind the ad boards, the lens saw only the banner) */
-  function stagePick(wh,sn,m){ if(stageC!==C){ stageC=C; stageP={}; } const ck=wh[0]+"|"+wh[1].join(",")+"|"+(sn%4===0?1:0); if(stageP[ck]) return stageP[ck];
-    const GO=world&&world.props&&world.props.ground, G=GO&&GO.at?(x,z)=>GO.at(x,z).y:null, o={}, sl=Math.hypot(SUN.x,SUN.z)||1, sx=SUN.x/sl, sz=SUN.z/sl, pref=(sn%4===0)?-1:1; let best=null, L=C.L||600;
-    if(G){ for(const dd of [0,-9,9,-18,18,-30,30,-45,45]){ const D=clamp(wh[0]*L+dd,4,L-3); for(const sg of [1,-1]) for(const lat of wh[1]){ trackXZ(D,sg*lat,o); const px=o.px, pz=o.pz, y0=o.py; let fl=0; for(let a=0;a<4;a++){ const h=Math.abs(G(px+Math.cos(a*1.571)*1.8,pz+Math.sin(a*1.571)*1.8)-y0); if(h>fl) fl=h; } if(fl>0.35||!ivFree(px,pz,2.0,1.4)) continue;
-        for(let ka=0;ka<6;ka++){ const an=ka*1.0472+0.3, cx=Math.cos(an), cz=Math.sin(an); let worst=-9, bad=false;
-          for(let r=3;r<=12;r+=3) for(let lt=-2;lt<=2;lt+=4){ const h=G(px-cx*r-cz*lt,pz-cz*r+cx*lt)-y0; if(h>worst) worst=h; }
-          for(const r of [2.0,3.0]){ const h=G(px+cx*r,pz+cz*r)-y0; if(h>0.7||h<-1.2) bad=true; }
-          for(const r of [1.2,2.4,3.6,5.6]) if(!ivFree(px+cx*r,pz+cz*r,0.8,1.0)) bad=true; if(!ivFree(px+cx*5.4+cz,pz+cz*5.4-cx,0.8,0.6)||!ivFree(px+cx*5.4-cz,pz+cz*5.4+cx,0.8,0.6)) bad=true;
-          const fit=m&&m.stageFit?m.stageFit(world,C,px,pz,cx,cz):0;   /* (r3d-interview.js: clear of the dirt; in a stadium on its floor, the stands well behind him) */
-          if(bad||worst>1.6||fit<0) continue; let sc=Math.max(0,worst)*0.5+fl*2+0.45*(1-pref*(cx*sx+cz*sz))+Math.abs(dd)*0.012+fit; if(best&&sc>=best.sc) continue; sc+=m&&m.stageLevel?m.stageLevel(world,px,pz,cx,cz):0; if(!best||sc<best.sc) best={sc:sc,x:px,z:pz,y:y0,cx:cx,cz:cz}; } } } }
-    if((!best||best.sc>1.6)&&m&&m.stageAny){ trackXZ(clamp(wh[0]*L,4,L-3),wh[1][0],o); const b2=m.stageAny(world,C,G,o.px,o.pz,sx*pref,sz*pref,ivFree); if(b2&&(!best||b2.sc<best.sc)) best=b2; }   /* (its own place is on a slope: a level one near it) */
-    if(!best){ trackXZ(C.L-30,0,o); best={x:o.px,z:o.pz,y:o.py,cx:sx,cz:sz}; }
-    stageP[ck]=best; return best; }
+  const stageFind=function*(wh,sn,m){ if(stageC!==C){ stageC=C; stageP={}; } const P=stageP, ck=wh[0]+"|"+wh[1].join(",")+"|"+(sn%4===0?1:0), GO=world&&world.props&&world.props.ground, sl=Math.hypot(SUN.x,SUN.z)||1, sx=SUN.x/sl, sz=SUN.z/sl, o={}; if(P[ck]) return P[ck];
+    let best=yield* m.stageSteps({world:world,C:C,G:GO&&GO.at?(x,z)=>GO.at(x,z).y:null,xz:trackXZ,free:ivFree,sx:sx,sz:sz,pref:sn%4===0?-1:1,wh:wh,L:C.L||600}); if(!best){ trackXZ(C.L-30,0,o); best={x:o.px,z:o.pz,y:o.py,cx:sx,cz:sz}; } P[ck]=best; return best; };
+  const stagePick=(wh,sn,m)=>{ const it=stageFind(wh,sn,m); let r; do r=it.next(); while(!r.done); return r.value; };
+  /* from the white flag on the places of all sets are looked for, 2 ms at a time: the cut to the interview finds its place ready (in one go it took up to 0.1 s on a fast computer, five times that on a TV stick) */
+  let stageJob=0; const stageAhead=()=>{ const my=++stageJob; import("./r3d-interview.js").then(m=>{ intMod=intMod||m; const c=C, todo=[]; let it=null; for(const sn of [1,0]) for(let k=0;k<m.SETUP_NAMES.length;k++) todo.push([m.WHERE_OF(k),sn]);
+    const go=()=>{ if(my!==stageJob||V.disposed||!world||C!==c) return; const t=performance.now(); try{ do{ if(!it){ const q=todo.shift(); if(!q) return; it=stageFind(q[0],q[1],m); } if(it.next().done) it=null; }while(performance.now()-t<2); }catch(e){ return; } setTimeout(go,50); }; go(); },()=>{}); };
   /* Victoria, the woman reporter (r3d-lady-b.js: her figure is made in a worker, or on the page in short pieces): made once and kept for the page; V.interviewWoman(true) lends her to the stage (the stage waits for her the first time), false takes her away.
      (From the white flag on, when the interviews are on and her voice is recorded, she is made in the background (V.setFlag), and once made she steps in at the next cut (V.interviewShot)) */
   const LADY={file:"./r3d-lady-b.js",early:true};
