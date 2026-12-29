@@ -389,6 +389,7 @@ function attach(api){
     var x=it.xch, P=api.pic, rs=picOf(x&&x.riders,x&&x.sit), r=A.race;
     if(!P||!rs.length||cut||!r||!r.gated||r.flagged||A.q.indexOf(it)<0||/^(fall_|first_turn|back_up|finish_|gate_|holeshot)/.test(x.sit)) return 0;
     var q=2, rp=false; try{ rp=!!(P.replaying&&P.replaying()); q=P.reach(rs); }catch(e){ return 0; }
+    if(q>0&&!rp&&P.age&&P.age()>=99) return 0;   /* (no 3D picture on this screen: there is no camera to wait for; every exchange about riders waited for its cut and was dropped: none was ever heard over the drawn track) */
     if(q>=2) return it.picW&&P.age&&P.age()<0.9?1:0;
     if(!it.picW){ if(q<1||rp||typeof api.want!=="function") return -1; it.picW=A.now; it.exp=A.now+3000;
       try{ api.want({kind:STORY[x.sit]||"line",riders:rs,at:A.now,until:A.now+3000+(x.ms||msOf(x.id)),want:true,pri:it.pri}); }catch(e){} return 1; }
