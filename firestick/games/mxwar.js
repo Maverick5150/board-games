@@ -2980,8 +2980,10 @@
       if (inR) { if (o == null) return; var P0 = V.pair(G, id, riderOfS(o).id); L = P0 ? [P0] : []; st.rvS = o; }
       if (!L.length) return;
       st.rv = L.map(function (P) { var v = V.view(G, P, id, true), Rb = G.riders[v.b]; return [v.B, Rb.plate, A.mk(Rb.bike), Rb.id === redId() ? 1 : 0, v.h, v.kind === "blood" ? 1 : 0, v.word, v.why, v.score, v.since, inR ? [] : v.all.filter(function (t) { return t !== v.why; })]; });
-      if (st.panel && st.panel.kind === "results") { var t = V.after(G, [id], id); if (t) st.rvR = t; }
+      if (st.panel && st.panel.kind === "results") { var t = V.after(G, [id], id); if (t && !sameRv(t, st.rv[0][7])) st.rvR = t; }
     }
+    /* (2026-12-29: the phone's results said "You and your rival: You and Ward traded places 9 times in Los Angeles." and the rival's card under it "You traded places 9 times in Los Angeles.": the same race is told once, on the card) */
+    function sameRv(t, w) { var n = function (s) { return String(s || "").replace(/^You and .+? (traded places|went down together)/, "You $1"); }; return !!w && n(t) === n(w); }
     /* ---------- the heat line-up before the round's first gate (mxwar/game.js openLineup; the CEO ~18:25: "at the start of the heat races,
          there has to be an equal amount of teams"): tonight's heats as round.js balanced them by team, each with its team counts and riders ---------- */
     function lineupDue() { var RG = G && G.round; return !!(RG && !G.over && !G.race && !(RG.cur > 0) && !RG.races.some(function (r) { return r.res; }) && ui.lineSeen !== G.ri); }
