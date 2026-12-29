@@ -135,7 +135,7 @@
   var tv = (function () {
     var cur = null, subs = [], coolT = 0, orphans = {}, T = { say: null };
     function minFps() { return GL.__mxRemoteMin != null ? +GL.__mxRemoteMin : 20; }   /* (tests on a slow laptop set it) */
-    function maxGap() { return GL.__mxRemoteGap != null ? +GL.__mxRemoteGap : 1500; }
+    function maxGap() { return GL.__mxRemoteGap != null ? +GL.__mxRemoteGap : 5000; }   /* (2026-12-29: 1.5 s was too strict: one hiccup of the Wi-Fi or a phone that caught its breath, and a Fire TV built its own weaker picture for the rest of the race, a hold card first. A phone that really stops, sleeps or leaves says so itself, at once) */
     function change() { subs.slice().forEach(function (f) { try { f(); } catch (e) { warn("change", e); } }); lobbyLine(); }
     function say(t) { if (T.say) try { T.say(t); } catch (e) { } }
     /* THE GUARD: a mark in this TV's memory while a phone's picture is on; found again at the next start = the app stopped in that race: the phone's picture then waits until somebody presses Turn on */
@@ -211,7 +211,7 @@
       var v = document.createElement("video"), fr = document.createElement("canvas");
       v.muted = true; v.defaultMuted = true; v.autoplay = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.setAttribute("disablepictureinpicture", ""); v.className = "mxr-video";
       v.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;background:#05060a;display:none;z-index:3"; fr.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;display:none;z-index:4";
-      host.appendChild(v); host.appendChild(fr);
+      host.appendChild(v); host.appendChild(fr); v.__view = function () { return V.dbg(); };   /* (for the tests) */
       function tx(o) { return !!(c && !c.dead && sendBig(c.r, o)); }
       function eyeNow() { return eye && !failed && ready && on && now() - eyeT < 1500 ? eye : null; }
       function frame() { frames++; fT = now(); }
@@ -219,7 +219,7 @@
       function bind() { c = cur; if (!c) return false; c.view = V; stream(); return true; }
       function stream() { if (!c || !c.stream || v.srcObject === c.stream) return; v.srcObject = c.stream; var p = v.play(); if (p && p.catch) p.catch(function (e) { warn("play", e); }); watchFrames(); }
       function fail(why) {
-        if (failed) return; failed = true; ready = false; mark(false); if (waitR) { waitR.no(why); waitR = null; }
+        if (failed) return; failed = true; T.why = why; T.whyAt = readyT ? Math.round(now() - readyT) : -1; ready = false; mark(false); if (waitR) { waitR.no(why); waitR = null; }
         var name = c ? c.name : "The"; tx({ k: "show", v: 0 }); if (c && !c.dead && why !== "sleep") { cool(why === "slow" ? 30000 : 10000); tx({ k: "slow", why: why }); } else if (c && !c.dead) cool(3000);
         try { if (seen && v.videoWidth) { fr.width = Math.min(1920, v.videoWidth); fr.height = Math.round(fr.width * v.videoHeight / v.videoWidth); fr.getContext("2d").drawImage(v, 0, 0, fr.width, fr.height); fr.style.display = "block"; } } catch (e) { }
         stopEngine(); v.style.display = "none"; clearInterval(iv); iv = 0; on = false; try { v.srcObject = null; } catch (e) { }   /* (2026-12-27: the film's decoder and its buffers are given back at once; again() / stream() ties the next one) */
@@ -233,12 +233,12 @@
         if (t - pokeAt > 220) poke();
         if (!v.requestVideoFrameCallback) { var q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality().totalVideoFrames : v.webkitDecodedFrameCount || 0; if (q !== frames) { frames = q; fT = t; } }
         if (!on || !ready || document.hidden) { hist.length = 0; return; }
-        hist.push([t, frames]); while (hist.length > 2 && t - hist[0][0] > 5200) hist.shift();
+        hist.push([t, frames]); while (hist.length > 2 && t - hist[0][0] > 10200) hist.shift();
         T.fps = hist.length > 1 ? (frames - hist[0][1]) * 1000 / Math.max(1, t - hist[0][0]) : 0;
         if (seen && blackN < 2 && t - readyT > (blackN ? 4000 : 1200)) { blackN++; if (black()) tx({ k: "black" }); }
         if (seen && t - fT > maxGap()) { fail("nopic"); return; }
-        if (!seen && t - readyT > 8000) { fail("nopic"); return; }
-        if (seen && hist[0] && t - hist[0][0] >= 5000 && T.fps < minFps()) fail("slow");
+        if (!seen && t - readyT > (GL.__mxRemoteFirst || 8000)) { fail("nopic"); return; }
+        if (seen && hist[0] && t - hist[0][0] >= 10000 && T.fps < (t - readyT < 16000 ? Math.min(8, minFps()) : minFps())) fail("slow");   /* (the first 16 seconds the phone is still finding the picture it can hold) */
       }
       /* some phones film their 3D drawing as plain black: seen here, the phone then films a copy of it */
       function black() { try { var q = document.createElement("canvas"); q.width = 32; q.height = 18; var g = q.getContext("2d"), i, m = 0, d; g.drawImage(v, 0, 0, 32, 18); d = g.getImageData(0, 0, 32, 18).data; for (i = 0; i < d.length; i += 4) m = Math.max(m, d[i], d[i + 1], d[i + 2]); return m < 24; } catch (e) { return false; } }
@@ -253,7 +253,7 @@
         prepareWorld: function (o) { var k = JSON.stringify(plain(o)); if (k !== prepK) { prepK = k; tx({ k: "prep", o: plain(o) }); } return null; }, worldReady: function () { return false; },
         setRace: function (o) { epoch++; ready = false; model = copy = null; clock = null; fly = null; flyDone = null; falls = []; kicks = []; I = null; if (!iv) iv = setInterval(tick, 100); size(true); tx({ k: "race", e: epoch, o: plain(o), s: seasonOf(o), fx: document.documentElement.getAttribute("data-effects") || "" }); },
         setModel: function (rc, o) { model = rc || null; clock = o && o.clock || null; copy = model ? plain(model) : null; tx({ k: "model", e: epoch, rc: copy }); return !!model; },
-        warm: function () { return new Promise(function (res, rej) { var e = epoch; if (waitR) waitR.no("again"); waitR = { e: e, ok: function () { res(true); }, no: rej }; setTimeout(function () { if (waitR && waitR.e === e && epoch === e && !failed) fail("late"); }, 60000); }); },
+        warm: function () { return new Promise(function (res, rej) { var e = epoch; if (waitR) waitR.no("again"); waitR = { e: e, ok: function () { res(true); }, no: rej }; setTimeout(function () { if (waitR && waitR.e === e && epoch === e && !failed) fail("late"); }, GL.__mxRemoteWarm || 60000); }); },
         warming: function () { return !ready && !failed; }, get ready() { return ready; },
         show: function (x) { mark(!!x && !failed); if (!!x !== on || x) { on = !!x; tx({ k: "show", v: on ? 1 : 0 }); hist.length = 0; fT = now(); if (on) reveal(); else { stopEngine(); } } },
         /* the phone draws behind the TV's own picture until the race view changes over */
@@ -276,7 +276,7 @@
         replayStop: function () { if (!st.rp) return false; return tx({ k: "call", f: "replayStop", a: [] }); },
         flight: function (o) { if (!ready || !fly || !tx({ k: "fly" })) return null; flyDone = o && o.done || null; return fly; },
         flightStop: function (why) { if (!flyDone) return false; tx({ k: "call", f: "flightStop", a: [why || "skip"] }); var f = flyDone; setTimeout(function () { if (flyDone === f) { flyDone = null; f(why || "skip"); } }, 700); return true; },
-        crashes: function () { return falls; }, poke: poke,
+        crashes: function () { return falls; }, poke: poke, dbg: function () { return { ready: ready, seen: seen, failed: failed, on: on, frames: frames, age: readyT ? Math.round((now() - readyT) / 1000) : -1, epoch: epoch, why: T.why || "", whyAt: T.whyAt, fps: Math.round(T.fps || 0) }; },
         dispose: function () { mark(false); failed = true; clearInterval(iv); iv = 0; vfc++; stopEngine(); if (c && !c.dead) { tx({ k: "idle" }); if (c.view === V) c.view = null; } try { v.srcObject = null; } catch (e) { } v.remove(); fr.remove(); c = null; },
         from: function (o) {
           if (o.k === "ready") { if (o.e !== epoch || failed) return; ready = true; readyT = now(); blackN = 0; fly = o.fl || null; seen = false; hist.length = 0; fT = now(); var f0 = frames, t0 = now(), w = waitR; waitR = null; if (o.st) st = o.st;
@@ -356,12 +356,16 @@
     function say(t, k) { text = t; kind = k || ""; draw(); }
     function awake() { if (!on || document.hidden || !navigator.wakeLock) return; navigator.wakeLock.request("screen").then(function (l) { if (!on) l.release(); else lock = l; }).catch(function () { }); }
     function start() {
-      if (on || !S || can()) return; on = true; say("Getting ready..."); awake(); fr = document.createElement("iframe"); fr.title = "The race this phone draws"; fr.tabIndex = -1; fr.src = "mxdraw.html"; GL.__mxDrawHost = { manual: man, say: function (t, k) { if (on) say(t, k); }, send: function (d) { if (S && on) S.send(d); }, dead: function (t) { off(t); } }; el.querySelector(".mxr-pic").appendChild(fr);
+      if (on || !S || can()) return; on = true; say("Getting ready..."); awake(); fr = document.createElement("iframe"); fr.title = "The race this phone draws"; fr.tabIndex = -1; fr.src = "mxdraw.html"; GL.__mxDrawHost = { manual: man, say: function (t, k) { if (on) say(t, k); }, send: function (d) { if (S && on) S.send(d); }, dead: function (t, again) { off(t); if (again) comeBack(); } }; el.querySelector(".mxr-pic").appendChild(fr);
     }
     function off(t, tell) {
       if (!on) { if (t) say(t); return; } on = false; try { if (fr && fr.contentWindow && fr.contentWindow.MXDraw) fr.contentWindow.MXDraw.stop(); } catch (e) { } if (S && tell) S.send({ k: "x" }); var f = fr; fr = null; setTimeout(function () { if (f) f.remove(); }, 150); if (lock) { try { lock.release(); } catch (e) { } lock = null; } say(t || "");
     }
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) awake(); });
+    /* THE PHONE'S 3D WAS TAKEN AWAY (another app, a call, too little memory) or its files did not come: the picture starts again by itself, up to three times; nobody has to find the switch (the TV draws the race on until then) */
+    var back = 0, pend = false;
+    function comeBack() { if (back >= 3 || refused()) { say("This phone's graphics stopped. Turn the switch on to try again."); return; } back++; if (document.hidden) { pend = true; return; } setTimeout(again, 2500); }
+    function again() { pend = false; if (!on && S && !refused()) start(); }
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) { awake(); if (pend) setTimeout(again, 800); } });
     return {
       /* play.html, after every message while seated: {game, send(d), auto (the "connect your phone" code was scanned)}; null = the room is left */
       sync: function (o) {
@@ -379,7 +383,7 @@
   /* how good: size of the picture and the view's own quality tier. A phone starts at LV0; what held or did not hold is remembered for its next race */
   /* what a phone starts with, by its graphics chip (r3d-quality.js gpuClass): the tier of the view and the width of the picture it films at the most. The view's own ladder (r3d-quality.js PCUTS) then moves it within that: the size of the picture
      first (down to 1280 wide = 720p), then the dear pieces one by one; the TV's own measure (caps) decides whether 1920 is allowed at all. A level that a phone could not hold is not tried again (LKEY + "max") */
-  var LEVELS = [{ q: "balanced", w: 1280 }, { q: "high", w: 1280 }, { q: "high", w: 1920 }, { q: "ultra", w: 1920 }], LV0 = 1, LKEY = "bg_mxwar_drawlevel3";
+  var LEVELS = [{ q: "balanced", w: 1280 }, { q: "high", w: 1280 }, { q: "high", w: 1920 }, { q: "ultra", w: 1920 }], LV0 = 1, LKEY = "bg_mxwar_drawlevel4";   /* (4: every phone starts fresh, by its chip: the old store may hold a level that was lowered by mistake) */
   function draw() {
     var up = GL.parent !== GL && GL.parent.__mxDrawHost || { say: function () { }, send: function () { }, dead: function () { } }, host = document.getElementById("v3"), V = null, pc = null, r = null, f = null, id = "", track = null, stopped = false, has = false, early = [], tries = 0, connT = 0, tx = null;
     var tvAt = 0, tvMsg = 0, tvOk = false, ctlAt = 0, capW = 0, fromStore = false, tvHd = false, tvH264 = false, tvdc = 0, bps = 0, link = {}, lastOut = null, codecs = {}, upN = 0, lastRung = -1, E = { e: 0, o: null, rc: null, built: false, todo: [], s: null }, shown = false, size = { w: 1280, h: 720 }, level = LV0, scale = 1, fps = 0, enc = 8, rtt = 4, tvd = 40, tvf = 0, sentF = "", sentS = "", ctl = { seq: 0, t: 0, ct: 0, slope: 0, at: 0, C: 0, T: 0, gate: 1 }, kicks = [];
@@ -430,7 +434,7 @@
       Promise.resolve(p).then(function () { return new Promise(function (z) { setTimeout(z, 0); }); }).then(function () {
         if (E !== X || stopped) return; ctl.C = ctl.ct; ctl.T = now(); kicks = []; V.setRace(X.o); if (X.rc) V.setModel(X.rc, { clock: clock }); X.built = true; var w = V.warm ? V.warm() : null; X.todo.splice(0).forEach(call); setShow(); return w;
       }).then(function () {
-        if (E !== X || stopped) return; var fl = null; try { if (V.flight && !(X.rc && X.rc.phase !== "gate")) { fl = V.flight({}); if (fl) V.flightStop("look"); } } catch (e) { fl = null; } hold.n = 0; hold.t = now() + 4000;
+        if (E !== X || stopped) return; var fl = null; try { if (V.flight && !(X.rc && X.rc.phase !== "gate")) { fl = V.flight({}); if (fl) V.flightStop("look"); } } catch (e) { fl = null; } hold.n = 0; hold.t = now() + 6000; X.live = true;   /* (2026-12-29: from here on the phone judges its own speed. It used to start while the track was still being built: "0 pictures a second" for ten seconds, and a phone that needed longer for a new track gave the race back to the TV and was set to a lighter picture for good) */
         send({ k: "ready", e: X.e, fl: fl ? plain(fl) : null, st: state() }); say("Drawing for the TV", "live");
       }).catch(function (e) { warn("the race", e); if (E === X) { send({ k: "dead", why: String(e && e.message || e).slice(0, 120) }); say("This phone could not build the race: the TV draws it."); } });
     }
@@ -463,27 +467,29 @@
     function setLevel(l) { level = l; try { localStorage.setItem(LKEY, String(l)); } catch (e) { } }
 
     /* ---- the line of truth, the delay, how well the phone holds it (once a second) ---- */
-    var hold = { n: 0, t: 0, low: 0 }, pf = 0, pe = null, top = LEVELS.length - 1; try { var l1 = localStorage.getItem(LKEY + "max"); if (l1 != null && +l1 >= 0) top = Math.min(top, +l1); } catch (e) { }
+    var hold = { n: 0, t: 0, low: 0 }, pf = 0, pe = null, top = LEVELS.length - 1; try { var l1 = localStorage.getItem(LKEY + "max"), l2 = +localStorage.getItem(LKEY + "maxT") || 0; if (l1 != null && Date.now() - l2 > 864e5) { localStorage.removeItem(LKEY + "max"); l1 = null; } if (l1 != null && +l1 >= 0) top = Math.min(top, +l1); } catch (e) { }   /* (a limit holds for a day: a phone that was hot or busy once gets its full picture back) */
     /* BATTERY (number 34): a phone under 15 % and not charging draws a lighter picture (two ladder steps, once, quietly); the next charge gives the ladder its room back by itself */
     var bat = null, eco = false; try { if (navigator.getBattery) navigator.getBattery().then(function (b) { bat = b; }, function () { }); } catch (e) { }
     function lowPower() { var low = !!(bat && !bat.charging && bat.level < 0.15); if (low && !eco) { eco = true; try { V.nudge(1, "battery"); V.nudge(1, "battery"); } catch (e) { } } else if (!low && bat && bat.charging) eco = false; }
-    function tooMuch() { top = Math.max(0, level - 1); try { localStorage.setItem(LKEY + "max", String(top)); } catch (e) { } setLevel(top); }   /* (what this phone could not hold is not tried again) */
+    function keepTop() { try { localStorage.setItem(LKEY + "max", String(top)); localStorage.setItem(LKEY + "maxT", String(Date.now())); } catch (e) { } }
+    function tooMuch() { top = Math.max(0, level - 1); keepTop(); setLevel(top); }   /* (what this phone could not hold is not tried again) */
     function steady() { try { V.hold30(true); } catch (e) { } }
     function codecName() { var c = lastOut && codecs[lastOut.codec] || ""; return /h264/i.test(c) ? "h264" : /vp8/i.test(c) ? "vp8" : /vp9/i.test(c) ? "vp9" : ""; }
     /* the rate the sender may use now: its own (the picture's size and the codec ask for a rate), moved by what the line says (linkStep) */
     function setBits(b) { if (!tx || !b) return; bps = b; try { var q = tx.getParameters(); if (q.encodings && q.encodings[0]) { q.encodings[0].maxBitrate = b; q.encodings[0].maxFramerate = 30; tx.setParameters(q).catch(function () { }); } } catch (e) { } }
     /* a phone that cannot hold 30 pictures a second even at its lightest: the TV draws this race (it keeps the last picture on screen meanwhile, never black), and the next race starts one level lighter */
+    var LAB = false; try { LAB = /[?&]lab=1\b/.test(GL.parent.location.search); } catch (e) { }   /* (a test on a slow computer: the phone never gives the race back) */
     function handBack() { tooMuch(); say("This phone could not hold 30 pictures a second: the TV draws this race. The next one starts with a lighter picture."); send({ k: "dead", why: "slow" }); shown = false; setShow(); }
     function control(o) {
-      if (!shown || !E.built || document.hidden || now() < hold.t || !V) return; var Z = {}; try { Z = V.quality(); } catch (e) { }
+      if (!shown || !E.built || !E.live || document.hidden || now() < hold.t || !V) return; var Z = {}; try { Z = V.quality(); } catch (e) { }
       say("Drawing for the TV: " + o.fps + " pictures a second" + (o.h ? " · " + o.h + "p" : ""), "live"); hold.n++; pf = pf ? pf * 0.8 + o.fps * 0.2 : o.fps;
       var want = wantBits(o.w || 1280, o.h || 720, 30, o.cn), t = now(); if (!capW) capW = Math.min(LEVELS[level].w, tvHd ? 1920 : 1280); if (t - ctlAt > 3000 || !tvAt) tvAt = t; ctlAt = t;   /* (a new race, or the first second: the TV gets its six seconds from now) */   /* (a TV whose reports come but never carry a number of pictures, an old web engine: not quiet; its own watch, view().tick, decides there) */
       if (!bps || Math.abs(want / bps - 1) > 0.3 && (!link.t || t - link.t > 8000) && o.w !== lastOut.pw) { setBits(want); }
       /* the regulator (N3, regulate()): the ladder at its floor and under 24 pictures a second for ten seconds, or the TV quiet for 12 s: the TV draws; the TV quiet for 6 s, or a full line, or a late picture: 1280 at once (once per race, and the next race starts there) */
       var a = regulate(link, { fps: o.fps, lim: o.lim, loss: o.loss || 0, rtt: rtt, w: o.w, h: o.h, tvFps: tvf, tvDec: tvdc, tvAge: tvOk || t - tvMsg > 3000 ? t - tvAt : 0, bps: bps || want, want: want, t: t, capW: capW, level: level, rung: Z.rung, rungs: Z.rungs });
-      if (a.hand) { if (a.why) say(a.why, "live"); handBack(); return; }
+      if (a.hand && !LAB) { if (a.why) say(a.why, "live"); handBack(); return; }
       lowPower();
-      if (a.cap) { capW = a.cap; try { V.phoneDraw(true, { fps: 30, w: capW }); say(a.why, "live"); } catch (e) { } if (a.level >= 0) { top = Math.min(top, a.level); try { localStorage.setItem(LKEY + "max", String(top)); } catch (e) { } setLevel(Math.min(level, a.level)); } } if (a.bps) { setBits(a.bps); say(a.why, "live"); } if (a.down) { try { if (V.nudge && V.nudge(1, "link")) say(a.why + ": a lighter picture", "live"); } catch (e) { } }
+      if (a.cap) { capW = a.cap; try { V.phoneDraw(true, { fps: 30, w: capW }); say(a.why, "live"); } catch (e) { } if (a.level >= 0) { top = Math.min(top, a.level); keepTop(); setLevel(Math.min(level, a.level)); } } if (a.bps) { setBits(a.bps); say(a.why, "live"); } if (a.down) { try { if (V.nudge && V.nudge(1, "link")) say(a.why + ": a lighter picture", "live"); } catch (e) { } }
       if (lastOut) lastOut.pw = o.w;
       if (hold.n % 15 === 0 && Z.rungs) try { localStorage.setItem(LKEY + "rung", JSON.stringify({ l: level, k: Z.rung })); } catch (e) { }   /* (where the ladder has settled) */
       if (hold.n === 90 && pf >= 29 && Z.rung === 0 && level < top && !(LEVELS[level + 1].w > 1280 && !tvHd)) { var ms = 99; try { ms = V.stats().jsMs; } catch (e) { } if (ms < 9) setLevel(level + 1); }   /* a minute and a half at full strength with room to spare: better from the next race */
@@ -531,12 +537,12 @@
 
     /* ---- the game's own files: the list the TV loads, without the voices, the music and the TV's screen ---- */
     var L = (GL.PartyGames && PartyGames.get(ID) || { files: { tv: [] } }).files.tv.filter(function (u) { return !/voice|booth|mxsound|mxmusic|announce|picker|history|intensity|games\/mxwar/.test(u); });
-    function add(i) { if (stopped) return; if (i >= L.length) { ready(); return; } var s = document.createElement("script"); s.src = L[i]; s.onload = function () { add(i + 1); }; s.onerror = function () { stop(); up.dead("The race's files did not load on this phone. Try again."); }; document.head.appendChild(s); }
+    function add(i) { if (stopped) return; if (i >= L.length) { ready(); return; } var s = document.createElement("script"); s.src = L[i]; s.onload = function () { add(i + 1); }; s.onerror = function () { stop(); up.dead("The race's files did not load on this phone. Trying again...", true); }; document.head.appendChild(s); }
     function ready() {
       document.documentElement.setAttribute("data-quality", LEVELS[level].q);
       (new Function("u", "return import(u)"))(new URL("../mxwar/race3d.js", location.href).href).then(function (m) {
         if (stopped) return; if (!m.supported || !m.supported()) { stop(); up.dead("This phone could not start its 3D graphics."); return; }
-        V = m.create(host, { onLap: function () { }, onFinish: function () { }, slow: function () { }, lost: function () { send({ k: "dead", why: "context" }); stop(); up.dead("This phone's graphics stopped. Turn the switch on to try again."); }, shown: function (k, i) { var x; try { x = plain(i || {}); JSON.stringify(x); } catch (e) { x = {}; } if (k === "replay" || k === "replayEnd") mirror(); send({ k: "shown", n: k, i: x }); } });
+        V = m.create(host, { onLap: function () { }, onFinish: function () { }, slow: function () { }, lost: function () { send({ k: "dead", why: "context" }); if (!document.hidden) setLevel(Math.max(0, level - 1)); stop(); up.dead("This phone's graphics stopped for a moment. They start again by themselves.", true); }, shown: function (k, i) { var x; try { x = plain(i || {}); JSON.stringify(x); } catch (e) { x = {}; } if (k === "replay" || k === "replayEnd") mirror(); send({ k: "shown", n: k, i: x }); } });
         try { if (!fromStore) { var gc = V.quality().gpuClass; level = Math.min(top, gc >= 3 ? 3 : gc === 2 ? 2 : gc === 1 ? 1 : 0); } } catch (e) { }   /* (a phone seen for the first time: by its chip) */
         try { V.replayGate(function () { return !!ctl.gate; }); } catch (e) { } steady(); fit(); var cv = V.renderer.domElement; track = cv.captureStream(30).getVideoTracks()[0]; try { track.contentHint = "motion"; } catch (e) { } connect();
       }).catch(function (e) { warn("race3d", e); stop(); up.dead("The 3D race did not load on this phone. Try again."); });
