@@ -38,7 +38,7 @@ var CSS=[
 "#mxShow .mxs-row .mxs-pl{flex:none;width:7.2vh;min-width:0;padding:0;justify-content:center;text-align:center;height:4.4vh;font-size:3.2vh;margin-right:1.6vh}",
 "#mxShow .mxs-row .mxs-nm{font-weight:700;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
 "#mxShow .mxs-row span{color:"+INK+";margin-left:auto;padding-left:3vh;min-width:6.4vh;text-align:right;font-variant-numeric:tabular-nums}",
-"#mxShow .mxs-row .mxs-gap{font-style:normal;color:#8d9ab3;font-weight:600;width:7.4vh;text-align:right;font-variant-numeric:tabular-nums;flex:none}",
+"#mxShow .mxs-row .mxs-gap{font-style:normal;color:#8d9ab3;font-weight:600;width:7.4vh;text-align:right;font-variant-numeric:tabular-nums;flex:none;position:static;height:auto;margin-top:0}",   /* (2026-12-29: show-ui.js gives .mxs-gap, the close-finish picture, 15vh and a 3vh margin: every row of the standings was 103 px tall and the card rose 160-194 px above the screen, the leader never seen) */
 "#mxShow .mxs-main.is-champ .mxs-row:first-child .mxs-gap{width:auto;margin-left:1.6vh}",
 "#mxShow .mxs-main.is-champ .mxs-row:first-child .mxs-gap:empty::before{content:\"CHAMPION\";display:inline-block;background:#e9be4c;color:#1a1408;font-size:2.2vh;font-weight:700;letter-spacing:.08em;padding:.2vh .8vh;vertical-align:middle}",
 "#mxShow .mxs-main.is-pts{top:auto;width:fit-content}",
@@ -105,6 +105,7 @@ var CSS=[
 "#mxShow .mxs-big,#mxShow .mxs-big.is-mid{font-size:8.4vw;max-width:94vw;padding:1vw 3vw}",
 "#mxShow .mxs-small{font-size:4.4vw;max-width:94vw;padding:1.2vw 2.6vw}",
 "#mxShow .mxs-rows{min-width:0;max-width:94vw}#mxShow .mxs-row{font-size:4.6vw;padding:.8vw 2.4vw}#mxShow .mxs-row .mxs-pl{height:6.4vw;min-width:9vw;font-size:4.2vw}#mxShow .mxs-row em{width:7vw}",
+"#mxShow .mxs-row .mxs-pl{width:10vw}#mxShow .mxs-row .mxs-gap{width:11vw}#mxShow .mxs-main.is-champ .mxs-row:first-child .mxs-gap:empty::before{font-size:3vw;padding:.3vw 1.2vw}",   /* (2026-12-29: on a phone held upright the plate, the gap and the CHAMPION badge kept their screen-height sizes: the champion read "Jeremy Mc...") */
 "#mxShow .mxs-cols{font-size:4.8vw;max-width:94vw;gap:1vw 4vw;padding:1.6vw 3vw}#mxShow .mxs-cols em{width:5.4vw;font-size:4.2vw}",
 "#mxShow .mxs-lt{left:3vw;bottom:34vw;max-width:94vw}#mxShow.has-tick .mxs-lt{bottom:40vw}",
 "#mxShow .mxs-lt1{font-size:6.4vw;white-space:normal;padding:1.6vw 3vw 1.6vw 2vw}#mxShow .mxs-lt1 .mxs-pl{height:7.4vw;min-width:9.6vw;font-size:5vw;flex:none}",
