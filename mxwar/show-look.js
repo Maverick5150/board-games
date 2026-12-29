@@ -99,6 +99,7 @@ var CSS=[
 "@media (max-aspect-ratio:1/1){",
 "#mxShow .mxs-top{left:3vw;top:3vw;height:8.4vw}#mxShow .mxs-bug,#mxIv .mxiv-bug{font-size:4.4vw;padding:0 2vw 0 1.2vw}#mxShow .mxs-bug::before,#mxIv .mxiv-bug::before{line-height:5.6vw;padding:0 1vw;margin-right:1.6vw}",
 "#mxShow .mxs-where{font-size:4.2vw;padding:0 2.4vw;max-width:52vw}",
+"#mxShow .mxs-top{height:auto;flex-wrap:wrap;max-width:70vw}#mxShow .mxs-top .mxs-bug,#mxShow .mxs-top .mxs-where{height:8.4vw;box-sizing:border-box}#mxShow .mxs-top .mxs-where{max-width:70vw}",   /* (2026-12-29: "Tap to skip" stands in the top right corner: "Los Angeles · Main Event" ran under it ("Los Angeles · Main Ev"); a place that does not fit beside the bug goes under it) */
 "#mxShow .mxs-tag{right:3vw;top:13vw;height:7.6vw;font-size:4.2vw}",
 "#mxShow .mxs-main{left:3vw;right:3vw;bottom:34vw;max-width:94vw}#mxShow.has-tick .mxs-main{bottom:40vw}",
 "#mxShow .mxs-eye{font-size:4.2vw;padding:.8vw 2vw}",
