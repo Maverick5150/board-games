@@ -2706,7 +2706,8 @@
     function fitPanel() {
       var body = $("mxpPBody"); if (!body) return; var rem = remPx(); fitRiv();   /* (fitRiv, brief 95 B: the rivals' names, before the room under them is measured) */
       if (body.querySelector("[data-lu]")) { fitLineup(); return; }
-      { var rs0 = body.querySelector(".mxp-rvs"); if (rs0) { var cs0 = [].slice.call(rs0.querySelectorAll(".mxp-rv")); cs0.forEach(function (x) { x.hidden = false; x.style.display = ""; }); while (cs0.length > 1 && rs0.scrollHeight > rs0.clientHeight + 1) cs0.pop().style.display = "none"; } }   /* (brief 95 B: as many rivalries as fit) */
+      { var rs0 = body.querySelector(".mxp-rvs"); if (rs0) { rs0.style.display = ""; var cs0 = [].slice.call(rs0.querySelectorAll(".mxp-rv")); cs0.forEach(function (x) { x.hidden = false; x.style.display = ""; }); while (cs0.length > 1 && rs0.scrollHeight > rs0.clientHeight + 1) cs0.pop().style.display = "none";
+        if (rs0.scrollHeight > rs0.clientHeight + 1) rs0.style.display = "none"; } }   /* (2026-12-29: the first panel of 1999 cut its only rivalry through the sentence, under the long carry-over: a box that cannot hold one card stays away; All rivalries and the phones have it) */   /* (brief 95 B: as many rivalries as fit) */
       Array.prototype.forEach.call(body.querySelectorAll(".mxp-res"), function (ol) {
         var rowsN = ol.children.length; if (!rowsN) return;
         var room = (ol.getAttribute("data-room") ? +ol.getAttribute("data-room") * body.clientHeight : body.clientHeight) - 2;
