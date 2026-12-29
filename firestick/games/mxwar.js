@@ -466,7 +466,7 @@
     'html[data-pgame="mxwar"] body.mx-full.mx-ctl .bg-topbar{display:flex;position:fixed;left:0;right:0;top:0;background:rgba(8,9,14,.86)}',
     'html[data-pgame="mxwar"][data-tv] body.ps-ingame.mx-full .bg-toast{left:50%;bottom:6.5rem}',
     /* toasts stay over the tower's foot, clear of the race and the corner window */
-    'html[data-pgame="mxwar"][data-tv] body.ps-ingame .bg-toast{left:calc(98vw - 10.5rem);max-width:20rem}',
+    'html[data-pgame="mxwar"][data-tv] body.ps-ingame .bg-toast{left:calc(98vw - 10.5rem);max-width:20rem}',   /* (2026-12-29: the announcers' caption (#mxpCap, data-toast-avoid) is a band the toast stands above: "125 West Main Event: John Dowd wins." covered the end of Adam's line) */
     /* reduced effects: nothing moves */
     'html[data-effects="reduced"] ' + Q + ".mxp *{animation:none !important;transition:none !important}"
   ].join("\n");
@@ -615,7 +615,7 @@
     Q + ".mxp.has-cap{grid-template-rows:minmax(0,1fr)}",
     Q + ".mxp.has-cap > .mxp-side{grid-row:1}",
     Q + ".mxp.has-cap > .mxp-panel{bottom:0}",
-    Q + ".mxp.has-cap > .mxp-cap," + Q + ".mxp.has-cap.is-annshow > .mxp-cap," + Q + ".mxp.has-cap.is-full > .mxp-cap," + Q + ".mxp.has-cap.is-panel.is-list > .mxp-cap{display:flex;position:fixed;grid-area:auto;left:50%;right:auto;top:auto;bottom:.45rem;width:max-content;max-width:92vw;height:auto;margin:0;transform:translateX(-50%);z-index:60;background:none;box-shadow:none;overflow:visible;pointer-events:none}",
+    Q + ".mxp.has-cap > .mxp-cap," + Q + ".mxp.has-cap.is-annshow > .mxp-cap," + Q + ".mxp.has-cap.is-full > .mxp-cap," + Q + ".mxp.has-cap.is-panel.is-list > .mxp-cap{display:flex;position:fixed;grid-area:auto;left:50%;right:auto;top:auto;bottom:.45rem;width:max-content;max-width:92vw;height:auto;margin:0;transform:translateX(-50%);z-index:60;background:none;box-shadow:none;overflow:visible;pointer-events:none;min-height:3.6rem;align-items:flex-end}",   /* (2026-12-29: min-height: the band of a two-line caption stays, empty or not, so a toast that comes before the line stands above it as well) */
     Q + ".mxp-cap .bgv-cap{position:relative;left:auto;bottom:auto;margin:0;max-width:92vw;max-height:none;padding:.3rem 1rem .35rem .8rem;background:rgba(12,9,6,.93)}",
     Q + ".mxp-cap .bgv-cap__text," + Q + ".mxp.is-annshow > .mxp-cap .bgv-cap__text{font-size:1.25rem;line-height:1.25;-webkit-line-clamp:2}",
     Q + ".mxp-cap .bgv-cap__who{font-size:1.25rem}",
@@ -1402,7 +1402,7 @@
       '<aside class="mxp-side" aria-label="The timing tower"><div class="mxp-head"><div><b id="mxpTitle"></b><span id="mxpSub"></span></div><button type="button" class="bg-btn bg-btn--secondary mxp-skip" id="mxpSkip">Skip to the finish</button><button type="button" class="bg-btn bg-btn--secondary mxp-skip" id="mxpBig">Race on the whole screen</button></div>' +
       '<p class="mxp-cutrule" id="mxpCut" hidden></p><ol class="mxp-tower" id="mxpTower" aria-label="Timing: places, gaps, last laps"></ol><ol class="mxp-log" id="mxpLog" aria-label="What happened"></ol></aside>' +
       '<div class="mxp-ctl" id="mxpCtl" role="group" aria-label="The race" hidden><button type="button" class="bg-btn bg-btn--secondary" id="mxpCtlSkip">Skip to the finish</button><button type="button" class="bg-btn bg-btn--secondary" id="mxpCtlCam">Camera</button><button type="button" class="bg-btn bg-btn--secondary" id="mxpCtlRp">Replay</button><button type="button" class="bg-btn bg-btn--secondary" id="mxpCtlTimes">Times on the TV</button></div>' +
-      '<div class="mxp-cap" id="mxpCap" aria-label="The announcers"></div><div class="mxp-panel" id="mxpPanel" hidden></div></div>', "Players: watch the TV");
+      '<div class="mxp-cap" id="mxpCap" aria-label="The announcers" data-toast-avoid></div><div class="mxp-panel" id="mxpPanel" hidden></div></div>', "Players: watch the TV");
     var $ = H.$;
     /* [bcast] the broadcast's music (mxshow S0): the CEO's picks through mxwar/mxmusic.js, the same director and the same moments as the game page (the TV
        plays them; the phones load none of it). The broadcast mixer while Motocross War is up, today's chain again when it ends. Without the package files:
