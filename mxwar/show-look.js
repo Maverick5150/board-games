@@ -117,7 +117,7 @@ var CSS=[
 "#mxIv .mxiv-bug{top:3vw;height:8.4vw}#mxIv .mxiv-note{left:3vw;top:13vw;font-size:4.2vw}#mxIv .mxiv-clip{left:3vw;top:13vw}",
 "#mxIv .mxiv-lt{left:3vw;bottom:30vw;max-width:94vw}#mxIv .mxiv-lt b{font-size:6.4vw}#mxIv .mxiv-lt i{font-size:4.4vw}",
 "#mxIv .mxiv-cap{height:auto;min-height:22vw;font-size:4.4vw;padding:2vw 3vw;flex-wrap:wrap;align-content:center}#mxIv .mxiv-cap em{font-size:4.2vw}",
-"#mxIv .mxiv-sk{bottom:auto;top:3vw;right:3vw;font-size:4.2vw}",
+"#mxIv .mxiv-sk{bottom:auto;top:3vw;right:3vw;font-size:4.2vw;line-height:1.3;padding:1.4vw 2vw;background:"+GLASS2+"}",   /* (2026-12-29: at the top the hint stands over the picture, not over the caption's dark bar: "Tap to skip" was lost in the stadium's lights) */
 "html #mxIntro.mx-fly,html #mxIntro.mxp-fly{left:3vw;bottom:30vw;max-width:94vw}html #mxIntro b{font-size:6.4vw}html #mxIntro .mxw-pl{height:7.4vw;min-width:9.6vw;font-size:5vw}",
 "}",
 "@media (prefers-reduced-motion: reduce){#mxShow .mxs-wipe{display:none}html #mxIntro,#mxShow .mxs-lt{transition:none}}"
