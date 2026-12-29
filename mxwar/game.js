@@ -1832,7 +1832,7 @@ function flipCard(el,id,ms,zoom){
 }
 function whoHTML(s){ var id=seatId(s), R=G.riders[id]; return plateHTML(R)+'<span class="mx-sn">'+esc(R.name)+"</span>"+(R.kind==="human"&&G.humans.length===1&&!/^you$/i.test(R.name)?' <span class="mx-you">You</span>':""); }
 function focusHuman(){ var hs=raceHumans(); if(!hs.length) return -1; var rc=ui.rc, need=RC.need(rc); if(need.length) return need[0]; var al=hs.filter(function(s){ return !rc.r[s].out; }); return al.length?al[0]:hs[0]; }
-function rcCal(){ var ri=ui.home&&ui.rc&&ui.rc.over&&G.last&&G.last.ri!=null?G.last.ri:Math.min(G.ri,G.cal.length-1); return G.cal[ri]||G.cal[G.cal.length-1]; }   /* (the smaller class's season is already at its next round when its race is over: the city of the race on the screen) */
+function rcCal(){ var ri=ui.rc&&ui.rc.over&&G.last&&G.last.ri!=null?G.last.ri:Math.min(G.ri,G.cal.length-1); return G.cal[ri]||G.cal[G.cal.length-1]; }   /* (a season is already at its next round when the last race of a round is over: the city of the race on the screen, both classes; "SEATTLE" stood over Glendale's podium) */
 function renderRace(){
   var rc=ui.rc; if(!rc||!G) return;
   var c=rcCal(), series=G.series;
@@ -3065,7 +3065,7 @@ function racePoints(e,p){
    so a Fire TV reports its real frame rate just by being played (the view's perf REQUEST 3) */
 function perfChip(simmed){ try{ if(!/[?&]dbg=1/.test(location.search)||simmed||!use3D()||!V3.perfRaces) return ""; var a=V3.perfRaces(), r=a&&a[a.length-1]; if(!r||!(r.fpsAvg>0)||Date.now()-r.when>45*60000) return "";
   var lbl=(V3.qualityLabel&&V3.qualityLabel(r.tier))||String(r.tier||"").toUpperCase(); return '<span class="mx-chip" title="How the 3D race ran on this device">3D: '+Math.round(r.fpsAvg)+" fps, 1% low "+Math.round(r.fps1Low)+", "+esc(String(r.canvas||""))+", "+esc(lbl)+"</span>"; }catch(x){ return ""; } }
-/* mxfix1 (the CEO's results screenshot: "Ricky Glassie wins · you finished 1st"): the results line says a win like a win ("You win Moto 2, Ricky Glassie!"),
+/* mxfix1 (a results screenshot: "<the player's own name> wins · you finished 1st"): the results line says a win like a win ("You win Moto 2, <name>!"),
    a podium like a podium ("You finished 2nd in Moto 2: on the podium!"); other places as before. hot: the line is the person's moment (gold) */
 function resultWords(e,order,me){
   var r=resultWords0(e,order,me);
@@ -3178,7 +3178,7 @@ function podiumHTML(ids,sub){
 function openPodium(){
   var e=ui.pendRound; ui.pendRound=null; annLeave("round");
   var res=G.results[G.results.length-1]; if(!res){ setView("season"); return; }
-  var p3=ui.view==="race"&&MX.Pod3D?MX.Pod3D.show(G,res):0; if(p3>0){ (function later(ms){ setTimeout(function(){ if(!G) return; if(sheetUp()||setupShown()) return later(400); podSheet(res); },ms); })(reduced()?Math.min(p3,2500):p3); return; }   /* (2026-12-27: the 3D podium first: r3d-podium.js) */
+  var p3=ui.view==="race"&&MX.Pod3D?MX.Pod3D.show(G,res):0; if(p3>0){ var shown=false, show=function(){ if(shown||!G) return; if(sheetUp()||setupShown()) return void setTimeout(show,400); shown=true; MX.Pod3D.skip(null); podSheet(res); }; MX.Pod3D.skip(show); setTimeout(show,reduced()?Math.min(p3,2500):p3); return; }   /* (Skip: a key or a touch, r3d-finish.js) */   /* (2026-12-27: the 3D podium first: r3d-podium.js) */
   podSheet(res); }
 function podSheet(res){
   var c=G.cal[res.ri], L=S.standings(G), me=G.humans, top=L.length?L[0].pts:0;

@@ -221,6 +221,10 @@ float pl(vec3 c){ float l=lm(c); return l/(1.0+l); }
 vec3 cmp(vec3 x){ x=min(max(x,vec3(0.0)),vec3(64.0)); return x/(1.0+x); }
 vec3 unc(vec3 t){ return t/(1.0-min(t,vec3(0.9995))); }
 vec3 enc(vec3 c){ c=clamp(c,0.0,1.0); return mix(c*12.92,1.055*pow(c,vec3(1.0/2.4))-0.055,step(0.0031308,c)); }
+/* THE PUNCH (2026-12-28: the owner called the film's draft "absolutely perfect"; its colours were measured shot by shot against the race film): the finished picture's own curve: black stays black, the dirt, the cloth and the
+   sky come up into the light, white stays white. uPunch = how much of it (0.55 in a race: the seven PS5 pictures' darkest and brightest twentieth lie where this puts ours) */
+uniform float uPunch; float pcv(float v){ return (1.0-pow(max(1.0-v,0.0),1.9))*(1.0-exp(-pow(max(v,0.0)/0.16,1.4))); }
+vec3 punch(vec3 x){ float l=dot(x,vec3(0.3,0.59,0.11)); vec3 r=x*(pcv(l)/max(l,1e-3)); float m=max(r.r,max(r.g,r.b)); if(m>1.0) r/=m; return mix(x,mix(vec3(pcv(x.r),pcv(x.g),pcv(x.b)),r,0.6),uPunch); }   /* (six tenths by the brightness: brown dirt gets light, not orange) */
 float coc(float z){ float d=(z-uDof.y)/max(z,0.05); return d>0.0?clamp((d-0.08)*1.6,0.0,1.0):clamp((-d-0.12)*1.6,0.0,1.0)*uDof.z; }
 void main(){
   vec4 s0=texture2D(tScene,vUv); vec3 c=min(max(s0.rgb,vec3(0.0)),vec3(64.0));
@@ -292,7 +296,7 @@ void main(){
     vec3 g=pow(max(c,0.0),vec3(1.0/2.2)); g=mix(g,g*g*(3.0-2.0*g),uTone.w*uTone.y); c=pow(g,vec3(2.2)); }
   if(uTone.x>0.5){ /* the lead's vignette and grain (r3d-lead-post.js) */
     vec2 q=(vUv-0.5)*vec2(uTexel.y/uTexel.x,1.0); c*=1.0-uGlass.x*smoothstep(0.30,1.05,length(q)*1.18);
-    vec3 o=enc(c); float lum=dot(c,vec3(0.2126,0.7152,0.0722)), n=ign(gl_FragCoord.xy+uGlass.zw)-0.5;
+    vec3 o=enc(c); if(uPunch>0.001) o=punch(o); float lum=dot(c,vec3(0.2126,0.7152,0.0722)), n=ign(gl_FragCoord.xy+uGlass.zw)-0.5;
     gl_FragColor=vec4(o+n*(uGlass.y*(1.0-0.6*lum)+0.0035),1.0); return; }
   vec3 o=enc(c);
   vec2 vP=vUv*2.0-1.0; float r=dot(vP,vP*vec2(0.62,0.5)), v=uGlass.x*r*r;
@@ -323,7 +327,7 @@ export function createPhonePost(renderer,f0){
     uThresh:{value:1.35},uKnee:{value:0.45},uGain:{value:1},
     uDof:{value:new THREE.Vector4(0,8,0,12)},uMB:{value:0},uPrevVP:{value:new THREE.Matrix4()},uCamWorld:{value:new THREE.Matrix4()},
     uOn:{value:new THREE.Vector4()},uMix:{value:new THREE.Vector4(1,0.55,0.6,1)},uInvVP:{value:new THREE.Matrix4()},uCamPos:{value:new THREE.Vector3()},uHaze:{value:0},uHazeI:{value:1},uHazeK:{value:0.22},
-    uVeil:{value:new THREE.Vector4()},uGlass:{value:new THREE.Vector4(0.2,0.028,0,0)},uDbg:{value:0},uClar:{value:0},uTone:{value:new THREE.Vector4(0,1,1.02,0.62)},toneMappingExposure:{value:1},uRace:{value:new THREE.Vector4(1,1,0,0)},uAirF:{value:new THREE.Vector4()},tMean:{value:null}};
+    uVeil:{value:new THREE.Vector4()},uGlass:{value:new THREE.Vector4(0.2,0.028,0,0)},uDbg:{value:0},uClar:{value:0},uPunch:{value:0},uTone:{value:new THREE.Vector4(0,1,1.02,0.62)},toneMappingExposure:{value:1},uRace:{value:new THREE.Vector4(1,1,0,0)},uAirF:{value:new THREE.Vector4()},tMean:{value:null}};
   /* every pass its own uniforms object over the shared values (a pass that sets tSrc does not change another's) */
   const own=names=>{ const o={}; names.forEach(n=>{ o[n]=U[n]; }); return o; };
   const mPack=mk(PACK_FRAG,own(["tScene","tDepth","uTexel","uNear","uFar"]));
@@ -398,7 +402,7 @@ export function createPhonePost(renderer,f0){
     if(lensOn){ lU.uTexel.value.set(1/hw,1/hh); pass(mLens,rtFx); U.tFx.value=rtFx.texture; n++; }
     U.uOn.value.set(aoOn?1:0,lensOn?1:0,glowOn?1:0,hazeOn?1:0);
     U.uMix.value.set(Math.min(1,F.ao),F.cs>0?Math.min(1,F.cs)*F.csK:0,F.glowK*F.bloom,F.aa==="none"?0:1); U.uClar.value=F.clarity||0;
-    U.uHaze.value=F.haze; U.uHazeI.value=F.hazeI; U.uDbg.value=+F.aoDebug||0; U.uTone.value.set(race?2:F.tone==="lead"?1:0,F.grade!=null?F.grade:1,F.sat!=null?F.sat:1.02,F.contrast!=null?F.contrast:0.62);
+    U.uHaze.value=F.haze; U.uHazeI.value=F.hazeI; U.uDbg.value=+F.aoDebug||0; U.uPunch.value=race?(F.punch!=null?F.punch:faceOn?0.30:0.55):0; U.uTone.value.set(race?2:F.tone==="lead"?1:0,F.grade!=null?F.grade:1,F.sat!=null?F.sat:1.02,F.contrast!=null?F.contrast:0.62);
     U.toneMappingExposure.value=F.exposure!=null?F.exposure:renderer.toneMappingExposure;
     /* the glass of the plain frame (r3d-look.js glassMesh), the same numbers */
     const up=Math.min(0.6,Math.max(0,-cam.matrixWorld.elements[9]+0.15));

@@ -22,12 +22,12 @@ export function createIvCrew(lo,max,hands){
   const RDY=mat.userData.RD, SHEET=mat.userData.sheet, mesh=new THREE.Mesh(geo,mat); mesh.name="mx-iv-crew"; geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1); mesh.frustumCulled=true; geo.instanceCount=0; mesh.renderOrder=2;   /* (the join, 2026-12-27: a sphere round the people on, made new each frame(): off the picture they cost nothing; at the stadium gate they were 46,000 triangles nobody saw) */
   /* (2026-12-28) who stands behind the two (2 m and more from the middle of the stage: far()) is out of the lens' focus and out of the interview's light: his face comes from a softer picture of the sheet, and he is
      darker than the two who talk. Before, pale faces with drawn-on eyes, brighter than the rider, drew the look away from him. uFar: the middle (x, z), how soft (levels of the picture), how much darker */
-  const uFar={value:new THREE.Vector4(0,0,0,0)}, make=mat.onBeforeCompile; mat.customProgramCacheKey=()=>hands?"mx-crew19h-iv":"mx-crew19-iv";
+  const uFar={value:new THREE.Vector4(0,0,0,0)}, make=mat.onBeforeCompile; mat.customProgramCacheKey=()=>hands?"mx-crew20h-iv":"mx-crew19-iv"; if(hands) mat.defines.MX_SOFT="vFar";   /* (the faces behind the two, out of the lens' focus: their eyes and lips as soft as the painting, r3d-crew-face.js) */
   mat.onBeforeCompile=sh=>{ make(sh); sh.uniforms.uFar=uFar; const V="#include <common>\nuniform vec4 uFar; varying float vFar;";
     sh.vertexShader=sh.vertexShader.replace("#include <common>",V).replace("vec3 transformed=cwP;","vec3 transformed=cwP; vFar=smoothstep(2.0,2.9,distance(iP.xz,uFar.xy));");
     sh.fragmentShader=sh.fragmentShader.replace("#include <common>",V).replace("texture2D(uCrewMap,vCU.xy)","texture2D(uCrewMap,vCU.xy,vFar*uFar.z)").replace("#include <opaque_fragment>","outgoingLight*=1.0-vFar*uFar.w;\n#include <opaque_fragment>"); };
   function far(x,z,soft,dark){ uFar.value.set(x,z,soft==null?(lo?0.8:1.6):soft,dark==null?0.34:dark); }
-  const HN=hands?crewHands(BUF,MAXN,mat.userData.NH):null; if(HN) mesh.add(HN.mesh); let turn=0, t0=-1;
+  const HN=hands?crewHands(BUF,MAXN,mat.userData.NH,mat.userData.EY):null; if(HN) mesh.add(HN.mesh); let turn=0, t0=-1;
   const P=[];
   function add(o){ const p=Object.assign({x:0,y:0,z:0,th:0,c:lin("#3a3d46"),lk:[0,0],b:0,jk:1,wt:0.3,ph:0,v:0,gait:0,lean:0,tw:0,hy:0,hp:0,aP:0.1,aA:0.12,aE:0.25,aT:0,bP:0.1,bA:0.12,bE:0.25,bT:0,item:0,on:true,w:1},o||{}); if(P.length<MAXN) P.push(p); return p; }
   function legs(p,t,i,a,D){ const o=i*4; let hL,hR,kL,kR,H;

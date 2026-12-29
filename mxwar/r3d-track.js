@@ -557,7 +557,12 @@ float mxWs=smoothstep(0.4,0.92,mxWet);
 #ifndef MX_STAD
 mxWs*=min(1.0,0.35+1.6*uWetK.x);   /* (a dry day: damp earth, no water on it: hardly a sheen) */
 #endif
-reflectedLight.directSpecular*=mix(mix(0.10,0.45,mxWs)*mxAO,1.0,mxPud)*vec3(1.0,0.9,0.76);
+#ifdef MX_STAD
+#define MXDSW 0.45
+#else
+#define MXDSW 0.17   /* (measured beside a rider on Washougal's start straight in the rain: the grey day's key light on the wet ground was half of all its light, a pale beige plate; mud holds that shine only in its crumbs and its pools) */
+#endif
+reflectedLight.directSpecular*=mix(mix(0.10,MXDSW,mxWs)*mxAO,1.0,mxPud)*vec3(1.0,0.9,0.76);
 #ifdef MX_STAD
 #define MXENV 0.12
 #define MXENW 0.55
@@ -821,7 +826,7 @@ function clodGeo(){
     const nx=a*x/l+(1-a)*N.getX(i), ny=a*y/l+(1-a)*N.getY(i), nz=a*z/l+(1-a)*N.getZ(i), m=Math.hypot(nx,ny,nz)||1; N.setXYZ(i,nx/m,ny/m,nz/m); }
   return CLODGEO=g;
 }
-function clodsFor(G,C,r0,r1,cx,cy,cz,mat,look,NT){   /* (NT: how many tries a row of half a metre: ULTRA 26, HIGH 20 (it was 14): the lens stands in dirt, not on a cushion) */
+function clodsFor(G,C,r0,r1,cx,cy,cz,mat,look,NT){   /* (NT: how many tries a row of half a metre: ULTRA 26, HIGH 16 (it was 14): the lens stands in dirt, not on a cushion) */
   const {R}=G, Co=G.Co, rnd=rngf(7001+r0*13), S=trkOf(look), RC=(c,d)=>look.trk?mudOn(soilRich(c,d,1),look):stadSoil(c), lite=RC(lin(S[0]),1), base=RC(lin(S[1]),0), list=[], o={}, o2={};   /* (part 8: the ground's own rich soil) */
   for(let r=r0;r<r1;r+=2){
     const s=(r+0.5)*R.ds, f=Co.frame(C,s,o), hw=f.hw, nx=-Math.sin(f.th), nz=Math.cos(f.th), rr=R.rows, ri=Math.min(rr.n-1,Math.floor(s/rr.ds)), roost=clamp(rr.accel[ri]*1.2+rr.A[ri]*0.5,0,1);   /* the roost lands round the line out of a corner */
@@ -856,7 +861,7 @@ function clodNight(m,fade,look,hi){   /* (look: outdoors the lumps take the grou
   m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,U); if(SK) sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec2 uGk;").replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=uGk.x;"); if(GK) sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec2 uGk;").replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=uGk.x;").replace("#include <aomap_fragment>",ROUGH_SOIL+"#include <aomap_fragment>");
     sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float aRutI;\nattribute float aThr;\nuniform vec4 uNight;\nuniform vec2 uFade;\n")
       .replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed*=smoothstep(aThr,aThr+0.15,uNight.y);\n#ifdef USE_INSTANCING\ntransformed*=1.0-smoothstep(uFade.x,uFade.y,distance((modelMatrix*instanceMatrix*vec4(0.0,0.0,0.0,1.0)).xyz,cameraPosition));\n#endif\n").replace("#include <project_vertex>",CLOD_PROJ).replace("#include <worldpos_vertex>",CLOD_WPOS); };
-  if(hi){ const plain=m.onBeforeCompile; m.onBeforeCompile=sh=>{ plain(sh); crumbly(sh); }; }   /* (the PS5 look: crumbs on every lump, r3d-dirt-light.js) */
+  if(hi){ const plain=m.onBeforeCompile; m.onBeforeCompile=sh=>{ plain(sh); crumbly(sh,look); }; }   /* (the PS5 look: crumbs on every lump, r3d-dirt-light.js) */
   m.customProgramCacheKey=()=>"mx-clod-night"+(fade?"-f":"")+(GK?"-g":"")+(SK?"-s":"")+(hi?"-c":"");
 }
 /* (number 20, brief 81) THE MEMORY ON THE MESH: r3d-ruts.js keeps what the tyres dug; this puts it on the TV's single mesh. Three things carry it: the vertices' height (aMem, and PM for the wheels: they follow this mesh), a track-space texture (uRuts: the slopes of the
@@ -929,7 +934,7 @@ function* trackMeshSteps(C,look,q,mat,tier,tiles){
       [m0,m1,m2].forEach(m=>{ m.position.set(0,0,0); });
       /* the clods only where they can be seen (a chunk within 24 m: the a6 captures paid up to 5 clod meshes, +83k triangles, at the whoops camera); 24-36 m the same fine mesh without them */
       let near=m0, m0b=null;
-      if(clodMat){ const cm=clodsFor(G,C,r0,r1,cx,cy,cz,clodMat,look,q&&q.rank>=3?26:20); if(cm){ near=new THREE.Group(); near.add(m0); near.add(cm); info.clods+=cm.count; m0b=new THREE.Mesh(m0.geometry,mat); m0b.receiveShadow=true; } }
+      if(clodMat){ const cm=clodsFor(G,C,r0,r1,cx,cy,cz,clodMat,look,q&&q.rank>=3?26:16); if(cm){ near=new THREE.Group(); near.add(m0); near.add(cm); info.clods+=cm.count; m0b=new THREE.Mesh(m0.geometry,mat); m0b.receiveShadow=true; } }
       lod.addLevel(near,0); if(m0b) lod.addLevel(m0b,24*td); lod.addLevel(m1,36*td); lod.addLevel(m2,100*td);   /* (polish, D6: the tier's terrain detail scales the levels' distances: BALANCED 0.8 = 35 m / 80 m) */
       root.add(lod); info.chunks++; info.tris+=m0.geometry.index.count/3;
     }

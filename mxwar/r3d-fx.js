@@ -252,7 +252,7 @@ export function createFx(opts){
      with its gain, in the scene's own light: a lit side, a dark side, dark in a shadow; the facets of the stone rounded by half) */
   if(T.pbr){ const small=rockM.onBeforeCompile, U=look.trk?groundU(look):stadU(look); rockM.onBeforeCompile=function(sh){ const ao=sh.fragmentShader; small.call(this,sh); sh.fragmentShader=ao; sh.uniforms.uGk=U;
       sh.vertexShader=sh.vertexShader.replace("#include <beginnormal_vertex>","#include <beginnormal_vertex>\nobjectNormal=normalize(mix(objectNormal,normalize(position*vec3(1.0,1.6,1.0)+vec3(0.0,1e-4,0.0)),0.72));");
-      sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec2 uGk;").replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=uGk.x;").replace("#include <aomap_fragment>",(look.trk?ROUGH_SOIL:"")+"#include <aomap_fragment>"); crumbly(sh); };
+      sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform vec2 uGk;").replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb*=uGk.x;").replace("#include <aomap_fragment>",(look.trk?ROUGH_SOIL:"")+"#include <aomap_fragment>"); crumbly(sh,look); };
     rockM.customProgramCacheKey=()=>"mx-fxlump3"+(look.trk?"-o":"-s"); }
   const rhU={value:540}, NL=T.lay||0, LAYP=T.layp||0.4, NCL=NC+NL, rocks=new THREE.InstancedMesh(rockG,rockM,NCL); rocks.frustumCulled=false; rocks.receiveShadow=true; rocks.castShadow=false; rocks.name="fx-clods"; rocks.onBeforeRender=function(r){ rhU.value=targetH(r); };
   rocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage); rocks.setColorAt(0,new THREE.Color(1,1,1)); rocks.instanceColor.setUsage(THREE.DynamicDrawUsage);
@@ -321,6 +321,8 @@ export function createFx(opts){
   const clodR=k=>0.5*Math.min(0.05,Math.max(0.012,0.022*Math.exp(0.35*gauss())*SZ*(k||1)));
   const bigR=()=>0.5*(0.06+0.02*rnd());
   let SOILK=1;   /* (the soil of the start straight outdoors is watered, half as light as the lap: r3d-track.js; what the wheels throw up there is that soil) */
+  /* (the PS5 look, the phone's tiers) the two-strokes' smoke: beside the darker ground every wisp was a ball of white cotton. Real smoke is a thin grey-blue haze: a third as bright, a third as dense, spread wider */
+  const SMC=T.pbr?[0.20,0.215,0.25]:[0.64,0.69,0.82], SMA=T.pbr?0.36:1, SMR=T.pbr?1.45:1;
   const DUST2=[COL.dust[0]*0.74,COL.dust[1]*0.62,COL.dust[2]*0.48], RAINY=T.pbr&&!!(look.rain||look.mood&&look.mood.rain), WSC=mix3(S30[1],[0.46,0.46,0.47],0.62);   /* (WSC: the spray of a wet day: water with some of the soil in it) */
   let LTN=null;   /* (the phone's tiers: the lumps' tones, dry, body and moist, of r3d-dirt-light.js: read at the first throw, the track has set its soil by then) */
   const DAMP=0.56*(1-0.2*WETK), clodC=()=>{ if(PF.stone>0&&rnd()<PF.stone) return mul(STONE,0.8+0.5*rnd()); if(T.pbr){ if(!LTN){ const t=lumpTones(look); if(t) LTN=t.map(c=>[c.r,c.g,c.b]); } if(LTN){ const r=rnd(); return mul(r<0.16?LTN[0]:mix3(LTN[2],LTN[1],rnd()),(0.95+0.25*rnd())*SOILK); } } return mul(mix3(COL.wet,COL.mid,0.35+0.65*rnd()),DAMP*SOILK); };   /* (number 31: the colour of the soil under that wheel, damp inside: about a third darker than the top of the ground) */
@@ -569,7 +571,7 @@ export function createFx(opts){
         markPut(st.x-cth*0.72,st.tR,st.z-sth*0.72,st.th+slide,(st.tF-st.tR)/1.44,L,W,0.35+0.65*mi); } } } }
     /* the two-stroke's blue smoke: a thin wisp out of the pipe at every blip of the throttle (bikes before about 2003) */
     if(TWOSTROKE){ e.smA=(e.smA||0)+(1.5+8*Math.max(pw,bm*0.5)+3*(1-cruise))*dt*PS.p*RATE*SMOKEK; n=e.smA|0; e.smA-=n; if(n>2) n=2;
-      while(n-->0) puff(st.x-cth*(0.95+v*dt*rnd())+rx*0.22,gR+0.5+0.15*rnd(),st.z-sth*(0.95+v*dt*rnd())+rz*0.22,cth*v*0.06-cth*0.5+rx*(rnd()-0.5)*0.4,0.2+0.3*rnd(),sth*v*0.06-sth*0.5+rz*(rnd()-0.5)*0.4,0.10+0.05*rnd(),1.4+0.6*rnd(),1.1+0.7*rnd(),0.17+0.09*rnd()+0.1*pw,[0.64,0.69,0.82],0.22,1.7,gR+0.3); }
+      while(n-->0) puff(st.x-cth*(0.95+v*dt*rnd())+rx*0.22,gR+0.5+0.15*rnd(),st.z-sth*(0.95+v*dt*rnd())+rz*0.22,cth*v*0.06-cth*0.5+rx*(rnd()-0.5)*0.4,0.2+0.3*rnd(),sth*v*0.06-sth*0.5+rz*(rnd()-0.5)*0.4,(0.10+0.05*rnd())*SMR,(1.4+0.6*rnd())*SMR,1.1+0.7*rnd(),(0.17+0.09*rnd()+0.1*pw)*SMA,SMC,0.22,1.7,gR+0.3); }
     /* THE ROOST HITS HIM: a rider in the line of the one ahead takes it on his front plate, his goggles and his chest: crumbs come off him, a little dust */
     if(ex>0.05&&v>4&&!(st.gate)){ e.htA=(e.htA||0)+(10+60*Math.min(1,ex*1.2))*dt*PS.k*RATE; n=e.htA|0; e.htA-=n; if(n>3) n=3;
       if(n>0) gfSet(st.onStart?-1:st.s,st.lat,st.th,st.x,st.z,gR-0.03);
@@ -628,13 +630,13 @@ export function createFx(opts){
   FX.revPuff=function(x,y,z,dx,dz,rv,dt,i,thin){   /* (thin: how dense, 1 = as before: the haze of the wait is a third of it) */
     /* (round 1: it was a faint haze, alpha 0.10-0.22 at 1.2-8 puffs a second: 7 of 255 on the picture. Now a grey-blue plume, about 0.8 m wide a metre behind the bike on the 720-line picture, thicker as the revs climb) */
     const e=recOf(i); e.rA=(e.rA||0)+(3+11*rv)*SMOKEK*Math.min(dt,0.1)*RATE*PS.p; let n=e.rA|0; e.rA-=n; if(n>2) n=2;
-    while(n-->0){ const sp=0.9+2.0*rnd()*rv; puff(x-dx*0.05,y+0.03*rnd(),z-dz*0.05,-dx*sp+(rnd()-0.5)*0.5,0.18+0.35*rnd(),-dz*sp+(rnd()-0.5)*0.5,0.12+0.05*rnd(),1.0+0.5*rnd(),0.8+0.4*rnd(),(0.30+0.22*rv+0.06*rnd())*(thin||1),[0.80,0.82,0.86],0.12,2.0,y-0.5); }
+    while(n-->0){ const sp=0.9+2.0*rnd()*rv; puff(x-dx*0.05,y+0.03*rnd(),z-dz*0.05,-dx*sp+(rnd()-0.5)*0.5,0.18+0.35*rnd(),-dz*sp+(rnd()-0.5)*0.5,(0.12+0.05*rnd())*SMR,(1.0+0.5*rnd())*SMR,0.8+0.4*rnd(),(0.30+0.22*rv+0.06*rnd())*(thin||1)*(T.pbr?0.42:1),T.pbr?SMC:[0.80,0.82,0.86],0.12,2.0,y-0.5); }
   };
 
   /* brief 100: the kick-start catches: a puff of blue-grey exhaust smoke out of the silencer (x, y, z: its end; dx, dz: the way the bike points; n: 0 the first bang, 1 and 2 the blips) */
   FX.kickPuff=function(x,y,z,dx,dz,n){
     const k=n===0?5:3;
-    for(let q=0;q<k;q++){ const sp=0.9+1.4*rnd()*(n===0?1:0.6); puff(x-dx*0.05,y+0.03*rnd(),z-dz*0.05,-dx*sp+(rnd()-0.5)*0.5,0.15+0.35*rnd(),-dz*sp+(rnd()-0.5)*0.5,0.07+0.05*rnd(),1.6+0.8*rnd(),0.55+0.4*rnd(),(n===0?0.30:0.2)+0.08*rnd(),[0.78,0.80,0.84],0.12,2.2,y-0.5); }
+    for(let q=0;q<k;q++){ const sp=0.9+1.4*rnd()*(n===0?1:0.6); puff(x-dx*0.05,y+0.03*rnd(),z-dz*0.05,-dx*sp+(rnd()-0.5)*0.5,0.15+0.35*rnd(),-dz*sp+(rnd()-0.5)*0.5,0.07+0.05*rnd(),1.6+0.8*rnd(),0.55+0.4*rnd(),((n===0?0.30:0.2)+0.08*rnd())*(T.pbr?0.55:1),T.pbr?SMC:[0.78,0.80,0.84],0.12,2.2,y-0.5); }
   };
   /* the crash script, every frame: dust where the rider hits the dirt and at each bounce (c.fx counts them), a plough of dirt behind the sliding bike
      (c = the crash record, t = seconds since the fall, ts = how long the bike slides; (hx, hgy, hz) the rider, (bx, gy, bz) the bike, thB its heading) */

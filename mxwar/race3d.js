@@ -1359,6 +1359,7 @@ function create0(host,hooks){
     // [/hook:relod]
     if(CAMS.shot){ if(world.ctx.skyMesh) world.ctx.skyMesh.position.copy(cam.position); if(LOOK.shadows) LOOK.fitShadow(cam,CAMS.target); }   /* the sky follows the lens; the shadow box follows the action */
     phonePieces();   /* number 33 */
+    if(INTV&&INTV.on){ const M=look&&look.mood, P=LOOK.post; INTV.wet=M&&M.rain>0?M.wet||0:0; INTV.film=P&&P.phone&&P.flags&&P.flags.tone==="race"?1:0; }   /* (the light on Victoria fits the weather and the picture's film: r3d-lady-b.js) */
     LOOK.face=ladyWant&&ivOn();   /* (the reporter's face fills the picture: no grainy corner shading on her skin) */ LOOK.frame(cam,CAMS.target,dt,tw,subjectDist());   /* the camera-relative lights (rim, kick) and the depth of field's focus (r3d-look.js) */
     tags();
     // [hook:sound]

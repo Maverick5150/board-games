@@ -12,6 +12,7 @@ import * as THREE_NS from "../ui/vendor/three-0.160.0.module.min.js";
 import {addHand,HAND_VS,HP,NP,thumbQ,FG,TH,SPH,CPH,rest} from "./r3d-hand.js";
 import {CREW_INST,CREW_FN} from "./r3d-crew-body.js";
 import {lambertPeople} from "./r3d-people-light.js";
+import {eyesPose} from "./r3d-crew-face.js";   /* (the eyes of the same near men: r3d-crew-face.js) */
 const THREE=THREE_NS, PI=Math.PI, sst=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); };
 
 /* ---------------- where the hand sits on the crew's arm ----------------
@@ -140,7 +141,7 @@ void crewHand(){ aInstA=vec4(float(gl_InstanceID),0.0,0.0,0.0); vec3 p=position,
 const VC=`{ float lf=floor(iG.x+0.5), lt=floor(iG.y+0.5), face=mod(lf,16.0), glv=mod(floor(lt/64.0),2.0); vec3 sk=skA(skinOf(face)), bk=glv>0.5?vec3(0.060,0.050,0.040):sk, pm=glv>0.5?vec3(0.034,0.030,0.026):min(sk*vec3(1.30,1.20,1.16),vec3(1.0));
   vColor=mix(pm,bk,smoothstep(0.28,0.66,color.g))*color.r; }`;
 
-export function crewHands(BUF,max,NH){
+export function crewHands(BUF,max,NH,EY){
   const M=crewHandMesh(), geo=new THREE.InstancedBufferGeometry(), AT=["iP","iL","iT","iR","iQ","iC","iD","iG"], MAXK=max||24;
   geo.setAttribute("position",new THREE.BufferAttribute(M.P,3)); geo.setAttribute("normal",new THREE.BufferAttribute(M.N,3)); geo.setAttribute("color",new THREE.BufferAttribute(M.C,3)); geo.setAttribute("aFing",new THREE.BufferAttribute(M.F,4)); geo.setIndex(M.I);
   AT.forEach((k,i)=>geo.setAttribute(k,BUF[i])); geo.instanceCount=0;
@@ -167,7 +168,7 @@ export function crewHands(BUF,max,NH){
     const m=row*W*4+(h?11:8)*4; for(let r=0;r<3;r++){ for(let c=0;c<3;c++) d[m+r*4+c]=HSC*(G[r*3]*K3[c]+G[r*3+1]*K3[3+c]+G[r*3+2]*K3[6+c]); d[m+r*4+3]=CW[r]+HSC*(G[r*3]*KB[0]+G[r*3+1]*KB[1]+G[r*3+2]*KB[2]); }
     if(tw>0){ /* (turned about the pole's grip, not the wrist: the wrist's place turned by the tilt alone) */ qRot(TQ3,CW[0]-GRIP.PG[0],CW[1]-GRIP.PG[1],CW[2]-GRIP.PG[2],PV); for(let r=0;r<3;r++) d[m+r*4+3]+=GRIP.PG[r]+PV[r]-CW[r]; } }
   const PV=[0,0,0];
-  function pose(row,p,dt,turn){ let S=p.HD; if(!S) S=p.HD={cur:new Float32Array(2*NP),q:new Float32Array([0,0,0,1,0,0,0,1]),t:-9};
+  function pose(row,p,dt,turn){ eyesPose(EY,row,p,dt); let S=p.HD; if(!S) S=p.HD={cur:new Float32Array(2*NP),q:new Float32Array([0,0,0,1,0,0,0,1]),t:-9};
     const k=S.t!==turn-1?1:Math.min(1,dt/0.14); S.t=turn; kindsOf(p,KK); ease(S,0,KT[KK[0]],k); ease(S,1,KT[KK[1]],k);
     const cg=(p.help===1?0:p.item|0)===10?Math.min(Math.max(0,Math.min(1,p.fl||0)),sst(0.70,0.85,p.aP)):0;
     if(cg>0){ camBlend(S,0,PZ.CAML,WQ.CAML,cg,PP,CQ); put(row,0,PP,CQ); camBlend(S,1,PZ.CAMR,WQ.CAMR,cg,PP,CQ); put(row,1,PP,CQ); }

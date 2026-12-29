@@ -152,7 +152,7 @@ export function createLook(renderer,opts){
      piece "shafts" (state 1: without them, not drawn at all); 0 = as they were made (the Fire TV) */
   const LAMPK=[null,[1.1,1,0,0.6,0,1,1.4,1],[1.1,1,4,0.6,0,1,1.4,1]];
   function lampsOf(gm,st){ const g=gm&&gm.geometry, A=g&&g.attributes.aAmp, K=g&&g.attributes.aKind, D=gm&&gm.userData; if(!A||!K||(D.lampSt|0)===st) return;
-    if(!D.amp0) D.amp0=A.array.slice(); const a0=D.amp0, k=LAMPK[st]; for(let i=0;i<a0.length;i++) A.array[i]=k&&a0[i]>0?a0[i]*k[Math.round(K.array[i])&7]:a0[i]; A.needsUpdate=true; D.lampSt=st; }
+    if(!D.amp0) D.amp0=A.array.slice(); const a0=D.amp0, k=LAMPK[st]; for(let i=0;i<a0.length;i++) A.array[i]=k&&a0[i]>0?a0[i]*k[Math.round(K.array[i])&7]:a0[i]; A.needsUpdate=true; D.lampSt=st; const U=gm.material&&gm.material.uniforms; if(U&&U.uPk) U.uPk.value=st>0?1:0; }
   const raceOn=()=>!!(L.post&&L.post.phone&&L.post.flags&&L.post.flags.tone==="race");   /* (the phone's picture goes through the race film: the sky, the air and the outdoor ground are handed to that curve) */
   function setShadows(on){ SHADOWS=!!on; renderer.shadowMap.enabled=SHADOWS; sun.castShadow=SHADOWS; }
   /* the venue's lights (a stadium at night, a floodlit outdoor night, a day) */
@@ -328,6 +328,7 @@ export function createLook(renderer,opts){
     lensD=subjD>0?subjD:cam.position.distanceTo(target)*0.8;
     /* depth of field and the foreground motion blur: only a close camera (the chase, the crash, the jump close-ups); the focus sits on the subject */
     cam.updateMatrixWorld(); curVP.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+    if(post&&L.post===post&&post.phone&&post.setAo) post.setAo(!L.face,!!L.face);   /* (also when the ladder has cut the lens below: else the reporter's face got the race's darker film and brown smudges) */
     if(post&&L.post===post&&F.post==="full"&&(F.dof||F.motionBlur>0||F.haze>0)){
       /* subjD = the distance to the rider the picture is about (0 = none in view: a wide shot, no blur) */
       const cut=cam.position.distanceTo(lastCam)>2.0||!(dt>0); lastCam.copy(cam.position);   /* a cut (a new shot, a seek): the focus is already there */

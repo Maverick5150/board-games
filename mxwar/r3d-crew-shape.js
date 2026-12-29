@@ -41,6 +41,7 @@ const capLine=ph=>{ const a=Math.abs(ph); return 0.26-0.08*sst(0.6,1.6,a)-0.20*s
 
 export function crewShape(lv){
   const card=lv===2, lo=lv===1, P=[], N=[], G=[], J=[], W=[], U=[], I=[], parts=[];
+  const NOSE=[];   /* (the better screens' nose: its vertices and how much darker the nostrils are) */
   let part=null; const begin=()=>{ part={v0:P.length/3,t0:I.length}; parts.push(part); }, end=(smooth)=>{ part.v1=P.length/3; part.t1=I.length; part.sm=smooth!==false; };
   const vert=(x,y,z,j,zone,j2,w,s,t,reg,u,v)=>{ P.push(x,y,z); N.push(0,0,0); G.push(1); J.push(j,zone,u||0,v||0); W.push(j2==null?j:j2,w||0); U.push(s,t,reg); return P.length/3-1; };
   /* a quad (a, b, c, d round its edge) facing away from the point o */
@@ -236,8 +237,19 @@ export function crewShape(lv){
   { /* (each point: its height, how far right of the middle, how far it stands off the face) */
     const at=(y,z,out)=>{ let dy=(y-C[1])/0.100, dz=z/0.100; const d=[Math.sqrt(Math.max(0,1-dy*dy-dz*dz)),dy,dz], r=headR(d[0],d[1],d[2]); dy=(y-C[1])/r; dz=z/r; const e=[Math.sqrt(Math.max(0,1-dy*dy-dz*dz)),dy,dz], r2=headR(e[0],e[1],e[2])+out; return [C[0]+e[0]*r2,C[1]+e[1]*r2,C[2]+e[2]*r2]; };
     const pts=[[1.668,0,0.001],[1.634,0,0.021],[1.626,0,0.016],[1.620,0,0.004],[1.640,-0.014,0.006],[1.640,0.014,0.006],[1.625,-0.017,0.006],[1.625,0.017,0.006],[1.622,-0.006,0.007],[1.622,0.006,0.007]].map(v=>at(v[0],v[1],v[2]));
-    const st=p=>{ const ph=Math.atan2(p[2]-C[2],p[0]-C[0]); return faceST(ph,p[1]); }, ix=pts.map(p=>{ const s=st(p); return vert(p[0],p[1],p[2],2,4,2,0,s[0],s[1],R_FACE); }), O=[C[0],C[1]-0.02,C[2]];
-    const T=[[0,1,5],[0,4,1],[1,7,5],[1,4,6],[1,2,7],[1,6,2],[2,3,9],[2,8,3],[2,9,7],[2,6,8],[3,8,9]]; for(const t of T) tri(ix[t[0]],ix[t[1]],ix[t[2]],O); }
+    const st=p=>{ const ph=Math.atan2(p[2]-C[2],p[0]-C[0]); return faceST(ph,p[1]); }, ix=card||lo?pts.map(p=>{ const s=st(p); return vert(p[0],p[1],p[2],2,4,2,0,s[0],s[1],R_FACE); }):null, O=[C[0],C[1]-0.02,C[2]];
+    if(card||lo){ const T=[[0,1,5],[0,4,1],[1,7,5],[1,4,6],[1,2,7],[1,6,2],[2,3,9],[2,8,3],[2,9,7],[2,6,8],[3,8,9]]; for(const t of T) tri(ix[t[0]],ix[t[1]],ix[t[2]],O); }
+    else { /* (2026-12-28, the better screens: "the near ones have simple faces": the ten-point wedge read as a folded paper nose close to the lens) a nose of its own: the bridge narrow between the
+        eyes and rising, the round tip, the two wings, the underside steep with the nostrils in shade; a field over the face (how far it stands off it), its edge sunk into the skin, the parts
+        wholly under the skin left out (the Fire TV and the photo cards keep the wedge) */
+      const sm=(a,b,k)=>{ const h=cl(0.5+0.5*(b-a)/k,0,1); return b*h+a*(1-h)+k*h*(1-h); }, capN=(y,z,cy,cz,r,ht)=>{ const d=((y-cy)*(y-cy)+(z-cz)*(z-cz))/(r*r); return d<1?ht*Math.sqrt(1-d):ht*(1-d)*0.6; };
+      const field=(y,z)=>{ const az=Math.abs(z), hb=0.0035+0.0150*sst(1.676,1.640,y), wb=0.0068+0.0030*sst(1.676,1.640,y), u=az/(wb*1.65), ridge=(u<1?hb*Math.pow(1-u*u,1.5):-0.004*(u-1))*sst(1.612,1.630,y);
+        let o=sm(ridge,capN(y,z,1.6325,0,0.0098,0.0228),0.002); o=sm(o,capN(y,az,1.6262,0.0122,0.0078,0.0108),0.0018); return o-0.0016; };
+      const ZS=[-1,-0.70,-0.46,-0.28,-0.13,0,0.13,0.28,0.46,0.70,1].map(u=>u*0.0205), YS=[1.677,1.669,1.661,1.653,1.646,1.640,1.6355,1.6315,1.628,1.625,1.6225,1.620,1.617,1.613];
+      const g0=P.length/3, NZ=ZS.length, OUT=[];
+      for(const y of YS) for(const z of ZS){ const o=field(y,z), p=at(y,z,o), s=st(p), v=vert(p[0],p[1],p[2],2,4,2,0,s[0],s[1],R_FACE); OUT.push(o); NOSE.push([v,1-0.55*bump(y,1.6212,0.0026)*bump(Math.abs(z),0.0072,0.0038)*sst(1.626,1.621,y)]); }
+      for(let r=0;r<YS.length-1;r++) for(let c=0;c<NZ-1;c++){ const a=r*NZ+c, b=a+1, d=a+NZ, e=d+1; if(Math.max(OUT[a],OUT[b],OUT[d],OUT[e])<-0.0004) continue; quad(g0+a,g0+b,g0+e,g0+d,O); } }
+  }
   end();
   /* the ears: a rim standing off the side of the head, the bowl inside it in shade */
   for(const sd of [-1,1]){ begin();
@@ -303,4 +315,5 @@ export function crewShape(lv){
     const s2=J[v*4]===2?NECK:-1, s3=zone===2?0:-1; let occ=0; for(let k=0;k<4;k++){ const h=H[k], d=sdf(x+nx*h,y+ny*h,z+nz*h,own,s2,s3); occ+=HW[k]*cl((h-d)/h,0,1); }
     let g=1-0.72*occ; if(zone===17) g*=0.80+0.20*sst(0.0,0.05,y); if(zone===2&&J[v*4]===0) g*=1-0.10*sst(0.88,0.814,y)*sst(0.07,0.0,Math.abs(z)); if(zone===4&&J[v*4]===2) g*=1-0.16*sst(1.585,1.548,y)*sst(0.10,0.02,P[v*3]);   /* (the boot's sole on the dirt; the crotch between the thighs, a little; under the jaw) */
     G[v]=cl(g,0.32,1); }
+  for(const [v,k] of NOSE) G[v]*=k;
   return {P,N,G,J,W,U,I,tris:I.length/3,verts:P.length/3}; }
