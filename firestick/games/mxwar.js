@@ -3453,11 +3453,15 @@
     if (goOn) continue;
     break;
     }   /* (the end of the loop of seasons) */
-    hidePanel(); ui.pinfo = { kind: "final", title: ch0.name + " is the champion", mine: minesOf(), pod: L.slice(0, 3).map(function (r) { return G.riders[r.id].name; }) };
+    /* (2026-12-29: the board behind the Victory is the champion's panel, its buttons gone (the game is over: the host's Play again and New Game stand under it). "See the board"
+       showed the race view left behind: an empty leader board, the flat track and a grey box) */
+    stopCountdown(); panelRes = null; var pEnd = $("mxpPanel"), aEnd = pEnd && !pEnd.hidden ? pEnd.querySelector(".mxp-acts") : null; if (aEnd) aEnd.parentNode.removeChild(aEnd); else hidePanel();
+    ui.pinfo = { kind: "final", title: ch0.name + " is the champion", mine: minesOf(), pod: L.slice(0, 3).map(function (r) { return G.riders[r.id].name; }) };
     status(ch0.name + " is the " + G.year + " champion"); H.hint("Season over");
     pushNow();
     H.over(ch0.name, tvNums(), minesOf());   /* (the host clears the saved game: a finished season is never offered again) */
     var mp = $("mxp"); if (mp) mp.classList.add("is-over");
+    if (aEnd) { fitPanel(); fitNames(); }   /* (the lists take the room the buttons left, in the end's shorter frame) */
   }
 
   P.define(ID, {
