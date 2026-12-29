@@ -166,8 +166,8 @@ function post(G,segs,info){
   var res={ k:"title", ms:6000, min:5000, tag:"THE RESULT", big:label, small:"How it finished", eyebrow:where, ids:[], talk:T(["winner","rundown_a","rundown_c","transfers_c","transfers_a","moto_c","moto_a"]), act:1, rs:1, roll:"result" };
   var slot=!!info.slot, cv=convs(G,Kp);
   function cseg(c){ var t=c.L.map(function(l,j){ return { sub:"conv", g:c.g, i:j, role:l[0] }; }); return { k:"title", ms:9000, min:6000, tag:"THE TALK", big:label, small:where, eyebrow:"Adam and Eric", ids:[], talk:t, act:1, rs:1, conv:c.g, roll:"conv", rm:c.m }; }
-  var ptsS=null; if(pts){ pts.talk=T(["overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]); pts.min=4000; pts.act=1; pts.rs=1; ptsS=pts; }
-  else if(info.endRound) ptsS={ k:"title", ms:4500, min:2500, tag:"THE ROUND", big:label, small:"The night in the points", eyebrow:where, ids:[], talk:T(["overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]), act:1, rs:1 };
+  var ptsS=null; if(pts){ pts.talk=T(["champion","overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]); pts.min=4000; pts.act=1; pts.rs=1; ptsS=pts; }
+  else if(info.endRound) ptsS={ k:"title", ms:4500, min:2500, tag:"THE ROUND", big:label, small:"The night in the points", eyebrow:where, ids:[], talk:T(["champion","overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]), act:1, rs:1 };
   var wrap={ k:"title", ms:4500, min:2500, tag:"THE WRAP", big:"The night in the season", small:"", eyebrow:where, ids:[], talk:T(["pick_good","wrap_story","pick_res","wrap_you","wrap_story#2","wrap_story#3","wrap_you#2"]), act:1, rs:1 };
   /* 2026-12-28 (show-formats.js): the day's FORMAT chooses the plays (ten and more of this race, each once) and their order, the place of the interview and the ending */
   var fo=null; try{ fo=MX.ShowFormats&&MX.ShowFormats.post?MX.ShowFormats.post(G,{ Kp:Kp, ms:info.ms, res:res, pts:ptsS, wrap:wrap, nxt:nxt, cv:cv, cseg:cseg, slot:slot },info):null; }catch(e){ fo=null; }

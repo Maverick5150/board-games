@@ -100,8 +100,8 @@ function plan(kind,G,segs,info){
   if(info.brief) res.talk=T(["rundown_c","rundown_a"]);   /* (the small class's short show: the result in two turns, then its winner) */
   var add=[res]; if(info.slot) add.push(info.brief?{ k:"slot", slot:"interview", ms:0, min:0, max:50000, tag:"INTERVIEW", limit:27000, brief:1 }:{ k:"slot", slot:"interview", ms:0, min:0, max:240000, tag:"INTERVIEW" });
   if(info.endRound){
-    if(iPts>=0){ segs[iPts].talk=T(["overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]); segs[iPts].min=4000; }
-    else add.push({ k:"title", ms:4500, min:2500, tag:"THE ROUND", big:info.label||"The round", small:"The night in the points", eyebrow:where, ids:[], talk:T(["overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]), act:1 });
+    if(iPts>=0){ segs[iPts].talk=T(["champion","overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]); segs[iPts].min=4000; }
+    else add.push({ k:"title", ms:4500, min:2500, tag:"THE ROUND", big:info.label||"The round", small:"The night in the points", eyebrow:where, ids:[], talk:T(["champion","overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ"]), act:1 });
     var wr={ k:"title", ms:4500, min:2500, tag:"THE WRAP", big:"The night in the season", small:"", eyebrow:where, ids:[], talk:T(["pick_good","wrap_story","pick_res","wrap_you","wrap_story#2","wrap_story#3","wrap_you#2"]), act:1 };
     Array.prototype.splice.apply(segs,[at,0].concat(add)); var j2=-1; for(i=0;i<segs.length;i++) if(segs[i].k==="next") j2=i; if(j2<0) j2=segs.length; segs.splice(j2,0,wr);
   } else {
@@ -112,7 +112,7 @@ function plan(kind,G,segs,info){
 
 /* the voice-driven hold of a talk segment (show-ui.js and the node tool): it lasts until the turns are said (the announcer's queue is empty and nobody speaks), at least min, at most max */
 function hold(seg){ var ms=+seg.ms||4000; return { min:seg.min!=null?seg.min:Math.min(ms,2500), max:seg.max!=null?seg.max:ms+60000 }; }
-var ALLSUBS=["story_lead","story_second","career","wes_pick","analyst_pick","rival_c","rival_a","intro_c","intro_a","quali_open","quali_story","quali_story2","quali_you","place","place2","place3","place4","place5","venue_lastHere","venue_countHere","venue_firstHere","venue_mostHere","venue_earlierHere","venue_newHere","series_nth","series_firstChamp","series_defending","series_defendingIn","series_mostTitles","winner","rundown_c","rundown_a","transfers_c","transfers_a","moto_c","moto_a","overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ","pick_good","pick_res","wrap_story","wrap_you"];
+var ALLSUBS=["story_lead","story_second","career","wes_pick","analyst_pick","rival_c","rival_a","intro_c","intro_a","quali_open","quali_story","quali_story2","quali_you","place","place2","place3","place4","place5","venue_lastHere","venue_countHere","venue_firstHere","venue_mostHere","venue_earlierHere","venue_newHere","series_nth","series_firstChamp","series_defending","series_defendingIn","series_mostTitles","winner","rundown_c","rundown_a","transfers_c","transfers_a","moto_c","moto_a","overall_c","overall_a","podium_c","podium_a","fan_best","points_c","points_a","points_you","champ","champion","pick_good","pick_res","wrap_story","wrap_you"];
 MX.ShowTalk={ spec:spec, hold:hold, plan:plan, ALLSUBS:ALLSUBS };
 if(typeof module!=="undefined"&&module.exports) module.exports=MX.ShowTalk;
 })(typeof window!=="undefined"?window:typeof globalThis!=="undefined"?globalThis:this);

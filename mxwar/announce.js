@@ -4131,7 +4131,7 @@ function create(o){
   function pointsCtx(youLine){
     return function(){ var c=baseCtx(), sl=c.slots, t=c.tags, L=sstand(); if(L.length<3||!(L[0].pts>0)) return null; c.facts.ev="points_update"; c.facts.order=[L[0].id,L[1].id,L[2].id]; c.facts.pts=L[0].pts; c.facts.named=[L[0].id,L[1].id];
       sl.red=nameRec(L[0].id).full; sl.second=nameRec(L[1].id).full; sl.third=nameRec(L[2].id).full; sl.ptsN=cntV(L[0].pts,"point","points");
-      var d=L[0].pts-L[1].pts; if(d>0){ t.lead=1; sl.leadN=cntV(d,"point","points"); if(d<=Math.max(10,maxRound(A.G.results.length?A.G.results[A.G.results.length-1].ri:A.G.ri))) t.slim=1; } else t.tie=1; c.facts.lead=d;
+      var d=L[0].pts-L[1].pts, on=A.G.ri<A.G.cal.length; if(d>0){ if(on) t.lead=1; sl.leadN=cntV(d,"point","points"); if(on&&d<=Math.max(10,maxRound(A.G.results.length?A.G.results[A.G.results.length-1].ri:A.G.ri))) t.slim=1; } else t.tie=1; c.facts.lead=d;   /* (2026-12-29: after the last round nobody "leads" and no "one bad weekend" is left: the season's last show said "That lead is nothing. One bad weekend, and it's gone." over the final standings) */
       var Gs=A.G; sl.rn=numV(Gs.results.length?Gs.results[Gs.results.length-1].ri+1:Gs.ri); if(Gs.ri<Gs.cal.length) t.more=1;
       if(Gs.cal.length-Gs.ri>=1&&Gs.cal.length-Gs.ri<=4) t.fewleft=1;   /* "the rounds are running out": only when four or fewer are left */
       var hum=L.filter(function(x){ return x.human; })[0];
@@ -4163,11 +4163,15 @@ function create(o){
       var hum=L.filter(function(x){ return x.human; })[0]; if(hum&&hum.place>1){ var up=L[hum.place-2].pts-hum.pts; if(up>0){ t.you=1; sl.you=nameRec(hum.id).full; sl.upN=cntV(up,"point","points"); c.facts.you=hum.id; c.facts.up=up; c.human=true; } }
       return c; };
   }
+  /* the champion's line (the season's end, and the standings card of its last show) */
+  function champLineCtx(ch){
+    return function(){ var c=baseCtx(), sl=c.slots, t=c.tags; c.facts.ev="season_champion"; c.facts.rid=ch; c.facts.named=[ch];
+      sl.champion=nameRec(ch).full; var sp=splace(ch); if(sp&&sp.wins>=3){ t.wins=1; sl.winsN=cntV(sp.wins,"win","wins"); c.facts.wins=sp.wins; } else if(sp) t.fewwins=1; sl.rounds=numV(A.G.cal.length);
+      var pi=personOf(ch), hh=pi!=null?riderHist(pi):null, tn=(hh?hh.titlesSer:0)+1; if(tn>=2){ t.titles=1; sl.titlesN=cntV(tn,"title","titles"); c.facts.titles=tn; } if(rider(ch).kind==="human"){ t.you=1; sl.you=nameRec(ch).full; c.human=true; } c.story={kind:"podium"}; return c; };
+  }
   function onSeasonOver(e){
     var after=A.postAfter||null, ch=e.champion;
-    var it=q("season_champion",{role:"C",post:true,stg:2,after:after,delay:1500,ttl:40,ctx:function(){ var c=baseCtx(), sl=c.slots, t=c.tags; c.facts.ev="season_champion"; c.facts.rid=ch; c.facts.named=[ch];
-      sl.champion=nameRec(ch).full; var sp=splace(ch); if(sp&&sp.wins>=3){ t.wins=1; sl.winsN=cntV(sp.wins,"win","wins"); c.facts.wins=sp.wins; } else if(sp) t.fewwins=1; sl.rounds=numV(A.G.cal.length);
-      var pi=personOf(ch), hh=pi!=null?riderHist(pi):null, tn=(hh?hh.titlesSer:0)+1; if(tn>=2){ t.titles=1; sl.titlesN=cntV(tn,"title","titles"); c.facts.titles=tn; } if(rider(ch).kind==="human"){ t.you=1; sl.you=nameRec(ch).full; c.human=true; } c.story={kind:"podium"}; return c; },followP:1});
+    var it=q("season_champion",{role:"C",post:true,stg:2,after:after,delay:1500,ttl:40,ctx:champLineCtx(ch),followP:1});
     if(it) A.postAfter=it.id;
     /* mxann4: the person's season, and the analyst's season scorecard */
     if(memOn()){ var aft=A.postAfter||null;
@@ -4363,6 +4367,7 @@ function create(o){
       if(finals.length>1){ put("overall_c","overall","C",overallCtx(cls,finals,res)); put("overall_a","overall","A",overallCtx(cls,finals,res)); put("podium_c","round_podium","C",podiumCtx(cls)); put("podium_a","round_podium","A",podiumCtx(cls)); }
       else put("podium_a","round_podium","A",podiumCtx(cls));
       var fb=!r||!r.sim?best61(rd.e.ri):null; if(fb) put("fan_best","fan_best","any",fb);
+      if(res&&res.title&&Gs.over&&!Gs.one){ var L9=sstand(); if(L9.length) put("champion","season_champion","C",champLineCtx(L9[0].id)); }   /* (2026-12-29: the season's last show crowns its champion on the standings card) */
       if(res&&res.title){ put("points_c","points_update","C",pointsCtx(false)); put("points_a","points_update","A",pointsCtx(false)); if(Gs.humans&&Gs.humans.length) put("points_you","points_update","any",pointsCtx(true)); var cm=champCtx("after"); if(cm) put("champ","championship_math","C",cm); }
       if(memOn()&&!Gs.over){ var hum=(Gs.humans||[]).length>0; put("pick_good","pick_result","A",pickResCtx(false,true)); put("pick_res","pick_result","A",pickResCtx(false)); put("wrap_story","round_wrap","any",wrapCtx("story")); if(hum) put("wrap_you","round_wrap","any",wrapCtx("you")); } }
     /* 2026-12-28, the long shows (race-show.js): turns of recorded events of their own; tu carries the turn's facts (aId, id, sec, g, i) and mk(tu) makes its builder */

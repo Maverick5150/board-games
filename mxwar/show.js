@@ -354,7 +354,8 @@ function post(G,ms,o){
   if(!one&&G.results&&G.results.length&&long){
     var L=null; try{ L=SN().standings(G); }catch(e){ L=null; }
     var midR=!!(G.round&&!G.round.done&&Kp.ri>=0);   /* (N5: in the middle of a round the points are those of the rounds before it: the card says so, and the first round has none yet) */
-    if(L&&L.length&&!(midR&&Kp.ri<1)) segs.push({ k:"points", ms:long?5200:3000, tag:"STANDINGS", big:(brief?clsOf(G)+" \u00b7 ":"")+(midR?"Points after round "+Kp.ri+"":"Points after round "+(Kp.ri+1)), rows:L.slice(0,5).map(function(r){ return { p:r.place, id:r.id, pts:r.pts, n:nm(G,r.id), plate:pl(G,r.id), d:r.place>1?L[0].pts-r.pts:0 }; }) });
+    var fin9=!!G.over&&!midR;   /* (2026-12-29: the season's last show: the card crowns the champion, it read "Points after round 16" under "That lead is nothing. One bad weekend, and it's gone.") */
+    if(L&&L.length&&!(midR&&Kp.ri<1)) segs.push({ k:"points", ms:long?5200:3000, tag:fin9?"FINAL STANDINGS":"STANDINGS", big:(brief?clsOf(G)+" \u00b7 ":"")+(fin9?G.year+" champion: "+nm(G,L[0].id):midR?"Points after round "+Kp.ri+"":"Points after round "+(Kp.ri+1)), rows:L.slice(0,5).map(function(r){ return { p:r.place, id:r.id, pts:r.pts, n:nm(G,r.id), plate:pl(G,r.id), d:r.place>1?L[0].pts-r.pts:0 }; }) });
   }
   var nx=null; try{ nx=SN().next(G); }catch(e){ nx=null; }
   var dn=twoDay()?dayNext(G,nx):null; if(dn) nx=dn;   /* (a day of two classes: the race that really comes next) */
